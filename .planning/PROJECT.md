@@ -1,0 +1,96 @@
+# RPGProject
+
+## What This Is
+
+Uma mesa virtual de RPG em app desktop (Tauri), para jogar com amigos ao vivo e de forma assíncrona. Quem mestra no v1 é uma pessoa; no v2, uma IA também pode mestrar, com a chave de API de quem abre a mesa. É a evolução do vault RPG-Obsidian (onde uma IA já mestra campanhas pelo Claude Code) para um programa de verdade, de uso pessoal entre amigos e como peça de portfólio.
+
+## Core Value
+
+Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inteira no app (ao vivo e no assíncrono) com narração, dados que ninguém forja e fichas do sistema, sem precisar entender notação de dados nem regras de cor.
+
+## Requirements
+
+### Validated
+
+(None yet — ship to validate)
+
+### Active
+
+- [ ] App desktop instalável (Tauri) com frontend Vue, pronto para virar mobile depois
+- [ ] Mesa online em tempo real: mestre e jogadores na mesma sessão, cada um no seu computador
+- [ ] Mesa assíncrona: cada um joga quando pode, a mesa guarda o estado e avisa quem tem coisa nova
+- [ ] Convite para entrar na mesa simples (link/código), sem cadastro complicado
+- [ ] Feed da sessão com narração do mestre e ações dos jogadores
+- [ ] Dados confiáveis: rolagem feita pelo servidor, resultado visível para todos, sem como forjar ou repetir
+- [ ] Rolar clicando na ficha (atributo, perícia, ataque), sem precisar saber notação; notação livre continua disponível
+- [ ] Rolagem oculta do mestre (só o mestre vê), revelável depois
+- [ ] Modelos de ficha por sistema: cada sistema define o formato da ficha (atributos, barras como vida/sanidade, perícias, inventário)
+- [ ] Editor de modelo de ficha dentro do app, sem IA (a ajuda da IA vem no v2)
+- [ ] Ficha de personagem criada a partir do modelo, com criação guiada para iniciante
+- [ ] Explicação na hora dos termos do sistema (passar o mouse em "DT", "Sanidade" etc. mostra o que significa)
+- [ ] Diário da sessão: resumo oficial escrito pelo mestre + resumo complementar de cada jogador
+- [ ] Caderno de pistas pessoal (privado de cada jogador) + quadro de pistas compartilhado do grupo
+- [ ] Papéis na mesa (mestre / jogador) com informação que só o mestre vê, modelados de forma que um mestre IA possa ocupar o papel no v2
+- [ ] Visual acolhedor, com cara de jogo e não de planilha, sem esconder controles necessários
+
+### Out of Scope
+
+- Mestre IA no v1 — vai para o v2; o v1 só garante que a arquitetura receba a IA (papel de mestre, segredos, dados no servidor)
+- IA ajudando a criar modelo de ficha (via MCP) — v2, junto com o mestre IA
+- App mobile — depois do desktop; o frontend nasce compatível
+- Migrar a campanha Sala Escura (saga Marcados) — ela continua no vault, jogada pelo Claude Code; o app é testado com uma campanha nova
+- Importar o vault Obsidian para o app — não é necessário para o v1; pode virar recurso depois (o Tauri lê pasta local)
+- Supabase — decisão da autora: limites do plano grátis, RLS/políticas difíceis de depurar e vontade de aprender outra stack
+- Publicação em loja de apps, assinatura de código paga, monetização — uso entre amigos e portfólio
+- Chave de IA paga pela autora para todos — no v2 cada mestre usa a própria chave
+
+## Context
+
+- **Origem:** o vault `S:\Documentos\Anotações\Obsidian\RPG` (repo `Beawnk/RPG-Obsidian`) é um mestre de RPG feito de Markdown: regras (`AGENTS.md`), ofício de mestrar (`Mestre/Guia do mestre.md` e `Mestre/references/`), resumos de sistema com esqueleto comum (`Sistemas/_modelo.md`), templates de nota, e segredos isolados numa pasta por saga. Foram 8 sessões da campanha Sala Escura (Ordem Paranormal) e ~390 commits desde 2026-11-06. A versão limpa é `RPG-base` (`Beawnk/RPG-base`, público).
+- **Os mods do vault são protótipos de recursos do app** (hooks do Claude Code): `dados` (nenhum número fora do rolador, rolagem mostrada, sem rolar duas vezes), `guarda-dos-segredos` (quem joga não vê o lado do mestre), `painel-da-cena` (cena, fichas com barras, retratos), `relogio-do-mestre` e `revisor` (disciplina do mestre). O que eles impõem por hook o app pode impor por arquitetura.
+- **Conceitos do vault que valem para a mesa:** cena atual (onde, quando, quem, perigos), diário da sessão, linhas abertas, investigação/pistas, "lado do mestre" de cada NPC, comandos de quem joga (OOC, fim de sessão).
+- **Público:** amigos, quase todos iniciantes em RPG; só um já mestrou. Grupos variam de solo até ~6 jogadores. Por isso o app precisa ser fácil de entender e convidativo.
+- **O motor de IA hoje** é o Claude Code na assinatura da autora. Um app próprio não pode usar essa assinatura: no v2 a IA vem por API, com a chave de quem mestra, e o custo por token e o tamanho do contexto (as sessões do vault passam de 100 mil tokens) entram na arquitetura.
+- **Autora:** dev front-end (Vue 3/Nuxt, Pinia, Vite, Vitest), aprendendo Rust com Tauri no VolumeApp. O projeto é também portfólio.
+
+## Constraints
+
+- **Plataforma**: app desktop em Tauri desde o v1, frontend Vue 3 (`<script setup>`, Pinia) como SPA (sem depender de SSR), para o mesmo frontend servir ao mobile depois — decisão da autora, que quer cara de app e Rust no portfólio
+- **Linguagem**: JavaScript no frontend (TypeScript só se o projeto adotar); SCSS com tokens; código em inglês, texto visível em pt-BR — preferência da autora
+- **Banco/servidor**: sem Supabase; banco e hospedagem a decidir na pesquisa — o assíncrono exige um servidor sempre no ar, que a pesquisa precisa escolher para poucos amigos com custo baixo ou zero
+- **Distribuição**: amigos instalam um executável sem assinatura paga; avisos do SmartScreen/antivírus (Kaspersky) precisam ser previstos, assim como atualização do app
+- **IA (v2)**: chave de API de cada mestre, nunca embutida no app nem paga pela autora
+- **Dependências**: toda dependência nova é aprovada pela autora antes de instalar
+
+## Key Decisions
+
+| Decision | Rationale | Outcome |
+|----------|-----------|---------|
+| Tauri desde o v1 (não web primeiro) | Autora quer app instalável e prática de Rust; frontend nasce SPA para não fechar a porta do mobile | — Pending |
+| Mesa humana primeiro, mestre IA no v2 | Valida a mesa (o que os amigos usam) antes da parte cara e difícil; a arquitetura já prevê o papel de mestre | — Pending |
+| Banco próprio, não o vault Markdown | Multiplayer e assíncrono pedem servidor; a Sala Escura segue no vault pelo Claude Code | — Pending |
+| Sem Supabase | Limites do plano grátis, RLS chato de depurar, vontade de aprender outra stack | — Pending |
+| Modelos de ficha por sistema, com editor no app | Flexível para qualquer sistema; espelha os resumos de `Sistemas/` do vault | — Pending |
+| Online e assíncrono no v1 | Os dois são como o grupo vai jogar; v1 só está pronto quando os dois rodam na mesma campanha | — Pending |
+| Diário: resumo do mestre + complementar de cada jogador; pistas pessoais + do grupo | Escolha da autora; o diário é central no vault de hoje | — Pending |
+| Dados rolados no servidor | Mesmo princípio do mod `dados`: ninguém forja nem repete rolagem | — Pending |
+
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition** (via `/gsd-transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd-complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
+---
+*Last updated: 2026-12-15 after initialization*
