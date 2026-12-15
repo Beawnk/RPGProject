@@ -1,6 +1,13 @@
 ---
-gsd_state_version: '1.0'
+gsd_state_version: 1.0
+current_phase: 1
+current_phase_name: Mesa ao vivo
 status: planning
+stopped_at: Phase 1 context gathered
+last_updated: "2026-12-15T19:21:43.075Z"
+last_activity: 2026-12-15
+last_activity_desc: Roadmap created (7 phases, 58/58 v1 requirements mapped)
+state_head: 4f8440c083d6406bc9c1fb6b5257de4491e3e44e
 progress:
   total_phases: 7
   completed_phases: 0
@@ -30,6 +37,7 @@ Progress: [░░░░░░░░░░] 0%
 ## Performance Metrics
 
 **Velocity:**
+
 - Total plans completed: 0
 - Average duration: -
 - Total execution time: 0.0 hours
@@ -41,6 +49,7 @@ Progress: [░░░░░░░░░░] 0%
 | - | - | - | - |
 
 **Recent Trend:**
+
 - Last 5 plans: -
 - Trend: -
 
@@ -54,7 +63,7 @@ Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
 - [Init]: Backend = Cloudflare Workers + Durable Objects (SQLite, one object per campaign); server in JS, business rules in the pure `packages/core` shared with the client and tested with Vitest.
-- [Init]: Client = Tauri 2 + Vue 3 SPA (JS, Pinia, SCSS) with a platform adapter (tauri | browser) from Phase 1; the same SPA is the web fallback (PLAT-03).
+- [Phase 1 discuss]: Client = Tauri 2 + React SPA (JS, Redux Toolkit, SCSS) — replaced Vue 3 + Pinia on 2026-12-15 with a platform adapter (tauri | browser) from Phase 1; the same SPA is the web fallback (PLAT-03).
 - [Roadmap]: Foundations land in the first slice that needs them: event log + device identity (Phase 1), `visibleTo` + leak test (Phase 2), server dice (Phase 3), template schema + evaluator (Phase 4).
 - [Roadmap]: Friends install only from Phase 3 on, so their first build already carries the updater; before that they test through the web version.
 - [Roadmap]: ACCS-01 mapped to Phase 4 (choosing the sheet template needs the built-in templates); Phases 1-3 create tables with a name only.
@@ -65,7 +74,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 1]: Decide Pinia 3 vs Pinia 4 (TS peer dev dependency); every new dependency needs the author's approval before install.
+- [Phase 1]: React client stack (router, Vite plugin, ESLint, SCSS per component) must be re-verified in the phase research, since STACK.md assumed Vue; every new dependency needs the author's approval before install.
 - [Phase 1]: Kaspersky on the author's machine may block or keep prompting for the new networked executable; suspect it first if the installed build hangs.
 - [Phase 3]: Smart App Control / Kaspersky behavior on friends' machines is only known at the install rehearsal; the updater private key + password must be backed up outside the repo and the vaults.
 - [Phase 4]: Template schema + safe evaluator need the two-system spike (Ordem Paranormal + generic as JSON) before any sheet UI.
@@ -81,6 +90,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-15
-Stopped at: Roadmap created; awaiting author approval
-Resume file: None
+Last session: 2026-12-15T19:21:43.059Z
+Stopped at: Phase 1 context gathered
+Resume file: .planning/phases/01-mesa-ao-vivo/01-CONTEXT.md
