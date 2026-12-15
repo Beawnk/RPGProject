@@ -32,6 +32,8 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 - [ ] Caderno de pistas pessoal (privado de cada jogador) + quadro de pistas compartilhado do grupo
 - [ ] Papéis na mesa (mestre / jogador) com informação que só o mestre vê, modelados de forma que um mestre IA possa ocupar o papel no v2
 - [ ] Visual acolhedor, com cara de jogo e não de planilha, sem esconder controles necessários
+- [ ] Aviso de novidade no assíncrono pelo Discord (webhook por mesa) com o app fechado
+- [ ] Versão web do mesmo app como plano B para quem não conseguir instalar
 
 ### Out of Scope
 
@@ -57,7 +59,7 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 
 - **Plataforma**: app desktop em Tauri desde o v1, frontend Vue 3 (`<script setup>`, Pinia) como SPA (sem depender de SSR), para o mesmo frontend servir ao mobile depois — decisão da autora, que quer cara de app e Rust no portfólio
 - **Linguagem**: JavaScript no frontend (TypeScript só se o projeto adotar); SCSS com tokens; código em inglês, texto visível em pt-BR — preferência da autora
-- **Banco/servidor**: sem Supabase; banco e hospedagem a decidir na pesquisa — o assíncrono exige um servidor sempre no ar, que a pesquisa precisa escolher para poucos amigos com custo baixo ou zero
+- **Banco/servidor**: Cloudflare Workers + Durable Objects (SQLite, um objeto por campanha), no plano grátis — o assíncrono exige um servidor sempre no ar; era a única opção grátis que nunca dorme, guarda dados de forma permanente e roda a lógica dos dados no servidor. O servidor é JavaScript; regras ficam num pacote puro compartilhado (`core`) para não prender o jogo à Cloudflare
 - **Distribuição**: amigos instalam um executável sem assinatura paga; avisos do SmartScreen/antivírus (Kaspersky) precisam ser previstos, assim como atualização do app
 - **IA (v2)**: chave de API de cada mestre, nunca embutida no app nem paga pela autora
 - **Dependências**: toda dependência nova é aprovada pela autora antes de instalar
@@ -74,6 +76,10 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 | Online e assíncrono no v1 | Os dois são como o grupo vai jogar; v1 só está pronto quando os dois rodam na mesma campanha | — Pending |
 | Diário: resumo do mestre + complementar de cada jogador; pistas pessoais + do grupo | Escolha da autora; o diário é central no vault de hoje | — Pending |
 | Dados rolados no servidor | Mesmo princípio do mod `dados`: ninguém forja nem repete rolagem | — Pending |
+| Backend: Cloudflare Workers + Durable Objects | Grátis e nunca dorme; permissões como função JS testável (resolve a dor do RLS); outras grátis (Convex, Firebase Spark, Oracle Free, Render) falham em lock-in, dado no servidor, VM recolhida ou sono | — Pending |
+| Aviso do assíncrono com app fechado: webhook do Discord por mesa | O grupo já usa Discord; servidor manda resumo agrupado, nunca conteúdo do mestre | — Pending |
+| Versão web como plano B | Mesmo frontend no Cloudflare Pages para quem não conseguir instalar (Smart App Control, antivírus) | — Pending |
+| Caderno privado de pistas: o mestre só vê se o jogador compartilhar | Privacidade por padrão; o que for compartilhado vira contexto da IA no v2 | — Pending |
 
 ## Evolution
 
