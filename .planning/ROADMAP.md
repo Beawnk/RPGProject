@@ -2,7 +2,7 @@
 
 ## Overview
 
-RPGProject goes from an empty repo to a narrative virtual tabletop that a group of beginner friends uses to play one campaign live and async. The work is cut into 7 vertical slices: each phase is playable end to end (Vue SPA in the Tauri app and in the browser, Cloudflare Worker + one Durable Object per campaign, rules in the pure `packages/core`) and ends with real people using it on two machines. The order follows the dependency chain identity -> table -> seats -> audience-filtered event log -> server dice -> sheet templates -> sheets and click-to-roll -> template editor, with scene/secrets, journal/clues and async built on the same event log. Distribution is not the last step: friends install the app (with the updater already inside) in Phase 3. v1 is done when one campaign runs live and async with real friends.
+RPGProject goes from an empty repo to a narrative virtual tabletop that a group of beginner friends uses to play one campaign live and async. The work is cut into 7 vertical slices: each phase is playable end to end (React SPA in the Tauri app and in the browser, Cloudflare Worker + one Durable Object per campaign, rules in the pure `packages/core`) and ends with real people using it on two machines. The order follows the dependency chain identity -> table -> seats -> audience-filtered event log -> server dice -> sheet templates -> sheets and click-to-roll -> template editor, with scene/secrets, journal/clues and async built on the same event log. Distribution is not the last step: friends install the app (with the updater already inside) in Phase 3. v1 is done when one campaign runs live and async with real friends.
 
 ## Cross-cutting Rules
 
@@ -11,7 +11,7 @@ These hold in every phase, on top of each phase's own success criteria:
 - **Two machines + beginner check:** every phase closes with a test on two computers (installed app and/or web version, against the deployed server, never only dev mode) and a check that a beginner does the phase's main action without help.
 - **Foundations land in the first slice that needs them:** per-table append-only sequenced event log, device identity and the platform adapter (tauri | browser) in Phase 1; server-side `visibleTo` filtering + automated "player payload" leak test in Phase 2; server dice with idempotency in Phase 3; template schema + safe declarative evaluator in Phase 4.
 - **GM is a seat** (`role: gm`, `kind: human | ai`) from Phase 1; GM actions are server commands a non-UI seat could call (v2 AI GM).
-- **Rules in `packages/core`** (pure functions, Vitest); Pinia stores and server handlers stay thin shells.
+- **Rules in `packages/core`** (pure functions, Vitest); Redux Toolkit slices and server handlers stay thin shells.
 - **Constraint requirements stay true after their phase:** PLAT-03 (web version), PLAT-05 (welcoming visual, no hidden controls) and PLAT-06 (pt-BR text) are owned by the phase in the traceability table, and every later phase keeps them true.
 - **Friends install only from Phase 3 on**, so the first build they receive already carries the updater; before that, friends test through the web version.
 

@@ -10,7 +10,7 @@ Uma mesa virtual de RPG em app desktop (Tauri), para jogar com amigos ao vivo e 
 
 ### Constraints
 
-- **Plataforma**: app desktop em Tauri desde o v1, frontend Vue 3 (`<script setup>`, Pinia) como SPA (sem depender de SSR), para o mesmo frontend servir ao mobile depois — decisão da autora, que quer cara de app e Rust no portfólio
+- **Plataforma**: app desktop em Tauri desde o v1, frontend React (Redux Toolkit para estado) como SPA (sem depender de SSR), para o mesmo frontend servir ao mobile depois — decisão da autora, que quer cara de app, Rust e React no portfólio (React substituiu Vue em 2026-12-15)
 - **Linguagem**: JavaScript no frontend (TypeScript só se o projeto adotar); SCSS com tokens; código em inglês, texto visível em pt-BR — preferência da autora
 - **Banco/servidor**: Cloudflare Workers + Durable Objects (SQLite, um objeto por campanha), no plano grátis — o assíncrono exige um servidor sempre no ar; era a única opção grátis que nunca dorme, guarda dados de forma permanente e roda a lógica dos dados no servidor. O servidor é JavaScript; regras ficam num pacote puro compartilhado (`core`) para não prender o jogo à Cloudflare
 - **Distribuição**: amigos instalam um executável sem assinatura paga; avisos do SmartScreen/antivírus (Kaspersky) precisam ser previstos, assim como atualização do app
@@ -24,6 +24,8 @@ Uma mesa virtual de RPG em app desktop (Tauri), para jogar com amigos ao vivo e 
 ## Technology Stack
 
 ## TL;DR (the decision)
+
+> **Superseded for the client (2026-12-15):** the frontend is **React + Redux Toolkit**, not Vue + Pinia + Vue Router (`.planning/phases/01-mesa-ao-vivo/01-CONTEXT.md` D-01..D-03). Every Vue, Pinia, Vue Router, `@vitejs/plugin-vue`, `@vue/devtools-api` and `eslint-plugin-vue` row below is outdated until the Phase 1 research re-verifies the React client stack. Server, Tauri, Zod, Vitest and distribution rows still hold.
 
 | Layer | Pick | One-line why |
 |-------|------|--------------|

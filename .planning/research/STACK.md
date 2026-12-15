@@ -8,6 +8,8 @@
 
 ## TL;DR (the decision)
 
+> **Superseded for the client (2026-12-15):** the frontend is **React + Redux Toolkit**, not Vue + Pinia + Vue Router (`.planning/phases/01-mesa-ao-vivo/01-CONTEXT.md` D-01..D-03). The Vue/Pinia/Vue Router rows are outdated; the Phase 1 research re-verifies the React client stack. Server, Tauri, Zod, Vitest and distribution rows still hold.
+
 | Layer | Pick | One-line why |
 |-------|------|--------------|
 | Desktop shell | **Tauri 2.13** (stay on 2.x, ignore the 3.0 alpha) | Already the author's choice; stable, has official updater/notification/tray/deep-link plugins, mobile later from the same project |
