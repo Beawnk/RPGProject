@@ -1,0 +1,156 @@
+# Requirements: RPGProject
+
+**Defined:** 2026-12-15
+**Core Value:** Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inteira no app (ao vivo e no assíncrono) com narração, dados que ninguém forja e fichas do sistema, sem precisar entender notação de dados nem regras de cor.
+
+## v1 Requirements
+
+Requirements for initial release. Each maps to roadmap phases.
+
+### Mesa e acesso
+
+- [ ] **ACCS-01**: Mestre cria uma mesa (campanha) com nome e o modelo de ficha do sistema
+- [ ] **ACCS-02**: Mestre convida amigos por link ou código; o convite expira e pode ser revogado
+- [ ] **ACCS-03**: Amigo entra na mesa só com um nome de exibição, sem cadastro de e-mail e senha
+- [ ] **ACCS-04**: Participante continua com a mesma identidade depois de fechar e reabrir o app (token do aparelho guardado no cofre do sistema)
+- [ ] **ACCS-05**: Participante recupera o próprio assento em outro aparelho com um convite de recuperação gerado pelo mestre
+- [ ] **ACCS-06**: Cada participante ocupa um assento com papel (mestre ou jogador), e o servidor só envia a cada assento o que ele pode ver
+- [ ] **ACCS-07**: Participantes veem quem está online na mesa
+
+### Feed da sessão
+
+- [ ] **FEED-01**: Mestre publica narração no feed da sessão
+- [ ] **FEED-02**: Jogador publica ação ou fala da personagem
+- [ ] **FEED-03**: Qualquer participante escreve fora da personagem (OOC), com visual mais discreto e fora do diário
+- [ ] **FEED-04**: Mestre sussurra para um jogador, e só os dois veem a mensagem
+- [ ] **FEED-05**: Autor edita a própria mensagem de texto, que fica marcada como editada; rolagens não podem ser editadas nem apagadas
+- [ ] **FEED-06**: Mestre abre e encerra sessões (capítulos), que podem durar vários dias
+- [ ] **FEED-07**: Mensagens novas aparecem para todos os conectados sem recarregar
+- [ ] **FEED-08**: Ao reconectar, o app recupera tudo o que perdeu, sem duplicar nem pular eventos
+
+### Dados
+
+- [ ] **DICE-01**: Participante rola qualquer expressão em notação (NdM, +/-, manter maior/menor), resolvida no servidor
+- [ ] **DICE-02**: O resultado aparece para todos com cada dado e o total, num cartão em linguagem simples
+- [ ] **DICE-03**: Reenviar o mesmo pedido de rolagem (rede caiu, clique duplo) nunca rola de novo
+- [ ] **DICE-04**: Mestre rola em segredo (só ele vê o resultado) e revela depois para todos
+- [ ] **DICE-05**: Mestre pede um teste a um jogador com dificuldade guardada antes; o jogador resolve com um clique e o cartão diz sucesso ou falha
+- [ ] **DICE-06**: Os dados animam na tela reproduzindo o resultado que o servidor já decidiu
+
+### Modelos de ficha e fichas
+
+- [ ] **SHEET-01**: Modelo de ficha define seções, campos (número, texto, lista, barra, grupo repetido), valores derivados e ações de rolagem
+- [ ] **SHEET-02**: Modelo de ficha inclui o glossário de termos e a escala de dificuldade do sistema
+- [ ] **SHEET-03**: O app vem com um modelo pronto de Ordem Paranormal
+- [ ] **SHEET-04**: O app vem com um modelo genérico, para sistemas leves
+- [ ] **SHEET-05**: Jogador cria a personagem num passo a passo guiado, gerado a partir do modelo
+- [ ] **SHEET-06**: Jogador e mestre ajustam as barras da ficha (vida, sanidade etc.) com botões de mais e menos
+- [ ] **SHEET-07**: Jogador rola clicando num atributo, perícia ou ataque da ficha, e o servidor monta a rolagem a partir da ficha guardada
+- [ ] **SHEET-08**: Passar o mouse (ou tocar) num termo do sistema mostra a explicação do glossário
+- [ ] **SHEET-09**: Mestre cria e edita um modelo de ficha num editor de formulário dentro do app, sem IA
+- [ ] **SHEET-10**: Alterar um modelo não apaga dados das fichas que já existem
+- [ ] **SHEET-11**: Mestre importa e exporta modelos de ficha em arquivo JSON
+
+### Cena e segredos do mestre
+
+- [ ] **GM-01**: Mestre define a cena atual (onde, quando, quem está, o que está em jogo), visível para todos
+- [ ] **GM-02**: Mestre anota a parte secreta da cena (perigos, dificuldades) que só ele vê
+- [ ] **GM-03**: Mestre registra NPCs, lugares e itens com um lado público e um lado secreto
+- [ ] **GM-04**: Mestre revela um segredo para um jogador ou para todos
+- [ ] **GM-05**: Mestre tem uma tela do mestre que reúne cena secreta, segredos e pedidos de teste pendentes
+- [ ] **GM-06**: A mesa tem uma lista de linhas abertas (missões, mistérios, promessas), editada pelo mestre e visível aos jogadores
+
+### Diário e pistas
+
+- [ ] **JOUR-01**: Mestre escreve o resumo oficial da sessão, como rascunho, e publica para todos
+- [ ] **JOUR-02**: Cada jogador escreve o próprio resumo complementar da sessão
+- [ ] **JOUR-03**: Jogador tem um caderno de pistas privado
+- [ ] **JOUR-04**: Jogador compartilha uma anotação do caderno privado com o mestre; sem isso, o mestre não vê
+- [ ] **JOUR-05**: O grupo tem um quadro de pistas compartilhado, e o jogador promove uma pista privada para ele (como cópia)
+- [ ] **JOUR-06**: Mestre entrega uma pista ou documento direto no quadro do grupo
+
+### Assíncrono
+
+- [ ] **ASYNC-01**: Ao abrir a mesa, o participante vê a divisória do que não leu e um resumo "enquanto você estava fora"
+- [ ] **ASYNC-02**: A mesa mostra "esperando por..." (de quem é a vez ou quem precisa responder)
+- [ ] **ASYNC-03**: O servidor posta no canal do Discord da mesa um resumo agrupado das novidades, sem conteúdo do mestre
+- [ ] **ASYNC-04**: Com o app minimizado na bandeja, o Windows mostra uma notificação de novidade na mesa
+
+### Recursos de mesa
+
+- [ ] **TOOL-01**: Painel do grupo mostra as barras de todas as personagens num lugar só
+- [ ] **TOOL-02**: Mestre monta uma lista de iniciativa simples para o combate, sem automação de regras
+- [ ] **TOOL-03**: A sessão zero registra as linhas e os véus da mesa, visíveis a todos
+- [ ] **TOOL-04**: Jogador aciona um X-card anônimo e o mestre recebe o aviso sem saber quem foi
+
+### App e distribuição
+
+- [ ] **PLAT-01**: Amigo instala o app no Windows seguindo um guia em pt-BR (aviso do SmartScreen, Smart App Control)
+- [ ] **PLAT-02**: O app se atualiza sozinho quando sai uma versão nova
+- [ ] **PLAT-03**: O mesmo app abre no navegador como plano B para quem não conseguir instalar
+- [ ] **PLAT-04**: O link de convite abre o app direto na mesa, com o código digitado como alternativa
+- [ ] **PLAT-05**: Visual acolhedor, com cara de jogo e tema por campanha, sem esconder controles necessários
+- [ ] **PLAT-06**: Todo texto visível ao usuário está em pt-BR
+
+## v2 Requirements
+
+Deferred to future release. Tracked but not in current roadmap.
+
+### Mestre IA
+
+- **AI-01**: Uma IA ocupa o assento de mestre usando a chave de API de quem abre a mesa
+- **AI-02**: O mestre IA usa os mesmos comandos do mestre humano (narrar, pedir teste, rolar em segredo, revelar), e todo número vem dos dados do servidor
+- **AI-03**: O mestre IA responde aos jogadores no assíncrono, agrupando as ações pendentes num turno, com teto de gasto por mesa
+- **AI-04**: A IA rascunha o resumo da sessão para o mestre revisar
+- **AI-05**: A IA ajuda a criar modelos de ficha (via MCP), sempre com a opção de criar sem IA
+
+### Dados
+
+- **DICE-07**: Rolagem cega (o jogador rola e só o mestre vê o resultado)
+- **DICE-08**: Opção da mesa para mostrar "o mestre rolou algo em segredo"
+
+### Fichas e campanha
+
+- **SHEET-12**: Mestre cria a ficha e entrega pronta para um jogador
+- **CAMP-01**: Exportar a campanha inteira num arquivo (backup)
+- **CAMP-02**: Retratos de personagens e imagens de cena
+
+### Plataforma
+
+- **PLAT-07**: App mobile (Tauri) a partir do mesmo frontend
+- **PLAT-08**: Importar conteúdo do vault Obsidian (sistemas, campanha)
+
+## Out of Scope
+
+Explicitly excluded. Documented to prevent scope creep.
+
+| Feature | Reason |
+|---------|--------|
+| Mapa de batalha, tokens, névoa, iluminação | É uma mesa narrativa (teatro da mente); mapa é o caminho para virar um clone do Roll20/Foundry |
+| Linguagem de script ou macro nos modelos de ficha | Modelo é dado, não código; script explode o escopo e abre risco de segurança |
+| Automação de regras (o app aplicar regras do sistema sozinho) | Cada sistema é diferente; o mestre decide, o app só rola e registra |
+| Voz e vídeo embutidos | O grupo usa Discord para isso |
+| Mesa pública, busca de grupo, marketplace de conteúdo | Uso só entre amigos |
+| Sistema de contas pesado (e-mail, senha, perfil) | Iniciantes precisam entrar com nome e convite; a identidade é do aparelho |
+| Editor de ficha arrastar-e-soltar em tela livre | Editor de formulário cobre o necessário com uma fração do esforço |
+| Edição colaborativa em tempo real (CRDT) | Desnecessário para o tamanho do grupo |
+| Supabase | Decisão da autora (plano grátis, RLS, aprender outra stack) |
+| Assinatura de código paga, publicação em loja | Uso entre amigos e portfólio |
+| Migrar a campanha Sala Escura | Continua no vault, jogada pelo Claude Code |
+
+## Traceability
+
+Which phases cover which requirements. Updated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| (filled by roadmap) | | |
+
+**Coverage:**
+- v1 requirements: 58 total
+- Mapped to phases: 0
+- Unmapped: 58 ⚠️
+
+---
+*Requirements defined: 2026-12-15*
+*Last updated: 2026-12-15 after initial definition*
