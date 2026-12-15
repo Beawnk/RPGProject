@@ -88,6 +88,17 @@ A autora não lembrava de ter aprovado Vue e preferiu React. O histórico mostro
 
 **Notes:** análise de 21 sessões com a skill `mestre` (909 textos do mestre): mediana 921, p90 2.436, p95 3.095, p99 5.040, máximo 9.108 caracteres. Limite fixado em 8.000 (corta 0,2%).
 
+## Linguagem e estilo (pedido da autora depois do CONTEXT)
+
+A autora discordou de JavaScript e SCSS, que vinham da regra global dela. Comparação apresentada: JS × JSDoc `@ts-check` × TypeScript; SCSS em CSS Modules × CSS puro moderno × Tailwind × CSS-in-JS. Também pediu, só para saber, Tauri × Electron × Wails × React Native × Flutter (Tauri mantido, sem mudança).
+
+| Pergunta | Opções | Escolha |
+|----------|--------|---------|
+| Linguagem | TypeScript / JS + JSDoc / JS puro | TypeScript |
+| Estilo | SCSS em CSS Modules (recomendado) / CSS puro moderno / Tailwind | Tailwind |
+
+---
+
 ## Claude's Discretion
 
 - Armazenamento da identidade no navegador

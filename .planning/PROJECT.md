@@ -58,7 +58,7 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 ## Constraints
 
 - **Plataforma**: app desktop em Tauri desde o v1, frontend React (Redux Toolkit para estado) como SPA (sem depender de SSR), para o mesmo frontend servir ao mobile depois — decisão da autora, que quer cara de app, Rust e React no portfólio (React substituiu Vue em 2026-12-15)
-- **Linguagem**: JavaScript no frontend (TypeScript só se o projeto adotar); SCSS com tokens; código em inglês, texto visível em pt-BR — preferência da autora
+- **Linguagem**: TypeScript em todo o projeto (cliente, servidor e `core`); estilo com Tailwind CSS e tokens como variáveis CSS; código em inglês, texto visível em pt-BR — decisão da autora em 2026-12-15 (antes: JavaScript e SCSS), pelo portfólio e mercado de React
 - **Banco/servidor**: Cloudflare Workers + Durable Objects (SQLite, um objeto por campanha), no plano grátis — o assíncrono exige um servidor sempre no ar; era a única opção grátis que nunca dorme, guarda dados de forma permanente e roda a lógica dos dados no servidor. O servidor é JavaScript; regras ficam num pacote puro compartilhado (`core`) para não prender o jogo à Cloudflare
 - **Distribuição**: amigos instalam um executável sem assinatura paga; avisos do SmartScreen/antivírus (Kaspersky) precisam ser previstos, assim como atualização do app
 - **IA (v2)**: chave de API de cada mestre, nunca embutida no app nem paga pela autora
@@ -79,6 +79,7 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 | Backend: Cloudflare Workers + Durable Objects | Grátis e nunca dorme; permissões como função JS testável (resolve a dor do RLS); outras grátis (Convex, Firebase Spark, Oracle Free, Render) falham em lock-in, dado no servidor, VM recolhida ou sono | — Pending |
 | Aviso do assíncrono com app fechado: webhook do Discord por mesa | O grupo já usa Discord; servidor manda resumo agrupado, nunca conteúdo do mestre | — Pending |
 | Versão web como plano B | Mesmo frontend no Cloudflare Pages para quem não conseguir instalar (Smart App Control, antivírus) | — Pending |
+| TypeScript + Tailwind (não JavaScript + SCSS) | A autora decidiu na Fase 1, depois de comparar: TS é o padrão em vaga de React e checa o contrato cliente/servidor/core; Tailwind pelo mercado de React, com tokens em variáveis CSS para o tema por campanha (2026-12-15) | — Pending |
 | Frontend React + Redux Toolkit (não Vue + Pinia) | Vue tinha entrado no init sem comparação; a autora escolheu React por portfólio/vagas e plano de estudos, e Redux Toolkit pelo DevTools com log de eventos e pela estrutura que obriga o store fino (Fase 1, 2026-12-15) | — Pending |
 | Caderno privado de pistas: o mestre só vê se o jogador compartilhar | Privacidade por padrão; o que for compartilhado vira contexto da IA no v2 | — Pending |
 
