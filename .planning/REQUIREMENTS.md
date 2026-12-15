@@ -144,13 +144,74 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (filled by roadmap) | | |
+| ACCS-01 | Phase 4 | Pending |
+| ACCS-02 | Phase 1 | Pending |
+| ACCS-03 | Phase 1 | Pending |
+| ACCS-04 | Phase 1 | Pending |
+| ACCS-05 | Phase 2 | Pending |
+| ACCS-06 | Phase 2 | Pending |
+| ACCS-07 | Phase 1 | Pending |
+| FEED-01 | Phase 1 | Pending |
+| FEED-02 | Phase 1 | Pending |
+| FEED-03 | Phase 2 | Pending |
+| FEED-04 | Phase 2 | Pending |
+| FEED-05 | Phase 2 | Pending |
+| FEED-06 | Phase 2 | Pending |
+| FEED-07 | Phase 1 | Pending |
+| FEED-08 | Phase 2 | Pending |
+| DICE-01 | Phase 3 | Pending |
+| DICE-02 | Phase 3 | Pending |
+| DICE-03 | Phase 3 | Pending |
+| DICE-04 | Phase 3 | Pending |
+| DICE-05 | Phase 3 | Pending |
+| DICE-06 | Phase 3 | Pending |
+| SHEET-01 | Phase 4 | Pending |
+| SHEET-02 | Phase 4 | Pending |
+| SHEET-03 | Phase 4 | Pending |
+| SHEET-04 | Phase 4 | Pending |
+| SHEET-05 | Phase 4 | Pending |
+| SHEET-06 | Phase 4 | Pending |
+| SHEET-07 | Phase 4 | Pending |
+| SHEET-08 | Phase 4 | Pending |
+| SHEET-09 | Phase 5 | Pending |
+| SHEET-10 | Phase 5 | Pending |
+| SHEET-11 | Phase 5 | Pending |
+| GM-01 | Phase 6 | Pending |
+| GM-02 | Phase 6 | Pending |
+| GM-03 | Phase 6 | Pending |
+| GM-04 | Phase 6 | Pending |
+| GM-05 | Phase 6 | Pending |
+| GM-06 | Phase 6 | Pending |
+| JOUR-01 | Phase 7 | Pending |
+| JOUR-02 | Phase 7 | Pending |
+| JOUR-03 | Phase 7 | Pending |
+| JOUR-04 | Phase 7 | Pending |
+| JOUR-05 | Phase 7 | Pending |
+| JOUR-06 | Phase 7 | Pending |
+| ASYNC-01 | Phase 7 | Pending |
+| ASYNC-02 | Phase 7 | Pending |
+| ASYNC-03 | Phase 7 | Pending |
+| ASYNC-04 | Phase 7 | Pending |
+| TOOL-01 | Phase 4 | Pending |
+| TOOL-02 | Phase 6 | Pending |
+| TOOL-03 | Phase 6 | Pending |
+| TOOL-04 | Phase 6 | Pending |
+| PLAT-01 | Phase 3 | Pending |
+| PLAT-02 | Phase 3 | Pending |
+| PLAT-03 | Phase 1 | Pending |
+| PLAT-04 | Phase 3 | Pending |
+| PLAT-05 | Phase 5 | Pending |
+| PLAT-06 | Phase 1 | Pending |
 
 **Coverage:**
 - v1 requirements: 58 total
-- Mapped to phases: 0
-- Unmapped: 58 ⚠️
+- Mapped to phases: 58
+- Unmapped: 0 ✓
+
+**Mapping notes:**
+- ACCS-01 is mapped to Phase 4 because its literal condition (create the table *with the system's sheet template*) is only verifiable once the built-in templates exist; Phases 1-3 create tables with a name only.
+- PLAT-03, PLAT-05 and PLAT-06 are constraints: they are owned by the mapped phase and must stay true in every later phase.
 
 ---
 *Requirements defined: 2026-12-15*
-*Last updated: 2026-12-15 after initial definition*
+*Last updated: 2026-12-15 after roadmap creation*
