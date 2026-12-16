@@ -1,3 +1,5 @@
+import { ERROR_CODES, type ErrorCode } from "@rpg/core";
+
 /**
  * PLAT-06 / Pattern 7: every text the person sees, in pt-BR, copied from 01-UI-SPEC.md.
  * Keys in English; interpolation through small functions. Never write visible text in JSX.
@@ -21,6 +23,10 @@ export const strings = {
 		submit: "Criar mesa",
 		submitting: "Criando…",
 	},
+	validation: {
+		tableNameEmpty: "Dê um nome para a mesa.",
+		displayNameEmpty: "Escreva um nome para o grupo reconhecer você.",
+	},
 	table: {
 		backToTables: "Minhas mesas",
 		feedLabel: "Mensagens da mesa",
@@ -35,3 +41,59 @@ export const strings = {
 		joined: (name: string) => `${name} entrou na mesa.`,
 	},
 } as const;
+
+/** Copy for every failure that has no answer from the server, and for `internal`. */
+export const networkError = "Sem conexão com o servidor. Verifique sua internet e tente de novo.";
+
+export interface ErrorContext {
+	/** Invite code as the person typed it, e.g. "K7M-3QX". */
+	code?: string;
+	tableName?: string;
+	/** Already formatted in pt-BR (Intl.DateTimeFormat). */
+	date?: string;
+}
+
+const askNewCode = "Peça um código novo para quem mestra a mesa.";
+const codeAlphabetHint = "Confira se digitou certo: os códigos não usam 0, O, 1, I nem L.";
+
+/** "A mesa" + " A Sala Escura" when the name is known, so a missing value leaves no gap. */
+function withName(prefix: string, name: string | undefined): string {
+	return name ? `${prefix} ${name}` : prefix;
+}
+
+/**
+ * PLAT-06: the server speaks only ErrorCode; this map is the only place that turns a code into
+ * text. Record<ErrorCode, ...> makes a missing translation a compile error.
+ */
+export const errorText: Record<ErrorCode, (ctx?: ErrorContext) => string> = {
+	invite_expired: (ctx) =>
+		`${ctx?.date ? `Este convite venceu em ${ctx.date}` : "Este convite venceu"}. ${askNewCode}`,
+	invite_revoked: () => `Este convite foi cancelado. ${askNewCode}`,
+	table_full: (ctx) =>
+		`${withName("A mesa", ctx?.tableName)} já está cheia (6 jogadores). Fale com quem mestra a mesa.`,
+	invite_not_found: (ctx) =>
+		`${withName("Não encontramos uma mesa com o código", ctx?.code)}. ${codeAlphabetHint}`,
+	not_member: () => "Esta mesa não existe mais ou você não faz parte dela.",
+	table_not_found: () => "Esta mesa não existe mais ou você não faz parte dela.",
+	invalid_input: () => "Algo no formulário não está certo. Confira e tente de novo.",
+	unauthorized: () =>
+		"Este aparelho não foi reconhecido. Entre de novo na mesa com o código do convite.",
+	forbidden: () => "Você não pode fazer isso nesta mesa.",
+	rate_limited: () => "Muitas tentativas seguidas. Espere um minuto e tente de novo.",
+	ticket_invalid: () => networkError,
+	internal: () => networkError,
+};
+
+function isErrorCode(value: unknown): value is ErrorCode {
+	return typeof value === "string" && (ERROR_CODES as readonly string[]).includes(value);
+}
+
+/**
+ * pt-BR text for any thrown value: ApiError, or the serialized error that RTK's unwrap()
+ * throws (it keeps `code`). Anything without a known code reads as "no connection".
+ */
+export function messageForError(error: unknown, ctx?: ErrorContext): string {
+	const code =
+		typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+	return isErrorCode(code) ? errorText[code](ctx) : networkError;
+}
