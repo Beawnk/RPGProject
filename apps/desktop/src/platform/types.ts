@@ -1,4 +1,4 @@
-/** Stores the device token. Browser: localStorage; installed app (plan 01-03): OS keyring. */
+/** Stores the device token. Browser: localStorage; installed app: OS keyring (Rust commands). */
 export interface TokenStore {
 	get(): Promise<string | null>;
 	set(token: string): Promise<void>;
@@ -9,10 +9,12 @@ export interface TokenStore {
 export interface Platform {
 	kind: "tauri" | "browser";
 	tokenStore: TokenStore;
-	/** Prefix for /api requests: '' when the page is served by the server itself. */
+	/** Prefix for /api requests: '' when the page is served by the server itself (or the Vite proxy). */
 	apiBase(): string;
 	/** Host of the server this client talks to (scopes stored tokens and preferences). */
 	serverHost(): string;
 	/** Origin of the web version, used to build invite links. */
 	webBaseUrl(): string;
+	/** WebSocket origin (ws:// or wss:// + host) for the live table connection (plan 01-06). */
+	wsBase(): string;
 }

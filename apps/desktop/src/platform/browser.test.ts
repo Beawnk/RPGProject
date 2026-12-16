@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { browserPlatform, tokenKey } from "./browser";
 
+describe("browserPlatform.wsBase", () => {
+	it("uses the page host with ws:// on http and wss:// on https", () => {
+		const expected = location.protocol === "https:" ? "wss:" : "ws:";
+		expect(browserPlatform.wsBase()).toBe(`${expected}//${location.host}`);
+	});
+});
+
 describe("browserPlatform.tokenStore (ACCS-04 web)", () => {
 	it("returns the token that was set", async () => {
 		await browserPlatform.tokenStore.set("token-abc");

@@ -24,4 +24,10 @@ export const browserPlatform: Platform = {
 	apiBase: () => "",
 	serverHost: () => location.host,
 	webBaseUrl: () => location.origin,
+	wsBase: () => sameOriginWsBase(),
 };
+
+/** ws:// or wss:// matching the page protocol, same host (the Worker, or the Vite proxy in dev). */
+export function sameOriginWsBase(): string {
+	return `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`;
+}
