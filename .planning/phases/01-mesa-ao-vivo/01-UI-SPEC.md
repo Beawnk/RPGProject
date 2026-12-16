@@ -12,7 +12,7 @@ created: 2026-12-15
 
 > Contrato visual e de interação da Fase 1 (Mesa ao vivo). Gerado pelo gsd-ui-researcher, verificado pelo gsd-ui-checker.
 > Fonte das decisões: `01-CONTEXT.md` (D-xx), respostas da autora repassadas pelo orquestrador (tema escuro, shadcn/ui, tom neutro) e pesquisa de apps comparáveis (seção "Research Sources").
-> Itens marcados **proposta (confirmar com a autora)** são escolhas de gosto do pesquisador, não decisões da autora.
+> Itens marcados **aprovado pela autora em 2026-12-15** eram propostas de gosto do pesquisador; a autora confirmou todas depois de ver uma prévia visual em HTML, trocando só o acento (lilás `#9B8CFF` → verde sálvia `#5C7057`).
 
 **Regras gerais (valem para todas as telas):**
 - Todo texto visível em pt-BR, vindo de um módulo central de strings (`strings.ts`, chaves em inglês). Nenhuma string solta em JSX (PLAT-06, Pitfall 22).
@@ -27,12 +27,12 @@ created: 2026-12-15
 | Property | Value |
 |----------|-------|
 | Tool | shadcn (decisão da autora) — ainda não inicializado; `shadcn init` roda na execução, com aprovação da autora para as dependências |
-| Preset | not applicable (sem código de preset). Init proposto: base `radix`, base color `neutral`, CSS variables ligadas, ícones `lucide`; depois do init, os valores de `:root` são substituídos pelos tokens deste contrato — **proposta (confirmar com a autora)** |
+| Preset | not applicable (sem código de preset). Init proposto: base `radix`, base color `neutral`, CSS variables ligadas, ícones `lucide`; depois do init, os valores de `:root` são substituídos pelos tokens deste contrato — **aprovado pela autora em 2026-12-15** |
 | Component library | Radix (via shadcn/ui) — decisão da autora |
-| Icon library | `lucide-react` (padrão do shadcn) — **proposta (confirmar com a autora)** |
-| Font | Pilha do sistema, sem fonte baixada: `--font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif`; `--font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace`; `--font-narration: var(--font-sans)` (token reservado para a Fase 5 trocar a fonte da narração sem mexer em componente) — **proposta (confirmar com a autora)**: zero dependência e cara de app nativo no Windows; tom neutro sem serifa na narração é decisão da autora |
+| Icon library | `lucide-react` (padrão do shadcn) — **aprovado pela autora em 2026-12-15** |
+| Font | Pilha do sistema, sem fonte baixada: `--font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif`; `--font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace`; `--font-narration: var(--font-sans)` (token reservado para a Fase 5 trocar a fonte da narração sem mexer em componente) — **aprovado pela autora em 2026-12-15**: zero dependência e cara de app nativo no Windows; tom neutro sem serifa na narração é decisão da autora |
 | Theme | Escuro, único tema da Fase 1 (decisão da autora). Tokens em `:root` com `color-scheme: dark`; tema claro e por campanha ficam para depois e só sobrescrevem variáveis |
-| Radius | `--radius: 0.5rem` (8px) — **proposta (confirmar com a autora)** |
+| Radius | `--radius: 0.5rem` (8px) — **aprovado pela autora em 2026-12-15** |
 | Stack | React + Redux Toolkit + TypeScript + Tailwind CSS v4 (`@theme inline` mapeando as variáveis CSS) — D-01, D-02, D-24, D-25 |
 
 **Regra de peso de fonte depois do `shadcn add`:** os componentes gerados usam `font-medium` (500). A Segoe UI não tem 500 e cai para 400 ou 600. Ao adicionar cada componente, trocar `font-medium` por `font-semibold`, para o contrato ficar com 2 pesos (400 e 600).
@@ -95,10 +95,10 @@ Paleta escura, neutra, com um acento só. Valores em hex nas variáveis CSS (o s
 |------|-------|-------|
 | Dominant (60%) | `#121212` (`--background`) | Fundo do app, área do feed, fundo das telas de formulário |
 | Secondary (30%) | `#1C1C1C` (`--card`, `--popover`, `--sidebar`) e `#262626` (`--secondary`, `--muted`, `--accent` do shadcn) | Cabeçalho, barra de participantes, compositor, cartões, diálogos; `#262626` em hover, balão de fala, skeleton, badges |
-| Accent (10%) | `#9B8CFF` (`--primary`, `--ring`), texto sobre ele `#121212` (`--primary-foreground`) | Somente os elementos listados abaixo |
+| Accent (10%) | `#5C7057` verde sálvia (`--primary`, `--ring`), texto sobre ele `#FFFFFF` (`--primary-foreground`) | Somente os elementos listados abaixo |
 | Destructive | `#F2555A` (`--destructive`) para texto, ícone e borda de erro; `#B4232A` (`--destructive-strong`) como fundo do botão destrutivo, com texto `#FFFFFF` | Somente erros e a ação "Revogar convite" |
 
-Acento (proposta (confirmar com a autora): o tom violeta; o uso restrito segue o contrato):
+Acento: verde sálvia `#5C7057`, decisão da autora em 2026-12-15, depois de comparar 12 candidatas na prévia (as cores de vinho, clareadas até passar no contraste, viravam o mesmo vermelho do botão destrutivo). O uso restrito segue o contrato. **Contraste no limite:** 3,5:1 sobre `--background` e 3,2:1 sobre `--card` (mínimo 3:1 para anel de foco e borda de botão); **nunca pôr o acento sobre `#262626`** (`--secondary`/`--muted`/`--accent`), onde cai para 2,8:1.
 **Accent reserved for:**
 1. Botão primário de cada tela ou diálogo (lista completa; nenhum outro botão usa estilo primário): "Entrar na mesa", "Criar mesa" (no formulário), "Enviar", "Gerar convite", "Salvar nome", "Gerar código novo" (só o botão de confirmação do AlertDialog; o botão do rodapé do D1 é `outline`), "Tentar de novo" (só no estado "Erro ao abrir a mesa", onde é a única saída principal), e o cartão de escolha "Entrar com código" na tela de boas-vindas.
 2. Anel de foco (`--ring`) de todo elemento focável.
@@ -117,7 +117,7 @@ Não usar o acento em: links de texto, ícones decorativos, badges de papel, nom
 | `--foreground` | `#E8E8E8` | contraste ~15:1 sobre o fundo; evita o branco puro em leitura longa |
 | `--card` / `--card-foreground` | `#1C1C1C` / `#E8E8E8` | |
 | `--popover` / `--popover-foreground` | `#1C1C1C` / `#E8E8E8` | |
-| `--primary` / `--primary-foreground` | `#9B8CFF` / `#121212` | contraste ~6.7:1 |
+| `--primary` / `--primary-foreground` | `#5C7057` / `#FFFFFF` | texto branco sobre o acento 5,4:1; acento sobre o fundo 3,5:1 e sobre `--card` 3,2:1 |
 | `--secondary` / `--secondary-foreground` | `#262626` / `#E8E8E8` | |
 | `--muted` / `--muted-foreground` | `#262626` / `#A3A3A3` | `#A3A3A3` tem ~7.9:1 sobre `#121212` e ~7:1 sobre `#1C1C1C` |
 | `--accent` / `--accent-foreground` | `#262626` / `#E8E8E8` | hover neutro (nome do shadcn) |
@@ -125,7 +125,7 @@ Não usar o acento em: links de texto, ícones decorativos, badges de papel, nom
 | `--destructive-strong` | `#B4232A` | token novo; fundo do botão destrutivo, branco por cima ~6.5:1 |
 | `--border` | `#2E2E2E` | |
 | `--input` | `#3A3A3A` | borda de campo |
-| `--ring` | `#9B8CFF` | |
+| `--ring` | `#5C7057` | 3,5:1 sobre o fundo; o deslocamento de 2px desenha o anel sobre a superfície em volta, nunca sobre `#262626` |
 | `--sidebar` / `--sidebar-foreground` / `--sidebar-border` | `#1C1C1C` / `#E8E8E8` / `#2E2E2E` | barra de participantes |
 | `--warning` / `--warning-foreground` / `--warning-surface` | `#F5A524` / `#F5C46B` / `#2A2112` | token novo; faixa "reconectando" |
 | `--presence-online` | `#4CC38A` | token novo; ponto de presença |
@@ -133,7 +133,7 @@ Não usar o acento em: links de texto, ícones decorativos, badges de papel, nom
 | `--feed-action` | `#6FC2B4` | token novo; ícone, rótulo e filete da ação (~8.9:1) |
 | `--feed-speech` | `#8FB3F0` | token novo; ícone e rótulo da fala (~8.8:1) |
 
-As cores de tipo de mensagem (`--feed-*`) são **semânticas, não acento**: só pintam ícone de 16px, rótulo de 14px e o filete de 2px da ação. Nunca fundo de bloco nem texto da mensagem. Valores: **proposta (confirmar com a autora)**. Tudo isso fica em variáveis para a Fase 5 sobrescrever num container `[data-campaign-theme]`.
+As cores de tipo de mensagem (`--feed-*`) são **semânticas, não acento**: só pintam ícone de 16px, rótulo de 14px e o filete de 2px da ação. Nunca fundo de bloco nem texto da mensagem. Valores: **aprovado pela autora em 2026-12-15**. Tudo isso fica em variáveis para a Fase 5 sobrescrever num container `[data-campaign-theme]`.
 
 ---
 
@@ -167,7 +167,7 @@ Roteamento por hash (SPA, sem SSR). Os nomes de rota abaixo são sugestão para 
 | D1 Convidar (diálogo) | sobre S5 | Só o mestre |
 | D2 Seu nome (diálogo) | sobre S4 | Todos |
 
-### Fluxo da primeira abertura (D-04, D-05) — proposta (confirmar com a autora)
+### Fluxo da primeira abertura (D-04, D-05) — aprovado pela autora em 2026-12-15
 
 ```
 Abre o app / a versão web
@@ -186,7 +186,7 @@ Abre o app / a versão web
 ### S1 Boas-vindas
 
 Layout: cartão centralizado (440px), margem superior `3xl` (64px) em janelas altas, `2xl` (48px) nas baixas.
-- Nome do app (Label 600, `text-muted-foreground`) — string `app.name`, valor provisório "Mesa de RPG" — **proposta (confirmar com a autora)**.
+- Nome do app (Label 600, `text-muted-foreground`) — string `app.name`, valor provisório "Mesa de RPG" — **aprovado pela autora em 2026-12-15**.
 - Título (Display): "Vamos jogar?"
 - Texto (Body, `text-muted-foreground`): "Entre na mesa de um amigo com o código do convite ou crie a sua para mestrar."
 - Duas opções empilhadas, cada uma um botão grande (altura mínima 72px, ícone + título Label 600 + descrição Label 400), gap `md`:
@@ -201,9 +201,9 @@ Layout: cartão centralizado (440px). Botão de texto "Voltar" com `ArrowLeft` n
 - **Campo "Código do convite"** (um `Input` só):
   - `font-mono`, Display 24px, `tracking-widest`, centralizado, `autocomplete="off"`, `autocapitalize="characters"`, `spellcheck=false`, `inputmode="text"`, placeholder "K7M-3QX".
   - Ao digitar: converte para maiúscula, remove espaço e hífen, e mostra o hífen depois do 3º caractere (D-17). O valor enviado é o normalizado (6 caracteres).
-  - Colar o link inteiro do convite extrai o código — **proposta (confirmar com a autora)**.
+  - Colar o link inteiro do convite extrai o código — **aprovado pela autora em 2026-12-15**.
   - Caractere fora do alfabeto (0, O, 1, I, L ou símbolo): o campo mantém o texto e mostra o erro de formato abaixo (ver Copywriting).
-- **Prévia do convite** — **proposta (confirmar com a autora)**, exige um endpoint público de prévia, com limite de taxa no servidor: assim que o código tem 6 caracteres válidos (ou ao abrir pelo link), o app consulta o convite e mostra um cartão (`bg-secondary`, padding `md`): ícone `Users`, "**Bea** convidou você para a mesa **A Sala Escura**." Se o convite estiver vencido, revogado, com a mesa cheia ou não existir, o cartão vira a mensagem de erro correspondente (ícone `CircleAlert`, cor `--destructive`) **antes** de a pessoa digitar o nome. Enquanto consulta: Skeleton de 1 linha no lugar do cartão.
+- **Prévia do convite** — **aprovado pela autora em 2026-12-15**, exige um endpoint público de prévia, com limite de taxa no servidor: assim que o código tem 6 caracteres válidos (ou ao abrir pelo link), o app consulta o convite e mostra um cartão (`bg-secondary`, padding `md`): ícone `Users`, "**Bea** convidou você para a mesa **A Sala Escura**." Se o convite estiver vencido, revogado, com a mesa cheia ou não existir, o cartão vira a mensagem de erro correspondente (ícone `CircleAlert`, cor `--destructive`) **antes** de a pessoa digitar o nome. Enquanto consulta: Skeleton de 1 linha no lugar do cartão.
 - **Campo "Seu nome"** (só se o aparelho ainda não tem nome): `Input`, máx. 32 caracteres (`maxLength`), texto auxiliar "É assim que o grupo vai ver você. Dá para mudar depois." Com nome já definido: linha "Você vai entrar como **{nome}**." + botão de texto "Trocar nome".
 - **Botão primário "Entrar na mesa"** (largura total, 44px). Sempre habilitado; a validação roda no envio e põe o foco no primeiro campo com erro. Durante o envio: spinner `Loader2` + "Entrando…", botão desabilitado.
 - Sucesso: navega para S5; o feed mostra a linha de sistema "{nome} entrou na mesa." (D-16).
@@ -231,12 +231,12 @@ Layout: coluna centralizada de 640px.
   - Nome da mesa (Body 600), até 2 linhas, depois reticências.
   - Badge `secondary` com o papel: "Mestre" ou "Jogador".
   - `ChevronRight` à direita (`text-muted-foreground`).
-- Ordem: última aberta primeiro, depois a mais recente a entrar — **proposta (confirmar com a autora)**.
+- Ordem: última aberta primeiro, depois a mais recente a entrar — **aprovado pela autora em 2026-12-15**.
 - Sem nenhuma mesa, esta rota mostra S1.
 
 ### D2 Seu nome
 
-`Dialog` com título "Seu nome", campo (máx. 32, preenchido com o atual), texto "Seu nome muda em todas as mesas, inclusive nas mensagens que você já mandou." e botões "Manter nome atual" (`outline`) e "Salvar nome" (primário). No feed, o autor aparece sempre com o nome atual do assento — **proposta (confirmar com a autora)** (é uma escolha de dado: o evento guarda o assento, não o nome).
+`Dialog` com título "Seu nome", campo (máx. 32, preenchido com o atual), texto "Seu nome muda em todas as mesas, inclusive nas mensagens que você já mandou." e botões "Manter nome atual" (`outline`) e "Salvar nome" (primário). No feed, o autor aparece sempre com o nome atual do assento — **aprovado pela autora em 2026-12-15** (é uma escolha de dado: o evento guarda o assento, não o nome).
 
 ### S5 Mesa
 
@@ -269,7 +269,7 @@ Layout: coluna centralizada de 640px.
 
 **Compositor:** fixo no rodapé da coluna do feed, `bg-card`, borda superior, padding `md`. Ver "Compositor".
 
-**Participantes (D-14, D-15)** — **proposta (confirmar com a autora)**: barra lateral direita, padrão Discord.
+**Participantes (D-14, D-15)** — **aprovado pela autora em 2026-12-15**: barra lateral direita, padrão Discord.
 - Topo: título "Participantes" (Label 600) e, abaixo, "{n} de {total} online" (Label, `text-muted-foreground`).
 - Seção "Mestre" (rótulo de seção Label 600, `text-muted-foreground`), com o assento do mestre.
 - Seção "Jogadores ({n})" com os assentos de jogador: online primeiro, depois por nome em ordem alfabética.
@@ -280,7 +280,7 @@ Layout: coluna centralizada de 640px.
 - Mesa só com o mestre: abaixo da seção Mestre, o texto (Label, `text-muted-foreground`) "Nenhum jogador ainda." e, para o mestre, "Use Convidar para chamar o grupo."
 - Entrar e sair do online muda só a lista, nunca o feed (D-16).
 
-### D1 Convidar (D-17, D-18, D-19, D-22) — proposta (confirmar com a autora): diálogo aberto pelo cabeçalho e pelo estado vazio
+### D1 Convidar (D-17, D-18, D-19, D-22) — aprovado pela autora em 2026-12-15: diálogo aberto pelo cabeçalho e pelo estado vazio
 
 `Dialog`, título "Convidar para a mesa", largura máx. 480px, padding `lg`.
 
@@ -292,7 +292,7 @@ Layout: coluna centralizada de 640px.
 **Com convite ativo:**
 - Rótulo "Código" e o código em Display mono (`K7M-3QX`, `tracking-widest`), num bloco `bg-secondary` com padding `md`; ao lado, botão `outline` "Copiar código" (`Copy`).
 - Rótulo "Link" e `Input` só de leitura com o link https; ao lado, botão `outline` "Copiar link". O link abre a versão web em S2 com o código preenchido (D-20).
-- Botão `secondary` de largura total "Copiar mensagem de convite", que copia um texto pronto para colar no Discord ou WhatsApp — **proposta (confirmar com a autora)**:
+- Botão `secondary` de largura total "Copiar mensagem de convite", que copia um texto pronto para colar no Discord ou WhatsApp — **aprovado pela autora em 2026-12-15**:
   `Entra na minha mesa de RPG "{mesa}"! Abre este link: {link} — ou, no app, usa o código {código}. Vale até {data}.`
 - Validade (Label, `text-muted-foreground`, ícone `Clock`): "Vale até {data} às {hora}." (ex.: "Vale até 22 de dezembro às 14:30.")
 - Vagas (Label, `text-muted-foreground`, ícone `Users`): "{n} de 6 vagas de jogador ocupadas." Com a mesa cheia: "A mesa está cheia (6 de 6 jogadores). O convite não aceita mais ninguém."
@@ -313,9 +313,9 @@ Ordem cronológica, a mais nova embaixo. Carrega o feed inteiro ao abrir (D-11):
 | `speech` (jogador, D-08) | Linha com avatar de 32px; o texto fica num balão `bg-secondary`, `rounded-lg`, padding `sm` na vertical e `md` na horizontal, largura máx. 100% da coluna | Nome (Label 600) · ícone `MessageCircle` 16px + "fala" (Label 400, `--feed-speech`) · horário | Body 16/24, reto, `--foreground`, entre aspas curvas “ ” postas por CSS (`before:`/`after:`), nunca inseridas no texto salvo |
 | sistema (D-16) | Linha centralizada, sem avatar | — | Label 14/20, `--muted-foreground`, ícone `LogIn` (entrou) ou `Sparkles` (criou): "{nome} entrou na mesa." / "{nome} criou a mesa." |
 
-Tratamento visual dos três tipos: **proposta (confirmar com a autora)**. A diferença vem de layout (bloco largo × linha com avatar × balão), ícone, rótulo escrito e cor do rótulo, nunca só da cor.
+Tratamento visual dos três tipos: **aprovado pela autora em 2026-12-15**. A diferença vem de layout (bloco largo × linha com avatar × balão), ícone, rótulo escrito e cor do rótulo, nunca só da cor.
 
-**Horário e divisória de dia** — proposta (confirmar com a autora):
+**Horário e divisória de dia** — aprovado pela autora em 2026-12-15:
 - Horário "14:32" (Label, `--muted-foreground`) ao lado do nome; data e hora completas ("15 de dezembro de 2026, 14:32") no `title`/Tooltip. Formato por `Intl.DateTimeFormat('pt-BR')`, no fuso do aparelho, a partir do horário do servidor.
 - Quando o dia muda entre duas mensagens: divisória centralizada com `Separator` e o texto "Hoje", "Ontem" ou "12 de dezembro" (com o ano se não for o ano corrente), Label 600, `--muted-foreground`.
 
@@ -335,14 +335,14 @@ Tratamento visual dos três tipos: **proposta (confirmar com a autora)**. A dife
 - Ao lado do seletor, texto auxiliar visível (Label, `--muted-foreground`), que muda com a opção:
   - Ação: "Descreva o que sua personagem faz."
   - Fala: "Escreva o que sua personagem diz, sem aspas."
-- Padrão "Ação"; o app lembra a última escolha por mesa enquanto o app está aberto — **proposta (confirmar com a autora)**.
+- Padrão "Ação"; o app lembra a última escolha por mesa enquanto o app está aberto — **aprovado pela autora em 2026-12-15**.
 - Placeholder da caixa: Ação "O que sua personagem faz?" / Fala "O que sua personagem diz?"
 
 **Mestre (D-09):** sem seletor. No lugar dele, o rótulo fixo `ScrollText` + "Narração" (Label 600, `--feed-narration`) e o texto auxiliar "Narre a cena. Fala de NPC vai dentro do texto." Placeholder: "Narre o que acontece…"
 
 **Caixa de texto:** `Textarea`, Body 16/24, altura de 1 linha (44px com padding) que cresce até 12 linhas e depois rola. `aria-label` igual ao placeholder.
 
-**Envio** — proposta (confirmar com a autora): Enter envia; Shift+Enter quebra a linha (padrão do Discord e do WhatsApp Web, que o grupo já usa). Vale para mestre e jogador. Dica sempre visível abaixo da caixa, à esquerda (Label, `--muted-foreground`): "Enter envia · Shift+Enter pula linha". Em composição de IME (`isComposing`), Enter não envia.
+**Envio** — aprovado pela autora em 2026-12-15: Enter envia; Shift+Enter quebra a linha (padrão do Discord e do WhatsApp Web, que o grupo já usa). Vale para mestre e jogador. Dica sempre visível abaixo da caixa, à esquerda (Label, `--muted-foreground`): "Enter envia · Shift+Enter pula linha". Em composição de IME (`isComposing`), Enter não envia.
 
 **Botão "Enviar"** (primário, ícone `Send`, à direita da caixa, 44px; rótulo visível "Enviar" e `aria-label="Enviar mensagem"`):
 - Desabilitado com texto vazio ou só espaços, acima de 8.000 caracteres ou sem conexão.
@@ -377,7 +377,7 @@ Movimento: só fades de 150ms (diálogos, faixa de conexão, botão "Novas mensa
 
 ## Copywriting Contract
 
-Tratamento: "você", frases curtas, sem jargão técnico. Papel escrito como "Mestre" e "Jogador" nos rótulos (D-15); nas frases, a forma neutra "quem mestra a mesa" — **proposta (confirmar com a autora)**.
+Tratamento: "você", frases curtas, sem jargão técnico. Papel escrito como "Mestre" e "Jogador" nos rótulos (D-15); nas frases, a forma neutra "quem mestra a mesa" — **aprovado pela autora em 2026-12-15**.
 
 | Element | Copy |
 |---------|------|
@@ -410,7 +410,7 @@ Tratamento: "você", frases curtas, sem jargão técnico. Papel escrito como "Me
 
 | Lugar | Copy |
 |-------|------|
-| Nome do app | "Mesa de RPG" (provisório — proposta (confirmar com a autora)) |
+| Nome do app | "Mesa de RPG" (provisório — aprovado pela autora em 2026-12-15) |
 | S2 título / campos | "Entrar numa mesa" · "Código do convite" · placeholder "K7M-3QX" · "Seu nome" · auxiliar "É assim que o grupo vai ver você. Dá para mudar depois." |
 | S2 prévia | "**{mestre}** convidou você para a mesa **{mesa}**." |
 | S2 nome já definido | "Você vai entrar como **{nome}**." · botão "Trocar nome" |
