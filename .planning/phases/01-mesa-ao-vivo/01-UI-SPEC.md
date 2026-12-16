@@ -12,7 +12,7 @@ created: 2026-12-15
 
 > Contrato visual e de interação da Fase 1 (Mesa ao vivo). Gerado pelo gsd-ui-researcher, verificado pelo gsd-ui-checker.
 > Fonte das decisões: `01-CONTEXT.md` (D-xx), respostas da autora repassadas pelo orquestrador (tema escuro, shadcn/ui, tom neutro) e pesquisa de apps comparáveis (seção "Research Sources").
-> Itens marcados **aprovado pela autora em 2026-12-15** eram propostas de gosto do pesquisador; a autora confirmou todas depois de ver uma prévia visual em HTML, trocando só o acento (lilás `#9B8CFF` → verde sálvia `#5C7057`).
+> Itens marcados **aprovado pela autora em 2026-12-15** eram propostas de gosto do pesquisador; a autora confirmou todas depois de ver uma prévia visual em HTML, trocando só o acento (lilás `#9B8CFF` → verde menta claro `#B7DABB`).
 
 **Regras gerais (valem para todas as telas):**
 - Todo texto visível em pt-BR, vindo de um módulo central de strings (`strings.ts`, chaves em inglês). Nenhuma string solta em JSX (PLAT-06, Pitfall 22).
@@ -95,10 +95,10 @@ Paleta escura, neutra, com um acento só. Valores em hex nas variáveis CSS (o s
 |------|-------|-------|
 | Dominant (60%) | `#121212` (`--background`) | Fundo do app, área do feed, fundo das telas de formulário |
 | Secondary (30%) | `#1C1C1C` (`--card`, `--popover`, `--sidebar`) e `#262626` (`--secondary`, `--muted`, `--accent` do shadcn) | Cabeçalho, barra de participantes, compositor, cartões, diálogos; `#262626` em hover, balão de fala, skeleton, badges |
-| Accent (10%) | `#5C7057` verde sálvia (`--primary`, `--ring`), texto sobre ele `#FFFFFF` (`--primary-foreground`) | Somente os elementos listados abaixo |
+| Accent (10%) | `#B7DABB` verde menta claro (`--primary`, `--ring`), texto sobre ele `#121212` (`--primary-foreground`) | Somente os elementos listados abaixo |
 | Destructive | `#F2555A` (`--destructive`) para texto, ícone e borda de erro; `#B4232A` (`--destructive-strong`) como fundo do botão destrutivo, com texto `#FFFFFF` | Somente erros e a ação "Revogar convite" |
 
-Acento: verde sálvia `#5C7057`, decisão da autora em 2026-12-15, depois de comparar 12 candidatas na prévia (as cores de vinho, clareadas até passar no contraste, viravam o mesmo vermelho do botão destrutivo). O uso restrito segue o contrato. **Contraste no limite:** 3,5:1 sobre `--background` e 3,2:1 sobre `--card` (mínimo 3:1 para anel de foco e borda de botão); **nunca pôr o acento sobre `#262626`** (`--secondary`/`--muted`/`--accent`), onde cai para 2,8:1.
+Acento: verde menta claro `#B7DABB`, decisão da autora em 2026-12-15, depois de comparar 14 candidatas na prévia (as cores de vinho, clareadas até passar no contraste, viravam o mesmo vermelho do botão destrutivo; o verde sálvia `#5C7057` passava só no limite). O uso restrito segue o contrato. Contraste com folga em todas as superfícies: 12,3:1 sobre `--background`, 11,2:1 sobre `--card` e 9,9:1 sobre `#262626`. **Cuidado de família de cor:** o menta é parente pálido do verde-azulado da ação (`--feed-action`) e do verde de online; por isso o acento continua só nos 4 usos listados e nunca pinta rótulo, ícone ou filete de mensagem.
 **Accent reserved for:**
 1. Botão primário de cada tela ou diálogo (lista completa; nenhum outro botão usa estilo primário): "Entrar na mesa", "Criar mesa" (no formulário), "Enviar", "Gerar convite", "Salvar nome", "Gerar código novo" (só o botão de confirmação do AlertDialog; o botão do rodapé do D1 é `outline`), "Tentar de novo" (só no estado "Erro ao abrir a mesa", onde é a única saída principal), e o cartão de escolha "Entrar com código" na tela de boas-vindas.
 2. Anel de foco (`--ring`) de todo elemento focável.
@@ -117,7 +117,7 @@ Não usar o acento em: links de texto, ícones decorativos, badges de papel, nom
 | `--foreground` | `#E8E8E8` | contraste ~15:1 sobre o fundo; evita o branco puro em leitura longa |
 | `--card` / `--card-foreground` | `#1C1C1C` / `#E8E8E8` | |
 | `--popover` / `--popover-foreground` | `#1C1C1C` / `#E8E8E8` | |
-| `--primary` / `--primary-foreground` | `#5C7057` / `#FFFFFF` | texto branco sobre o acento 5,4:1; acento sobre o fundo 3,5:1 e sobre `--card` 3,2:1 |
+| `--primary` / `--primary-foreground` | `#B7DABB` / `#121212` | texto escuro sobre o acento 12,3:1; acento sobre o fundo 12,3:1, sobre `--card` 11,2:1 e sobre `#262626` 9,9:1 |
 | `--secondary` / `--secondary-foreground` | `#262626` / `#E8E8E8` | |
 | `--muted` / `--muted-foreground` | `#262626` / `#A3A3A3` | `#A3A3A3` tem ~7.9:1 sobre `#121212` e ~7:1 sobre `#1C1C1C` |
 | `--accent` / `--accent-foreground` | `#262626` / `#E8E8E8` | hover neutro (nome do shadcn) |
@@ -125,7 +125,7 @@ Não usar o acento em: links de texto, ícones decorativos, badges de papel, nom
 | `--destructive-strong` | `#B4232A` | token novo; fundo do botão destrutivo, branco por cima ~6.5:1 |
 | `--border` | `#2E2E2E` | |
 | `--input` | `#3A3A3A` | borda de campo |
-| `--ring` | `#5C7057` | 3,5:1 sobre o fundo; o deslocamento de 2px desenha o anel sobre a superfície em volta, nunca sobre `#262626` |
+| `--ring` | `#B7DABB` | 12,3:1 sobre o fundo |
 | `--sidebar` / `--sidebar-foreground` / `--sidebar-border` | `#1C1C1C` / `#E8E8E8` / `#2E2E2E` | barra de participantes |
 | `--warning` / `--warning-foreground` / `--warning-surface` | `#F5A524` / `#F5C46B` / `#2A2112` | token novo; faixa "reconectando" |
 | `--presence-online` | `#4CC38A` | token novo; ponto de presença |
