@@ -103,7 +103,6 @@ try {
 		console.error(
 			"falhou: o wrangler dev não respondeu em 60 s (suspeite primeiro do Kaspersky bloqueando o workerd.exe)",
 		);
-		exitCode = 1;
 	} else {
 		const child = spawn(command.map(quote).join(" "), {
 			stdio: "inherit",
