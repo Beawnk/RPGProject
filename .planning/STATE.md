@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Mesa ao vivo
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-12-16T21:11:32.497Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-12-16T21:53:53.866Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 01 execution started
-state_head: 52558162dce51006aeeb43bb2f2633063fe1709d
+state_head: c3994324b6af87807c0dabcc6a2f28fd5e8fbba9
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 11
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 ## Current Position
 
 Phase: 01 (Mesa ao vivo) — EXECUTING
-Plan: 2 of 11
+Plan: 3 of 11
 Status: Ready to execute
 Last activity: 2026-12-15 — Phase 01 execution started
 
@@ -59,6 +59,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | 8min | 2 tasks | 45 files |
+| Phase 01 P02 | 42min | 2 tasks | 52 files |
 
 ## Accumulated Context
 
@@ -75,6 +76,9 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-01: Server URL is https://rpgmesa.bsineleck.workers.dev; deps at approved cooldown pins (Hono 5.0.0), see 01-DEPENDENCIES.md
 - [Phase 01]: 01-01: root overrides vite to 8.4.2 (vitest pulled 8.4.4, inside the cooldown window)
 - [Phase 01]: 01-01: core schema modules import z from ./zod (jitless set before any schema is built); new /api routes are private by default via the gate in apps/server/src/index.ts
+- [Phase 01]: 01-02: shadcn components pulled with 'shadcn view' and rewritten (registry declares unapproved npm package 'cn')
+- [Phase 01]: 01-02: messageForError(error) is the single path from a thrown value to pt-BR text (reads code from ApiError and RTK serialized errors)
+- [Phase 01]: 01-02: a failed create keeps its clientCmdId and reuses it on retry
 
 ### Pending Todos
 
@@ -98,6 +102,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-16T21:11:32.463Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-12-16T21:53:53.844Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
