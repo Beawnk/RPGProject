@@ -57,6 +57,32 @@ Filled by the planner/executor per task. Requirement → test map from research:
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
+### Plan/task → automated command (filled by the planner, 2026-12-15)
+
+| Task | Requirement(s) | Automated command |
+|------|----------------|-------------------|
+| 01-01 T1 | (dependency gate) | — (blocking-human checkpoint; writes `01-DEPENDENCIES.md`) |
+| 01-01 T2 | ACCS-03, PLAT-06 | `npm run check:pins && npx vitest run --project core && npx vitest run --project server tables` |
+| 01-01 T3 | PLAT-03, PLAT-06, ACCS-04 (web) | `npx vitest run --project desktop && npm run typecheck && npm run lint && npm run build` |
+| 01-02 T1 | ACCS-04, PLAT-03, PLAT-06 | `npx vitest run --project desktop config && npx vitest run --project server cors && cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml` |
+| 01-02 T2 | PLAT-03 | node check of `.github/workflows/ci.yml` steps |
+| 01-02 T3 | PLAT-03, ACCS-04 | — (human-action; post-checks: curl health/SPA/CORS on the deployed URL) |
+| 01-03 T1 | ACCS-02, ACCS-03 | `npx vitest run --project core invite seats && npx vitest run --project server join && npx vitest run --project desktop format` |
+| 01-03 T2 | ACCS-02, ACCS-03 | `npx vitest run --project server invites join && npx vitest run --project desktop JoinScreen` |
+| 01-04 T1 | ACCS-02 | `npx vitest run --project server invites` |
+| 01-04 T2 | ACCS-02 | `npx vitest run --project desktop InviteDialog` |
+| 01-05 T1 | FEED-01, FEED-07 | `npx vitest run --project core messages protocol && npx vitest run --project server ws && npx vitest run --project desktop FeedItem` |
+| 01-05 T2 | FEED-01, FEED-02 | `npx vitest run --project server messages && npx vitest run --project desktop Composer` |
+| 01-06 T1 | FEED-01, FEED-02 | `npx vitest run --project desktop MessageItem initials` |
+| 01-06 T2 | FEED-07 | `npx vitest run --project desktop rows FeedList` |
+| 01-07 T1 | ACCS-03 | `npx vitest run --project server me && npx vitest run --project desktop orderTables StartGate` |
+| 01-07 T2 | ACCS-03 | `npx vitest run --project server me && npx vitest run --project desktop NameDialog` |
+| 01-07 T3 | ACCS-04 | `npx vitest run --project desktop TablesScreen TableScreen` |
+| 01-08 T1 | ACCS-07 | `npx vitest run --project core presence && npx vitest run --project server presence && npx vitest run --project desktop order ParticipantsPanel` |
+| 01-08 T2 | FEED-07 | `npx vitest run --project desktop ConnectionBanner banner Composer` |
+| 01-09 T1 | all | `npm run smoke -- http://localhost:8787` (+ full suite) |
+| 01-09 T2 | all | — (human-action: `npm run smoke:prod` + two-computer UAT) |
+
 ---
 
 ## Wave 0 Requirements
