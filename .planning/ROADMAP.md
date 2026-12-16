@@ -18,6 +18,7 @@ These hold in every phase, on top of each phase's own success criteria:
 ## Phases
 
 **Phase Numbering:**
+
 - Integer phases (1, 2, 3): Planned milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
@@ -34,121 +35,175 @@ Decimal phases appear between their surrounding integers in numeric order.
 ## Phase Details
 
 ### Phase 1: Mesa ao vivo
+
 **Goal**: O mestre cria uma mesa, convida um amigo por código e os dois trocam narração e ações ao vivo, um no app instalado e outro no navegador, pelo servidor publicado.
 **Mode:** mvp
 **Depends on**: Nothing (first phase)
 **Requirements**: ACCS-02, ACCS-03, ACCS-04, ACCS-07, FEED-01, FEED-02, FEED-07, PLAT-03, PLAT-06
 **Success Criteria** (what must be TRUE):
+
   1. O mestre cria uma mesa com um nome e gera um convite (código e link) que expira e pode ser revogado; um convite vencido ou revogado não deixa entrar e explica o motivo em pt-BR.
   2. Um amigo entra na mesa só com o código e um nome de exibição, sem e-mail nem senha, e continua sendo o mesmo participante depois de fechar e reabrir o app.
   3. O mestre publica narração e o jogador publica a ação da personagem; a mensagem aparece na hora para os dois, sem recarregar, e cada um vê quem está online na mesa.
   4. O app instalado (build de produção, não o modo dev) e a versão web no navegador abrem a mesma mesa no servidor publicado, com todo o texto visível em pt-BR.
   5. Teste em dois computadores (app instalado + versão web): um amigo iniciante, pela versão web e sem ajuda, entra pelo código e manda a primeira ação.
+
 **Plans**: 11 plans
 
 Plans:
+**Wave 1**
+
 - [ ] 01-01-PLAN.md — Esqueleto local, servidor: aprovação das dependências, monorepo, criar mesa pela API (Worker + Durable Objects SQLite)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 01-02-PLAN.md — Esqueleto local, tela: SPA React servida pelo Worker cria a mesa, textos pt-BR e trava de lint
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 01-03-PLAN.md — Esqueleto publicado: app Tauri com token no cofre do Windows, CI do instalador, deploy e instalação pela autora
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 01-04-PLAN.md — Entrar na mesa com código: convite de 7 dias, prévia, motivos de recusa em pt-BR, mesa cheia
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
 - [ ] 01-05-PLAN.md — O mestre controla o convite: revogar, gerar código novo, copiar código/link/mensagem
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
 - [ ] 01-06-PLAN.md — Narração e ações ao vivo: mensagens idempotentes, WebSocket com tickets, compositor
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
 - [ ] 01-07-PLAN.md — Feed legível: anatomia dos três tipos, horário, divisória de dia, rolagem, estados vazios
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
 - [ ] 01-08-PLAN.md — Minhas mesas, boas-vindas e trocar o nome
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
 - [ ] 01-09-PLAN.md — Saída para todo beco: mesa que não abre ou sumiu, lista com erro, aparelho não reconhecido
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
 - [ ] 01-10-PLAN.md — Quem está online e estados de conexão (presença, reconexão, telas estreitas)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
 - [ ] 01-11-PLAN.md — Publicar e testar em dois computadores com um amigo iniciante
+
 **UI hint**: yes
 **Foundations**: monorepo (`apps/desktop`, `apps/server`, `packages/core`), per-table sequenced event log with idempotent commands, device token in the OS vault, platform adapter (tauri | browser), centralized pt-BR strings, deployed Worker + Durable Object, CI building the installer.
 **Research flag**: yes — Durable Objects WebSocket Hibernation in JS, Hono v5, wrangler + `@cloudflare/vitest-pool-workers` (Vitest 4.1), Tauri production origin/CSP (`http://tauri.localhost`), keyring token storage, Pinia 3 vs 4.
 
 ### Phase 2: Feed completo e segredos por assento
+
 **Goal**: O feed vira a conversa completa da mesa: cada assento recebe só o que pode ver, sussurros e OOC funcionam, a sessão se divide em capítulos e nada se perde quando a conexão cai.
 **Mode:** mvp
 **Depends on**: Phase 1
 **Requirements**: ACCS-05, ACCS-06, FEED-03, FEED-04, FEED-05, FEED-06, FEED-08
 **Success Criteria** (what must be TRUE):
+
   1. O mestre sussurra para um jogador e só os dois veem a mensagem; um terceiro participante não a recebe ao vivo nem ao carregar o histórico, e um teste automático confere o que o servidor envia a cada assento.
   2. Qualquer participante escreve fora da personagem (OOC), que aparece com visual mais discreto; o autor edita a própria mensagem de texto e todos veem a marca "editada".
   3. O mestre abre e encerra um capítulo da sessão que dura mais de um dia, e o feed mostra onde cada capítulo começa e termina.
   4. Depois de derrubar a rede, suspender o notebook ou reiniciar o servidor no meio da conversa, o app recupera tudo o que perdeu, sem mensagem duplicada nem pulada.
   5. Teste em dois computadores: um participante iniciante recupera, sem ajuda, o próprio assento no segundo computador com o convite de recuperação gerado pelo mestre.
+
 **Plans**: TBD
 **UI hint**: yes
 **Foundations**: single `visibleTo(record, seat)` chokepoint on every outbound path (fan-out, catch-up, reads), automated player-payload leak test in CI, catch-up by `headSeq` (never by seq gaps), server-side read cursor per seat.
 
 ### Phase 3: Dados e a primeira mesa com amigos
+
 **Goal**: Os amigos instalam o app no próprio Windows e jogam uma cena com dados rolados pelo servidor, que ninguém forja nem repete, incluindo rolagens secretas do mestre e testes pedidos por ele.
 **Mode:** mvp
 **Depends on**: Phase 2
 **Requirements**: DICE-01, DICE-02, DICE-03, DICE-04, DICE-05, DICE-06, PLAT-01, PLAT-02, PLAT-04
 **Success Criteria** (what must be TRUE):
+
   1. Um participante rola uma expressão em notação (ex.: `2d20kh1+3`) e todos veem um cartão em linguagem simples com cada dado e o total, enquanto os dados animam mostrando o resultado que o servidor já decidiu; clique duplo ou reenvio depois de a rede cair nunca gera uma segunda rolagem.
   2. O mestre rola em segredo (nenhum jogador recebe o resultado) e depois revela, e todos veem o mesmo número que foi rolado antes.
   3. O mestre pede um teste a um jogador com a dificuldade definida antes; o jogador resolve com um clique, sem saber notação, e o cartão diz "sucesso" ou "falha".
   4. Um amigo instala o app no Windows dele seguindo o guia em pt-BR (SmartScreen, Smart App Control, antivírus), o link de convite abre o app direto na mesa (com o código digitado como alternativa) e o app se atualiza sozinho da versão instalada para a seguinte; quem não conseguir instalar joga pela versão web.
   5. Teste em dois computadores de amigos: um iniciante recebe o pedido de teste do mestre e o resolve sem ajuda.
+
 **Plans**: TBD
 **UI hint**: yes
 **Foundations**: dice engine in `core/dice` (ported from `Work/Utils/scripts/rolar.py`, seeded RNG in tests), CSPRNG with rejection sampling on the server, intent-only roll API with unique idempotency key, reveal as a new event, NSIS per-user installer + updater with the private key backed up outside the repo and the vaults, fixed bundle identifier and deep-link scheme.
 **Research flag**: yes — `tauri-action` setup, updater on a public vs private repo, deep link + single instance on Windows, Smart App Control / Kaspersky behavior (VirusTotal and false-positive routine).
 
 ### Phase 4: Fichas de personagem
+
 **Goal**: Cada jogador tem a ficha do sistema da mesa, criada num passo a passo guiado, rola clicando nela sem saber notação e entende os termos do sistema na hora.
 **Mode:** mvp
 **Depends on**: Phase 3
 **Requirements**: ACCS-01, SHEET-01, SHEET-02, SHEET-03, SHEET-04, SHEET-05, SHEET-06, SHEET-07, SHEET-08, TOOL-01
 **Success Criteria** (what must be TRUE):
+
   1. O mestre cria uma mesa escolhendo o modelo de ficha entre os dois que vêm prontos, Ordem Paranormal e genérico, cada um com seções, campos, barras, valores derivados, ações de rolagem, glossário e escala de dificuldade.
   2. Um jogador iniciante cria a personagem sem ajuda, num passo a passo gerado a partir do modelo da mesa.
   3. O jogador clica num atributo, perícia ou ataque e o servidor monta a rolagem a partir da ficha guardada (o app não manda número nenhum), inclusive o caso de atributo zero de Ordem Paranormal.
   4. Jogador e mestre ajustam vida, sanidade e outras barras com botões de mais e menos, e o painel do grupo mostra as barras de todas as personagens, atualizado para todos.
   5. Teste em dois computadores: passar o mouse ou tocar em "DT", "Sanidade" e outros termos do sistema mostra a explicação do glossário.
+
 **Plans**: TBD
 **UI hint**: yes
 **Foundations**: data-only template schema (Zod) with fixed block types, tiny declarative evaluator (field refs, arithmetic, min/max/floor, dice with field-driven count, kh/kl, one conditional), never `eval`/`new Function`; characters keyed by field id with `template_version`.
 **Research flag**: yes — template schema + safe evaluator design, proven by writing Ordem Paranormal and the generic template as JSON before any sheet UI (two-system spike).
 
 ### Phase 5: Editor de modelos e tema da campanha
+
 **Goal**: O mestre adapta a mesa ao próprio sistema e ao clima da campanha: monta modelos de ficha num editor de formulário, troca modelos por arquivo e escolhe o tema visual.
 **Mode:** mvp
 **Depends on**: Phase 4
 **Requirements**: SHEET-09, SHEET-10, SHEET-11, PLAT-05
 **Success Criteria** (what must be TRUE):
+
   1. O mestre recria o modelo genérico no editor de formulário (seções, campos, barras, ações de rolagem, glossário e escala de dificuldade), sem IA e sem escrever código, e um jogador cria uma ficha a partir dele.
   2. O mestre altera um modelo em uso (adiciona, renomeia ou remove um campo, com confirmação) e as fichas que já existem mantêm seus dados; o valor de um campo removido fica guardado, não apagado.
   3. O mestre exporta um modelo em arquivo JSON e o importa em outra mesa; um arquivo inválido é recusado com uma explicação em pt-BR.
   4. O mestre escolhe o tema da campanha e todos veem a mesa com esse visual com cara de jogo, sem nenhum controle necessário escondido ou ilegível (contraste conferido).
   5. Teste em dois computadores: um amigo iniciante adiciona uma perícia a um modelo sem ajuda e a vê aparecer na ficha.
+
 **Plans**: TBD
 **UI hint**: yes
 
 ### Phase 6: Cena, segredos e ferramentas de mesa
+
 **Goal**: O mestre conduz a mesa com a cena atual, segredos que só ele vê e uma tela do mestre, e o grupo ganha as ferramentas de mesa: iniciativa, sessão zero e X-card.
 **Mode:** mvp
 **Depends on**: Phase 3
 **Requirements**: GM-01, GM-02, GM-03, GM-04, GM-05, GM-06, TOOL-02, TOOL-03, TOOL-04
 **Success Criteria** (what must be TRUE):
+
   1. O mestre define a cena atual (onde, quando, quem está, o que está em jogo), que todos veem, e anota a parte secreta da cena (perigos, dificuldades), que nenhum jogador recebe.
   2. O mestre registra NPCs, lugares e itens com lado público e lado secreto e revela um segredo para um jogador ou para todos; antes da revelação, o teste automático confirma que o segredo não sai do servidor para nenhum jogador.
   3. A tela do mestre reúne a cena secreta, os segredos e os pedidos de teste pendentes, e a lista de linhas abertas (missões, mistérios, promessas) é editada pelo mestre e vista pelos jogadores.
   4. O mestre monta uma lista de iniciativa simples para o combate, a sessão zero registra as linhas e os véus da mesa para todos verem, e um jogador aciona o X-card e o mestre recebe o aviso sem saber quem foi (o servidor não envia o autor).
   5. Teste em dois computadores: um jogador iniciante encontra a cena atual e as linhas abertas sem ajuda.
+
 **Plans**: TBD
 **UI hint**: yes
 **Foundations**: secrets only in `gm_*` storage, `buildGmContext` (GM screen today, v2 AI GM context later).
 
 ### Phase 7: Resumos, pistas e jogo async
+
 **Goal**: A campanha continua entre as sessões: resumos e pistas guardam a história, quem volta sabe o que perdeu e de quem é a vez, e o grupo é avisado de novidades mesmo com o app fechado.
 **Mode:** mvp
 **Depends on**: Phase 6
 **Requirements**: JOUR-01, JOUR-02, JOUR-03, JOUR-04, JOUR-05, JOUR-06, ASYNC-01, ASYNC-02, ASYNC-03, ASYNC-04
 **Success Criteria** (what must be TRUE):
+
   1. O mestre escreve o resumo oficial da sessão como rascunho e publica para todos, e cada jogador escreve o próprio resumo complementar.
   2. O jogador anota pistas no caderno privado, que o mestre só vê quando o jogador compartilha uma anotação; o jogador promove uma pista para o quadro do grupo como cópia, e o mestre entrega uma pista ou documento direto no quadro.
   3. Ao abrir a mesa, o participante vê a divisória do que não leu, um resumo "enquanto você estava fora" e o aviso "esperando por..." dizendo de quem é a vez ou quem precisa responder.
   4. Com o app fechado, o canal do Discord da mesa recebe um resumo agrupado das novidades, sem nenhum conteúdo do mestre; com o app minimizado na bandeja, o Windows mostra uma notificação de novidade.
   5. Critério de pronto do v1: uma campanha nova roda com os amigos de verdade, ao vivo e no assíncrono, em computadores diferentes, e os iniciantes jogam sem ajuda.
+
 **Plans**: TBD
 **UI hint**: yes
 **Research flag**: yes — Discord webhook digest (debounce via Durable Object alarm, rate limits), WebView2 hidden in the tray holding a WebSocket (spike before relying on tray toasts), Windows toast identity from the installed build.
