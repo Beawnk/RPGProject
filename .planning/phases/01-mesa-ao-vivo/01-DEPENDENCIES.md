@@ -69,11 +69,21 @@ Compatibilidade conferida antes da aprovação: `@cloudflare/vitest-plugin` 1.11
 | radix-ui | 1.8.4 | apps/desktop | npm (prod) | plan 01-02 (shadcn) |
 | lucide-react | 1.89.0 | apps/desktop | npm (prod) | plan 01-02 (shadcn) |
 | class-variance-authority | 0.7.1 | apps/desktop | npm (prod) | plan 01-02 (shadcn) |
-| clsx | 2.1.1 | apps/desktop | npm (prod) | plan 01-02 (shadcn) |
-| tailwind-merge | 3.7.3 | apps/desktop | npm (prod) | plan 01-02 (shadcn) |
+| clsx | 2.1.1 | apps/desktop | npm (prod) | plan 01-02 (shadcn); removido em 2026-12-16 (quick 261216-q9y) |
+| tailwind-merge | 3.7.3 | apps/desktop | npm (prod) | plan 01-02 (shadcn); removido em 2026-12-16 (quick 261216-q9y) |
 | tw-animate-css | 1.4.0 | apps/desktop | npm (prod) | plan 01-02 (shadcn) |
 
 O `shadcn init/add` tende a instalar as versões mais novas: o plan 01-02 confere e fixa nas versões acima.
+
+### npm — troca aprovada depois (quick 261216-q9y)
+
+| Pacote | Versão | Workspace | Tipo | Mudança |
+|--------|--------|-----------|------|---------|
+| cn | 0.5.2 | apps/desktop | npm (prod) | adicionado, aprovado pela autora em 2026-12-16 |
+| clsx | 2.1.1 | apps/desktop | npm (prod) | removido como dependência direta (continua só como dependência do class-variance-authority) |
+| tailwind-merge | 3.7.3 | apps/desktop | npm (prod) | removido |
+
+O `cn` substitui clsx + tailwind-merge (mesma função `cn()`): repositório shadcn-ui/cn, licença MIT, sem dependências, publicado em 2026-11-02, então passa o cooldown de 7 dias do D-29. É o pacote que os componentes new-york-v4 do shadcn 4.24.1 importam, então um `shadcn add` futuro não precisa mais reescrever o import. O `components.json` mantém `aliases.utils` porque a CLI do shadcn exige que todo alias resolva pelos paths do tsconfig (ela não precisa que o arquivo exista).
 
 ### Crates (apps/desktop/src-tauri) — plan 01-03
 
