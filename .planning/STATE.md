@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 Phase: 01 (Mesa ao vivo) — EXECUTING
 Plan: 3 of 11
 Status: Ready to execute
-Last activity: 2026-12-15 — Phase 01 execution started
+Last activity: 2026-12-16 - Completed quick task 261216-q9y: Trocar cn() local pelo pacote cn@0.5.2
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -77,6 +77,7 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-01: root overrides vite to 8.4.2 (vitest pulled 8.4.4, inside the cooldown window)
 - [Phase 01]: 01-01: core schema modules import z from ./zod (jitless set before any schema is built); new /api routes are private by default via the gate in apps/server/src/index.ts
 - [Phase 01]: 01-02: shadcn components pulled with 'shadcn view' and rewritten (registry declares unapproved npm package 'cn')
+- [Quick 261216-q9y]: author approved cn@0.5.2 (2026-12-16); ui components import cn from "cn", lib/utils.ts and tailwind-merge removed, so future `shadcn add` output needs no import rewrite (supersedes the 'cn' part of the 01-02 decision above)
 - [Phase 01]: 01-02: messageForError(error) is the single path from a thrown value to pt-BR text (reads code from ApiError and RTK serialized errors)
 - [Phase 01]: 01-02: a failed create keeps its clientCmdId and reuses it on retry
 
@@ -91,6 +92,12 @@ None yet.
 - [Phase 3]: Smart App Control / Kaspersky behavior on friends' machines is only known at the install rehearsal; the updater private key + password must be backed up outside the repo and the vaults.
 - [Phase 4]: Template schema + safe evaluator need the two-system spike (Ordem Paranormal + generic as JSON) before any sheet UI.
 - [Phase 7]: WebView2 hidden in the tray holding a WebSocket is unverified; spike before relying on tray toasts.
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 261216-q9y | Trocar cn() local pelo pacote cn@0.5.2 | 2026-12-16 | d4d760f | [261216-q9y-trocar-cn-local-pelo-pacote-cn-0-5-2](./quick/261216-q9y-trocar-cn-local-pelo-pacote-cn-0-5-2/) |
 
 ## Deferred Items
 
