@@ -1,0 +1,93 @@
+---
+phase: 1
+slug: mesa-ao-vivo
+# status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
+# audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
+status: draft
+nyquist_compliant: false
+wave_0_complete: false
+created: 2026-12-15
+---
+
+# Phase 1 — Validation Strategy
+
+> Per-phase validation contract for feedback sampling during execution.
+> Source: `01-RESEARCH.md` § Validation Architecture. Versions follow CONTEXT D-29 (Vitest 5 + `@cloudflare/vitest-plugin`, cooldown pins).
+
+---
+
+## Test Infrastructure
+
+| Property | Value |
+|----------|-------|
+| **Framework** | Vitest 5 (root `test.projects`); `@cloudflare/vitest-plugin` for `apps/server`; jsdom + Testing Library for `apps/desktop`; plain Vitest (node) for `packages/core` |
+| **Config file** | none — Wave 0 creates `vitest.config.ts` (root), `packages/core/vitest.config.ts`, `apps/server/vitest.config.ts`, `apps/desktop/vitest.config.ts` |
+| **Quick run command** | `npx vitest run --project <workspace touched>` (core < 5 s) |
+| **Full suite command** | `npm run typecheck && npm run lint && npx vitest run` |
+| **Estimated runtime** | ~60 seconds (workerd startup dominates) |
+
+---
+
+## Sampling Rate
+
+- **After every task commit:** Run `npx vitest run --project <workspace touched>`
+- **After every plan wave:** Run `npm run typecheck && npm run lint && npx vitest run`
+- **Before `/gsd-verify-work`:** Full suite green, CI green (including the Windows NSIS artifact), deployed Worker smoke-tested, then the two-computer UAT
+- **Max feedback latency:** 60 seconds
+
+---
+
+## Per-Task Verification Map
+
+Filled by the planner/executor per task. Requirement → test map from research:
+
+| Req ID | Behavior | Test Type | Automated Command | File Exists | Status |
+|--------|----------|-----------|-------------------|-------------|--------|
+| ACCS-02 | Invite code alphabet, normalization, format `XXX-XXX`, unbiased generator; `inviteStatus` ok/expired/revoked/full | unit (core) | `npx vitest run --project core invite` | ❌ W0 | ⬜ pending |
+| ACCS-02 | GM creates, regenerates, revokes; non-GM cannot; preview returns only `{tableName, gmName, status}`; join with expired/revoked/unknown returns the right error code | integration (workerd) | `npx vitest run --project server invites` | ❌ W0 | ⬜ pending |
+| ACCS-03 | Device created with name only; join adds `player` seat + one `member.joined` event; rejoin idempotent; 7th player rejected `table_full` (incl. concurrent joins) | integration | `npx vitest run --project server join` | ❌ W0 | ⬜ pending |
+| ACCS-04 | Browser token persists across reloads; app token in Credential Manager | unit (jsdom) + manual | `npx vitest run --project desktop platform` | ❌ W0 | ⬜ pending |
+| ACCS-07 | Presence from sockets; connect/close updates; stale drops; never written to `events` | unit + integration | `npx vitest run --project server presence` | ❌ W0 | ⬜ pending |
+| FEED-01 | GM posts `narration`; player gets `forbidden` | unit + integration | `npx vitest run --project core seats` / `--project server messages` | ❌ W0 | ⬜ pending |
+| FEED-02 | Player posts `action`/`speech`; GM cannot (D-09); 8,000 ok / 8,001 rejected; whitespace-only rejected; same `clientCmdId` returns same event | unit + integration | `npx vitest run --project server messages` | ❌ W0 | ⬜ pending |
+| FEED-07 | Broadcast after insert; `mergeEvents` dedupes; user text rendered as text; line breaks kept | integration + component | `npx vitest run --project desktop feed` | ❌ W0 | ⬜ pending |
+| FEED-07 | Composer: Enter sends, Shift+Enter newline, IME does not send; counter thresholds 6.400/8.000 with `aria-invalid` | component | `npx vitest run --project desktop composer` | ❌ W0 | ⬜ pending |
+| PLAT-03 | Same `dist/` served by the Worker; `/api/*` reaches Hono; CORS from `http://tauri.localhost` allowed, others refused | integration + manual | `npx vitest run --project server cors` | ❌ W0 | ⬜ pending |
+| PLAT-06 | Every `ErrorCode` has a pt-BR string; no literal JSX text (ESLint); `lang="pt-BR"`; CSP contains the `SERVER_URL` host | unit + lint | `npx vitest run --project desktop strings && npm run lint` | ❌ W0 | ⬜ pending |
+
+*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+
+---
+
+## Wave 0 Requirements
+
+- [ ] Root `package.json` with workspaces, `tsconfig.base.json` (TS `~6.0.3`, explicit `types`), root `vitest.config.ts` with `test.projects`, `eslint.config.js`
+- [ ] `packages/core/vitest.config.ts` (node environment) and first test file
+- [ ] `apps/server/vitest.config.ts` with `cloudflareTest()`, `apps/server/test/tsconfig.json` with `@cloudflare/vitest-plugin/types` and `wrangler types` output
+- [ ] `apps/desktop/vitest.config.ts` (jsdom, setup file with jest-dom matchers)
+- [ ] CI workflow: lint, typecheck, tests on `ubuntu-latest`; `tauri build` on `windows-latest` with `actions/upload-artifact`
+- [ ] Dependency install only after the author's approval checkpoint (CONTEXT D-29)
+
+---
+
+## Manual-Only Verifications
+
+| Behavior | Requirement | Why Manual | Test Instructions |
+|----------|-------------|------------|-------------------|
+| Token survives closing and reopening the installed app; same seat | ACCS-04 | Needs real WebView2 + Windows Credential Manager | Install the NSIS build, join a table, close and reopen, confirm same participant; `cmdkey /list` shows the `dev.bea.rpgproject` entry |
+| Installed production build (not dev) and the web version open the same table on the deployed Worker, all text pt-BR | PLAT-03, PLAT-06 | Production origin `http://tauri.localhost` and CSP only exist in the installed build | Open the same table in the installed app and in a browser at the deployed URL; check CSP console has no violations |
+| Two computers: a beginner joins via the web by code, without help, and sends the first action; live both ways; online list correct | All (ROADMAP criteria 4, 5) | Human-observation criterion | Author on installed app, friend on another machine via web; observe without helping |
+| Kaspersky / SmartScreen behavior on install and first network use | PLAT-03 | Only exists on real machines | Record what each warning said (feeds Phase 3 install guide) |
+
+---
+
+## Validation Sign-Off
+
+- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
+- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
+- [ ] Wave 0 covers all MISSING references
+- [ ] No watch-mode flags
+- [ ] Feedback latency < 60s
+- [ ] `nyquist_compliant: true` set in frontmatter
+
+**Approval:** pending

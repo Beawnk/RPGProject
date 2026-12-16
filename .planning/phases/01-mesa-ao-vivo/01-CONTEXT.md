@@ -54,6 +54,12 @@ Fora desta fase (não planejar aqui): sussurro, OOC, edição, capítulos, recup
 - **D-22:** Até **6 jogadores + 1 mestre** por mesa, numa constante única no `core`. Mesa cheia: o código avisa em pt-BR.
 - **D-23:** **Um mestre só** por mesa: quem cria a mesa ocupa o assento `role: gm` (`kind: human`).
 
+### Decisões da autora sobre as perguntas abertas da pesquisa (2026-12-15, depois do 01-RESEARCH.md)
+- **D-26:** Identidade do app: identificador neutro e permanente **`dev.bea.rpgproject`** (nomeia o cofre do token no Credential Manager e a pasta de dados do WebView2), nome visível provisório **"Mesa de RPG"** (muda depois sem perder token nem dados) e Worker **`rpgmesa`** (URL `https://rpgmesa.<conta>.workers.dev`, num ponto só de configuração, D-21). — **Reversibility:** one-way para o identificador (trocar depois órfã tokens e dados locais); costly para o nome do Worker.
+- **D-27:** Repositório no GitHub **público**. Criar o repositório e o primeiro push são ações da autora (checkpoint humano), nunca do executor.
+- **D-28:** Deploy do Worker na Fase 1 é **manual, da máquina da autora**: `wrangler login` uma vez (OAuth no navegador) e `npm run deploy`. Sem `CLOUDFLARE_API_TOKEN` no CI nesta fase; o CI só gera o instalador.
+- **D-29:** Versões: **Vitest 5** (com `@cloudflare/vitest-plugin`, que substituiu `@cloudflare/vitest-pool-workers`; a regra "Vitest 4.1" do CLAUDE.md não vale mais) e **Hono 5**. Todo pacote é fixado na versão **cooldown** (a mais nova com pelo menos 7 dias de lançada, coluna "cooldown alternative" do Package Legitimacy Audit do 01-RESEARCH.md; quando o pacote não tem alternativa listada, a mais nova com 7+ dias no dia da instalação). TypeScript fixado em `~6.0.3`. A instalação ainda passa por um checkpoint de aprovação da autora com a lista final.
+
 ### Claude's Discretion
 - Onde a identidade fica na versão web (não há cofre do sistema no navegador). Sugestão da discussão: token no `localStorage` enviado em header `Authorization`, mantendo um caminho de autenticação igual ao do app; recuperação de assento é da Fase 2. A pesquisa pode escolher outro caminho (ex.: servir o SPA pelo próprio Worker, mesma origem) se for mais simples e seguro.
 - Onde o mestre vê e revoga o convite ativo (tela da mesa ou configurações da mesa), dentro do que o UI-SPEC definir.
