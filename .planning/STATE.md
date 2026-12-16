@@ -1,18 +1,18 @@
 ---
 gsd_state_version: 1.0
-current_phase: 1
+current_phase: 01
 current_phase_name: Mesa ao vivo
 status: executing
-stopped_at: Phase 1 UI-SPEC approved
-last_updated: "2026-12-16T01:33:07.145Z"
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-12-16T21:11:32.497Z"
 last_activity: 2026-12-15
-last_activity_desc: Roadmap created (7 phases, 58/58 v1 requirements mapped)
-state_head: c78fbb808f2a29242a714e429ebe8e0bd3a87e18
+last_activity_desc: Phase 01 execution started
+state_head: 52558162dce51006aeeb43bb2f2633063fe1709d
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 11
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-15)
 
 **Core value:** Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inteira no app (ao vivo e no assíncrono) com narração, dados que ninguém forja e fichas do sistema, sem precisar entender notação de dados nem regras de cor.
-**Current focus:** Phase 1 — Mesa ao vivo
+**Current focus:** Phase 01 — Mesa ao vivo
 
 ## Current Position
 
-Phase: 1 (Mesa ao vivo) — READY TO EXECUTE
-Plan: 0 of TBD in current phase
+Phase: 01 (Mesa ao vivo) — EXECUTING
+Plan: 2 of 11
 Status: Ready to execute
-Last activity: 2026-12-15 — Roadmap created (7 phases, 58/58 v1 requirements mapped)
+Last activity: 2026-12-15 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -54,6 +54,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | 8min | 2 tasks | 45 files |
 
 ## Accumulated Context
 
@@ -67,6 +72,9 @@ Recent decisions affecting current work:
 - [Roadmap]: Foundations land in the first slice that needs them: event log + device identity (Phase 1), `visibleTo` + leak test (Phase 2), server dice (Phase 3), template schema + evaluator (Phase 4).
 - [Roadmap]: Friends install only from Phase 3 on, so their first build already carries the updater; before that they test through the web version.
 - [Roadmap]: ACCS-01 mapped to Phase 4 (choosing the sheet template needs the built-in templates); Phases 1-3 create tables with a name only.
+- [Phase 01]: 01-01: Server URL is https://rpgmesa.bsineleck.workers.dev; deps at approved cooldown pins (Hono 5.0.0), see 01-DEPENDENCIES.md
+- [Phase 01]: 01-01: root overrides vite to 8.4.2 (vitest pulled 8.4.4, inside the cooldown window)
+- [Phase 01]: 01-01: core schema modules import z from ./zod (jitless set before any schema is built); new /api routes are private by default via the gate in apps/server/src/index.ts
 
 ### Pending Todos
 
@@ -90,6 +98,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-15T23:42:47.806Z
-Stopped at: Phase 1 UI-SPEC approved
-Resume file: .planning/phases/01-mesa-ao-vivo/01-UI-SPEC.md
+Last session: 2026-12-16T21:11:32.463Z
+Stopped at: Completed 01-01-PLAN.md
+Resume file: None
