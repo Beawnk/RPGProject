@@ -2,7 +2,7 @@
 
 **Phase:** 1
 **Generated:** 2026-12-15
-**Built by:** plans 01-01 (local slice) and 01-02 (deployed server + installed app)
+**Built by:** plans 01-01 (local slice: dependencies, core, Worker + Durable Objects), 01-02 (local slice: React SPA served by the Worker) and 01-03 (deployed server + installed app)
 
 ## Capability Proven End-to-End
 
@@ -30,11 +30,11 @@ Quem mestra cria uma mesa digitando só o nome da mesa e o próprio nome, no app
 
 ## Stack Touched in Phase 1
 
-- [ ] Project scaffold (framework, build, lint, test runner) — plan 01-01
-- [ ] Routing — at least one real route (`#/criar`, `#/mesa/:tableId`) — plan 01-01
+- [ ] Project scaffold (framework, build, lint, test runner) — plans 01-01 (workspace, core, Worker, test runner) and 01-02 (SPA build, lint guard)
+- [ ] Routing — at least one real route (`#/criar`, `#/mesa/:tableId`) — plan 01-02
 - [ ] Database — real write (device, table, seat, `table.created` event) and real read (snapshot) in Durable Object SQLite — plan 01-01
-- [ ] UI — "Criar mesa" form wired to `POST /api/tables` and the table screen reading the snapshot — plan 01-01
-- [ ] Deployment — Worker live on workers.dev and installed NSIS app talking to it — plan 01-02
+- [ ] UI — "Criar mesa" form wired to `POST /api/tables` and the table screen reading the snapshot — plan 01-02
+- [ ] Deployment — Worker live on workers.dev and installed NSIS app talking to it — plan 01-03
 
 ## Out of Scope (Deferred to Later Slices)
 

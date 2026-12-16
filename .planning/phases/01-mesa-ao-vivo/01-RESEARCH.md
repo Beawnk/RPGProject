@@ -746,7 +746,7 @@ export const router = createHashRouter([
 | A8 | Opening a WebSocket in `@cloudflare/vitest-plugin` tests via `exports.default.fetch` with `Upgrade: websocket` and `response.webSocket.accept()` works for room broadcast tests | Validation | Medium: fallback is testing broadcast logic through `runInDurableObject` + a pure presence function, and covering live fan-out in the two-machine UAT |
 | A9 | Workers.dev account subdomain already exists (author uses Cloudflare Pages today) | Environment | Low: one-time dashboard step |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 ### Author decisions (product/stack; do not resolve in planning)
 
@@ -755,21 +755,31 @@ export const router = createHashRouter([
    - Option B: pick the final app name now (e.g. something distinctive for the portfolio) and use it in both. Pro: no mismatch forever. Con: a naming decision today.
    - Option C: neutral identifier unrelated to the name (`dev.bea.rpgproject`) + provisional product name. Pro: product name can change freely (only the identifier must stay). Con: none real.
    - **Recommendation:** C. The identifier is permanent and invisible; the visible name stays changeable.
+   - **RESOLVED: D-26** (identifier `dev.bea.rpgproject`, product name "Mesa de RPG"); applied in plan 01-03 Task 1 (`tauri.conf.json`, keyring service).
 2. **Worker name (the public URL `https://<name>.<account>.workers.dev`).** It goes into invite links, the CSP and the installed build (D-21). Recommendation: short, lowercase, matches the identifier (e.g. `rpgmesa`).
+   - **RESOLVED: D-26** (Worker `rpgmesa`, URL `https://rpgmesa.<conta>.workers.dev`); applied in plan 01-01 Task 2 (`wrangler.jsonc`) and plan 01-02 Task 1 (`PRODUCTION_SERVER_URL`, single config point per D-21; subdomain asked in plan 01-01 Task 1).
 3. **GitHub repository: public or private** (no remote exists yet; creating it and pushing need approval).
    - Public: unlimited free Actions minutes for the Windows build, portfolio-visible, and Phase 3's updater URL works without a proxy. Con: code is public (no secrets in it anyway).
    - Private: code hidden; Windows runners consume 2x minutes from the free quota; Phase 3 needs another host for `latest.json`.
    - **Recommendation:** public.
+   - **RESOLVED: D-27** (public repository; creating it and the first push are author actions in plan 01-03 Task 3).
 4. **Dependency approval (single gate).** Approve the table in "Single approval table", and choose newest pins vs. "cooldown" pins (Package Legitimacy Audit). This also confirms two version choices that differ from CLAUDE.md: **Vitest 5.1.2** (instead of 4.1) and **Hono 5.0.3** (fresh major; 4.13.27 is the fallback).
+   - **RESOLVED: D-29** (cooldown pins, Vitest 5 with `@cloudflare/vitest-plugin`, Hono 5, TypeScript `~6.0.3`); the single approval gate is plan 01-01 Task 1 (checkpoint:decision, blocking-human).
 5. **Deploy method for Phase 1.** Option A: manual `npm run deploy` from the author's machine after `wrangler login` (browser OAuth, one time). Option B: CI deploy with a `CLOUDFLARE_API_TOKEN` repo secret. **Recommendation:** A now (fewer secrets, the author sees each deploy); B later if releases get frequent.
+   - **RESOLVED: D-28** (manual `wrangler login` + `npm run deploy` by the author; no Cloudflare token in CI); plan 01-03 Tasks 2-3 and plan 01-11 Task 2.
 
 ### Planner can resolve (recommendations given)
 
 6. **Device token: opaque vs JWT.** Recommendation: opaque token + SHA-256 in `Directory` (no new dependency, no Worker secret, trivial revocation). Only reconsider if `Directory` latency ever shows up (it will not at 2-7 users).
+   - **RESOLVED: plan 01-01 Task 2** (opaque 32-byte token, SHA-256 hash in `Directory.devices.token_hash`, Bearer header; no `jose`).
 7. **Ticket storage for WS auth.** Recommendation: SQL table `ws_tickets` in the room (survives hibernation; memory would not), 60 s TTL, delete on use and opportunistically on each issue.
+   - **RESOLVED: plan 01-06 Task 1** (SQL table `ws_tickets` in TableRoom, 60 s TTL, single use).
 8. **Schema migrations inside DOs.** Recommendation: a `_meta(key, value)` row with `schema_version`, plus an ordered array of SQL migrations run in the constructor under `blockConcurrencyWhile`. Do not rely on `PRAGMA user_version` `[ASSUMED: some PRAGMAs are restricted in DO SQLite]`.
+   - **RESOLVED: plan 01-01 Task 2** (`_meta.schema_version` + ordered migrations run under `blockConcurrencyWhile`; no `PRAGMA user_version`).
 9. **Test strategy for live fan-out in workerd** (A8). Try the WebSocket-in-test approach in the first server plan; if it fails, fall back as described.
+   - **RESOLVED: plan 01-06 Task 1** (tries WebSocket-in-test first; the documented fallback is recorded in `01-06-SUMMARY.md` and reused by plans 01-08 and 01-10).
 10. **Rate limits.** Recommendation: `PUBLIC_LIMITER` 30/60 s per IP for preview, join and device creation; a looser per-device limit (e.g. 60/60 s) for `messages`.
+   - **RESOLVED: plan 01-04 Task 2** (`PUBLIC_LIMITER` 30/60 s per IP for preview, join and device creation) **and plan 01-06 Task 2** (`MESSAGE_LIMITER` 60/60 s per device for messages).
 
 ## Environment Availability
 

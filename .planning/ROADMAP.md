@@ -44,18 +44,20 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. O mestre publica narração e o jogador publica a ação da personagem; a mensagem aparece na hora para os dois, sem recarregar, e cada um vê quem está online na mesa.
   4. O app instalado (build de produção, não o modo dev) e a versão web no navegador abrem a mesma mesa no servidor publicado, com todo o texto visível em pt-BR.
   5. Teste em dois computadores (app instalado + versão web): um amigo iniciante, pela versão web e sem ajuda, entra pelo código e manda a primeira ação.
-**Plans**: 9 plans
+**Plans**: 11 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Esqueleto local: aprovação das dependências, monorepo, criar mesa no navegador (Worker + Durable Objects SQLite)
-- [ ] 01-02-PLAN.md — Esqueleto publicado: app Tauri com token no cofre do Windows, CI do instalador, deploy e instalação pela autora
-- [ ] 01-03-PLAN.md — Entrar na mesa com código: convite de 7 dias, prévia, motivos de recusa em pt-BR, mesa cheia
-- [ ] 01-04-PLAN.md — O mestre controla o convite: revogar, gerar código novo, copiar código/link/mensagem
-- [ ] 01-05-PLAN.md — Narração e ações ao vivo: mensagens idempotentes, WebSocket com tickets, compositor
-- [ ] 01-06-PLAN.md — Feed legível: anatomia dos três tipos, horário, divisória de dia, rolagem, estados vazios
-- [ ] 01-07-PLAN.md — Minhas mesas, boas-vindas e trocar o nome, com saída para todo erro
-- [ ] 01-08-PLAN.md — Quem está online e estados de conexão (presença, reconexão, telas estreitas)
-- [ ] 01-09-PLAN.md — Publicar e testar em dois computadores com um amigo iniciante
+- [ ] 01-01-PLAN.md — Esqueleto local, servidor: aprovação das dependências, monorepo, criar mesa pela API (Worker + Durable Objects SQLite)
+- [ ] 01-02-PLAN.md — Esqueleto local, tela: SPA React servida pelo Worker cria a mesa, textos pt-BR e trava de lint
+- [ ] 01-03-PLAN.md — Esqueleto publicado: app Tauri com token no cofre do Windows, CI do instalador, deploy e instalação pela autora
+- [ ] 01-04-PLAN.md — Entrar na mesa com código: convite de 7 dias, prévia, motivos de recusa em pt-BR, mesa cheia
+- [ ] 01-05-PLAN.md — O mestre controla o convite: revogar, gerar código novo, copiar código/link/mensagem
+- [ ] 01-06-PLAN.md — Narração e ações ao vivo: mensagens idempotentes, WebSocket com tickets, compositor
+- [ ] 01-07-PLAN.md — Feed legível: anatomia dos três tipos, horário, divisória de dia, rolagem, estados vazios
+- [ ] 01-08-PLAN.md — Minhas mesas, boas-vindas e trocar o nome
+- [ ] 01-09-PLAN.md — Saída para todo beco: mesa que não abre ou sumiu, lista com erro, aparelho não reconhecido
+- [ ] 01-10-PLAN.md — Quem está online e estados de conexão (presença, reconexão, telas estreitas)
+- [ ] 01-11-PLAN.md — Publicar e testar em dois computadores com um amigo iniciante
 **UI hint**: yes
 **Foundations**: monorepo (`apps/desktop`, `apps/server`, `packages/core`), per-table sequenced event log with idempotent commands, device token in the OS vault, platform adapter (tauri | browser), centralized pt-BR strings, deployed Worker + Durable Object, CI building the installer.
 **Research flag**: yes — Durable Objects WebSocket Hibernation in JS, Hono v5, wrangler + `@cloudflare/vitest-pool-workers` (Vitest 4.1), Tauri production origin/CSP (`http://tauri.localhost`), keyring token storage, Pinia 3 vs 4.
@@ -158,7 +160,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Mesa ao vivo | 0/9 | Planned | - |
+| 1. Mesa ao vivo | 0/11 | Planned | - |
 | 2. Feed completo e segredos por assento | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 4. Fichas de personagem | 0/TBD | Not started | - |
