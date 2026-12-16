@@ -1,0 +1,86 @@
+import { DurableObject } from "cloudflare:workers";
+import { fail, ok, type Result, type Role } from "@rpg/core";
+import { DIRECTORY_MIGRATIONS, runMigrations } from "./migrations";
+
+export type DeviceIdentity = { deviceId: string; displayName: string };
+
+/**
+ * Single global object (getByName("directory")): devices, table reservations and the
+ * "my tables" index. Touched at sign-up, auth and table creation, never on the feed path.
+ */
+export class Directory extends DurableObject<Env> {
+	private readonly sql: SqlStorage;
+
+	constructor(ctx: DurableObjectState, env: Env) {
+		super(ctx, env);
+		this.sql = ctx.storage.sql;
+		void ctx.blockConcurrencyWhile(async () => runMigrations(ctx.storage, DIRECTORY_MIGRATIONS));
+	}
+
+	insertDevice(
+		deviceId: string,
+		tokenHash: string,
+		displayName: string,
+		now: number,
+	): Result<DeviceIdentity> {
+		this.sql.exec(
+			"INSERT INTO devices (id, token_hash, display_name, created_at) VALUES (?, ?, ?, ?)",
+			deviceId,
+			tokenHash,
+			displayName,
+			now,
+		);
+		return ok({ deviceId, displayName });
+	}
+
+	deviceByTokenHash(tokenHash: string): Result<DeviceIdentity> {
+		const row = this.sql
+			.exec<{ id: string; display_name: string }>(
+				"SELECT id, display_name FROM devices WHERE token_hash = ?",
+				tokenHash,
+			)
+			.toArray()[0];
+		if (!row) return fail("unauthorized");
+		return ok({ deviceId: row.id, displayName: row.display_name });
+	}
+
+	/** Same clientCmdId from the same device → same tableId, so a retried create never duplicates. */
+	reserveTable(deviceId: string, clientCmdId: string): Result<{ tableId: string }> {
+		const existing = this.sql
+			.exec<{ table_id: string }>(
+				"SELECT table_id FROM table_reservations WHERE device_id = ? AND client_cmd_id = ?",
+				deviceId,
+				clientCmdId,
+			)
+			.toArray()[0];
+		if (existing) return ok({ tableId: existing.table_id });
+
+		const tableId = crypto.randomUUID();
+		this.sql.exec(
+			"INSERT INTO table_reservations (device_id, client_cmd_id, table_id) VALUES (?, ?, ?)",
+			deviceId,
+			clientCmdId,
+			tableId,
+		);
+		return ok({ tableId });
+	}
+
+	upsertMembership(
+		deviceId: string,
+		tableId: string,
+		tableName: string,
+		role: Role,
+		now: number,
+	): Result<{ tableId: string }> {
+		this.sql.exec(
+			`INSERT INTO memberships (device_id, table_id, table_name, role, joined_at) VALUES (?, ?, ?, ?, ?)
+			 ON CONFLICT (device_id, table_id) DO UPDATE SET table_name = excluded.table_name, role = excluded.role`,
+			deviceId,
+			tableId,
+			tableName,
+			role,
+			now,
+		);
+		return ok({ tableId });
+	}
+}

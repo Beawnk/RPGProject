@@ -1,2 +1,13 @@
 # Cache local das pesquisas do GSD
 .planning/research/.cache/
+
+# Dependências, builds e artefatos locais
+node_modules/
+dist/
+.wrangler/
+coverage/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+.dev.vars*
+.env*
+*.log

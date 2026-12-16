@@ -1,0 +1,11 @@
+# Planning docs and agent config are written by hand/tools, not formatted by Prettier.
+.planning/
+.claude/
+.gsd/
+# Generated
+package-lock.json
+apps/server/worker-configuration.d.ts
+node_modules/
+dist/
+.wrangler/
+coverage/

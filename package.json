@@ -1,0 +1,32 @@
+{
+	"name": "rpgproject",
+	"private": true,
+	"type": "module",
+	"workspaces": [
+		"packages/*",
+		"apps/*"
+	],
+	"scripts": {
+		"typecheck": "tsc -p packages/core && tsc -p apps/server && tsc -p apps/server/test",
+		"lint": "eslint .",
+		"test": "vitest run",
+		"build": "npm run build -w apps/desktop",
+		"dev:server": "npm run dev -w apps/server",
+		"dev:web": "npm run dev -w apps/desktop",
+		"deploy": "npm run build && npm run deploy -w apps/server",
+		"format": "prettier --write .",
+		"check:pins": "node scripts/check-pins.mjs"
+	},
+	"devDependencies": {
+		"@eslint/js": "10.0.1",
+		"eslint": "10.16.0",
+		"globals": "17.15.0",
+		"prettier": "3.10.2",
+		"typescript": "~6.0.3",
+		"typescript-eslint": "8.75.0",
+		"vitest": "5.1.2"
+	},
+	"overrides": {
+		"vite": "8.4.2"
+	}
+}

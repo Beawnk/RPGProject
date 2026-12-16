@@ -1,0 +1,25 @@
+{
+	// D-26: the public URL is https://rpgmesa.bsineleck.workers.dev (01-DEPENDENCIES.md)
+	"$schema": "../../node_modules/wrangler/config-schema.json",
+	"name": "rpgmesa",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-15",
+	// One build, two hosts: the SPA from apps/desktop/dist is served here; /api/* always hits the Worker.
+	"assets": {
+		"directory": "../desktop/dist",
+		"binding": "ASSETS",
+		"run_worker_first": ["/api/*"],
+	},
+	"durable_objects": {
+		"bindings": [
+			{ "name": "TABLE_ROOM", "class_name": "TableRoom" },
+			{ "name": "DIRECTORY", "class_name": "Directory" },
+		],
+	},
+	// Current way to declare Durable Object classes (no legacy "migrations" array). One-way:
+	// a SQLite-backed class cannot be converted later.
+	"exports": {
+		"TableRoom": { "type": "durable-object", "storage": "sqlite" },
+		"Directory": { "type": "durable-object", "storage": "sqlite" },
+	},
+}

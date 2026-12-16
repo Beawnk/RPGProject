@@ -1,0 +1,40 @@
+import { z } from "./zod";
+
+/** The only error vocabulary the API speaks. The client translates each code to pt-BR. */
+export const ERROR_CODES = [
+	"invalid_input",
+	"unauthorized",
+	"forbidden",
+	"not_member",
+	"table_not_found",
+	"invite_not_found",
+	"invite_expired",
+	"invite_revoked",
+	"table_full",
+	"rate_limited",
+	"ticket_invalid",
+	"internal",
+] as const;
+
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+const HTTP_STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 410 | 429 | 500> = {
+	invalid_input: 400,
+	unauthorized: 401,
+	ticket_invalid: 401,
+	forbidden: 403,
+	not_member: 404,
+	table_not_found: 404,
+	invite_not_found: 404,
+	invite_expired: 410,
+	invite_revoked: 410,
+	table_full: 409,
+	rate_limited: 429,
+	internal: 500,
+};
+
+export function httpStatusFor(code: ErrorCode): 400 | 401 | 403 | 404 | 409 | 410 | 429 | 500 {
+	return HTTP_STATUS[code];
+}
+
+export const errorBodySchema = z.object({ error: z.enum(ERROR_CODES) });
