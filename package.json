@@ -7,7 +7,7 @@
 		"apps/*"
 	],
 	"scripts": {
-		"typecheck": "tsc -p packages/core && tsc -p apps/server && tsc -p apps/server/test",
+		"typecheck": "tsc -p packages/core && tsc -p apps/server && tsc -p apps/server/test && tsc -p apps/desktop",
 		"lint": "eslint .",
 		"test": "vitest run",
 		"build": "npm run build -w apps/desktop",
@@ -15,7 +15,8 @@
 		"dev:web": "npm run dev -w apps/desktop",
 		"deploy": "npm run build && npm run deploy -w apps/server",
 		"format": "prettier --write .",
-		"check:pins": "node scripts/check-pins.mjs"
+		"check:pins": "node scripts/check-pins.mjs",
+		"check:skeleton": "node scripts/with-local-worker.mjs node scripts/skeleton-check.mjs"
 	},
 	"devDependencies": {
 		"@eslint/js": "10.0.1",

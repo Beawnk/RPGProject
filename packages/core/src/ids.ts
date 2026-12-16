@@ -1,5 +1,5 @@
 /** Fills the given buffer with random bytes (crypto.getRandomValues in every runtime). */
-export type FillRandom = (bytes: Uint8Array) => Uint8Array;
+export type FillRandom = (bytes: Uint8Array<ArrayBuffer>) => Uint8Array;
 
 const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 

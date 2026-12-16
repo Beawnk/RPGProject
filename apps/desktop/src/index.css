@@ -1,0 +1,108 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Design tokens (01-UI-SPEC.md, dark theme only in Phase 1).
+ * Components use only semantic classes (bg-background, text-feed-action...). A campaign theme
+ * (Phase 5) only overrides these variables on a container, never touches components (D-25).
+ */
+:root {
+	color-scheme: dark;
+	--radius: 0.5rem;
+
+	--background: #121212;
+	--foreground: #e8e8e8;
+	--card: #1c1c1c;
+	--card-foreground: #e8e8e8;
+	--popover: #1c1c1c;
+	--popover-foreground: #e8e8e8;
+	--primary: #b7dabb;
+	--primary-foreground: #121212;
+	--secondary: #262626;
+	--secondary-foreground: #e8e8e8;
+	--muted: #262626;
+	--muted-foreground: #a3a3a3;
+	--accent: #262626;
+	--accent-foreground: #e8e8e8;
+	--destructive: #f2555a;
+	--destructive-strong: #b4232a;
+	--border: #2e2e2e;
+	--input: #3a3a3a;
+	--ring: #b7dabb;
+	--sidebar: #1c1c1c;
+	--sidebar-foreground: #e8e8e8;
+	--sidebar-border: #2e2e2e;
+
+	--warning: #f5a524;
+	--warning-foreground: #f5c46b;
+	--warning-surface: #2a2112;
+	--presence-online: #4cc38a;
+	--feed-narration: #d9b26f;
+	--feed-action: #6fc2b4;
+	--feed-speech: #8fb3f0;
+}
+
+/* System font stacks, no downloaded font. --font-narration is reserved for Phase 5. */
+@theme {
+	--font-sans:
+		"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial,
+		sans-serif;
+	--font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+	--font-narration: var(--font-sans);
+}
+
+@theme inline {
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-strong: var(--destructive-strong);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+
+	--color-warning: var(--warning);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-warning-surface: var(--warning-surface);
+	--color-presence-online: var(--presence-online);
+	--color-feed-narration: var(--feed-narration);
+	--color-feed-action: var(--feed-action);
+	--color-feed-speech: var(--feed-speech);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+	body {
+		@apply bg-background text-foreground;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0s !important;
+		transition-duration: 0s !important;
+	}
+}

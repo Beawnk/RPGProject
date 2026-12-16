@@ -1,0 +1,27 @@
+import type { Platform, TokenStore } from "./types";
+
+/** Key includes the host so a dev token (localhost:8787) is never sent to production. */
+export function tokenKey(host: string): string {
+	return `rpg.deviceToken@${host}`;
+}
+
+const browserTokenStore: TokenStore = {
+	async get() {
+		return localStorage.getItem(tokenKey(location.host));
+	},
+	async set(token) {
+		localStorage.setItem(tokenKey(location.host), token);
+	},
+	async clear() {
+		localStorage.removeItem(tokenKey(location.host));
+	},
+};
+
+/** Web version: always same-origin (the Worker in production, the Vite proxy in dev). */
+export const browserPlatform: Platform = {
+	kind: "browser",
+	tokenStore: browserTokenStore,
+	apiBase: () => "",
+	serverHost: () => location.host,
+	webBaseUrl: () => location.origin,
+};

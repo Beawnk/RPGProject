@@ -1,0 +1,89 @@
+import {
+	createdDeviceSchema,
+	createdTableSchema,
+	deviceIdentitySchema,
+	errorBodySchema,
+	snapshotSchema,
+	type CreatedDevice,
+	type CreatedTable,
+	type DeviceIdentity,
+	type ErrorCode,
+	type Schema,
+	type Snapshot,
+} from "@rpg/core";
+import { platform } from "@/platform";
+
+/** Every failure the UI can see: a server error code, or 'network' when no answer arrived. */
+export class ApiError extends Error {
+	readonly code: ErrorCode | "network";
+
+	constructor(code: ErrorCode | "network") {
+		super(code);
+		this.name = "ApiError";
+		this.code = code;
+	}
+}
+
+type Method = "GET" | "POST";
+
+/**
+ * Sends a request to the API with the device token (when there is one) and parses the answer
+ * with the given schema. Any non-2xx answer becomes ApiError with the server's error code.
+ */
+export async function apiFetch<T>(
+	method: Method,
+	path: string,
+	schema: Schema<T>,
+	body?: unknown,
+): Promise<T> {
+	const headers: Record<string, string> = {};
+	const token = await platform.tokenStore.get();
+	if (token) headers["Authorization"] = `Bearer ${token}`;
+	if (body !== undefined) headers["Content-Type"] = "application/json";
+
+	let response: Response;
+	try {
+		response = await fetch(`${platform.apiBase()}${path}`, {
+			method,
+			headers,
+			body: body === undefined ? undefined : JSON.stringify(body),
+		});
+	} catch {
+		throw new ApiError("network");
+	}
+
+	let json: unknown;
+	try {
+		json = await response.json();
+	} catch {
+		throw new ApiError(response.ok ? "internal" : "network");
+	}
+
+	if (!response.ok) {
+		const parsed = errorBodySchema.safeParse(json);
+		throw new ApiError(parsed.success ? parsed.data.error : "internal");
+	}
+	const parsed = schema.safeParse(json);
+	if (!parsed.success) throw new ApiError("internal");
+	return parsed.data;
+}
+
+/** ACCS-03: creates this device from a display name and stores the token it returns. */
+export async function createDevice(displayName: string): Promise<CreatedDevice> {
+	const created = await apiFetch("POST", "/api/devices", createdDeviceSchema, { displayName });
+	await platform.tokenStore.set(created.token);
+	return created;
+}
+
+export function getMe(): Promise<DeviceIdentity> {
+	return apiFetch("GET", "/api/devices/me", deviceIdentitySchema);
+}
+
+/** Idempotent per clientCmdId: a retry with the same id never creates a second table. */
+export function createTable(name: string, clientCmdId: string): Promise<CreatedTable> {
+	return apiFetch("POST", "/api/tables", createdTableSchema, { name, clientCmdId });
+}
+
+export function getSnapshot(tableId: string): Promise<Snapshot> {
+	return apiFetch("GET", `/api/tables/${encodeURIComponent(tableId)}/snapshot`, snapshotSchema);
+}

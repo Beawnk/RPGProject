@@ -1,0 +1,93 @@
+import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import type { DeviceIdentity } from "@rpg/core";
+import { platform } from "@/platform";
+import { ApiError, createDevice, getMe } from "@/services/api";
+
+export type IdentityStatus = "unknown" | "anonymous" | "ready";
+
+export interface IdentityState {
+	status: IdentityStatus;
+	deviceId: string | null;
+	displayName: string | null;
+	loading: boolean;
+	/** true once loadIdentity finished (even without an answer from the server). */
+	checked: boolean;
+}
+
+const initialState: IdentityState = {
+	status: "unknown",
+	deviceId: null,
+	displayName: null,
+	loading: false,
+	checked: false,
+};
+
+/** Reads the stored token and asks the server who this device is. */
+async function identify(): Promise<DeviceIdentity | null> {
+	const token = await platform.tokenStore.get();
+	if (!token) return null;
+	try {
+		return await getMe();
+	} catch (error) {
+		if (error instanceof ApiError && error.code === "unauthorized") {
+			await platform.tokenStore.clear();
+			return null;
+		}
+		throw error;
+	}
+}
+
+/** token → GET /api/devices/me; 401 clears the token (anonymous). null = anonymous. */
+export const loadIdentity = createAsyncThunk("identity/load", identify, {
+	condition: (_arg, { getState }) => {
+		const { identity } = getState() as { identity: IdentityState };
+		return !identity.loading && !identity.checked;
+	},
+});
+
+/**
+ * Lazy registration (UI-SPEC): the device is created on the first form that needs it.
+ * Never creates a second device when a valid token is already stored.
+ */
+export const ensureDevice = createAsyncThunk(
+	"identity/ensure",
+	async (displayName: string, { getState }): Promise<DeviceIdentity> => {
+		const { identity } = getState() as { identity: IdentityState };
+		if (identity.status === "ready" && identity.deviceId && identity.displayName) {
+			return { deviceId: identity.deviceId, displayName: identity.displayName };
+		}
+		const existing = await identify();
+		if (existing) return existing;
+		const created = await createDevice(displayName);
+		return { deviceId: created.deviceId, displayName: created.displayName };
+	},
+);
+
+function setIdentity(state: IdentityState, identity: DeviceIdentity | null) {
+	state.loading = false;
+	state.checked = true;
+	state.status = identity ? "ready" : "anonymous";
+	state.deviceId = identity?.deviceId ?? null;
+	state.displayName = identity?.displayName ?? null;
+}
+
+const identitySlice = createSlice({
+	name: "identity",
+	initialState,
+	reducers: {},
+	extraReducers: (builder) => {
+		builder
+			.addCase(loadIdentity.pending, (state) => {
+				state.loading = true;
+			})
+			.addCase(loadIdentity.fulfilled, (state, action) => setIdentity(state, action.payload))
+			.addCase(loadIdentity.rejected, (state) => {
+				// No answer from the server: identity stays unknown (ensureDevice asks again).
+				state.loading = false;
+				state.checked = true;
+			})
+			.addCase(ensureDevice.fulfilled, (state, action) => setIdentity(state, action.payload));
+	},
+});
+
+export const identityReducer = identitySlice.reducer;
