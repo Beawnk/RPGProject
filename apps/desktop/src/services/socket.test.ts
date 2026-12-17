@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getSnapshot } from "@/services/api";
 import { store } from "@/store/store";
 import { openTable } from "@/store/tableSlice";
-import { connectTable } from "./socket";
+import { connectTable, reconnectNow } from "./socket";
 
 /** Stands in for partysocket: records listeners so a test can fire open/message/close by hand. */
 const fake = vi.hoisted(() => {
@@ -141,5 +141,36 @@ describe("connectTable and the table state", () => {
 		expect(table.table?.id).toBe(B);
 		expect(table.events.every((e) => e.seatId === "gm-0a1b")).toBe(true);
 		expect(seqs()).toEqual([1, 2]);
+	});
+});
+
+describe("reconnectNow (WR-51)", () => {
+	it("swaps in a fresh socket right away instead of waiting for the backoff", () => {
+		getSnapshotMock.mockImplementation(() => new Promise<Snapshot>(() => {}));
+		stops.push(connectTable(A));
+		const first = lastSocket();
+		first.emit("open");
+		first.emit("close");
+		expect(store.getState().connection.status).toBe("reconnecting");
+
+		reconnectNow();
+
+		expect(fake.FakeSocket.instances).toHaveLength(2);
+		expect(first.closed).toBe(true);
+		expect(first.reconnects).toBe(0);
+		const second = lastSocket();
+		second.emit("open");
+		expect(store.getState().connection.status).toBe("open");
+
+		// The replaced socket no longer talks to the store.
+		first.emit("close");
+		expect(store.getState().connection.status).toBe("open");
+	});
+
+	it("does nothing once the table was left", () => {
+		const stop = connectTable(A);
+		stop();
+		reconnectNow();
+		expect(fake.FakeSocket.instances).toHaveLength(1);
 	});
 });

@@ -11,17 +11,20 @@ import {
 import { store } from "@/store/store";
 import { eventsReceived, presenceChanged, seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
 
-/** The open table's socket, so "Tentar agora" can force an attempt (one table at a time). */
-let activeSocket: ReconnectingWebSocket | null = null;
+/** What "Tentar agora" needs from the open table's connection (one table at a time). */
+type Connection = { restart: () => void };
+
+let activeConnection: Connection | null = null;
 
 /**
  * "Tentar agora" (UI-SPEC): starts a new attempt right away and restarts the 30 s count.
- * Automatic retries go on regardless.
+ * WR-51: partysocket's reconnect() does nothing while its backoff wait is pending (up to
+ * 10 s), so the connection swaps in a fresh socket instead. Automatic retries go on regardless.
  */
 export function reconnectNow(): void {
-	if (!activeSocket) return;
+	if (!activeConnection) return;
 	store.dispatch(retryRequested(Date.now()));
-	activeSocket.reconnect();
+	activeConnection.restart();
 }
 
 /**
@@ -34,17 +37,6 @@ export function connectTable(tableId: string): () => void {
 	const dispatch = store.dispatch;
 	dispatch(connectionChanged("connecting"));
 
-	const ws = new ReconnectingWebSocket(
-		async () => {
-			const ticket = await wsTicket(tableId);
-			return `${platform.wsBase()}/api/tables/${encodeURIComponent(tableId)}/ws?t=${encodeURIComponent(ticket)}`;
-		},
-		undefined,
-		// Commands go over HTTP: nothing is ever queued on the socket (T-06-06).
-		{ maxEnqueuedMessages: 0 },
-	);
-	activeSocket = ws;
-
 	// Pitfall 11: a ping every PING_INTERVAL_MS keeps this seat online (the room answers "pong"
 	// without waking up); no pong within PONG_TIMEOUT_MS means a dead link, so reconnect.
 	let pingTimer: ReturnType<typeof setInterval> | undefined;
@@ -55,70 +47,101 @@ export function connectTable(tableId: string): () => void {
 		pingTimer = undefined;
 		pongTimer = undefined;
 	};
-	const ping = () => {
-		if (ws.readyState !== ws.OPEN) return;
-		ws.send("ping");
-		if (pongTimer === undefined) {
-			pongTimer = setTimeout(() => {
+
+	/** Builds one socket with its listeners; only the current socket of a live connection acts. */
+	const open = (): ReconnectingWebSocket => {
+		const socket = new ReconnectingWebSocket(
+			async () => {
+				const ticket = await wsTicket(tableId);
+				return `${platform.wsBase()}/api/tables/${encodeURIComponent(tableId)}/ws?t=${encodeURIComponent(ticket)}`;
+			},
+			undefined,
+			// Commands go over HTTP: nothing is ever queued on the socket (T-06-06).
+			{ maxEnqueuedMessages: 0 },
+		);
+		const current = () => !stopped && ws === socket;
+
+		const ping = () => {
+			if (!current() || socket.readyState !== socket.OPEN) return;
+			socket.send("ping");
+			if (pongTimer === undefined) {
+				pongTimer = setTimeout(() => {
+					pongTimer = undefined;
+					if (current()) socket.reconnect();
+				}, PONG_TIMEOUT_MS);
+			}
+		};
+
+		socket.addEventListener("open", () => {
+			if (!current()) return;
+			stopHeartbeat();
+			pingTimer = setInterval(ping, PING_INTERVAL_MS);
+			dispatch(connectionOpened(Date.now()));
+			// Socket first, snapshot second (D-11), on the first open and after every reconnection:
+			// events pushed while the snapshot loads are merged by seq, so whatever happened during
+			// a drop shows up, and nothing is lost or shown twice.
+			getSnapshot(tableId)
+				.then((snapshot) => {
+					if (!stopped) dispatch(snapshotLoaded(snapshot));
+				})
+				.catch(() => {
+					// The next reconnection reloads it; the feed already on screen stays.
+				});
+		});
+
+		socket.addEventListener("message", (event) => {
+			if (!current() || typeof event.data !== "string") return;
+			if (event.data === "pong") {
+				clearTimeout(pongTimer);
 				pongTimer = undefined;
-				if (!stopped) ws.reconnect();
-			}, PONG_TIMEOUT_MS);
-		}
+				return;
+			}
+			let json: unknown;
+			try {
+				json = JSON.parse(event.data);
+			} catch {
+				return;
+			}
+			// T-06-08: anything that does not match the protocol is ignored.
+			const parsed = serverMessageSchema.safeParse(json);
+			if (!parsed.success) return;
+			const message = parsed.data;
+			// CR-51: every push names its table, so the slice drops it if another table is on screen.
+			if (message.type === "events") dispatch(eventsReceived({ tableId, events: message.events }));
+			else if (message.type === "seats") dispatch(seatsUpdated({ tableId, seats: message.seats }));
+			else dispatch(presenceChanged({ tableId, online: message.online }));
+		});
+
+		socket.addEventListener("close", () => {
+			if (!current()) return;
+			stopHeartbeat();
+			dispatch(connectionLost(Date.now()));
+		});
+		// A failed attempt that never got a socket (no ticket: server unreachable) only fires "error".
+		socket.addEventListener("error", () => {
+			if (current()) dispatch(connectionLost(Date.now()));
+		});
+
+		return socket;
 	};
 
-	ws.addEventListener("open", () => {
-		if (stopped) return;
-		stopHeartbeat();
-		pingTimer = setInterval(ping, PING_INTERVAL_MS);
-		dispatch(connectionOpened(Date.now()));
-		// Socket first, snapshot second (D-11), on the first open and after every reconnection:
-		// events pushed while the snapshot loads are merged by seq, so whatever happened during
-		// a drop shows up, and nothing is lost or shown twice.
-		getSnapshot(tableId)
-			.then((snapshot) => {
-				if (!stopped) dispatch(snapshotLoaded(snapshot));
-			})
-			.catch(() => {
-				// The next reconnection reloads it; the feed already on screen stays.
-			});
-	});
+	let ws: ReconnectingWebSocket = open();
 
-	ws.addEventListener("message", (event) => {
-		if (stopped || typeof event.data !== "string") return;
-		if (event.data === "pong") {
-			clearTimeout(pongTimer);
-			pongTimer = undefined;
-			return;
-		}
-		let json: unknown;
-		try {
-			json = JSON.parse(event.data);
-		} catch {
-			return;
-		}
-		// T-06-08: anything that does not match the protocol is ignored.
-		const parsed = serverMessageSchema.safeParse(json);
-		if (!parsed.success) return;
-		const message = parsed.data;
-		// CR-51: every push names its table, so the slice drops it if another table is on screen.
-		if (message.type === "events") dispatch(eventsReceived({ tableId, events: message.events }));
-		else if (message.type === "seats") dispatch(seatsUpdated({ tableId, seats: message.seats }));
-		else dispatch(presenceChanged({ tableId, online: message.online }));
-	});
-
-	ws.addEventListener("close", () => {
-		stopHeartbeat();
-		if (!stopped) dispatch(connectionLost(Date.now()));
-	});
-	// A failed attempt that never got a socket (no ticket: server unreachable) only fires "error".
-	ws.addEventListener("error", () => {
-		if (!stopped) dispatch(connectionLost(Date.now()));
-	});
+	const connection: Connection = {
+		restart: () => {
+			if (stopped) return;
+			const previous = ws;
+			stopHeartbeat();
+			ws = open();
+			previous.close(1000, "retry");
+		},
+	};
+	activeConnection = connection;
 
 	return () => {
 		stopped = true;
 		stopHeartbeat();
-		if (activeSocket === ws) activeSocket = null;
+		if (activeConnection === connection) activeConnection = null;
 		ws.close(1000, "leave");
 	};
 }
