@@ -15,3 +15,13 @@ export const MAX_DISPLAY_NAME_CHARS = 32;
 export const MAX_TABLE_NAME_CHARS = 60;
 /** Lifetime of a one-time WebSocket ticket, in milliseconds. */
 export const WS_TICKET_TTL_MS = 60000;
+/** The client pings the table's socket this often (answered by the room's auto-response). */
+export const PING_INTERVAL_MS = 25000;
+/** No "pong" within this time after a ping: the client drops the socket and reconnects. */
+export const PONG_TIMEOUT_MS = 10000;
+/** A socket whose last ping (or connection, if it never pinged) is older than this is gone. */
+export const PRESENCE_STALE_MS = 60000;
+/** After this long without reconnecting, the connection band says it could not reconnect. */
+export const RECONNECT_FAILED_AFTER_MS = 30000;
+/** How long "Conectado de novo." stays on screen after a reconnection. */
+export const RECONNECTED_NOTICE_MS = 3000;

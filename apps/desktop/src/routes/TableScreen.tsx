@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Composer } from "@/features/composer/Composer";
 import { FeedList } from "@/features/feed/FeedList";
 import { InviteDialog } from "@/features/invite/InviteDialog";
+import { ParticipantsPanel } from "@/features/participants/ParticipantsPanel";
 import { clearLastTableId } from "@/services/prefs";
 import { connectTable } from "@/services/socket";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -86,46 +87,57 @@ export function TableScreen() {
 				/>
 			)}
 
-			<main className="flex min-h-0 flex-1 flex-col">
-				{leaveForList ? null : errorKind ? (
-					<div className="min-h-0 flex-1 overflow-y-auto">
-						<div className="mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 px-4 pt-12 text-center">
-							<h2 className="text-xl font-semibold">
-								{notFound ? strings.table.notFoundTitle : strings.table.openErrorTitle}
-							</h2>
-							<p className="text-muted-foreground">
-								{notFound ? strings.table.notFoundBody : strings.table.openErrorBody}
-							</p>
-							<div className="flex flex-wrap justify-center gap-2">
-								{!notFound && (
-									<Button onClick={() => void dispatch(openTable(tableId))}>
-										{strings.table.retry}
-									</Button>
-								)}
-								<Button asChild variant="outline">
-									<Link to="/mesas">{strings.table.backToTablesLong}</Link>
-								</Button>
+			<div className="flex min-h-0 flex-1">
+				<div className="flex min-w-0 flex-1 flex-col">
+					<main className="flex min-h-0 flex-1 flex-col">
+						{leaveForList ? null : errorKind ? (
+							<div className="min-h-0 flex-1 overflow-y-auto">
+								<div className="mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 px-4 pt-12 text-center">
+									<h2 className="text-xl font-semibold">
+										{notFound ? strings.table.notFoundTitle : strings.table.openErrorTitle}
+									</h2>
+									<p className="text-muted-foreground">
+										{notFound ? strings.table.notFoundBody : strings.table.openErrorBody}
+									</p>
+									<div className="flex flex-wrap justify-center gap-2">
+										{!notFound && (
+											<Button onClick={() => void dispatch(openTable(tableId))}>
+												{strings.table.retry}
+											</Button>
+										)}
+										<Button asChild variant="outline">
+											<Link to="/mesas">{strings.table.backToTablesLong}</Link>
+										</Button>
+									</div>
+								</div>
 							</div>
-						</div>
-					</div>
-				) : status === "loading" && events.length === 0 ? (
-					<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">
-						<Skeleton className="h-24 w-full" />
-						<Skeleton className="h-14 w-full" />
-						<Skeleton className="h-14 w-full" />
-					</div>
-				) : (
-					<FeedList key={tableId} />
-				)}
-			</main>
+						) : status === "loading" && events.length === 0 ? (
+							<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">
+								<Skeleton className="h-24 w-full" />
+								<Skeleton className="h-14 w-full" />
+								<Skeleton className="h-14 w-full" />
+							</div>
+						) : (
+							<FeedList key={tableId} />
+						)}
+					</main>
 
-			{mySeat && (
-				<footer className="shrink-0 border-t bg-card p-4">
-					<div className="mx-auto w-full max-w-[720px]">
-						<Composer tableId={tableId} />
-					</div>
-				</footer>
-			)}
+					{mySeat && (
+						<footer className="shrink-0 border-t bg-card p-4">
+							<div className="mx-auto w-full max-w-[720px]">
+								<Composer tableId={tableId} />
+							</div>
+						</footer>
+					)}
+				</div>
+
+				{/* D-14/D-15: >= 1024px, a fixed 280px sidebar that scrolls on its own when short. */}
+				{!errorKind && !leaveForList && (
+					<aside className="hidden w-[280px] shrink-0 overflow-y-auto border-l border-sidebar-border bg-sidebar p-4 text-sidebar-foreground lg:block">
+						<ParticipantsPanel />
+					</aside>
+				)}
+			</div>
 		</div>
 	);
 }

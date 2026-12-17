@@ -7,54 +7,19 @@ import {
 	authed,
 	call,
 	cmdId,
+	connect,
 	createDevice,
 	createGmTable,
 	createInvite,
+	getTicket,
 	joinWith,
 	json,
+	sleep,
+	ticketFor,
+	upgrade,
+	waitFor,
 	type CreatedDevice,
 } from "./helpers";
-
-async function ticketFor(token: string, tableId: string): Promise<Response> {
-	return call(`/api/tables/${tableId}/ws-ticket`, authed(token, { method: "POST" }));
-}
-
-async function getTicket(token: string, tableId: string): Promise<string> {
-	const response = await ticketFor(token, tableId);
-	expect(response.status).toBe(200);
-	return (await response.json<{ ticket: string }>()).ticket;
-}
-
-function upgrade(tableId: string, ticket: string): Promise<Response> {
-	return call(`/api/tables/${tableId}/ws?t=${encodeURIComponent(ticket)}`, {
-		headers: { Upgrade: "websocket" },
-	});
-}
-
-/** An accepted client socket plus every message it has received so far. */
-type Client = { ws: WebSocket; messages: ServerMessage[] };
-
-async function connect(token: string, tableId: string): Promise<Client> {
-	const response = await upgrade(tableId, await getTicket(token, tableId));
-	expect(response.status).toBe(101);
-	const ws = response.webSocket!;
-	ws.accept();
-	const messages: ServerMessage[] = [];
-	ws.addEventListener("message", (event) => {
-		messages.push(JSON.parse(event.data as string) as ServerMessage);
-	});
-	return { ws, messages };
-}
-
-async function waitFor(check: () => boolean, ms = 2000): Promise<void> {
-	const start = Date.now();
-	while (!check()) {
-		if (Date.now() - start > ms) throw new Error("timed out waiting for a socket message");
-		await new Promise((resolve) => setTimeout(resolve, 10));
-	}
-}
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function tableWithPlayer(): Promise<{
 	gm: CreatedDevice;
@@ -96,7 +61,8 @@ describe("WebSocket fan-out (FEED-07)", () => {
 		expect(received).toMatchObject({ v: 1, type: "events" });
 
 		await sleep(500);
-		expect(otherSocket.messages).toEqual([]);
+		// The other table's socket only ever hears about its own table (its own presence).
+		expect(otherSocket.messages.filter((m) => m.type !== "presence")).toEqual([]);
 
 		for (const client of [gmSocket, playerSocket, otherSocket]) client.ws.close(1000, "done");
 	});

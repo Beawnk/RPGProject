@@ -10,7 +10,7 @@ import { seatSchema } from "./seats";
 export const serverMessageSchema = z.discriminatedUnion("type", [
 	z.object({ v: z.literal(1), type: z.literal("events"), events: tableEventSchema.array() }),
 	z.object({ v: z.literal(1), type: z.literal("seats"), seats: seatSchema.array() }),
-	/** Seat ids currently online (sent from plan 01-10; defined now so the contract is complete). */
+	/** D-14: seat ids with the table open right now (sorted; never stored). */
 	z.object({ v: z.literal(1), type: z.literal("presence"), online: z.string().array() }),
 ]);
 

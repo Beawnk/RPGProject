@@ -117,6 +117,22 @@ export const strings = {
 		notFoundBody: "Esta mesa não existe mais ou você não faz parte dela.",
 		backToTablesLong: "Voltar para minhas mesas",
 	},
+	participants: {
+		title: "Participantes",
+		/** "2 de 3 online" */
+		summary: (online: number, total: number) => `${online} de ${total} online`,
+		/** Header button count: "1 online" / "2 online" (invariable). */
+		onlineCount: (online: number) => `${online} online`,
+		gmSection: "Mestre",
+		/** "Jogadores (1)" */
+		playersSection: (count: number) => `Jogadores (${count})`,
+		you: " (você)",
+		noPlayers: "Nenhum jogador ainda.",
+		noPlayersGmHint: "Use Convidar para chamar o grupo.",
+		/** Screen-reader text of a row: "Ana, jogador, offline". */
+		rowLabel: (name: string, role: "gm" | "player", online: boolean) =>
+			`${name}, ${role === "gm" ? "mestre" : "jogador"}, ${online ? "online" : "offline"}`,
+	},
 	feed: {
 		created: (name: string) => `${name} criou a mesa.`,
 		joined: (name: string) => `${name} entrou na mesa.`,

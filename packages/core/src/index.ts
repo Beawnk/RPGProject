@@ -17,3 +17,4 @@ export * from "./responses";
 export * from "./invite";
 export * from "./messages";
 export * from "./protocol";
+export * from "./presence";

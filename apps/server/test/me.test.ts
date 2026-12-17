@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { MyTables, ServerMessage, Snapshot } from "@rpg/core";
+import type { MyTables, Snapshot } from "@rpg/core";
 import {
 	authed,
 	call,
+	connect,
 	createDevice,
 	createGmTable,
 	createInvite,
 	createTable,
 	joinWith,
+	waitFor,
 	type CreatedDevice,
 } from "./helpers";
 
@@ -76,37 +78,6 @@ async function snapshotOf(token: string, tableId: string): Promise<Snapshot> {
 async function seatNameOf(viewer: CreatedDevice, tableId: string): Promise<string | undefined> {
 	const snapshot = await snapshotOf(viewer.token, tableId);
 	return snapshot.seats.find((seat) => seat.id === snapshot.mySeatId)?.displayName;
-}
-
-/** An accepted client socket of the table plus every message it received (plan 01-06 pattern). */
-async function connect(
-	token: string,
-	tableId: string,
-): Promise<{ ws: WebSocket; messages: ServerMessage[] }> {
-	const ticketResponse = await call(
-		`/api/tables/${tableId}/ws-ticket`,
-		authed(token, { method: "POST" }),
-	);
-	const { ticket } = await ticketResponse.json<{ ticket: string }>();
-	const response = await call(`/api/tables/${tableId}/ws?t=${encodeURIComponent(ticket)}`, {
-		headers: { Upgrade: "websocket" },
-	});
-	expect(response.status).toBe(101);
-	const ws = response.webSocket!;
-	ws.accept();
-	const messages: ServerMessage[] = [];
-	ws.addEventListener("message", (event) => {
-		messages.push(JSON.parse(event.data as string) as ServerMessage);
-	});
-	return { ws, messages };
-}
-
-async function waitFor(check: () => boolean, ms = 2000): Promise<void> {
-	const start = Date.now();
-	while (!check()) {
-		if (Date.now() - start > ms) throw new Error("timed out waiting for a socket message");
-		await new Promise((resolve) => setTimeout(resolve, 10));
-	}
 }
 
 describe("PATCH /api/devices/me (D-04)", () => {

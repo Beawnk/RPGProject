@@ -1,9 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import {
 	INVITE_TTL_MS,
+	PRESENCE_STALE_MS,
 	WS_TICKET_TTL_MS,
 	actionForMessageType,
 	can,
+	computePresence,
 	fail,
 	postMessageSchema,
 	randomBase64Url,
@@ -21,6 +23,7 @@ import {
 	type Seat,
 	type SeatKind,
 	type ServerMessage,
+	type SocketInfo,
 	type Snapshot,
 	type TableEvent,
 } from "@rpg/core";
@@ -100,6 +103,9 @@ export class TableRoom extends DurableObject<Env> {
 		super(ctx, env);
 		this.sql = ctx.storage.sql;
 		void ctx.blockConcurrencyWhile(async () => runMigrations(ctx.storage, TABLE_ROOM_MIGRATIONS));
+		// Pitfall 11: the client's heartbeat is answered without waking the object; the time of
+		// each socket's last ping is read back in refreshPresence.
+		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 	}
 
 	/** Creates the table with its creator as the GM seat (D-23). Idempotent: a second call is a no-op. */
@@ -362,6 +368,11 @@ export class TableRoom extends DurableObject<Env> {
 		const server = pair[1];
 		this.ctx.acceptWebSocket(server, [seatId]);
 		server.serializeAttachment({ seatId, connectedAt: now } satisfies SocketAttachment);
+		this.refreshPresence(now);
+		// T-10-03: one alarm sweeps sockets that stopped pinging; it lives only while sockets do.
+		if ((await this.ctx.storage.getAlarm()) === null) {
+			await this.ctx.storage.setAlarm(now + PRESENCE_STALE_MS);
+		}
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
@@ -372,6 +383,7 @@ export class TableRoom extends DurableObject<Env> {
 		} catch {
 			// Already closed, or a code (1005/1006) that cannot be sent back: nothing to answer.
 		}
+		this.refreshPresence(Date.now(), ws);
 	}
 
 	webSocketError(ws: WebSocket): void {
@@ -379,6 +391,19 @@ export class TableRoom extends DurableObject<Env> {
 			ws.close(1011, "error");
 		} catch {
 			// Already closed.
+		}
+		this.refreshPresence(Date.now(), ws);
+	}
+
+	/**
+	 * T-10-03: closes the sockets that stopped pinging (a laptop that slept sends no close frame)
+	 * and reschedules itself only while sockets remain, so an empty table has no alarm.
+	 */
+	async alarm(): Promise<void> {
+		const now = Date.now();
+		this.refreshPresence(now, undefined, false);
+		if (this.ctx.getWebSockets().length > 0) {
+			await this.ctx.storage.setAlarm(now + PRESENCE_STALE_MS);
 		}
 	}
 
@@ -435,6 +460,38 @@ export class TableRoom extends DurableObject<Env> {
 			seats,
 			events,
 		});
+	}
+
+	/**
+	 * D-14/ACCS-07: presence is computed from the sockets themselves (attachments survive
+	 * hibernation) and pushed to every socket of the table. Stale sockets are closed. Nothing
+	 * here touches SQL, the event log or the logs (D-16, T-10-02): presence leaves no history.
+	 * `leaving` is the socket being closed right now (its readyState may still read OPEN).
+	 * `always` false (the alarm) broadcasts only when a stale socket was dropped.
+	 */
+	private refreshPresence(now: number, leaving?: WebSocket, always = true): void {
+		const sockets = this.ctx.getWebSockets();
+		const infos: SocketInfo[] = sockets.map((ws) => {
+			const attachment = ws.deserializeAttachment() as SocketAttachment | null;
+			return {
+				seatId: attachment?.seatId ?? "",
+				open: ws !== leaving && ws.readyState === WebSocket.OPEN && attachment !== null,
+				lastPingAt: this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? null,
+				connectedAt: attachment?.connectedAt ?? 0,
+			};
+		});
+		const { online, stale } = computePresence(infos, now);
+		for (const index of stale) {
+			try {
+				sockets[index]?.close(1001, "stale");
+			} catch {
+				// Already gone.
+			}
+		}
+		if (always || stale.length > 0) {
+			// Closed sockets are no longer OPEN, so broadcast skips them.
+			this.broadcast({ v: 1, type: "presence", online });
+		}
 	}
 
 	/**

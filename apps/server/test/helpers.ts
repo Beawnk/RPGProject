@@ -1,4 +1,6 @@
 import { exports } from "cloudflare:workers";
+import { expect } from "vitest";
+import type { ServerMessage } from "@rpg/core";
 
 let ipCounter = 0;
 /** A distinct client IP per call, so normal tests never share a rate-limit bucket. */
@@ -89,3 +91,54 @@ export function previewInvite(code: string, ip?: string): Promise<Response> {
 		ip ? { headers: { "cf-connecting-ip": ip } } : undefined,
 	);
 }
+
+export function ticketFor(token: string, tableId: string): Promise<Response> {
+	return call(`/api/tables/${tableId}/ws-ticket`, authed(token, { method: "POST" }));
+}
+
+export async function getTicket(token: string, tableId: string): Promise<string> {
+	const response = await ticketFor(token, tableId);
+	expect(response.status).toBe(200);
+	return (await response.json<{ ticket: string }>()).ticket;
+}
+
+export function upgrade(tableId: string, ticket: string): Promise<Response> {
+	return call(`/api/tables/${tableId}/ws?t=${encodeURIComponent(ticket)}`, {
+		headers: { Upgrade: "websocket" },
+	});
+}
+
+/**
+ * An accepted client socket plus every protocol message it has received so far. Plain-text
+ * frames that are not JSON (the heartbeat's "pong") go to `texts`.
+ */
+export type Client = { ws: WebSocket; messages: ServerMessage[]; texts: string[] };
+
+/** Opens the table's live socket the way the app does (ticket, then upgrade; A8 holds). */
+export async function connect(token: string, tableId: string): Promise<Client> {
+	const response = await upgrade(tableId, await getTicket(token, tableId));
+	expect(response.status).toBe(101);
+	const ws = response.webSocket!;
+	ws.accept();
+	const messages: ServerMessage[] = [];
+	const texts: string[] = [];
+	ws.addEventListener("message", (event) => {
+		const data = event.data as string;
+		try {
+			messages.push(JSON.parse(data) as ServerMessage);
+		} catch {
+			texts.push(data);
+		}
+	});
+	return { ws, messages, texts };
+}
+
+export async function waitFor(check: () => boolean, ms = 2000): Promise<void> {
+	const start = Date.now();
+	while (!check()) {
+		if (Date.now() - start > ms) throw new Error("timed out waiting for a socket message");
+		await new Promise((resolve) => setTimeout(resolve, 10));
+	}
+}
+
+export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

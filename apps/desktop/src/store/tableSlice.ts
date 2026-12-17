@@ -14,6 +14,8 @@ export interface TableState {
 	status: TableStatus;
 	/** The ApiError code of the last rejected openTable (cleared on pending and on success). */
 	loadError: ApiError["code"] | null;
+	/** D-14: seat ids with the table open right now (pushed by the room, never stored). */
+	online: string[];
 }
 
 const initialState: TableState = {
@@ -24,6 +26,7 @@ const initialState: TableState = {
 	events: [],
 	status: "idle",
 	loadError: null,
+	online: [],
 };
 
 /** D-11/D-13: reads the whole feed, then remembers this table as the last one opened. */
@@ -61,6 +64,9 @@ const tableSlice = createSlice({
 		seatsUpdated: (state, action: PayloadAction<Seat[]>) => {
 			state.seats = action.payload;
 		},
+		presenceChanged: (state, action: PayloadAction<string[]>) => {
+			state.online = action.payload;
+		},
 	},
 	extraReducers: (builder) => {
 		builder
@@ -78,5 +84,5 @@ const tableSlice = createSlice({
 	},
 });
 
-export const { snapshotLoaded, eventsReceived, seatsUpdated } = tableSlice.actions;
+export const { snapshotLoaded, eventsReceived, seatsUpdated, presenceChanged } = tableSlice.actions;
 export const tableReducer = tableSlice.reducer;
