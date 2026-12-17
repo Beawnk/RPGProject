@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Mesa ao vivo
 status: executing
-stopped_at: Completed 01-07-PLAN.md
-last_updated: "2026-12-17T02:12:33.864Z"
+stopped_at: Completed 01-08-PLAN.md
+last_updated: "2026-12-17T02:25:59.492Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 01 execution started
-state_head: 7323e40304db001a67baf8b54fc61603ae06286a
+state_head: 2f11a88ae9284518ff3c062d86ff151ea3d6f768
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 11
-  completed_plans: 7
+  completed_plans: 8
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 ## Current Position
 
 Phase: 01 (Mesa ao vivo) — EXECUTING
-Plan: 8 of 11
+Plan: 9 of 11
 Status: Ready to execute
 Last activity: 2026-12-16 - Completed quick task 261216-q9y: Trocar cn() local pelo pacote cn@0.5.2
 
@@ -65,6 +65,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P05 | 9min | 2 tasks | 14 files |
 | Phase 01 P06 | 11min | 2 tasks | 26 files |
 | Phase 01 P07 | 9min | 2 tasks | 17 files |
+| Phase 01 P08 | 11min | 2 tasks | 30 files |
 
 ## Accumulated Context
 
@@ -96,6 +97,10 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-06: composer drops the pending clientCmdId when text or mode changes (edited text = new command); retry reuses it
 - [Phase 01]: 01-07: feed scroll-follow decided during render from the near-bottom flag saved on scroll; layout effect only scrolls (no setState in effects)
 - [Phase 01]: 01-07: long text uses Tailwind wrap-anywhere (not break-words + arbitrary property); EmptyFeed owns its own InviteDialog instance
+- [Phase 01]: 01-08: StartGate treats an unreachable-server identity like a known device; only anonymous goes straight to S1 (01-09 draws the errors)
+- [Phase 01]: 01-08: S4 order is a pure orderMyTables: opened tables by lastOpenedAt desc, then the rest by joinedAt desc
+- [Phase 01]: 01-08: PATCH /api/devices/me renames the seat room by room, best effort; the Directory name is the source of truth
+- [Phase 01]: 01-08: Trocar nome in S2/S3 saves the rename before create/join only when the normalized name changed
 
 ### Pending Todos
 
@@ -125,6 +130,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T02:12:33.840Z
-Stopped at: Completed 01-07-PLAN.md
+Last session: 2026-12-17T02:25:59.455Z
+Stopped at: Completed 01-08-PLAN.md
 Resume file: None
