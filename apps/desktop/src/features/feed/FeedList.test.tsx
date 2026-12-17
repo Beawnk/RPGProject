@@ -21,7 +21,10 @@ const seats: Seat[] = [
 	{ id: "gm", role: "gm", kind: "human", displayName: "Bea", joinedAt: 1 },
 	{ id: "p1", role: "player", kind: "human", displayName: "Ana", joinedAt: 2 },
 ];
-const T0 = new Date(2026, 11, 16, 20, 0).getTime();
+// Start of the current local day, so the "Hoje" divider holds on whatever day the suite runs
+// (a fixed date broke this test once the clock passed midnight).
+const today = new Date();
+const T0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
 
 function event(seq: number, type: TableEvent["type"], seatId: string): TableEvent {
 	return { seq, type, seatId, body: `mensagem ${seq}`, createdAt: T0 + seq * 1000 };
