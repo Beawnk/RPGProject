@@ -16,7 +16,10 @@
 		"deploy": "npm run build && npm run deploy -w apps/server",
 		"format": "prettier --write .",
 		"check:pins": "node scripts/check-pins.mjs",
-		"check:skeleton": "node scripts/with-local-worker.mjs node scripts/skeleton-check.mjs"
+		"check:skeleton": "node scripts/with-local-worker.mjs node scripts/skeleton-check.mjs",
+		"smoke": "node scripts/smoke.mjs",
+		"smoke:prod": "node scripts/smoke.mjs --prod",
+		"smoke:local": "node scripts/with-local-worker.mjs node scripts/smoke.mjs http://localhost:8787"
 	},
 	"devDependencies": {
 		"@eslint/js": "10.0.1",
