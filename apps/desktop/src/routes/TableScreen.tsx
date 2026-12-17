@@ -1,22 +1,38 @@
 import { can } from "@rpg/core";
 import { ArrowLeft, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Composer } from "@/features/composer/Composer";
 import { FeedList } from "@/features/feed/FeedList";
 import { InviteDialog } from "@/features/invite/InviteDialog";
+import { clearLastTableId } from "@/services/prefs";
 import { connectTable } from "@/services/socket";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { openTable } from "@/store/tableSlice";
 import { strings } from "@/strings";
+import { openErrorKind } from "./openErrorKind";
 
-/** S5 Mesa: header with the table name, the feed column (FeedList) and the composer. */
+/** Navigation state StartGate sets when it reopens the last table on its own (D-13). */
+function cameFromStart(state: unknown): boolean {
+	return (
+		typeof state === "object" && state !== null && "fromStart" in state && state.fromStart === true
+	);
+}
+
+/**
+ * S5 Mesa: header with the table name, the feed column (FeedList) and the composer.
+ * A failed open shows "Não foi possível abrir a mesa" (retry) or "Mesa não encontrada", both
+ * with the way back; a table gone while reopening it from the start sends the person to S4.
+ */
 export function TableScreen() {
 	const { tableId = "" } = useParams();
 	const dispatch = useAppDispatch();
-	const { table, seats, events, status, errorCode, mySeatId } = useAppSelector(
+	const navigate = useNavigate();
+	const location = useLocation();
+	const fromStart = cameFromStart(location.state);
+	const { table, seats, events, status, loadError, mySeatId } = useAppSelector(
 		(state) => state.table,
 	);
 	const [inviteOpen, setInviteOpen] = useState(false);
@@ -30,7 +46,16 @@ export function TableScreen() {
 	// FEED-07: live connection while the table is on screen (reloads the snapshot on every open).
 	useEffect(() => connectTable(tableId), [tableId]);
 
-	const notFound = errorCode === "not_member" || errorCode === "table_not_found";
+	const errorKind = status === "error" && loadError ? openErrorKind(loadError) : null;
+	const notFound = errorKind === "notFound";
+	const leaveForList = notFound && fromStart;
+
+	// D-13: the last table is gone, so the start never tries it again; S4 explains it.
+	useEffect(() => {
+		if (!leaveForList) return;
+		clearLastTableId();
+		navigate("/mesas", { replace: true, state: { notice: "lastTableGone" } });
+	}, [leaveForList, navigate]);
 
 	return (
 		<div className="flex h-svh flex-col">
@@ -62,7 +87,7 @@ export function TableScreen() {
 			)}
 
 			<main className="flex min-h-0 flex-1 flex-col">
-				{status === "error" ? (
+				{leaveForList ? null : errorKind ? (
 					<div className="min-h-0 flex-1 overflow-y-auto">
 						<div className="mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 px-4 pt-12 text-center">
 							<h2 className="text-xl font-semibold">
@@ -71,11 +96,16 @@ export function TableScreen() {
 							<p className="text-muted-foreground">
 								{notFound ? strings.table.notFoundBody : strings.table.openErrorBody}
 							</p>
-							{!notFound && (
-								<Button onClick={() => void dispatch(openTable(tableId))}>
-									{strings.table.retry}
+							<div className="flex flex-wrap justify-center gap-2">
+								{!notFound && (
+									<Button onClick={() => void dispatch(openTable(tableId))}>
+										{strings.table.retry}
+									</Button>
+								)}
+								<Button asChild variant="outline">
+									<Link to="/mesas">{strings.table.backToTablesLong}</Link>
 								</Button>
-							)}
+							</div>
 						</div>
 					</div>
 				) : status === "loading" && events.length === 0 ? (

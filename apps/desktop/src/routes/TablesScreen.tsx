@@ -1,6 +1,6 @@
 import { ChevronRight, KeyRound, Pencil, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NameDialog } from "@/features/identity/NameDialog";
@@ -15,12 +15,23 @@ import { WelcomeScreen } from "./WelcomeScreen";
 
 const s = strings.tables;
 
+/** Navigation state TableScreen sets when the last table could not be reopened (D-13). */
+function lastTableGone(state: unknown): boolean {
+	return (
+		typeof state === "object" &&
+		state !== null &&
+		"notice" in state &&
+		state.notice === "lastTableGone"
+	);
+}
+
 /**
  * S4 Minhas mesas (D-06): every table of this device, the last opened first. Reloads the list
  * on every visit (a table joined on another screen shows up). Without tables it is S1.
  */
 export function TablesScreen() {
 	const dispatch = useAppDispatch();
+	const location = useLocation();
 	const identity = useAppSelector((state) => state.identity);
 	const { items, status } = useAppSelector((state) => state.tables);
 	const anonymous = identity.checked && identity.status === "anonymous";
@@ -56,6 +67,11 @@ export function TablesScreen() {
 			<NameDialog open={nameOpen} onOpenChange={setNameOpen} />
 			<CreateTableDialog open={createOpen} onOpenChange={setCreateOpen} />
 			<main className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-4 pt-8 pb-12">
+				{lastTableGone(location.state) && (
+					<p role="status" className="text-sm text-muted-foreground">
+						{s.lastTableGone}
+					</p>
+				)}
 				<div className="flex flex-col gap-4">
 					<h1 className="text-2xl font-semibold">{s.title}</h1>
 					<div className="flex flex-wrap gap-2">

@@ -44,6 +44,10 @@ export const strings = {
 		create: "Criar mesa",
 		roleGm: "Mestre",
 		rolePlayer: "Jogador",
+		/** S4 aviso: the last table could not be reopened from the start (D-13). */
+		lastTableGone: "A última mesa aberta não está mais disponível.",
+		loadError: "Não foi possível carregar suas mesas.",
+		retry: "Tentar de novo",
 	},
 	create: {
 		title: "Criar uma mesa",
@@ -111,6 +115,7 @@ export const strings = {
 		retry: "Tentar de novo",
 		notFoundTitle: "Mesa não encontrada",
 		notFoundBody: "Esta mesa não existe mais ou você não faz parte dela.",
+		backToTablesLong: "Voltar para minhas mesas",
 	},
 	feed: {
 		created: (name: string) => `${name} criou a mesa.`,

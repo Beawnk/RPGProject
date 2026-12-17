@@ -1,0 +1,156 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { Snapshot } from "@rpg/core";
+import { Provider } from "react-redux";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tokenKey } from "@/platform/browser";
+import { getLastTableId, setLastTableId } from "@/services/prefs";
+import { makeStore } from "@/store/store";
+import { strings } from "@/strings";
+import { TableScreen } from "./TableScreen";
+
+// The live connection is plan 01-06's; these cases exercise the HTTP open path only.
+vi.mock("@/services/socket", () => ({ connectTable: () => () => {} }));
+
+const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
+const SNAPSHOT_PATH = `/api/tables/${TABLE_ID}/snapshot`;
+const NARRATION = "A porta range e uma luz fraca aparece no corredor.";
+
+const snapshot: Snapshot = {
+	table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+	mySeatId: "gm",
+	seats: [{ id: "gm", role: "gm", kind: "human", displayName: "Bea", joinedAt: 1 }],
+	events: [
+		{ seq: 1, type: "table.created", seatId: "gm", body: "", createdAt: 1 },
+		{ seq: 2, type: "narration", seatId: "gm", body: NARRATION, createdAt: 2 },
+	],
+};
+
+type Answer = { status: number; body: unknown } | "offline";
+
+/** Mocks the global fetch (not the api module): apiFetch → ApiError → openTable → screen. */
+function answerSnapshot(...answers: Answer[]) {
+	const queue = [...answers];
+	return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+		const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+		if (!url.endsWith(SNAPSHOT_PATH)) throw new Error(`unexpected request ${url}`);
+		const answer = queue.length > 1 ? queue.shift()! : queue[0]!;
+		if (answer === "offline") throw new TypeError("Failed to fetch");
+		return new Response(JSON.stringify(answer.body), {
+			status: answer.status,
+			headers: { "Content-Type": "application/json" },
+		});
+	});
+}
+
+function renderTable(state?: unknown) {
+	const router = createMemoryRouter(
+		[
+			{ path: "/mesa/:tableId", element: <TableScreen /> },
+			{ path: "/mesas", element: <p data-testid="tables-screen" /> },
+		],
+		{ initialEntries: [{ pathname: `/mesa/${TABLE_ID}`, state }] },
+	);
+	render(
+		<Provider store={makeStore()}>
+			<RouterProvider router={router} />
+		</Provider>,
+	);
+	return router;
+}
+
+async function expectOffline() {
+	expect(
+		await screen.findByRole("heading", { name: strings.table.openErrorTitle }),
+	).toBeInTheDocument();
+	expect(screen.getByText(strings.table.openErrorBody)).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: strings.table.retry })).toBeInTheDocument();
+	expect(screen.getByRole("link", { name: strings.table.backToTablesLong })).toHaveAttribute(
+		"href",
+		"/mesas",
+	);
+}
+
+async function expectNotFound() {
+	expect(
+		await screen.findByRole("heading", { name: strings.table.notFoundTitle }),
+	).toBeInTheDocument();
+	expect(screen.getByText(strings.table.notFoundBody)).toBeInTheDocument();
+	expect(screen.queryByRole("button", { name: strings.table.retry })).not.toBeInTheDocument();
+	expect(screen.getByRole("link", { name: strings.table.backToTablesLong })).toHaveAttribute(
+		"href",
+		"/mesas",
+	);
+}
+
+beforeEach(() => {
+	localStorage.setItem(tokenKey(location.host), "stored-token");
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe("TableScreen open errors (UI-SPEC Estados de conexão)", () => {
+	it("explains a table that cannot open because there is no connection", async () => {
+		answerSnapshot("offline");
+		renderTable();
+		await expectOffline();
+	});
+
+	it("reads a server failure (internal) as the same connection problem", async () => {
+		answerSnapshot({ status: 500, body: { error: "internal" } });
+		renderTable();
+		await expectOffline();
+	});
+
+	it.each(["not_member", "table_not_found"])(
+		"shows 'Mesa não encontrada' for %s, with the way back to the list",
+		async (code) => {
+			answerSnapshot({ status: 404, body: { error: code } });
+			const router = renderTable();
+			await expectNotFound();
+
+			await userEvent.click(screen.getByRole("link", { name: strings.table.backToTablesLong }));
+			expect(await screen.findByTestId("tables-screen")).toBeInTheDocument();
+			expect(router.state.location.pathname).toBe("/mesas");
+		},
+	);
+
+	it("leaves for S4 with the notice when the last table is gone while reopening it (D-13)", async () => {
+		setLastTableId(TABLE_ID);
+		answerSnapshot({ status: 404, body: { error: "not_member" } });
+		const router = renderTable({ fromStart: true });
+
+		expect(await screen.findByTestId("tables-screen")).toBeInTheDocument();
+		expect(router.state.location.pathname).toBe("/mesas");
+		expect(router.state.location.state).toEqual({ notice: "lastTableGone" });
+		expect(getLastTableId()).toBeNull();
+	});
+
+	it("keeps the last table when reopening it only failed for lack of connection", async () => {
+		setLastTableId(TABLE_ID);
+		answerSnapshot("offline");
+		const router = renderTable({ fromStart: true });
+
+		await expectOffline();
+		expect(router.state.location.pathname).toBe(`/mesa/${TABLE_ID}`);
+		expect(getLastTableId()).toBe(TABLE_ID);
+	});
+
+	it("'Tentar de novo' opens the table again and shows the feed when it works", async () => {
+		const fetchMock = answerSnapshot("offline", { status: 200, body: snapshot });
+		renderTable();
+		await expectOffline();
+
+		await userEvent.click(screen.getByRole("button", { name: strings.table.retry }));
+
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		expect(screen.getByRole("heading", { name: "A Sala Escura" })).toBeInTheDocument();
+		expect(
+			screen.queryByRole("heading", { name: strings.table.openErrorTitle }),
+		).not.toBeInTheDocument();
+		await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+	});
+});

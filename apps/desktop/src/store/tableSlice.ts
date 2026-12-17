@@ -12,7 +12,8 @@ export interface TableState {
 	seats: Seat[];
 	events: TableEvent[];
 	status: TableStatus;
-	errorCode: ApiError["code"] | null;
+	/** The ApiError code of the last rejected openTable (cleared on pending and on success). */
+	loadError: ApiError["code"] | null;
 }
 
 const initialState: TableState = {
@@ -22,7 +23,7 @@ const initialState: TableState = {
 	seats: [],
 	events: [],
 	status: "idle",
-	errorCode: null,
+	loadError: null,
 };
 
 /** D-11/D-13: reads the whole feed, then remembers this table as the last one opened. */
@@ -52,7 +53,7 @@ const tableSlice = createSlice({
 			state.seats = seats;
 			state.events = mergeEvents(sameTable ? state.events : [], events);
 			state.status = "ready";
-			state.errorCode = null;
+			state.loadError = null;
 		},
 		eventsReceived: (state, action: PayloadAction<TableEvent[]>) => {
 			state.events = mergeEvents(state.events, action.payload);
@@ -68,11 +69,11 @@ const tableSlice = createSlice({
 					Object.assign(state, initialState);
 				}
 				state.status = "loading";
-				state.errorCode = null;
+				state.loadError = null;
 			})
 			.addCase(openTable.rejected, (state, action) => {
 				state.status = "error";
-				state.errorCode = action.payload ?? "internal";
+				state.loadError = action.payload ?? "internal";
 			});
 	},
 });
