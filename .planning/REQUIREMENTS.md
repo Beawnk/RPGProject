@@ -90,7 +90,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **PLAT-03**: O mesmo app abre no navegador como plano B para quem não conseguir instalar
 - [ ] **PLAT-04**: O link de convite abre o app direto na mesa, com o código digitado como alternativa
 - [ ] **PLAT-05**: Visual acolhedor, com cara de jogo e tema por campanha, sem esconder controles necessários
-- [ ] **PLAT-06**: Todo texto visível ao usuário está em pt-BR
+- [x] **PLAT-06**: Todo texto visível ao usuário está em pt-BR
 
 ## v2 Requirements
 
@@ -201,7 +201,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PLAT-03 | Phase 1 | Complete |
 | PLAT-04 | Phase 3 | Pending |
 | PLAT-05 | Phase 5 | Pending |
-| PLAT-06 | Phase 1 | Pending |
+| PLAT-06 | Phase 1 | Complete |
 
 **Coverage:**
 

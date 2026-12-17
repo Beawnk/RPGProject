@@ -2,17 +2,17 @@
 gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Mesa ao vivo
-status: executing
-stopped_at: "01-11 Task 2 checkpoint:human-action (author: git push, npm run deploy incl. first test of the ratelimits bindings on Free, npm run smoke:prod, install CI build, two-computer test with a beginner friend, pending manual checks 01-04..01-10); Task 1 committed 4c28751 (+ test fix b50d901)"
-last_updated: "2026-12-17T20:22:26.542Z"
+status: verifying
+stopped_at: Completed 01-11-PLAN.md
+last_updated: "2026-12-17T20:32:36.919Z"
 last_activity: 2026-12-17
-last_activity_desc: Phase 01 execution started
-state_head: 514c6750bda3d2689b457327e94f246d5b05d90b
+last_activity_desc: "Completed 01-11: deploy, production smoke and two-computer UAT with a beginner friend"
+state_head: 1913ce725d871eb6ff5463e90ea8fa6c3c679d84
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 11
-  completed_plans: 10
+  completed_plans: 11
   percent: 0
 ---
 
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 
 Phase: 01 (Mesa ao vivo) — EXECUTING
 Plan: 11 of 11
-Status: Ready to execute
-Last activity: 2026-12-17 - Completed quick task 261217-ne4: conexão tolerante e ação em lilás
+Status: Phase complete — ready for verification
+Last activity: 2026-12-17 - Completed 01-11: deploy, production smoke and two-computer UAT with a beginner friend (phase ready for verification)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -68,6 +68,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P08 | 11min | 2 tasks | 30 files |
 | Phase 01 P09 | 9min | 2 tasks | 12 files |
 | Phase 01 P10 | 13min | 2 tasks | 29 files |
+| Phase 01 P11 | 10min + author UAT | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -108,6 +109,9 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-10: presence is computed from the room's sockets on every accept/close/error and by a DO alarm sweep (stale > 60 s without ping); nothing about presence touches SQL, events or logs
 - [Phase 01]: 01-10: the 'failed' banner is derived from lostAt + 30 s (bannerState), not dispatched; 'Tentar agora' restarts the 30 s count and forces ws.reconnect()
 - [Phase 01]: 01-10: the composer renders while the table opens (no seat yet: no mode row, disabled box with 'Conectando…'); a drop never disables the box, only 'Enviar'
+- [Phase 01]: 01-11: Phase 1 two-computer UAT passed with a beginner friend on the deployed Worker; solo-checklist findings fixed same day (60365de, d10af01, cbe6b5c, 118a3c9)
+- [Phase 01]: 01-11: ratelimits bindings (PUBLIC_LIMITER, MESSAGE_LIMITER) accepted on Workers Free (closes 01-04 A3; rate_hits fallback not needed)
+- [Phase 01]: 01-11: Kaspersky put the installer and rpgproject.exe in its restricted group on the author's machine; friends' install guide is a follow-up for the Phase 3 install rehearsal
 
 ### Pending Todos
 
@@ -141,6 +145,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T03:03:15.584Z
-Stopped at: 01-11 Task 2 checkpoint:human-action (author: git push, npm run deploy incl. first test of the ratelimits bindings on Free, npm run smoke:prod, install CI build, two-computer test with a beginner friend, pending manual checks 01-04..01-10); Task 1 committed 4c28751 (+ test fix b50d901)
-Resume file: .planning/phases/01-mesa-ao-vivo/01-11-PLAN.md
+Last session: 2026-12-17T20:32:36.893Z
+Stopped at: Completed 01-11-PLAN.md
+Resume file: None
