@@ -4,10 +4,10 @@ current_phase: 01
 current_phase_name: Mesa ao vivo
 status: verifying
 stopped_at: Completed 01-11-PLAN.md
-last_updated: "2026-12-17T20:32:36.919Z"
+last_updated: "2026-12-17T22:22:13.698Z"
 last_activity: 2026-12-17
 last_activity_desc: "Completed 01-11: deploy, production smoke and two-computer UAT with a beginner friend"
-state_head: 1913ce725d871eb6ff5463e90ea8fa6c3c679d84
+state_head: e143afd03f58abe0a93b882cf475f43dfc6e9457
 progress:
   total_phases: 7
   completed_phases: 0
@@ -134,6 +134,7 @@ None yet.
 | 3 | Rolagem da janela inteira: sr-only do horário escapava do feed (relative no time e na linha de participante) | 2026-12-17 | 118a3c9 | — |
 | 261217-ne4 | Conexão tolerante em rede lenta (2 pongs, 10 s para abrir, carência de 3 s na faixa) e ação em lilás #E29ED6 | 2026-12-17 | e642b53 | [261217-ne4-conexao-mais-tolerante-em-rede-lenta-e-a](./quick/261217-ne4-conexao-mais-tolerante-em-rede-lenta-e-a/) |
 | 5 | Testes do servidor instáveis: testTimeout 15 s no apps/server | 2026-12-17 | 514c675 | — |
+| 6 | Teste de regressão dos cabeçalhos de segurança da versão web (public/_headers), decisão do item 5 do 01-UAT | 2026-12-17 | e143afd | — |
 
 ## Deferred Items
 

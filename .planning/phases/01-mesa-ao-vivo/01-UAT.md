@@ -1,19 +1,14 @@
 ---
-status: testing
+status: complete
 phase: 01-mesa-ao-vivo
 source: [01-VERIFICATION.md]
 started: 2026-12-17T21:00:00Z
-updated: 2026-12-17T21:00:00Z
+updated: 2026-12-17T22:25:00Z
 ---
 
 ## Current Test
 
-number: 5
-name: Proibição da CSP da web sem teste automatizado
-expected: |
-  A autora decide se a observação em produção (curl mostra CSP só 'self') basta,
-  ou se entra um teste de regressão que lê apps/desktop/public/_headers.
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -39,15 +34,18 @@ evidence: checklist solo da autora em 2026-12-17, itens "Conexão e presença 4 
 
 ### 5. Proibição da CSP da web sem teste automatizado (01-02)
 expected: decisão da autora: observação em produção basta, ou adicionar teste de regressão
-result: [pending]
+result: pass
+evidence: a autora escolheu o teste (2026-12-17); apps/desktop/src/webHeaders.test.ts (e143afd) fixa a CSP e os cabeçalhos de public/_headers; 4 testes passam e 2 falham quando a CSP é enfraquecida de propósito
 
 ## Summary
 
 total: 5
-passed: 4
+passed: 5
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 blocked: 0
 
 ## Gaps
+
+[none]
