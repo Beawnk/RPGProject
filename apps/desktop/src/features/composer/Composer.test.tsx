@@ -1,0 +1,254 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { Seat, Snapshot, TableEvent } from "@rpg/core";
+import { Provider } from "react-redux";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, postMessage } from "@/services/api";
+import { connectionChanged, type ConnectionStatus } from "@/store/connectionSlice";
+import { makeStore, type AppStore } from "@/store/store";
+import { snapshotLoaded } from "@/store/tableSlice";
+import { Composer } from "./Composer";
+
+vi.mock("@/services/api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/services/api")>();
+	return { ...actual, postMessage: vi.fn() };
+});
+
+const postMessageMock = vi.mocked(postMessage);
+
+const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
+const OTHER_TABLE_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const seats: Seat[] = [
+	{ id: "gm", role: "gm", kind: "human", displayName: "Bea", joinedAt: 1 },
+	{ id: "p1", role: "player", kind: "human", displayName: "Ana", joinedAt: 2 },
+];
+
+const ACTION_PLACEHOLDER = "O que sua personagem faz?";
+const SPEECH_PLACEHOLDER = "O que sua personagem diz?";
+const GM_PLACEHOLDER = "Narre o que acontece…";
+const SEND_ERROR = "Não foi possível enviar. Seu texto continua aqui.";
+
+function setup(
+	role: "gm" | "player",
+	status: ConnectionStatus = "open",
+	tableId = TABLE_ID,
+): { store: AppStore; user: ReturnType<typeof userEvent.setup> } {
+	const store = makeStore();
+	const snapshot: Snapshot = {
+		table: { id: tableId, name: "A Sala Escura", createdAt: 1 },
+		mySeatId: role === "gm" ? "gm" : "p1",
+		seats,
+		events: [],
+	};
+	store.dispatch(snapshotLoaded(snapshot));
+	store.dispatch(connectionChanged(status));
+	render(
+		<Provider store={store}>
+			<Composer tableId={tableId} />
+		</Provider>,
+	);
+	return { store, user: userEvent.setup() };
+}
+
+function eventFor(type: TableEvent["type"], body: string, seq = 10): TableEvent {
+	return { seq, type, seatId: "p1", body, createdAt: 1 };
+}
+
+const sendButton = () => screen.getByRole("button", { name: "Enviar mensagem" });
+/** Sets a long value at once (typing 8,000 characters one by one would be slow). */
+const fill = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } });
+
+beforeEach(() => {
+	postMessageMock.mockReset();
+});
+
+describe("Composer for a player (D-08)", () => {
+	it("defaults to 'Ação' with its helper and placeholder", () => {
+		setup("player");
+		const group = screen.getByRole("group", { name: "Tipo de mensagem" });
+		expect(group).toBeInTheDocument();
+		expect(screen.getByRole("radio", { name: "Ação" })).toHaveAttribute("aria-checked", "true");
+		expect(screen.getByText("Descreva o que sua personagem faz.")).toBeInTheDocument();
+		expect(screen.getByPlaceholderText(ACTION_PLACEHOLDER)).toHaveAccessibleName(
+			ACTION_PLACEHOLDER,
+		);
+	});
+
+	it("switches to 'Fala' with its helper and placeholder, and posts speech", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockResolvedValue({ event: eventFor("speech", "Quem está aí?") });
+
+		await user.click(screen.getByRole("radio", { name: "Fala" }));
+		expect(screen.getByText("Escreva o que sua personagem diz, sem aspas.")).toBeInTheDocument();
+		const box = screen.getByPlaceholderText(SPEECH_PLACEHOLDER);
+		await user.type(box, "Quem está aí?{Enter}");
+
+		expect(postMessageMock).toHaveBeenCalledWith(
+			TABLE_ID,
+			expect.objectContaining({ type: "speech", text: "Quem está aí?" }),
+		);
+	});
+
+	it("remembers the choice per table while the app is open", async () => {
+		const { store, user } = setup("player");
+		await user.click(screen.getByRole("radio", { name: "Fala" }));
+		expect(store.getState().composer.modeByTable[TABLE_ID]).toBe("speech");
+		// Leaving and reopening the table (same store) keeps 'Fala'.
+		const { unmount } = render(
+			<Provider store={store}>
+				<Composer tableId={TABLE_ID} />
+			</Provider>,
+		);
+		expect(screen.getAllByRole("radio", { name: "Fala" }).at(-1)).toHaveAttribute(
+			"aria-checked",
+			"true",
+		);
+		unmount();
+		expect(store.getState().composer.modeByTable[OTHER_TABLE_ID]).toBeUndefined();
+	});
+});
+
+describe("Composer for the GM (D-09)", () => {
+	it("has no selector, a fixed 'Narração' label and the GM helper", () => {
+		setup("gm");
+		expect(screen.queryByRole("group", { name: "Tipo de mensagem" })).toBeNull();
+		expect(screen.getByText("Narração")).toBeInTheDocument();
+		expect(screen.getByText("Narre a cena. Fala de NPC vai dentro do texto.")).toBeInTheDocument();
+		expect(screen.getByPlaceholderText(GM_PLACEHOLDER)).toBeInTheDocument();
+	});
+
+	it("posts narration, adds the event to the feed, clears the box and keeps focus", async () => {
+		const { store, user } = setup("gm");
+		const event = { ...eventFor("narration", "A porta range."), seatId: "gm" };
+		postMessageMock.mockResolvedValue({ event });
+
+		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
+		await user.type(box, "A porta range.");
+		await user.click(sendButton());
+
+		expect(postMessageMock).toHaveBeenCalledWith(
+			TABLE_ID,
+			expect.objectContaining({ type: "narration", text: "A porta range." }),
+		);
+		expect(store.getState().table.events).toContainEqual(event);
+		expect(box).toHaveValue("");
+		expect(box).toHaveFocus();
+	});
+});
+
+describe("Composer keys", () => {
+	it("sends on Enter and adds a line on Shift+Enter", async () => {
+		const { user } = setup("gm");
+		postMessageMock.mockResolvedValue({ event: eventFor("narration", "a\nb") });
+		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
+
+		await user.type(box, "a{Shift>}{Enter}{/Shift}b");
+		expect(box).toHaveValue("a\nb");
+		expect(postMessageMock).not.toHaveBeenCalled();
+
+		await user.type(box, "{Enter}");
+		expect(postMessageMock).toHaveBeenCalledTimes(1);
+		expect(postMessageMock.mock.calls[0]![1].text).toBe("a\nb");
+	});
+
+	it("does not send on Enter during IME composition", () => {
+		setup("gm");
+		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
+		fill(box, "かな");
+		fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+		expect(postMessageMock).not.toHaveBeenCalled();
+	});
+});
+
+describe("Composer counter (D-12)", () => {
+	it("is hidden below 6.400 and shows '6.400 / 8.000' at 6.400", () => {
+		setup("gm");
+		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
+		fill(box, "a".repeat(6399));
+		expect(screen.queryByText(/\/ 8\.000/)).toBeNull();
+		fill(box, "a".repeat(6400));
+		const counter = screen.getByText("6.400 / 8.000");
+		expect(counter).not.toHaveAttribute("aria-live");
+	});
+
+	it("is announced live from 7.600", () => {
+		setup("gm");
+		fill(screen.getByPlaceholderText(GM_PLACEHOLDER), "a".repeat(7600));
+		expect(screen.getByText("7.600 / 8.000")).toHaveAttribute("aria-live", "polite");
+	});
+
+	it("shows the excess above 8.000, marks the box invalid and disables 'Enviar', without cutting", () => {
+		setup("gm");
+		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
+		fill(box, "a".repeat(8100));
+		const counter = screen.getByText("8.100 / 8.000 · 100 acima do limite");
+		expect(counter).toHaveClass("text-destructive");
+		expect(box).toHaveAttribute("aria-invalid", "true");
+		expect(sendButton()).toBeDisabled();
+		expect((box as HTMLTextAreaElement).value).toHaveLength(8100);
+		expect(box).not.toHaveAttribute("maxlength");
+	});
+});
+
+describe("Composer sending (D-12, T-06-07)", () => {
+	it("disables 'Enviar' for empty or whitespace text and without connection", async () => {
+		const { store, user } = setup("gm");
+		expect(sendButton()).toBeDisabled();
+		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
+		await user.type(box, "   ");
+		expect(sendButton()).toBeDisabled();
+		await user.type(box, "texto");
+		expect(sendButton()).toBeEnabled();
+
+		act(() => {
+			store.dispatch(connectionChanged("reconnecting"));
+		});
+		expect(sendButton()).toBeDisabled();
+		expect(screen.getByText("Sem conexão. Seu texto fica guardado aqui.")).toBeInTheDocument();
+		expect(box).toHaveValue("   texto");
+	});
+
+	it("shows 'Enviando…' with a read-only box while the post is in flight", async () => {
+		const { user } = setup("gm");
+		let resolve: (value: { event: TableEvent }) => void = () => {};
+		postMessageMock.mockReturnValue(new Promise((r) => (resolve = r)));
+		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
+		await user.type(box, "Narração longa{Enter}");
+
+		expect(screen.getByRole("button", { name: "Enviar mensagem" })).toHaveTextContent("Enviando…");
+		expect(box).toHaveAttribute("readonly");
+		expect(box).toHaveValue("Narração longa");
+
+		await act(async () => resolve({ event: eventFor("narration", "Narração longa") }));
+		expect(box).toHaveValue("");
+	});
+
+	it("keeps the text after a failure and retries with the same clientCmdId", async () => {
+		const { user } = setup("gm");
+		postMessageMock.mockRejectedValueOnce(new ApiError("network"));
+		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
+		await user.type(box, "Não se perca.{Enter}");
+
+		expect(await screen.findByText(SEND_ERROR)).toBeInTheDocument();
+		expect(box).toHaveValue("Não se perca.");
+
+		postMessageMock.mockResolvedValueOnce({ event: eventFor("narration", "Não se perca.") });
+		await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+
+		expect(postMessageMock).toHaveBeenCalledTimes(2);
+		const [first, second] = postMessageMock.mock.calls;
+		expect(second![1].clientCmdId).toBe(first![1].clientCmdId);
+		expect(box).toHaveValue("");
+		expect(screen.queryByText(SEND_ERROR)).toBeNull();
+	});
+
+	it("uses a new clientCmdId for the next message after a success", async () => {
+		const { user } = setup("gm");
+		postMessageMock.mockResolvedValue({ event: eventFor("narration", "x") });
+		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
+		await user.type(box, "um{Enter}");
+		await user.type(box, "dois{Enter}");
+		const [first, second] = postMessageMock.mock.calls;
+		expect(second![1].clientCmdId).not.toBe(first![1].clientCmdId);
+	});
+});
