@@ -4,10 +4,10 @@ current_phase: 01
 current_phase_name: Mesa ao vivo
 status: executing
 stopped_at: "01-11 Task 2 checkpoint:human-action (author: git push, npm run deploy incl. first test of the ratelimits bindings on Free, npm run smoke:prod, install CI build, two-computer test with a beginner friend, pending manual checks 01-04..01-10); Task 1 committed 4c28751 (+ test fix b50d901)"
-last_updated: "2026-12-17T03:03:15.622Z"
-last_activity: 2026-12-16
+last_updated: "2026-12-17T17:40:57.725Z"
+last_activity: 2026-12-17
 last_activity_desc: Phase 01 execution started
-state_head: b50d901b8dbff3fc724451aee4c38f3d3ee851ac
+state_head: 118a3c9e69665495cd215b7d2e2500a9bc8b381c
 progress:
   total_phases: 7
   completed_phases: 0
@@ -127,6 +127,7 @@ None yet.
 |---|-------------|------|--------|-----------|
 | 261216-q9y | Trocar cn() local pelo pacote cn@0.5.2 | 2026-12-16 | d4d760f | [261216-q9y-trocar-cn-local-pelo-pacote-cn-0-5-2](./quick/261216-q9y-trocar-cn-local-pelo-pacote-cn-0-5-2/) |
 | 261217-hfx | Ajustes do teste manual: dica única no horário, rolagem suave em Novas mensagens, presença 150 s com varredura no socket mais antigo | 2026-12-17 | cbe6b5c | [261217-hfx-ajustes-do-teste-manual-dica-dupla-no-ho](./quick/261217-hfx-ajustes-do-teste-manual-dica-dupla-no-ho/) |
+| 3 | Rolagem da janela inteira: sr-only do horário escapava do feed (relative no time e na linha de participante) | 2026-12-17 | 118a3c9 | — |
 
 ## Deferred Items
 
