@@ -5,6 +5,7 @@ import {
 	extractInviteCode,
 	formatInviteCode,
 	isValidInviteCode,
+	normalizeName,
 	type InvitePreview,
 } from "@rpg/core";
 import { ArrowLeft, CircleAlert, Loader2, Users } from "lucide-react";
@@ -15,10 +16,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { NameLine } from "@/features/identity/NameLine";
 import { formatDayMonth } from "@/lib/format";
 import { joinInvite, previewInvite } from "@/services/api";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { ensureDevice, loadIdentity } from "@/store/identitySlice";
+import { ensureDevice, loadIdentity, renameDevice } from "@/store/identitySlice";
+import { loadMyTables } from "@/store/tablesSlice";
 import { errorText, messageForError, strings, type ErrorContext } from "@/strings";
 
 const s = strings.join;
@@ -69,9 +72,6 @@ export function JoinScreen() {
 	const ids = {
 		code: useId(),
 		codeError: useId(),
-		displayName: useId(),
-		displayNameHelper: useId(),
-		displayNameError: useId(),
 	};
 	const codeRef = useRef<HTMLInputElement>(null);
 	const displayNameRef = useRef<HTMLInputElement>(null);
@@ -86,6 +86,7 @@ export function JoinScreen() {
 		isValidInviteCode(code) ? { status: "loading", code } : { status: "idle" },
 	);
 	const [displayName, setDisplayName] = useState("");
+	const [editingName, setEditingName] = useState(false);
 	const [pending, setPending] = useState(false);
 	const [codeError, setCodeError] = useState<string | null>(null);
 	const [displayNameError, setDisplayNameError] = useState<string | null>(null);
@@ -95,6 +96,13 @@ export function JoinScreen() {
 	}, [dispatch]);
 
 	const knownName = identity.status === "ready" ? identity.displayName : null;
+	const nameFieldShown = !knownName || editingName;
+	const hasTables = useAppSelector((state) => state.tables.items.length > 0);
+
+	// "Voltar" depends on whether the device has tables (S4) or not (S1).
+	useEffect(() => {
+		if (identity.checked && identity.status !== "anonymous") void dispatch(loadMyTables());
+	}, [dispatch, identity.checked, identity.status]);
 
 	/** Asks the server about a 6-character code; only the answer for the latest code is kept. */
 	function fetchPreview(target: string) {
@@ -151,7 +159,7 @@ export function JoinScreen() {
 		if (pending) return;
 
 		const codeOk = isValidInviteCode(code);
-		const nameOk = Boolean(knownName) || displayNameSchema.safeParse(displayName).success;
+		const nameOk = !nameFieldShown || displayNameSchema.safeParse(displayName).success;
 		setCodeError(codeOk ? null : strings.validation.inviteCodeFormat);
 		setDisplayNameError(nameOk ? null : strings.validation.displayNameEmpty);
 		if (!codeOk) {
@@ -166,6 +174,15 @@ export function JoinScreen() {
 		setPending(true);
 		try {
 			await dispatch(ensureDevice(displayName)).unwrap();
+			if (knownName && editingName && normalizeName(displayName) !== knownName) {
+				try {
+					await dispatch(renameDevice(displayName)).unwrap();
+				} catch {
+					setDisplayNameError(strings.nameDialog.saveError);
+					displayNameRef.current?.focus();
+					return;
+				}
+			}
 			const { tableId } = await joinInvite(code);
 			navigate(`/mesa/${tableId}`);
 		} catch (error) {
@@ -179,9 +196,10 @@ export function JoinScreen() {
 		<main className="flex min-h-svh justify-center px-4 pt-12">
 			<Card className="h-fit w-full max-w-[440px]">
 				<CardHeader className="gap-4">
-					{!fromLink && (
+					{/* Hidden only for someone who arrived by link and has no tables yet. */}
+					{(!fromLink || hasTables) && (
 						<Button asChild variant="ghost" className="w-fit">
-							<Link to="/">
+							<Link to={hasTables ? "/mesas" : "/"}>
 								<ArrowLeft aria-hidden="true" />
 								{strings.common.back}
 							</Link>
@@ -251,39 +269,18 @@ export function JoinScreen() {
 							</div>
 						)}
 
-						{knownName ? (
-							<p className="text-sm">
-								{strings.identity.joiningAsBefore}
-								<strong className="font-semibold">{knownName}</strong>
-								{strings.identity.joiningAsAfter}
-							</p>
-						) : (
-							<div className="flex flex-col gap-2">
-								<Label htmlFor={ids.displayName}>{strings.identity.nameLabel}</Label>
-								<Input
-									ref={displayNameRef}
-									id={ids.displayName}
-									className="h-11"
-									maxLength={32}
-									autoComplete="nickname"
-									value={displayName}
-									aria-invalid={displayNameError ? true : undefined}
-									aria-describedby={describedBy(
-										displayNameError && ids.displayNameError,
-										ids.displayNameHelper,
-									)}
-									onChange={(e) => setDisplayName(e.target.value)}
-								/>
-								{displayNameError && (
-									<p id={ids.displayNameError} className="text-sm text-destructive">
-										{displayNameError}
-									</p>
-								)}
-								<p id={ids.displayNameHelper} className="text-sm text-muted-foreground">
-									{strings.identity.nameHelper}
-								</p>
-							</div>
-						)}
+						<NameLine
+							knownName={knownName}
+							editing={editingName}
+							onEdit={() => {
+								setDisplayName(knownName ?? "");
+								setEditingName(true);
+							}}
+							value={displayName}
+							onChange={setDisplayName}
+							error={displayNameError}
+							inputRef={displayNameRef}
+						/>
 
 						<Button ref={submitRef} type="submit" className="h-11 w-full" disabled={pending}>
 							{pending ? (

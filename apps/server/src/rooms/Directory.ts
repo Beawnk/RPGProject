@@ -134,4 +134,19 @@ export class Directory extends DurableObject<Env> {
 			}));
 		return ok({ tables });
 	}
+
+	/** D-04: the device's new name, plus the tables whose seat must be renamed too. */
+	renameDevice(deviceId: string, displayName: string): Result<{ tableIds: string[] }> {
+		const cursor = this.sql.exec(
+			"UPDATE devices SET display_name = ? WHERE id = ?",
+			displayName,
+			deviceId,
+		);
+		if (cursor.rowsWritten === 0) return fail("unauthorized");
+		const tableIds = this.sql
+			.exec<{ table_id: string }>("SELECT table_id FROM memberships WHERE device_id = ?", deviceId)
+			.toArray()
+			.map((row) => row.table_id);
+		return ok({ tableIds });
+	}
 }

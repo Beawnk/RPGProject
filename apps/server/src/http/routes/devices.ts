@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { createDeviceSchema } from "@rpg/core";
+import { createDeviceSchema, renameDeviceSchema } from "@rpg/core";
 import type { AppEnv } from "../app";
 import { errorResponse, readJson } from "../errors";
 import { limitByIp } from "../ratelimit";
@@ -27,3 +27,28 @@ devices.post("/", limitByIp, async (c) => {
 
 /** Requires a device token (checked by the /api gate in src/index.ts). */
 devices.get("/me", (c) => c.json(c.var.device, 200));
+
+/**
+ * D-04: renames the device (behind the /api device gate), then its seat in every table it
+ * belongs to, one room at a time. A room that fails does not block the others: its seat
+ * keeps the old name until the next rename.
+ */
+devices.patch("/me", async (c) => {
+	const parsed = renameDeviceSchema.safeParse(await readJson(c));
+	if (!parsed.success) return errorResponse(c, "invalid_input");
+
+	const { deviceId } = c.var.device;
+	const { displayName } = parsed.data;
+	const directory = c.env.DIRECTORY.getByName("directory");
+	const renamed = await directory.renameDevice(deviceId, displayName);
+	if (!renamed.ok) return errorResponse(c, renamed.error);
+
+	for (const tableId of renamed.value.tableIds) {
+		try {
+			await c.env.TABLE_ROOM.getByName(tableId).renameSeat(deviceId, displayName);
+		} catch {
+			// Best effort per room (see above).
+		}
+	}
+	return c.json({ deviceId, displayName }, 200);
+});

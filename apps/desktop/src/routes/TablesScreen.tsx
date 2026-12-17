@@ -1,8 +1,10 @@
-import { ChevronRight, KeyRound, Plus } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { ChevronRight, KeyRound, Pencil, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NameDialog } from "@/features/identity/NameDialog";
+import { CreateTableDialog } from "@/features/tables/CreateTableDialog";
 import { orderMyTables } from "@/lib/orderTables";
 import { getLastOpenedMap } from "@/services/prefs";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -22,6 +24,8 @@ export function TablesScreen() {
 	const identity = useAppSelector((state) => state.identity);
 	const { items, status } = useAppSelector((state) => state.tables);
 	const anonymous = identity.checked && identity.status === "anonymous";
+	const [nameOpen, setNameOpen] = useState(false);
+	const [createOpen, setCreateOpen] = useState(false);
 
 	useEffect(() => {
 		void dispatch(loadIdentity());
@@ -39,7 +43,18 @@ export function TablesScreen() {
 		<div className="flex min-h-svh flex-col">
 			<header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-card px-4">
 				<p className="truncate text-sm font-semibold text-muted-foreground">{strings.app.name}</p>
+				{identity.displayName && (
+					<Button variant="ghost" className="min-w-0 font-normal" onClick={() => setNameOpen(true)}>
+						<Pencil aria-hidden="true" />
+						<span className="truncate">
+							{strings.identity.youBefore}
+							<strong className="font-semibold">{identity.displayName}</strong>
+						</span>
+					</Button>
+				)}
 			</header>
+			<NameDialog open={nameOpen} onOpenChange={setNameOpen} />
+			<CreateTableDialog open={createOpen} onOpenChange={setCreateOpen} />
 			<main className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-4 pt-8 pb-12">
 				<div className="flex flex-col gap-4">
 					<h1 className="text-2xl font-semibold">{s.title}</h1>
@@ -50,11 +65,9 @@ export function TablesScreen() {
 								{s.join}
 							</Link>
 						</Button>
-						<Button asChild variant="outline">
-							<Link to="/criar">
-								<Plus aria-hidden="true" />
-								{s.create}
-							</Link>
+						<Button variant="outline" onClick={() => setCreateOpen(true)}>
+							<Plus aria-hidden="true" />
+							{s.create}
 						</Button>
 					</div>
 				</div>

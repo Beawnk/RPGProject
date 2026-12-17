@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import type { DeviceIdentity } from "@rpg/core";
 import { platform } from "@/platform";
-import { ApiError, createDevice, getMe } from "@/services/api";
+import { ApiError, createDevice, getMe, renameDevice as renameDeviceRequest } from "@/services/api";
 
 export type IdentityStatus = "unknown" | "anonymous" | "ready";
 
@@ -63,6 +63,11 @@ export const ensureDevice = createAsyncThunk(
 	},
 );
 
+/** D-04 (D2, "Trocar nome"): renames this device everywhere; the server answers the new name. */
+export const renameDevice = createAsyncThunk("identity/rename", (displayName: string) =>
+	renameDeviceRequest(displayName),
+);
+
 function setIdentity(state: IdentityState, identity: DeviceIdentity | null) {
 	state.loading = false;
 	state.checked = true;
@@ -86,7 +91,10 @@ const identitySlice = createSlice({
 				state.loading = false;
 				state.checked = true;
 			})
-			.addCase(ensureDevice.fulfilled, (state, action) => setIdentity(state, action.payload));
+			.addCase(ensureDevice.fulfilled, (state, action) => setIdentity(state, action.payload))
+			.addCase(renameDevice.fulfilled, (state, action) => {
+				state.displayName = action.payload.displayName;
+			});
 	},
 });
 

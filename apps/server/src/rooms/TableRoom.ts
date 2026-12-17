@@ -294,6 +294,22 @@ export class TableRoom extends DurableObject<Env> {
 	}
 
 	/**
+	 * D-04: the device's seat takes its new name. Events store the seat id, so every message
+	 * already sent shows the new name too; connected sockets get the updated seat list. A device
+	 * without a seat here is not an error (renamed: false).
+	 */
+	renameSeat(deviceId: string, displayName: string): Result<{ renamed: boolean }> {
+		const cursor = this.sql.exec(
+			"UPDATE seats SET display_name = ? WHERE device_id = ?",
+			displayName,
+			deviceId,
+		);
+		const renamed = cursor.rowsWritten > 0;
+		if (renamed) this.broadcast({ v: 1, type: "seats", seats: this.seats() });
+		return ok({ renamed });
+	}
+
+	/**
 	 * T-06-02: a one-time ticket (32 random bytes, WS_TICKET_TTL_MS) for opening this table's
 	 * WebSocket. Browsers cannot send headers on a WebSocket, and the device token must never
 	 * appear in a URL (T-06-03), so the socket URL carries this ticket instead.

@@ -18,6 +18,17 @@ export const strings = {
 		/** "Você vai entrar como **{nome}**." split around the bold name. */
 		joiningAsBefore: "Você vai entrar como ",
 		joiningAsAfter: ".",
+		changeName: "Trocar nome",
+		/** "Você: **{nome}**" (S4 header) split before the bold name. */
+		youBefore: "Você: ",
+	},
+	nameDialog: {
+		title: "Seu nome",
+		body: "Seu nome muda em todas as mesas, inclusive nas mensagens que você já mandou.",
+		keep: "Manter nome atual",
+		save: "Salvar nome",
+		saving: "Salvando…",
+		saveError: "Não foi possível salvar o nome. Tente de novo.",
 	},
 	welcome: {
 		title: "Vamos jogar?",

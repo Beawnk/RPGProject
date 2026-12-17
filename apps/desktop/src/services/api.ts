@@ -40,7 +40,7 @@ export class ApiError extends Error {
 	}
 }
 
-type Method = "GET" | "POST" | "DELETE";
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 /**
  * Sends a request to the API with the device token (when there is one) and parses the answer
@@ -93,6 +93,11 @@ export async function createDevice(displayName: string): Promise<CreatedDevice> 
 
 export function getMe(): Promise<DeviceIdentity> {
 	return apiFetch("GET", "/api/devices/me", deviceIdentitySchema);
+}
+
+/** D-04: the device's new name, in every table it belongs to. */
+export function renameDevice(displayName: string): Promise<DeviceIdentity> {
+	return apiFetch("PATCH", "/api/devices/me", deviceIdentitySchema, { displayName });
 }
 
 /** D-06: every table of this device with its role (GM in one, player in another). */

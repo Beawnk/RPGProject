@@ -6,7 +6,15 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tokenKey } from "@/platform/browser";
 import { CreateScreen } from "@/routes/CreateScreen";
-import { ApiError, createTable, getMe, renameDevice } from "@/services/api";
+import { JoinScreen } from "@/routes/JoinScreen";
+import {
+	ApiError,
+	createTable,
+	getMe,
+	joinInvite,
+	previewInvite,
+	renameDevice,
+} from "@/services/api";
 import { loadIdentity } from "@/store/identitySlice";
 import { makeStore } from "@/store/store";
 import { strings } from "@/strings";
@@ -20,6 +28,8 @@ vi.mock("@/services/api", async (importOriginal) => {
 		getMe: vi.fn(),
 		getMyTables: vi.fn(() => Promise.resolve({ tables: [] })),
 		createTable: vi.fn(),
+		joinInvite: vi.fn(),
+		previewInvite: vi.fn(),
 		renameDevice: vi.fn(),
 	};
 });
@@ -27,6 +37,8 @@ vi.mock("@/services/api", async (importOriginal) => {
 const getMeMock = vi.mocked(getMe);
 const createTableMock = vi.mocked(createTable);
 const renameDeviceMock = vi.mocked(renameDevice);
+const joinInviteMock = vi.mocked(joinInvite);
+const previewInviteMock = vi.mocked(previewInvite);
 
 /** A store whose device is already known as `displayName`. */
 function storeWithName(displayName = "Bea") {
@@ -52,6 +64,8 @@ beforeEach(() => {
 	getMeMock.mockReset();
 	createTableMock.mockReset();
 	renameDeviceMock.mockReset();
+	joinInviteMock.mockReset();
+	previewInviteMock.mockReset();
 });
 
 describe("NameDialog (D2 Seu nome)", () => {
@@ -200,5 +214,48 @@ describe("NameLine (S2/S3 name)", () => {
 		expect(renameDeviceMock.mock.invocationCallOrder[0]).toBeLessThan(
 			createTableMock.mock.invocationCallOrder[0]!,
 		);
+	});
+
+	it("S2: a changed name is saved before joining; a failed save keeps the person on S2", async () => {
+		localStorage.setItem(tokenKey(location.host), "stored-token");
+		getMeMock.mockResolvedValue({ deviceId: "dev-ana", displayName: "Ana" });
+		previewInviteMock.mockResolvedValue({
+			tableName: "A Sala Escura",
+			gmName: "Bea",
+			status: "ok",
+			expiresAt: Date.now() + 86_400_000,
+		});
+		renameDeviceMock
+			.mockRejectedValueOnce(new ApiError("network"))
+			.mockResolvedValueOnce({ deviceId: "dev-ana", displayName: "Aninha" });
+		joinInviteMock.mockResolvedValue({ tableId: "table-1", alreadyMember: false });
+		const router = createMemoryRouter(
+			[
+				{ path: "/entrar/:code", element: <JoinScreen /> },
+				{ path: "/mesa/:tableId", element: <p data-testid="table-screen" /> },
+			],
+			{ initialEntries: ["/entrar/K7M3QX"] },
+		);
+		const user = userEvent.setup();
+		render(
+			<Provider store={makeStore()}>
+				<RouterProvider router={router} />
+			</Provider>,
+		);
+
+		await user.click(await screen.findByRole("button", { name: strings.identity.changeName }));
+		const input = screen.getByLabelText(strings.identity.nameLabel);
+		await user.clear(input);
+		await user.type(input, "Aninha");
+		await user.click(screen.getByRole("button", { name: strings.join.submit }));
+
+		expect(await screen.findByText(strings.nameDialog.saveError)).toBeInTheDocument();
+		expect(joinInviteMock).not.toHaveBeenCalled();
+		expect(input).toHaveValue("Aninha");
+
+		await user.click(screen.getByRole("button", { name: strings.join.submit }));
+		await screen.findByTestId("table-screen");
+		expect(renameDeviceMock).toHaveBeenLastCalledWith("Aninha");
+		expect(joinInviteMock).toHaveBeenCalledWith("K7M3QX");
 	});
 });
