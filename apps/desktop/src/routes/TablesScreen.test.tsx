@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tokenKey } from "@/platform/browser";
 import { ApiError, apiFetch, setUnauthorizedHandler } from "@/services/api";
 import { getLastTableId, setLastTableId } from "@/services/prefs";
+import { loadIdentity } from "@/store/identitySlice";
 import { installUnauthorizedHandler, makeStore, type AppStore } from "@/store/store";
 import { strings } from "@/strings";
 import { TablesScreen } from "./TablesScreen";
@@ -179,5 +180,32 @@ describe("apiFetch unauthorized handler", () => {
 			new ApiError("unauthorized"),
 		);
 		expect(handler).toHaveBeenCalledTimes(1);
+	});
+
+	it("ignores a late 401 for a token that was replaced meanwhile (WR-52)", async () => {
+		const handler = vi.fn();
+		setUnauthorizedHandler(handler);
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+			// A new device was created while this request with the old token was in flight.
+			localStorage.setItem(tokenKey(location.host), "new-token");
+			return json(401, { error: "unauthorized" });
+		});
+
+		await expect(apiFetch("GET", "/api/me/tables", deviceIdentitySchema)).rejects.toEqual(
+			new ApiError("unauthorized"),
+		);
+		expect(handler).not.toHaveBeenCalled();
+		expect(localStorage.getItem(tokenKey(location.host))).toBe("new-token");
+	});
+
+	it("a slow identity check never clears a token stored after it started (WR-52)", async () => {
+		const store = makeStore();
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+			localStorage.setItem(tokenKey(location.host), "new-token");
+			return json(401, { error: "unauthorized" });
+		});
+
+		await store.dispatch(loadIdentity());
+		expect(localStorage.getItem(tokenKey(location.host))).toBe("new-token");
 	});
 });

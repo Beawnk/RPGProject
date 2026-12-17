@@ -92,7 +92,9 @@ export async function apiFetch<T>(
 		// ACCS-04: the device token is no longer known. (ticket_invalid, the other 401, belongs
 		// to the WebSocket upgrade and never means the device is gone.)
 		if (response.status === 401 && code !== "ticket_invalid") {
-			onUnauthorized?.();
+			// WR-52: a late 401 for a token that was already replaced (a new device was created
+			// meanwhile) must not forget the new one.
+			if ((await platform.tokenStore.get()) === token) onUnauthorized?.();
 			throw new ApiError("unauthorized");
 		}
 		throw new ApiError(code ?? (json === undefined ? "network" : "internal"));

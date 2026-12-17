@@ -31,7 +31,8 @@ async function identify(): Promise<DeviceIdentity | null> {
 		return await getMe();
 	} catch (error) {
 		if (error instanceof ApiError && error.code === "unauthorized") {
-			await platform.tokenStore.clear();
+			// WR-52: clear only the token that got the 401, never one stored after it.
+			if ((await platform.tokenStore.get()) === token) await platform.tokenStore.clear();
 			return null;
 		}
 		throw error;
