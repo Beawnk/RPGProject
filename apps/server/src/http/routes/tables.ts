@@ -1,5 +1,11 @@
 import { Hono } from "hono";
-import { createTableSchema, uuidSchema, type ActiveInvite, type Result } from "@rpg/core";
+import {
+	createTableSchema,
+	postMessageSchema,
+	uuidSchema,
+	type ActiveInvite,
+	type Result,
+} from "@rpg/core";
 import type { AppEnv } from "../app";
 import { errorResponse, readJson, respond } from "../errors";
 import { limitByDevice, limitSocketsByIp, limitWritesByDevice } from "../ratelimit";
@@ -106,9 +112,12 @@ tables.post("/:tableId/messages", limitByDevice, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
 	if (!tableId.success) return errorResponse(c, "table_not_found");
 
-	const body = await readJson(c);
+	// WR-03: Zod at the edge, so only a typed, bounded message crosses the RPC to the room
+	// (the room checks it again as defense in depth).
+	const parsed = postMessageSchema.safeParse(await readJson(c));
+	if (!parsed.success) return errorResponse(c, "invalid_input");
 	const room = c.env.TABLE_ROOM.getByName(tableId.data);
-	const posted = await room.postMessage(c.var.device.deviceId, body, Date.now());
+	const posted = await room.postMessage(c.var.device.deviceId, parsed.data, Date.now());
 	if (!posted.ok) return errorResponse(c, posted.error);
 	return c.json({ event: posted.value }, 201);
 });

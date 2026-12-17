@@ -164,3 +164,36 @@ describe("POST /api/tables/:tableId/messages — rate limit (T-06-06)", () => {
 		);
 	});
 });
+
+describe("request body size (WR-03)", () => {
+	/** Valid JSON for a valid command, padded with whitespace: only the size limit can refuse it. */
+	const padded = (body: object) => JSON.stringify(body).replace(/}$/, `${" ".repeat(70_000)}}`);
+
+	it("refuses a message body over 64 KiB with 400 invalid_input, before the room sees it", async () => {
+		const { gm, tableId } = await createGmTable();
+		const body = padded({ type: "narration", text: "Olá", clientCmdId: cmdId() });
+		const response = await call(
+			`/api/tables/${tableId}/messages`,
+			authed(gm.token, { method: "POST", headers: { "Content-Type": "application/json" }, body }),
+		);
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual({ error: "invalid_input" });
+		expect((await snapshot(gm.token, tableId)).events).toHaveLength(1);
+	});
+
+	it("refuses an oversized body on the public device route too", async () => {
+		const response = await call("/api/devices", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: padded({ displayName: "Bea" }),
+		});
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual({ error: "invalid_input" });
+	});
+
+	it("still accepts a full 8,000-character message", async () => {
+		const { gm, tableId } = await createGmTable();
+		const response = await post(gm.token, tableId, { type: "narration", text: "é".repeat(8000) });
+		expect(response.status).toBe(201);
+	});
+});
