@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { mergeEvents, type Seat, type Snapshot, type TableEvent } from "@rpg/core";
 import { ApiError, getSnapshot } from "@/services/api";
-import { setLastTableId } from "@/services/prefs";
+import { markOpened } from "@/services/prefs";
 
 export type TableStatus = "idle" | "loading" | "ready" | "error";
 
@@ -32,7 +32,7 @@ export const openTable = createAsyncThunk<void, string, { rejectValue: ApiError[
 		try {
 			const snapshot = await getSnapshot(tableId);
 			dispatch(snapshotLoaded(snapshot));
-			setLastTableId(snapshot.table.id);
+			markOpened(snapshot.table.id, Date.now());
 		} catch (error) {
 			return rejectWithValue(error instanceof ApiError ? error.code : "internal");
 		}

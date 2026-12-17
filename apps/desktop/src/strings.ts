@@ -19,6 +19,21 @@ export const strings = {
 		joiningAsBefore: "Você vai entrar como ",
 		joiningAsAfter: ".",
 	},
+	welcome: {
+		title: "Vamos jogar?",
+		body: "Entre na mesa de um amigo com o código do convite ou crie a sua para mestrar.",
+		joinTitle: "Entrar com código",
+		joinDescription: "Recebeu um código ou link de convite? Comece por aqui.",
+		createTitle: "Criar uma mesa",
+		createDescription: "Você vai mestrar e convidar o grupo.",
+	},
+	tables: {
+		title: "Minhas mesas",
+		join: "Entrar com código",
+		create: "Criar mesa",
+		roleGm: "Mestre",
+		rolePlayer: "Jogador",
+	},
 	create: {
 		title: "Criar uma mesa",
 		tableNameLabel: "Nome da mesa",

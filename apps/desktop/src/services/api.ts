@@ -7,6 +7,7 @@ import {
 	invitePreviewSchema,
 	inviteStateSchema,
 	joinResultSchema,
+	myTablesSchema,
 	postedMessageSchema,
 	revokeResultSchema,
 	snapshotSchema,
@@ -18,6 +19,7 @@ import {
 	type InvitePreview,
 	type InviteState,
 	type JoinResult,
+	type MyTables,
 	type MessageType,
 	type PostedMessage,
 	type RevokeResult,
@@ -91,6 +93,11 @@ export async function createDevice(displayName: string): Promise<CreatedDevice> 
 
 export function getMe(): Promise<DeviceIdentity> {
 	return apiFetch("GET", "/api/devices/me", deviceIdentitySchema);
+}
+
+/** D-06: every table of this device with its role (GM in one, player in another). */
+export function getMyTables(): Promise<MyTables> {
+	return apiFetch("GET", "/api/me/tables", myTablesSchema);
 }
 
 /** Idempotent per clientCmdId: a retry with the same id never creates a second table. */

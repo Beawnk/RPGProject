@@ -1,0 +1,85 @@
+import { ChevronRight, KeyRound, Plus } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { Link } from "react-router";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { orderMyTables } from "@/lib/orderTables";
+import { getLastOpenedMap } from "@/services/prefs";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { loadIdentity } from "@/store/identitySlice";
+import { loadMyTables } from "@/store/tablesSlice";
+import { strings } from "@/strings";
+import { WelcomeScreen } from "./WelcomeScreen";
+
+const s = strings.tables;
+
+/**
+ * S4 Minhas mesas (D-06): every table of this device, the last opened first. Reloads the list
+ * on every visit (a table joined on another screen shows up). Without tables it is S1.
+ */
+export function TablesScreen() {
+	const dispatch = useAppDispatch();
+	const identity = useAppSelector((state) => state.identity);
+	const { items, status } = useAppSelector((state) => state.tables);
+	const anonymous = identity.checked && identity.status === "anonymous";
+
+	useEffect(() => {
+		void dispatch(loadIdentity());
+	}, [dispatch]);
+
+	useEffect(() => {
+		if (!anonymous) void dispatch(loadMyTables());
+	}, [dispatch, anonymous]);
+
+	const ordered = useMemo(() => orderMyTables(items, getLastOpenedMap()), [items]);
+
+	if (anonymous || (status === "ready" && items.length === 0)) return <WelcomeScreen />;
+
+	return (
+		<div className="flex min-h-svh flex-col">
+			<header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-card px-4">
+				<p className="truncate text-sm font-semibold text-muted-foreground">{strings.app.name}</p>
+			</header>
+			<main className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-4 pt-8 pb-12">
+				<div className="flex flex-col gap-4">
+					<h1 className="text-2xl font-semibold">{s.title}</h1>
+					<div className="flex flex-wrap gap-2">
+						<Button asChild variant="outline">
+							<Link to="/entrar">
+								<KeyRound aria-hidden="true" />
+								{s.join}
+							</Link>
+						</Button>
+						<Button asChild variant="outline">
+							<Link to="/criar">
+								<Plus aria-hidden="true" />
+								{s.create}
+							</Link>
+						</Button>
+					</div>
+				</div>
+				{ordered.length > 0 && (
+					<ul className="flex flex-col gap-2">
+						{ordered.map((table) => (
+							<li key={table.tableId}>
+								<Link
+									to={`/mesa/${table.tableId}`}
+									className="flex min-h-16 items-center gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+								>
+									<span className="line-clamp-2 min-w-0 flex-1 text-base font-semibold break-words">
+										{table.tableName}
+									</span>
+									<Badge variant="secondary">{table.role === "gm" ? s.roleGm : s.rolePlayer}</Badge>
+									<ChevronRight
+										className="size-4 shrink-0 text-muted-foreground"
+										aria-hidden="true"
+									/>
+								</Link>
+							</li>
+						))}
+					</ul>
+				)}
+			</main>
+		</div>
+	);
+}

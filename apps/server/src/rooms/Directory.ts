@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { fail, generateInviteCode, ok, type Result, type Role } from "@rpg/core";
+import { fail, generateInviteCode, ok, type MyTable, type Result, type Role } from "@rpg/core";
 import { DIRECTORY_MIGRATIONS, runMigrations } from "./migrations";
 
 export type DeviceIdentity = { deviceId: string; displayName: string };
@@ -116,5 +116,22 @@ export class Directory extends DurableObject<Env> {
 			now,
 		);
 		return ok({ tableId });
+	}
+
+	/** D-06 / T-08-01: only this device's memberships, the most recent join first. */
+	listTables(deviceId: string): Result<{ tables: MyTable[] }> {
+		const tables = this.sql
+			.exec<{ table_id: string; table_name: string; role: string; joined_at: number }>(
+				"SELECT table_id, table_name, role, joined_at FROM memberships WHERE device_id = ? ORDER BY joined_at DESC, table_id",
+				deviceId,
+			)
+			.toArray()
+			.map((row) => ({
+				tableId: row.table_id,
+				tableName: row.table_name,
+				role: row.role as Role,
+				joinedAt: row.joined_at,
+			}));
+		return ok({ tables });
 	}
 }

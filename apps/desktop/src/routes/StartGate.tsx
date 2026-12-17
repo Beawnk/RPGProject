@@ -1,28 +1,56 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { getLastTableId } from "@/services/prefs";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { loadIdentity } from "@/store/identitySlice";
+import { loadMyTables } from "@/store/tablesSlice";
+import { WelcomeScreen } from "./WelcomeScreen";
 
 /**
- * First screen decision. Plan 01-08 replaces it with the full UI-SPEC tree (S1/S2/S4/S5).
- * Now: known device with a last table → that table; otherwise → "Criar uma mesa".
+ * First-open decision tree (UI-SPEC "Fluxo da primeira abertura", D-05, D-13). Invite links
+ * never get here: the router sends `#/entrar/:code` straight to S2.
+ * - device without a name (no token) → S1;
+ * - a last opened table → that table (state fromStart: plan 01-09 falls back to S4 if it is gone);
+ * - otherwise the device's tables: at least one → S4, none → S1.
+ * A device whose identity check got no answer is treated as known: the next screen shows
+ * the connection problem (plan 01-09).
  */
 export function StartGate() {
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
 	const { status, checked } = useAppSelector((state) => state.identity);
+	const [welcome, setWelcome] = useState(false);
 
 	useEffect(() => {
 		void dispatch(loadIdentity());
 	}, [dispatch]);
 
 	useEffect(() => {
-		if (!checked) return;
+		if (!checked || status === "anonymous") return;
 		const lastTableId = getLastTableId();
-		if (status === "ready" && lastTableId) navigate(`/mesa/${lastTableId}`, { replace: true });
-		else navigate("/criar", { replace: true });
-	}, [checked, status, navigate]);
+		if (lastTableId) {
+			navigate(`/mesa/${lastTableId}`, { replace: true, state: { fromStart: true } });
+			return;
+		}
+		let active = true;
+		dispatch(loadMyTables())
+			.unwrap()
+			.then(
+				(tables) => {
+					if (!active) return;
+					if (tables.length > 0) navigate("/mesas", { replace: true });
+					else setWelcome(true);
+				},
+				// S4 draws the "could not load" state with its retry (plan 01-09).
+				() => {
+					if (active) navigate("/mesas", { replace: true });
+				},
+			);
+		return () => {
+			active = false;
+		};
+	}, [checked, status, dispatch, navigate]);
 
-	return null;
+	if (checked && status === "anonymous") return <WelcomeScreen />;
+	return welcome ? <WelcomeScreen /> : null;
 }

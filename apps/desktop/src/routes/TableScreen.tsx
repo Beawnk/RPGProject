@@ -1,7 +1,7 @@
 import { can } from "@rpg/core";
-import { UserPlus } from "lucide-react";
+import { ArrowLeft, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Composer } from "@/features/composer/Composer";
@@ -35,6 +35,13 @@ export function TableScreen() {
 	return (
 		<div className="flex h-svh flex-col">
 			<header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
+				{/* D-13: the way back to the list, always visible. */}
+				<Button asChild variant="ghost">
+					<Link to="/mesas">
+						<ArrowLeft aria-hidden="true" />
+						{strings.table.backToTables}
+					</Link>
+				</Button>
 				<h1 className="min-w-0 flex-1 truncate text-xl font-semibold" title={table?.name}>
 					{table?.name}
 				</h1>

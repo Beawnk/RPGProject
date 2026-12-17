@@ -5,7 +5,9 @@ import {
 	clientCmdIdSchema,
 	createDeviceSchema,
 	createTableSchema,
+	myTablesSchema,
 	newClientCmdId,
+	renameDeviceSchema,
 	tableNameSchema,
 } from "../src/index";
 
@@ -55,5 +57,38 @@ describe("createTableSchema", () => {
 		expect(createTableSchema.safeParse({ name: "Mesa", clientCmdId, extra: 1 }).success).toBe(
 			false,
 		);
+	});
+});
+
+describe("renameDeviceSchema (D-04)", () => {
+	it("accepts a display name and normalizes it like createDeviceSchema", () => {
+		const parsed = renameDeviceSchema.safeParse({ displayName: "  Bia \u0007 " });
+		expect(parsed.success).toBe(true);
+		expect(parsed.data?.displayName).toBe("Bia");
+	});
+
+	it("rejects extra keys", () => {
+		expect(renameDeviceSchema.safeParse({ displayName: "Bia", deviceId: "x" }).success).toBe(false);
+	});
+
+	it("rejects an empty or too long name", () => {
+		expect(renameDeviceSchema.safeParse({ displayName: "  " }).success).toBe(false);
+		expect(renameDeviceSchema.safeParse({ displayName: "a".repeat(33) }).success).toBe(false);
+	});
+});
+
+describe("myTablesSchema (D-06)", () => {
+	it("parses a list of memberships with their role", () => {
+		const parsed = myTablesSchema.safeParse({
+			tables: [{ tableId: "t1", tableName: "A Sala Escura", role: "gm", joinedAt: 1 }],
+		});
+		expect(parsed.success).toBe(true);
+	});
+
+	it("rejects an unknown role", () => {
+		const parsed = myTablesSchema.safeParse({
+			tables: [{ tableId: "t1", tableName: "Mesa", role: "admin", joinedAt: 1 }],
+		});
+		expect(parsed.success).toBe(false);
 	});
 });

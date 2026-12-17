@@ -3,6 +3,7 @@ import { composerReducer } from "./composerSlice";
 import { connectionReducer } from "./connectionSlice";
 import { identityReducer } from "./identitySlice";
 import { tableReducer } from "./tableSlice";
+import { tablesReducer } from "./tablesSlice";
 
 /** D-02: thin store. Slices hold state; rules live in @rpg/core. */
 export function makeStore() {
@@ -10,6 +11,7 @@ export function makeStore() {
 		reducer: {
 			identity: identityReducer,
 			table: tableReducer,
+			tables: tablesReducer,
 			connection: connectionReducer,
 			composer: composerReducer,
 		},
