@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Mesa ao vivo
 status: executing
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-12-17T01:40:35.519Z"
+stopped_at: Completed 01-05-PLAN.md
+last_updated: "2026-12-17T01:49:49.184Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 01 execution started
-state_head: d35bda3e5a0803371e8030aaba0475e989d7bafe
+state_head: 2e8ac56ee957e3fffbed2d37765544e97c06f446
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 11
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 ## Current Position
 
 Phase: 01 (Mesa ao vivo) — EXECUTING
-Plan: 5 of 11
+Plan: 6 of 11
 Status: Ready to execute
 Last activity: 2026-12-16 - Completed quick task 261216-q9y: Trocar cn() local pelo pacote cn@0.5.2
 
@@ -62,6 +62,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P02 | 42min | 2 tasks | 52 files |
 | Phase 01 P03 | 25min | 3 tasks | 72 files |
 | Phase 01 P04 | 13min | 2 tasks | 29 files |
+| Phase 01 P05 | 9min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -86,6 +87,8 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-03: PLAT-06 kept Pending (constraint on all visible text, later plans add screens); ACCS-04 and PLAT-03 marked complete
 - [Phase 01]: 01-04: PUBLIC_LIMITER ratelimits binding used as planned (miniflare honors it); Free-plan availability to confirm at next deploy (A3), fallback Directory rate_hits
 - [Phase 01]: 01-04: invite status decided in TableRoom (core inviteStatus); Directory keeps every code ever issued so replaced codes answer revoked and are never reused
+- [Phase 01]: 01-05: revoke is idempotent (200 { revoked: false } with nothing active); an expired invite stays 'expired', not 'revoked'
+- [Phase 01]: 01-05: clipboard failure never throws to the UI; copyText returns false and D1 selects the text (message fallback = read-only Textarea) with the Ctrl+C hint
 
 ### Pending Todos
 
@@ -115,6 +118,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T01:40:35.496Z
-Stopped at: Completed 01-04-PLAN.md
+Last session: 2026-12-17T01:49:49.161Z
+Stopped at: Completed 01-05-PLAN.md
 Resume file: None

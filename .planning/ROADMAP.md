@@ -48,7 +48,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. O app instalado (build de produção, não o modo dev) e a versão web no navegador abrem a mesma mesa no servidor publicado, com todo o texto visível em pt-BR.
   5. Teste em dois computadores (app instalado + versão web): um amigo iniciante, pela versão web e sem ajuda, entra pelo código e manda a primeira ação.
 
-**Plans**: 4/11 plans executed
+**Plans**: 5/11 plans executed
 
 Plans:
 **Wave 1**
@@ -69,7 +69,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 01-05-PLAN.md — O mestre controla o convite: revogar, gerar código novo, copiar código/link/mensagem
+- [x] 01-05-PLAN.md — O mestre controla o convite: revogar, gerar código novo, copiar código/link/mensagem
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -215,7 +215,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Mesa ao vivo | 4/11 | In Progress|  |
+| 1. Mesa ao vivo | 5/11 | In Progress|  |
 | 2. Feed completo e segredos por assento | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 4. Fichas de personagem | 0/TBD | Not started | - |
