@@ -65,7 +65,7 @@ beforeEach(() => {
 describe("Composer for a player (D-08)", () => {
 	it("defaults to 'Ação' with its helper and placeholder", () => {
 		setup("player");
-		const group = screen.getByRole("group", { name: "Tipo de mensagem" });
+		const group = screen.getByRole("radiogroup", { name: "Tipo de mensagem" });
 		expect(group).toBeInTheDocument();
 		expect(screen.getByRole("radio", { name: "Ação" })).toHaveAttribute("aria-checked", "true");
 		expect(screen.getByText("Descreva o que sua personagem faz.")).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe("Composer for a player (D-08)", () => {
 describe("Composer for the GM (D-09)", () => {
 	it("has no selector, a fixed 'Narração' label and the GM helper", () => {
 		setup("gm");
-		expect(screen.queryByRole("group", { name: "Tipo de mensagem" })).toBeNull();
+		expect(screen.queryByRole("radiogroup", { name: "Tipo de mensagem" })).toBeNull();
 		expect(screen.getByText("Narração")).toBeInTheDocument();
 		expect(screen.getByText("Narre a cena. Fala de NPC vai dentro do texto.")).toBeInTheDocument();
 		expect(screen.getByPlaceholderText(GM_PLACEHOLDER)).toBeInTheDocument();

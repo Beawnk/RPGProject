@@ -1,4 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
+import { composerReducer } from "./composerSlice";
 import { connectionReducer } from "./connectionSlice";
 import { identityReducer } from "./identitySlice";
 import { tableReducer } from "./tableSlice";
@@ -6,7 +7,12 @@ import { tableReducer } from "./tableSlice";
 /** D-02: thin store. Slices hold state; rules live in @rpg/core. */
 export function makeStore() {
 	return configureStore({
-		reducer: { identity: identityReducer, table: tableReducer, connection: connectionReducer },
+		reducer: {
+			identity: identityReducer,
+			table: tableReducer,
+			connection: connectionReducer,
+			composer: composerReducer,
+		},
 	});
 }
 

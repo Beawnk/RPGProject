@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { createTableSchema, uuidSchema } from "@rpg/core";
 import type { AppEnv } from "../app";
 import { errorResponse, readJson, respond } from "../errors";
+import { limitByDevice } from "../ratelimit";
 
 export const tables = new Hono<AppEnv>();
 
@@ -93,7 +94,7 @@ tables.delete("/:tableId/invite", async (c) => {
 });
 
 /** FEED-01, FEED-02: posts narration (GM) or action/speech (player). Idempotent per clientCmdId. */
-tables.post("/:tableId/messages", async (c) => {
+tables.post("/:tableId/messages", limitByDevice, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
 	if (!tableId.success) return errorResponse(c, "table_not_found");
 

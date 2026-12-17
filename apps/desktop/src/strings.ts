@@ -96,13 +96,29 @@ export const strings = {
 		speech: "fala",
 	},
 	composer: {
-		send: "Enviar",
-		sendLabel: "Enviar mensagem",
-		sending: "Enviando…",
-		connecting: "Conectando…",
+		typeLabel: "Tipo de mensagem",
+		action: "Ação",
+		speech: "Fala",
+		actionHelper: "Descreva o que sua personagem faz.",
+		speechHelper: "Escreva o que sua personagem diz, sem aspas.",
+		actionPlaceholder: "O que sua personagem faz?",
+		speechPlaceholder: "O que sua personagem diz?",
 		gmLabel: "Narração",
 		gmHelper: "Narre a cena. Fala de NPC vai dentro do texto.",
 		gmPlaceholder: "Narre o que acontece…",
+		keyHint: "Enter envia · Shift+Enter pula linha",
+		offlineHint: "Sem conexão. Seu texto fica guardado aqui.",
+		connecting: "Conectando…",
+		send: "Enviar",
+		sendLabel: "Enviar mensagem",
+		sending: "Enviando…",
+		sendError: "Não foi possível enviar. Seu texto continua aqui.",
+		retry: "Tentar de novo",
+		/** "6.512 / 8.000" (numbers already formatted in pt-BR). */
+		counter: (count: string, max: string) => `${count} / ${max}`,
+		/** "8.100 / 8.000 · 100 acima do limite" */
+		counterOver: (count: string, max: string, excess: string) =>
+			`${count} / ${max} · ${excess} acima do limite`,
 	},
 } as const;
 

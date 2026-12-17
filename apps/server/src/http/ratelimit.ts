@@ -13,3 +13,13 @@ export const limitByIp = createMiddleware<AppEnv>(async (c, next) => {
 	if (!success) return errorResponse(c, "rate_limited");
 	await next();
 });
+
+/**
+ * T-06-06: at most 60 messages per 60 s per device (MESSAGE_LIMITER binding), so one device
+ * cannot burn the free daily quota. Runs after requireDevice, which sets c.var.device.
+ */
+export const limitByDevice = createMiddleware<AppEnv>(async (c, next) => {
+	const { success } = await c.env.MESSAGE_LIMITER.limit({ key: c.var.device.deviceId });
+	if (!success) return errorResponse(c, "rate_limited");
+	await next();
+});

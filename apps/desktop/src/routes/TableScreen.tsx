@@ -91,7 +91,7 @@ export function TableScreen() {
 				</div>
 			</main>
 
-			{mySeat && can(mySeat, "post:narration") && (
+			{mySeat && (
 				<footer className="shrink-0 border-t bg-card p-4">
 					<div className="mx-auto w-full max-w-[720px]">
 						<Composer tableId={tableId} />
