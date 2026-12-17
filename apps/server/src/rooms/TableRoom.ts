@@ -170,6 +170,24 @@ export class TableRoom extends DurableObject<Env> {
 	}
 
 	/**
+	 * D-18: the GM cancels the active invite. Its code then answers invite_revoked; seats already
+	 * taken are untouched. Revoking with nothing active is not an error (revoked: false).
+	 */
+	revokeInvite(deviceId: string, now: number): Result<{ revoked: boolean }> {
+		return this.ctx.storage.transactionSync((): Result<{ revoked: boolean }> => {
+			const allowed = this.checkInviteManager(deviceId);
+			if (!allowed.ok) return allowed;
+
+			const cursor = this.sql.exec(
+				"UPDATE invites SET revoked_at = ? WHERE revoked_at IS NULL AND expires_at > ?",
+				now,
+				now,
+			);
+			return ok({ revoked: cursor.rowsWritten > 0 });
+		});
+	}
+
+	/**
 	 * ACCS-03, D-16, D-22: seats the device as a player. A device that already has a seat gets
 	 * alreadyMember (no second event). Capacity check and insert happen in one synchronous
 	 * transaction, so two concurrent joins can never both take the last seat (T-04-04).

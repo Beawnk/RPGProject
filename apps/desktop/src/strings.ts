@@ -55,6 +55,11 @@ export const strings = {
 		linkLabel: "Link",
 		validUntil: (date: string, time: string) => `Vale até ${date} às ${time}.`,
 		updateError: "Não foi possível atualizar o convite. Tente de novo.",
+		revoke: "Revogar convite",
+		revokeConfirmTitle: "Revogar o convite?",
+		revokeConfirmBody: (code: string) =>
+			`O código ${code} e o link param de funcionar na hora. Quem já entrou continua na mesa.`,
+		keepInvite: "Manter convite",
 	},
 	table: {
 		backToTables: "Minhas mesas",

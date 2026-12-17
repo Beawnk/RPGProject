@@ -82,3 +82,12 @@ tables.post("/:tableId/invite", async (c) => {
 	}
 	return c.json(invite.value, 201);
 });
+
+/** D-18: the GM cancels the active invite; already seated players stay (idempotent). */
+tables.delete("/:tableId/invite", async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	return respond(c, await room.revokeInvite(c.var.device.deviceId, Date.now()));
+});

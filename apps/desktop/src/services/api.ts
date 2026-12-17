@@ -7,6 +7,7 @@ import {
 	invitePreviewSchema,
 	inviteStateSchema,
 	joinResultSchema,
+	revokeResultSchema,
 	snapshotSchema,
 	type ActiveInvite,
 	type CreatedDevice,
@@ -16,6 +17,7 @@ import {
 	type InvitePreview,
 	type InviteState,
 	type JoinResult,
+	type RevokeResult,
 	type Schema,
 	type Snapshot,
 } from "@rpg/core";
@@ -32,7 +34,7 @@ export class ApiError extends Error {
 	}
 }
 
-type Method = "GET" | "POST";
+type Method = "GET" | "POST" | "DELETE";
 
 /**
  * Sends a request to the API with the device token (when there is one) and parses the answer
@@ -104,6 +106,15 @@ export function getInvite(tableId: string): Promise<InviteState> {
 /** D-18, D-19: a new 7-day code; the previous one stops working. */
 export function createInvite(tableId: string): Promise<ActiveInvite> {
 	return apiFetch("POST", `/api/tables/${encodeURIComponent(tableId)}/invite`, activeInviteSchema);
+}
+
+/** D-18: the GM cancels the active invite; seated players stay. */
+export function revokeInvite(tableId: string): Promise<RevokeResult> {
+	return apiFetch(
+		"DELETE",
+		`/api/tables/${encodeURIComponent(tableId)}/invite`,
+		revokeResultSchema,
+	);
 }
 
 /** S2: public, rate-limited preview of an invite (who invited, which table, still valid?). */

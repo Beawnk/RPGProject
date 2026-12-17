@@ -1,5 +1,5 @@
 import { formatInviteCode, type InviteState } from "@rpg/core";
-import { Clock, Loader2 } from "lucide-react";
+import { Ban, Clock, Loader2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,10 +11,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDayMonth, formatTime } from "@/lib/format";
-import { createInvite, getInvite } from "@/services/api";
+import { createInvite, getInvite, revokeInvite } from "@/services/api";
 import { strings } from "@/strings";
+import { ConfirmInviteAction } from "./ConfirmInviteAction";
 import { inviteLink } from "./link";
 
 const s = strings.invite;
@@ -82,6 +84,25 @@ function InviteDialogBody({ tableId }: { tableId: string }) {
 		}
 	}
 
+	/** D-18: on failure the previous invite stays on screen with the error above the footer. */
+	async function handleRevoke() {
+		if (pending) return;
+		setPending(true);
+		setError(null);
+		try {
+			await revokeInvite(tableId);
+			setState((previous) => ({
+				invite: null,
+				lastExpiredAt: null,
+				playerCount: previous?.playerCount ?? 0,
+			}));
+		} catch {
+			setError(s.updateError);
+		} finally {
+			setPending(false);
+		}
+	}
+
 	const invite = state?.invite ?? null;
 
 	return (
@@ -133,6 +154,31 @@ function InviteDialogBody({ tableId }: { tableId: string }) {
 				<p role="alert" className="text-sm text-destructive">
 					{error}
 				</p>
+			)}
+
+			{invite && !loading && (
+				<>
+					<Separator />
+					<div className="flex flex-wrap items-center justify-end gap-2">
+						<ConfirmInviteAction
+							title={s.revokeConfirmTitle}
+							body={s.revokeConfirmBody(formatInviteCode(invite.code))}
+							cancelLabel={s.keepInvite}
+							confirmLabel={s.revoke}
+							variant="destructive"
+							onConfirm={() => void handleRevoke()}
+						>
+							<Button
+								variant="ghost"
+								className="h-11 text-destructive hover:text-destructive"
+								disabled={pending}
+							>
+								<Ban aria-hidden="true" />
+								{s.revoke}
+							</Button>
+						</ConfirmInviteAction>
+					</div>
+				</>
 			)}
 		</>
 	);

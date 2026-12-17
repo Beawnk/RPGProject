@@ -103,7 +103,11 @@ export const inviteStateSchema = z.object({
 
 export const joinResultSchema = z.object({ tableId: z.string(), alreadyMember: z.boolean() });
 
+/** D-18: revoking with no active invite is not an error; `revoked` tells whether one was active. */
+export const revokeResultSchema = z.object({ revoked: z.boolean() });
+
 export type InvitePreview = z.infer<typeof invitePreviewSchema>;
 export type ActiveInvite = z.infer<typeof activeInviteSchema>;
 export type InviteState = z.infer<typeof inviteStateSchema>;
 export type JoinResult = z.infer<typeof joinResultSchema>;
+export type RevokeResult = z.infer<typeof revokeResultSchema>;

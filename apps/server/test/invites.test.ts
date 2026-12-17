@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { MAX_PLAYERS } from "@rpg/core";
 import type { TableRoom } from "../src/rooms/TableRoom";
 import {
+	authed,
 	createDevice,
 	createGmTable,
 	createInvite,
@@ -137,5 +138,74 @@ describe("rate limiting (T-04-01)", () => {
 			headers: { Authorization: `Bearer ${ana.token}`, ...headers },
 		});
 		expect(join.status).toBe(429);
+	});
+});
+
+function revokeInvite(token: string, tableId: string): Promise<Response> {
+	return call(`/api/tables/${tableId}/invite`, authed(token, { method: "DELETE" }));
+}
+
+describe("DELETE /api/tables/:tableId/invite (D-18)", () => {
+	it("revokes the active code: join answers 410 invite_revoked, seated players stay", async () => {
+		const { gm, tableId } = await createGmTable();
+		const { code } = await createInvite(gm.token, tableId);
+		const ana = await createDevice("Ana");
+		expect((await joinWith(ana.token, code)).status).toBe(200);
+
+		const response = await revokeInvite(gm.token, tableId);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ revoked: true });
+
+		expect(await (await previewInvite(code)).json()).toMatchObject({ status: "revoked" });
+		const bruno = await createDevice("Bruno");
+		const join = await joinWith(bruno.token, code);
+		expect(join.status).toBe(410);
+		expect(await join.json()).toEqual({ error: "invite_revoked" });
+
+		const snapshot = await call(`/api/tables/${tableId}/snapshot`, authed(ana.token));
+		expect(snapshot.status).toBe(200);
+		const { seats } = await snapshot.json<{ seats: { displayName: string }[] }>();
+		expect(seats.map((seat) => seat.displayName)).toContain("Ana");
+
+		const state = await call(`/api/tables/${tableId}/invite`, authed(gm.token));
+		expect(await state.json()).toMatchObject({ invite: null, lastExpiredAt: null, playerCount: 1 });
+	});
+
+	it("answers 403 forbidden to a player and 404 not_member to a stranger", async () => {
+		const { gm, tableId } = await createGmTable();
+		const { code } = await createInvite(gm.token, tableId);
+		const ana = await createDevice("Ana");
+		expect((await joinWith(ana.token, code)).status).toBe(200);
+
+		const asPlayer = await revokeInvite(ana.token, tableId);
+		expect(asPlayer.status).toBe(403);
+		expect(await asPlayer.json()).toEqual({ error: "forbidden" });
+
+		const stranger = await createDevice("Carla");
+		const asStranger = await revokeInvite(stranger.token, tableId);
+		expect(asStranger.status).toBe(404);
+		expect(await asStranger.json()).toEqual({ error: "not_member" });
+
+		expect(await (await previewInvite(code)).json()).toMatchObject({ status: "ok" });
+	});
+
+	it("is idempotent: a second revoke answers 200 with revoked false", async () => {
+		const { gm, tableId } = await createGmTable();
+		await createInvite(gm.token, tableId);
+		expect(await (await revokeInvite(gm.token, tableId)).json()).toEqual({ revoked: true });
+
+		const again = await revokeInvite(gm.token, tableId);
+		expect(again.status).toBe(200);
+		expect(await again.json()).toEqual({ revoked: false });
+	});
+
+	it("lets the GM generate a working code after revoking", async () => {
+		const { gm, tableId } = await createGmTable();
+		await createInvite(gm.token, tableId);
+		await revokeInvite(gm.token, tableId);
+		const fresh = await createInvite(gm.token, tableId);
+
+		const ana = await createDevice("Ana");
+		expect((await joinWith(ana.token, fresh.code)).status).toBe(200);
 	});
 });
