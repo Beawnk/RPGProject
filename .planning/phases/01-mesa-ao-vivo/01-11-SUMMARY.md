@@ -103,9 +103,9 @@ Everything passed except three items, all fixed and redeployed the same day:
 | 5a. Author creates a table on the installed app and sends only the invite | Done |
 | 5b. Friend enters alone in the browser and sends the first action | Yes. The friend's verdict: "Funcionou muito bem"; "por enquanto a interface está bem amigável". No hesitation point reported |
 | 5c. Messages live both ways; online list right | Yes |
-| 5d. Same participant after closing and reopening | Yes (no identity problem reported) |
+| 5d. Same participant after closing and reopening | Yes, both (confirmed by the author on 2026-12-17) |
 | 5e. Any English, error code or confusing text | None reported by the author or the friend (PLAT-06) |
-| 6. SmartScreen / antivirus on the friend's machine | No SmartScreen and no antivirus warning (he used the web version) |
+| 6. SmartScreen / antivirus on the friend's machine | No SmartScreen and no antivirus warning: he joined through the browser (confirmed by the author), so the installer was only exercised on the author's machine. Installing on a second machine stays for the Phase 3 install rehearsal |
 | 6. Kaspersky on the author's machine | Right after install, Kaspersky (Prevenção de intrusões) put the installer and `rpgproject.exe` in its "grupo restrito". The author moved them to trusted and added the app to trusted applications; after that the app worked |
 
 No item answered "no", so there are **no UAT gaps** for `/gsd-verify-work`.
