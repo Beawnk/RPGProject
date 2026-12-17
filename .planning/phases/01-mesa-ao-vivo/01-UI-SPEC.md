@@ -98,7 +98,7 @@ Paleta escura, neutra, com um acento só. Valores em hex nas variáveis CSS (o s
 | Accent (10%) | `#B7DABB` verde menta claro (`--primary`, `--ring`), texto sobre ele `#121212` (`--primary-foreground`) | Somente os elementos listados abaixo |
 | Destructive | `#F2555A` (`--destructive`) para texto, ícone e borda de erro; `#B4232A` (`--destructive-strong`) como fundo do botão destrutivo, com texto `#FFFFFF` | Somente erros e a ação "Revogar convite" |
 
-Acento: verde menta claro `#B7DABB`, decisão da autora em 2026-12-15, depois de comparar 14 candidatas na prévia (as cores de vinho, clareadas até passar no contraste, viravam o mesmo vermelho do botão destrutivo; o verde sálvia `#5C7057` passava só no limite). O uso restrito segue o contrato. Contraste com folga em todas as superfícies: 12,3:1 sobre `--background`, 11,2:1 sobre `--card` e 9,9:1 sobre `#262626`. **Cuidado de família de cor:** o menta é parente pálido do verde-azulado da ação (`--feed-action`) e do verde de online; por isso o acento continua só nos 4 usos listados e nunca pinta rótulo, ícone ou filete de mensagem.
+Acento: verde menta claro `#B7DABB`, decisão da autora em 2026-12-15, depois de comparar 14 candidatas na prévia (as cores de vinho, clareadas até passar no contraste, viravam o mesmo vermelho do botão destrutivo; o verde sálvia `#5C7057` passava só no limite). O uso restrito segue o contrato. Contraste com folga em todas as superfícies: 12,3:1 sobre `--background`, 11,2:1 sobre `--card` e 9,9:1 sobre `#262626`. **Cuidado de família de cor:** o menta agora só tem como parente o verde de online; a ação saiu da família do verde em 2026-12-17 justamente para não ser confundida com o acento. O acento continua só nos 4 usos listados e nunca pinta rótulo, ícone ou filete de mensagem. As três cores de tipo de mensagem têm a mesma claridade e o mesmo croma e mudam só no matiz (dourado, lilás, azul), e continuam diferentes sem cor pelo ícone e pelo rótulo escrito.
 **Accent reserved for:**
 1. Botão primário de cada tela ou diálogo (lista completa; nenhum outro botão usa estilo primário): "Entrar na mesa", "Criar mesa" (no formulário), "Enviar", "Gerar convite", "Salvar nome", "Gerar código novo" (só o botão de confirmação do AlertDialog; o botão do rodapé do D1 é `outline`), "Tentar de novo" (só no estado "Erro ao abrir a mesa", onde é a única saída principal), e o cartão de escolha "Entrar com código" na tela de boas-vindas.
 2. Anel de foco (`--ring`) de todo elemento focável.
@@ -130,7 +130,7 @@ Não usar o acento em: links de texto, ícones decorativos, badges de papel, nom
 | `--warning` / `--warning-foreground` / `--warning-surface` | `#F5A524` / `#F5C46B` / `#2A2112` | token novo; faixa "reconectando" |
 | `--presence-online` | `#4CC38A` | token novo; ponto de presença |
 | `--feed-narration` | `#D9B26F` | token novo; ícone e rótulo da narração (~9:1) |
-| `--feed-action` | `#6FC2B4` | token novo; ícone, rótulo e filete da ação (~8.9:1) |
+| `--feed-action` | `#E29ED6` | lilás rosado, pedido da autora em 2026-12-17 (antes verde-água, parecido demais com o acento); ícone, rótulo e filete da ação (9,0:1 sobre `--background`, 8,2:1 sobre `--card`, 7,3:1 sobre `#262626`) |
 | `--feed-speech` | `#8FB3F0` | token novo; ícone e rótulo da fala (~8.8:1) |
 
 As cores de tipo de mensagem (`--feed-*`) são **semânticas, não acento**: só pintam ícone de 16px, rótulo de 14px e o filete de 2px da ação. Nunca fundo de bloco nem texto da mensagem. Valores: **aprovado pela autora em 2026-12-15**. Tudo isso fica em variáveis para a Fase 5 sobrescrever num container `[data-campaign-theme]`.
@@ -345,7 +345,7 @@ Tratamento visual dos três tipos: **aprovado pela autora em 2026-12-15**. A dif
 **Envio** — aprovado pela autora em 2026-12-15: Enter envia; Shift+Enter quebra a linha (padrão do Discord e do WhatsApp Web, que o grupo já usa). Vale para mestre e jogador. Dica sempre visível abaixo da caixa, à esquerda (Label, `--muted-foreground`): "Enter envia · Shift+Enter pula linha". Em composição de IME (`isComposing`), Enter não envia.
 
 **Botão "Enviar"** (primário, ícone `Send`, à direita da caixa, 44px; rótulo visível "Enviar" e `aria-label="Enviar mensagem"`):
-- Desabilitado com texto vazio ou só espaços, acima de 8.000 caracteres ou sem conexão.
+- Desabilitado com texto vazio ou só espaços, acima de 8.000 caracteres ou sem conexão (só depois da carência de 3 s de uma queda; ver "Estados de conexão").
 - Durante o envio: "Enviando…" com `Loader2`; a caixa fica só leitura e o texto continua nela até o servidor confirmar.
 - Confirmado: limpa a caixa e devolve o foco a ela.
 - Falhou: o texto fica na caixa e aparece o erro de envio abaixo (ver Copywriting) com o botão de texto "Tentar de novo", que reenvia com o mesmo `clientCmdId` (o servidor não duplica).
@@ -365,11 +365,13 @@ Tratamento visual dos três tipos: **aprovado pela autora em 2026-12-15**. A dif
 |--------|---------------|
 | Abrindo a mesa | Cabeçalho completo; no feed, 3 Skeletons (um bloco largo de 96px e dois de 56px com círculo de avatar); compositor desabilitado com o placeholder "Conectando…" |
 | Conectado | Nada extra (sem indicador quando está tudo certo) |
-| Caiu, tentando de novo | Faixa abaixo do cabeçalho, `bg-warning-surface`, texto `--warning-foreground`, ícone `WifiOff` e `Loader2` girando: "Conexão perdida. Tentando reconectar…"; "Enviar" desabilitado e, no lugar da dica de teclado, "Sem conexão. Seu texto fica guardado aqui." O texto já digitado não se perde |
-| Sem reconectar após 30 s | A faixa troca para "Não foi possível reconectar. Verifique sua internet." + botão `outline` pequeno "Tentar agora" (as tentativas automáticas continuam) |
-| Reconectou | A faixa mostra "Conectado de novo." (ícone `Check`, `--presence-online`) por 3 segundos e some |
+| Caiu, tentando de novo | Pedido da autora em 2026-12-17: a faixa só aparece quando a queda dura 3 s ou mais. Nesses 3 s nada muda na tela e "Enviar" continua ligado (o envio é HTTP: a mensagem chega ou falha com o texto guardado e "Tentar de novo"). Depois deles: faixa abaixo do cabeçalho, `bg-warning-surface`, texto `--warning-foreground`, ícone `WifiOff` e `Loader2` girando: "Conexão perdida. Tentando reconectar…"; "Enviar" desabilitado e, no lugar da dica de teclado, "Sem conexão. Seu texto fica guardado aqui." O texto já digitado não se perde |
+| Sem reconectar após 30 s | Contados do início da queda ou do último "Tentar agora". A faixa troca para "Não foi possível reconectar. Verifique sua internet." + botão `outline` pequeno "Tentar agora" (as tentativas automáticas continuam). "Tentar agora" não reinicia a carência de 3 s: a faixa continua visível |
+| Reconectou | Só quando a faixa de queda chegou a aparecer: a faixa mostra "Conectado de novo." (ícone `Check`, `--presence-online`) por 3 segundos e some. Uma queda que volta antes de 3 s não mostra nada, nem a faixa nem "Conectado de novo." |
 | Erro ao abrir a mesa | No lugar do feed, estado de erro centralizado (ver Copywriting) com "Tentar de novo" (primário) e "Voltar para minhas mesas" (`outline`) |
 | Mesa não encontrada ou sem acesso | Estado centralizado (ver Copywriting) com "Voltar para minhas mesas". Se aconteceu ao reabrir a última mesa (D-13), vai direto para S4 e mostra o aviso no topo da lista |
+
+A conexão tolera rede lenta (autora, 2026-12-17): só reconecta depois de 2 pings seguidos sem resposta (antes, 1) e espera até 10 s para uma conexão nova abrir (antes, 4 s).
 
 Movimento: só fades de 150ms (diálogos, faixa de conexão, botão "Novas mensagens") e a rolagem suave do botão "Novas mensagens" até o fim (autora, 2026-12-17). Com `prefers-reduced-motion: reduce`, sem animação. Mensagens novas aparecem sem animação.
 
