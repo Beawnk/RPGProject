@@ -57,7 +57,12 @@ export function TableScreen() {
 				)}
 			</header>
 			{canInvite && (
-				<InviteDialog tableId={tableId} open={inviteOpen} onOpenChange={setInviteOpen} />
+				<InviteDialog
+					tableId={tableId}
+					tableName={table?.name ?? ""}
+					open={inviteOpen}
+					onOpenChange={setInviteOpen}
+				/>
 			)}
 
 			<main className="min-h-0 flex-1 overflow-y-auto">

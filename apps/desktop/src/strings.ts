@@ -55,6 +55,22 @@ export const strings = {
 		linkLabel: "Link",
 		validUntil: (date: string, time: string) => `Vale até ${date} às ${time}.`,
 		updateError: "Não foi possível atualizar o convite. Tente de novo.",
+		lastExpired: (date: string) => `O último convite venceu em ${date}.`,
+		copyCode: "Copiar código",
+		copyLink: "Copiar link",
+		copyMessage: "Copiar mensagem de convite",
+		copied: "Copiado!",
+		copyFallback: "Não deu para copiar automaticamente. Selecione o texto e use Ctrl+C.",
+		seats: (count: number, max: number) => `${count} de ${max} vagas de jogador ocupadas.`,
+		seatsFull: "A mesa está cheia (6 de 6 jogadores). O convite não aceita mais ninguém.",
+		/** Ready to paste in Discord or WhatsApp (UI-SPEC, approved 2026-12-15). */
+		message: (parts: { tableName: string; link: string; code: string; date: string }) =>
+			`Entra na minha mesa de RPG "${parts.tableName}"! Abre este link: ${parts.link} — ou, no app, usa o código ${parts.code}. Vale até ${parts.date}.`,
+		regenerate: "Gerar código novo",
+		regenerateConfirmTitle: "Gerar um código novo?",
+		regenerateConfirmBody: (code: string) =>
+			`O código ${code} para de funcionar e um novo é criado, válido por 7 dias. Quem já entrou continua na mesa.`,
+		keepCode: "Manter código atual",
 		revoke: "Revogar convite",
 		revokeConfirmTitle: "Revogar o convite?",
 		revokeConfirmBody: (code: string) =>
