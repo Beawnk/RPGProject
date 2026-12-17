@@ -107,6 +107,25 @@ describe("tables", () => {
 		expect(snapshot.seats.filter((s) => s.role === "gm")).toHaveLength(1);
 	});
 
+	it("a retry with an edited name keeps the first name in the table and in my tables (WR-04)", async () => {
+		const gm = await createDevice("Mestra");
+		const clientCmdId = cmdId();
+		const first = await createTable(gm.token, "Nome original", clientCmdId);
+		const { tableId } = await first.json<{ tableId: string }>();
+		expect((await createTable(gm.token, "Nome editado", clientCmdId)).status).toBe(201);
+
+		const snapshot = snapshotSchema.parse(
+			await (await call(`/api/tables/${tableId}/snapshot`, authed(gm.token))).json(),
+		);
+		expect(snapshot.table.name).toBe("Nome original");
+		const mine = await (
+			await call("/api/me/tables", authed(gm.token))
+		).json<{
+			tables: { tableId: string; tableName: string }[];
+		}>();
+		expect(mine.tables.find((t) => t.tableId === tableId)?.tableName).toBe("Nome original");
+	});
+
 	it("rejects an invalid create body with 400 invalid_input", async () => {
 		const gm = await createDevice("Mestra");
 		const response = await call(

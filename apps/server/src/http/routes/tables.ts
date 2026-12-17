@@ -38,10 +38,11 @@ tables.post("/", limitWritesByDevice, async (c) => {
 	});
 	if (!initialized.ok) return errorResponse(c, initialized.error);
 
+	// WR-04: the room's name (the first one on a retried create), never the retry's.
 	const membership = await directory.upsertMembership(
 		deviceId,
 		tableId,
-		parsed.data.name,
+		initialized.value.name,
 		"gm",
 		now,
 	);

@@ -121,15 +121,21 @@ export class TableRoom extends DurableObject<Env> {
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 	}
 
-	/** Creates the table with its creator as the GM seat (D-23). Idempotent: a second call is a no-op. */
-	init(input: InitTableInput): Result<{ created: boolean }> {
+	/**
+	 * Creates the table with its creator as the GM seat (D-23). Idempotent: a second call is a
+	 * no-op that returns the stored name.
+	 */
+	init(input: InitTableInput): Result<{ created: boolean; name: string }> {
 		if (!this.hasSchema) {
 			runMigrations(this.ctx.storage, TABLE_ROOM_MIGRATIONS);
 			this.hasSchema = true;
 		}
 		return this.ctx.storage.transactionSync(() => {
-			const existing = this.sql.exec("SELECT id FROM table_meta LIMIT 1").toArray()[0];
-			if (existing) return ok({ created: false });
+			// WR-04: a retried create keeps the first name and reports it, so "my tables" matches.
+			const existing = this.sql
+				.exec<{ name: string }>("SELECT name FROM table_meta LIMIT 1")
+				.toArray()[0];
+			if (existing) return ok({ created: false, name: existing.name });
 
 			const seatId = crypto.randomUUID();
 			this.sql.exec(
@@ -150,7 +156,7 @@ export class TableRoom extends DurableObject<Env> {
 				seatId,
 				input.now,
 			);
-			return ok({ created: true });
+			return ok({ created: true, name: input.name });
 		});
 	}
 
