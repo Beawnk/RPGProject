@@ -12,14 +12,14 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ App desktop instalável (Tauri) com frontend React, pronto para virar mobile depois — Phase 1 (instalador NSIS do CI, testado na máquina da autora)
+- ✓ Mesa online em tempo real: mestre e jogadores na mesma sessão, cada um no seu computador — Phase 1 (testado com um amigo em 2026-12-17)
+- ✓ Convite para entrar na mesa simples (link/código), sem cadastro complicado — Phase 1 (o amigo entrou sozinho pelo link)
+- ✓ Versão web do mesmo app como plano B para quem não conseguir instalar — Phase 1 (servida pelo próprio Worker, mesma origem da API)
 
 ### Active
 
-- [ ] App desktop instalável (Tauri) com frontend React, pronto para virar mobile depois
-- [ ] Mesa online em tempo real: mestre e jogadores na mesma sessão, cada um no seu computador
 - [ ] Mesa assíncrona: cada um joga quando pode, a mesa guarda o estado e avisa quem tem coisa nova
-- [ ] Convite para entrar na mesa simples (link/código), sem cadastro complicado
 - [ ] Feed da sessão com narração do mestre e ações dos jogadores
 - [ ] Dados confiáveis: rolagem feita pelo servidor, resultado visível para todos, sem como forjar ou repetir
 - [ ] Rolar clicando na ficha (atributo, perícia, ataque), sem precisar saber notação; notação livre continua disponível
@@ -33,7 +33,6 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 - [ ] Papéis na mesa (mestre / jogador) com informação que só o mestre vê, modelados de forma que um mestre IA possa ocupar o papel no v2
 - [ ] Visual acolhedor, com cara de jogo e não de planilha, sem esconder controles necessários
 - [ ] Aviso de novidade no assíncrono pelo Discord (webhook por mesa) com o app fechado
-- [ ] Versão web do mesmo app como plano B para quem não conseguir instalar
 
 ### Out of Scope
 
@@ -68,20 +67,22 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Tauri desde o v1 (não web primeiro) | Autora quer app instalável e prática de Rust; frontend nasce SPA para não fechar a porta do mobile | — Pending |
+| Tauri desde o v1 (não web primeiro) | Autora quer app instalável e prática de Rust; frontend nasce SPA para não fechar a porta do mobile | ✓ Good — instalador NSIS sem aviso na máquina da autora; Kaspersky pôs o exe em "grupo restrito" até virar confiável (guia na Fase 3) |
 | Mesa humana primeiro, mestre IA no v2 | Valida a mesa (o que os amigos usam) antes da parte cara e difícil; a arquitetura já prevê o papel de mestre | — Pending |
 | Banco próprio, não o vault Markdown | Multiplayer e assíncrono pedem servidor; a Sala Escura segue no vault pelo Claude Code | — Pending |
-| Sem Supabase | Limites do plano grátis, RLS chato de depurar, vontade de aprender outra stack | — Pending |
+| Sem Supabase | Limites do plano grátis, RLS chato de depurar, vontade de aprender outra stack | ✓ Good — autorização é código testado (51 ameaças fechadas na Fase 1) |
 | Modelos de ficha por sistema, com editor no app | Flexível para qualquer sistema; espelha os resumos de `Sistemas/` do vault | — Pending |
 | Online e assíncrono no v1 | Os dois são como o grupo vai jogar; v1 só está pronto quando os dois rodam na mesma campanha | — Pending |
 | Diário: resumo do mestre + complementar de cada jogador; pistas pessoais + do grupo | Escolha da autora; o diário é central no vault de hoje | — Pending |
-| Dados rolados no servidor | Mesmo princípio do mod `dados`: ninguém forja nem repete rolagem | — Pending |
-| Backend: Cloudflare Workers + Durable Objects | Grátis e nunca dorme; permissões como função JS testável (resolve a dor do RLS); outras grátis (Convex, Firebase Spark, Oracle Free, Render) falham em lock-in, dado no servidor, VM recolhida ou sono | — Pending |
+| Dados rolados no servidor | Mesmo princípio do mod `dados`: ninguém forja nem repete rolagem | — Pending (Fase 3) |
+| Backend: Cloudflare Workers + Durable Objects | Grátis e nunca dorme; permissões como função JS testável (resolve a dor do RLS); outras grátis (Convex, Firebase Spark, Oracle Free, Render) falham em lock-in, dado no servidor, VM recolhida ou sono | ✓ Good — roda no plano grátis, `ratelimits` aceitos; quedas vistas em 2026-12-17 eram da rota do provedor da autora até a Cloudflare |
 | Aviso do assíncrono com app fechado: webhook do Discord por mesa | O grupo já usa Discord; servidor manda resumo agrupado, nunca conteúdo do mestre | — Pending |
-| Versão web como plano B | Mesmo frontend no Cloudflare Pages para quem não conseguir instalar (Smart App Control, antivírus) | — Pending |
-| TypeScript + Tailwind (não JavaScript + SCSS) | A autora decidiu na Fase 1, depois de comparar: TS é o padrão em vaga de React e checa o contrato cliente/servidor/core; Tailwind pelo mercado de React, com tokens em variáveis CSS para o tema por campanha (2026-12-15) | — Pending |
-| Frontend React + Redux Toolkit (não Vue + Pinia) | Vue tinha entrado no init sem comparação; a autora escolheu React por portfólio/vagas e plano de estudos, e Redux Toolkit pelo DevTools com log de eventos e pela estrutura que obriga o store fino (Fase 1, 2026-12-15) | — Pending |
+| Versão web como plano B | Mesmo frontend no Cloudflare Pages para quem não conseguir instalar (Smart App Control, antivírus) | ✓ Good — mudou de Cloudflare Pages para assets estáticos do próprio Worker (mesma origem, sem CORS); o amigo jogou por ela |
+| TypeScript + Tailwind (não JavaScript + SCSS) | A autora decidiu na Fase 1, depois de comparar: TS é o padrão em vaga de React e checa o contrato cliente/servidor/core; Tailwind pelo mercado de React, com tokens em variáveis CSS para o tema por campanha (2026-12-15) | ✓ Good — contrato cliente/servidor/core checado na compilação; 404 testes na Fase 1 |
+| Frontend React + Redux Toolkit (não Vue + Pinia) | Vue tinha entrado no init sem comparação; a autora escolheu React por portfólio/vagas e plano de estudos, e Redux Toolkit pelo DevTools com log de eventos e pela estrutura que obriga o store fino (Fase 1, 2026-12-15) | ✓ Good — Fase 1 entregue nessa stack |
 | Caderno privado de pistas: o mestre só vê se o jogador compartilhar | Privacidade por padrão; o que for compartilhado vira contexto da IA no v2 | — Pending |
+| Presença tolera aba escondida: alarme de 150 s (antes 60 s) | O Chrome limita timers de aba escondida a ~1/min e o ping de 25 s atrasava; o custo aceito é notebook que dorme aparecer online por até 2,5 min (Fase 1, 2026-12-17) | ✓ Good |
+| Reconexão tolerante: só reconecta após 2 pongs perdidos, aviso com 3 s de carência | Em rede instável o app reconectava demais e piscava "reconectando"; o envio continua por HTTP idempotente durante a carência (Fase 1, 2026-12-17) | — Observar no próximo teste |
 
 ## Evolution
 
@@ -101,4 +102,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-15 after Phase 1 discussion (frontend React)*
+*Last updated: 2026-12-17 after Phase 1 (Mesa ao vivo) complete*

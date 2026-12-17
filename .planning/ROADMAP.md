@@ -24,7 +24,7 @@ These hold in every phase, on top of each phase's own success criteria:
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Mesa ao vivo** - Criar mesa, entrar por código e trocar narração e ações ao vivo, do app instalado e do navegador
+- [x] **Phase 1: Mesa ao vivo** - Criar mesa, entrar por código e trocar narração e ações ao vivo, do app instalado e do navegador (completed 2026-12-17)
 - [ ] **Phase 2: Feed completo e segredos por assento** - Sussurros, OOC, edição, capítulos e reconexão sem perder nada, com cada assento recebendo só o que pode ver
 - [ ] **Phase 3: Dados e a primeira mesa com amigos** - Dados no servidor (públicos, secretos, testes pedidos pelo mestre) e amigos instalando e atualizando o app
 - [ ] **Phase 4: Fichas de personagem** - Modelos prontos (Ordem Paranormal e genérico), criação guiada, rolar clicando na ficha e glossário
@@ -215,7 +215,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Mesa ao vivo | 11/11 | In Progress|  |
+| 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
 | 2. Feed completo e segredos por assento | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 4. Fichas de personagem | 0/TBD | Not started | - |

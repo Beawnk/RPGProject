@@ -1,30 +1,37 @@
 ---
 phase: 01-mesa-ao-vivo
 verified: 2026-12-17T20:48:00Z
-status: human_needed
+status: passed
 score: 5/5 roadmap success criteria verified; 126/130 plan must-have truths verified (4 backstop layout truths insufficient_spec)
 behavior_unverified: 0
 overrides_applied: 0
 deferred:
+
   - truth: "IN-02: snapshot and broadcast ignore the events.audience column (every Phase 1 message is audience 'table', so nothing leaks today)"
     addressed_in: "Phase 2"
     evidence: "Phase 2 SC1: 'um terceiro participante não a recebe ao vivo nem ao carregar o histórico, e um teste automático confere o que o servidor envia a cada assento'; Foundations: single visibleTo(record, seat) chokepoint on every outbound path"
+
   - truth: "IN-05: installers built in Phase 1 carry no updater"
     addressed_in: "Phase 3"
     evidence: "Phase 3 SC4: 'o app se atualiza sozinho da versão instalada para a seguinte'; Cross-cutting: 'Friends install only from Phase 3 on, so the first build they receive already carries the updater'"
 human_verification:
+
   - test: "Na versão web (ou no app), abrir o convite de uma mesa com nome de 60 caracteres sem espaço, criada por um mestre com nome de 32 caracteres sem espaço"
     expected: "O cartão de prévia (440px) quebra os dois nomes dentro do cartão, sem rolagem horizontal (01-04 backstop)"
     why_human: "Truth marcada verification: backstop; jsdom não calcula layout e nenhum teste ou checklist registrado observou o caso"
+
   - test: "Na mesa, o mestre envia uma narração de 8.000 caracteres e outra com uma URL de 300 caracteres sem espaço"
     expected: "As duas ficam dentro da coluna de 720px, texto inteiro visível, sem rolagem horizontal (01-07 backstop)"
     why_human: "Backstop de layout; a classe wrap-anywhere existe em MessageItem.tsx, mas presença de classe não prova o resultado visual"
+
   - test: "Um participante com nome de 32 caracteres sem espaço manda uma mensagem"
     expected: "O nome quebra no cabeçalho da mensagem sem empurrar o horário para fora da coluna (01-07 backstop)"
     why_human: "Backstop de layout; só observável num navegador real"
+
   - test: "Com o mesmo participante de nome de 32 caracteres sem espaço, olhar a lista de participantes (barra lateral de 280px e o Sheet abaixo de 1024px)"
     expected: "O nome fica numa linha só, com reticências (01-10 backstop)"
     why_human: "Backstop de layout; truncate + min-w-0 existem em ParticipantRow.tsx, mas o resultado depende do layout real"
+
   - test: "Proibição 01-02 (test-tier, sinalizada): decidir se basta a observação em produção ou se entra um teste de regressão para apps/desktop/public/_headers"
     expected: "Versão web não carrega script, fonte, rastreador ou analytics de terceiros; CSP só permite a própria origem. Hoje, em produção, o cabeçalho é default-src 'self'; script-src 'self'; connect-src 'self'; ... (observado por curl em 2026-12-17)"
     why_human: "unverified-prohibition — human review recommended: a proibição é verification: test, mas nenhum teste automatizado lê public/_headers nem a CSP servida pelo Worker; a observação de hoje não impede regressão"
@@ -166,6 +173,7 @@ No orphaned requirements: REQUIREMENTS.md maps exactly these 9 IDs to Phase 1.
 | server/core | — | `Math.random` | none | All randomness via `crypto.getRandomValues` |
 
 Open review Info findings (not blocking any success criterion):
+
 - IN-01 (bidi/invisible characters kept in names/text), IN-03 (no `webSocketMessage` handler / inbound frame limit), IN-04 (unknown `/api` route answers `table_not_found`), IN-06 (Actions pinned to major tags), IN-07 (keyring calls on main thread), IN-08 (`quote()` in with-local-worker), IN-09 (no CHECK on `seats.kind`), IN-51, IN-52, IN-54..IN-57 (client hygiene). ℹ️ Info — none breaks a criterion; worth a backlog note.
 - IN-02 and IN-05 are deferred to Phases 2 and 3 (see frontmatter).
 - IN-53 fixed by 60365de.
@@ -173,26 +181,31 @@ Open review Info findings (not blocking any success criterion):
 ### Human Verification Required
 
 #### 1. Prévia do convite com nomes longos
+
 **Test:** Abrir o convite de uma mesa com nome de 60 caracteres sem espaço, criada por um mestre com nome de 32 caracteres sem espaço.
 **Expected:** O cartão (440px) quebra os dois nomes por dentro, sem rolagem horizontal.
 **Why human:** Truth de layout marcada `backstop`; jsdom não mede layout e nada registrado observou o caso.
 
 #### 2. Narração longa e URL sem espaço
+
 **Test:** O mestre envia uma narração de 8.000 caracteres e outra com uma URL de 300 caracteres sem espaço.
 **Expected:** Tudo dentro da coluna de 720px, texto inteiro visível, sem rolagem horizontal.
 **Why human:** Mesmo motivo; só o navegador real mostra.
 
 #### 3. Nome de 32 caracteres no cabeçalho da mensagem
+
 **Test:** Um participante com nome de 32 caracteres sem espaço manda uma mensagem.
 **Expected:** O nome quebra sem empurrar o horário para fora da coluna.
 **Why human:** Backstop de layout.
 
 #### 4. Nome de 32 caracteres na lista de participantes
+
 **Test:** Com esse participante, ver a barra lateral (≥1024px) e o Sheet (<1024px).
 **Expected:** Nome numa linha só, com reticências.
 **Why human:** Backstop de layout.
 
 #### 5. Proibição da CSP da versão web (sinalizada)
+
 **Test:** Decidir se a observação de hoje basta ou se entra um teste que confira `apps/desktop/public/_headers` (CSP só `'self'`, sem origem de terceiros).
 **Expected:** Nenhum script, fonte, rastreador ou analytics de terceiros na versão web.
 **Why human:** `unverified-prohibition — human review recommended`: a proibição é de nível `test`, mas não há teste automatizado; a CSP de produção foi observada correta por curl em 2026-12-17.

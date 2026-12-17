@@ -1,44 +1,44 @@
 ---
 gsd_state_version: 1.0
-current_phase: 01
-current_phase_name: Mesa ao vivo
-status: verifying
-stopped_at: Completed 01-11-PLAN.md
-last_updated: "2026-12-17T22:22:13.698Z"
+current_phase: 2
+current_phase_name: Feed completo e segredos por assento
+status: planning
+stopped_at: Phase 01 complete, ready to plan Phase 2
+last_updated: "2026-12-17T22:29:05.496Z"
 last_activity: 2026-12-17
-last_activity_desc: "Completed 01-11: deploy, production smoke and two-computer UAT with a beginner friend"
-state_head: e143afd03f58abe0a93b882cf475f43dfc6e9457
+last_activity_desc: Phase 01 complete, transitioned to Phase 2
+state_head: c905b1a5afe4354730ce76af2e1bcb1161a7c321
 progress:
   total_phases: 7
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 11
   completed_plans: 11
-  percent: 0
+  percent: 14
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-15)
+See: .planning/PROJECT.md (updated 2026-12-17)
 
 **Core value:** Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inteira no app (ao vivo e no assíncrono) com narração, dados que ninguém forja e fichas do sistema, sem precisar entender notação de dados nem regras de cor.
-**Current focus:** Phase 01 — Mesa ao vivo
+**Current focus:** Phase 2 — Feed completo e segredos por assento
 
 ## Current Position
 
-Phase: 01 (Mesa ao vivo) — EXECUTING
-Plan: 11 of 11
-Status: Phase complete — ready for verification
-Last activity: 2026-12-17 - Completed 01-11: deploy, production smoke and two-computer UAT with a beginner friend (phase ready for verification)
+Phase: 2 — Feed completo e segredos por assento
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-17 — Phase 01 complete, transitioned to Phase 2
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] 14% (1 of 7 phases; 11/11 plans of the planned phases)
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 0
+- Total plans completed: 11
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -46,7 +46,7 @@ Progress: [░░░░░░░░░░] 0%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 01 | 11 | - | - |
 
 **Recent Trend:**
 
@@ -112,6 +112,8 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-11: Phase 1 two-computer UAT passed with a beginner friend on the deployed Worker; solo-checklist findings fixed same day (60365de, d10af01, cbe6b5c, 118a3c9)
 - [Phase 01]: 01-11: ratelimits bindings (PUBLIC_LIMITER, MESSAGE_LIMITER) accepted on Workers Free (closes 01-04 A3; rate_hits fallback not needed)
 - [Phase 01]: 01-11: Kaspersky put the installer and rpgproject.exe in its restricted group on the author's machine; friends' install guide is a follow-up for the Phase 3 install rehearsal
+- [Phase 01 close]: presence stale window 150 s (alarm scheduled at the oldest socket's deadline via core nextSweepAt); client reconnects only after 2 missed pongs and shows the banner after a 3 s grace (author keeps partysocket's default backoff and observes)
+- [Phase 01 close]: web build security headers pinned by apps/desktop/src/webHeaders.test.ts (UAT item 5); 01-SECURITY.md verified 51/51 threats closed, 7 accepted risks
 
 ### Pending Todos
 
@@ -119,9 +121,9 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 1]: React + TypeScript + Tailwind client stack (router, Vite plugin, ESLint, tsconfig, Tailwind setup) must be re-verified in the phase research, since STACK.md assumed Vue; every new dependency needs the author's approval before install.
-- [Phase 1]: Kaspersky on the author's machine may block or keep prompting for the new networked executable; suspect it first if the installed build hangs.
-- [Phase 3]: Smart App Control / Kaspersky behavior on friends' machines is only known at the install rehearsal; the updater private key + password must be backed up outside the repo and the vaults.
+- [Phase 2]: Socket protocol work should add an inbound-frame handler/limit (REVIEW IN-03: a seated member can keep the room awake) and revisit the open IN-* review findings that touch the feed.
+- [Phase 2]: Reconnect tuning (2 missed pongs + 3 s grace) is unobserved on a flaky network with a second player; check it in the next two-person test.
+- [Phase 3]: Smart App Control / Kaspersky behavior on friends' machines is only known at the install rehearsal (on the author's machine Kaspersky put the exe in its restricted group until marked trusted; the friend played through the web build, so no friend has installed yet); the updater private key + password must be backed up outside the repo and the vaults.
 - [Phase 4]: Template schema + safe evaluator need the two-system spike (Ordem Paranormal + generic as JSON) before any sheet UI.
 - [Phase 7]: WebView2 hidden in the tray holding a WebSocket is unverified; spike before relying on tray toasts.
 
@@ -147,5 +149,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-17T20:32:36.893Z
-Stopped at: Completed 01-11-PLAN.md
+Stopped at: Phase 01 complete, ready to plan Phase 2
 Resume file: None
