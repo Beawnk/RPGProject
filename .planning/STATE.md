@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Mesa ao vivo
 status: executing
-stopped_at: "01-03 Task 3 checkpoint:human-action (author: public repo, wrangler login + deploy, install app); Tasks 1-2 committed 11eb577, 8167923"
-last_updated: "2026-12-16T22:15:38.935Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-12-17T01:25:33.896Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 01 execution started
-state_head: 8167923379b1a19b85e9d504d2813a26e9bab27d
+state_head: 1f8fba386ee3b129701f27adf53b29a9e3a85d88
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 11
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 ## Current Position
 
 Phase: 01 (Mesa ao vivo) — EXECUTING
-Plan: 3 of 11
+Plan: 4 of 11
 Status: Ready to execute
 Last activity: 2026-12-16 - Completed quick task 261216-q9y: Trocar cn() local pelo pacote cn@0.5.2
 
@@ -60,6 +60,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 01 P01 | 8min | 2 tasks | 45 files |
 | Phase 01 P02 | 42min | 2 tasks | 52 files |
+| Phase 01 P03 | 25min | 3 tasks | 72 files |
 
 ## Accumulated Context
 
@@ -80,6 +81,8 @@ Recent decisions affecting current work:
 - [Quick 261216-q9y]: author approved cn@0.5.2 (2026-12-16); ui components import cn from "cn", lib/utils.ts and tailwind-merge removed, so future `shadcn add` output needs no import rewrite (supersedes the 'cn' part of the 01-02 decision above)
 - [Phase 01]: 01-02: messageForError(error) is the single path from a thrown value to pt-BR text (reads code from ApiError and RTK serialized errors)
 - [Phase 01]: 01-02: a failed create keeps its clientCmdId and reuses it on retry
+- [Phase 01]: 01-03: Worker live at https://rpgmesa.bsineleck.workers.dev, repo public (Beawnk/RPGProject); CORS allows only http://tauri.localhost; deploy stays manual (no secrets in CI)
+- [Phase 01]: 01-03: PLAT-06 kept Pending (constraint on all visible text, later plans add screens); ACCS-04 and PLAT-03 marked complete
 
 ### Pending Todos
 
@@ -109,6 +112,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-16T22:15:38.909Z
-Stopped at: 01-03 Task 3 checkpoint:human-action (author: public repo, wrangler login + deploy, install app); Tasks 1-2 committed 11eb577, 8167923
-Resume file: .planning/phases/01-mesa-ao-vivo/01-03-PLAN.md
+Last session: 2026-12-17T01:25:33.870Z
+Stopped at: Completed 01-03-PLAN.md
+Resume file: None

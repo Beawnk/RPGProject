@@ -12,7 +12,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **ACCS-01**: Mestre cria uma mesa (campanha) com nome e o modelo de ficha do sistema
 - [ ] **ACCS-02**: Mestre convida amigos por link ou código; o convite expira e pode ser revogado
 - [ ] **ACCS-03**: Amigo entra na mesa só com um nome de exibição, sem cadastro de e-mail e senha
-- [ ] **ACCS-04**: Participante continua com a mesma identidade depois de fechar e reabrir o app (token do aparelho guardado no cofre do sistema)
+- [x] **ACCS-04**: Participante continua com a mesma identidade depois de fechar e reabrir o app (token do aparelho guardado no cofre do sistema)
 - [ ] **ACCS-05**: Participante recupera o próprio assento em outro aparelho com um convite de recuperação gerado pelo mestre
 - [ ] **ACCS-06**: Cada participante ocupa um assento com papel (mestre ou jogador), e o servidor só envia a cada assento o que ele pode ver
 - [ ] **ACCS-07**: Participantes veem quem está online na mesa
@@ -87,7 +87,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [ ] **PLAT-01**: Amigo instala o app no Windows seguindo um guia em pt-BR (aviso do SmartScreen, Smart App Control)
 - [ ] **PLAT-02**: O app se atualiza sozinho quando sai uma versão nova
-- [ ] **PLAT-03**: O mesmo app abre no navegador como plano B para quem não conseguir instalar
+- [x] **PLAT-03**: O mesmo app abre no navegador como plano B para quem não conseguir instalar
 - [ ] **PLAT-04**: O link de convite abre o app direto na mesa, com o código digitado como alternativa
 - [ ] **PLAT-05**: Visual acolhedor, com cara de jogo e tema por campanha, sem esconder controles necessários
 - [ ] **PLAT-06**: Todo texto visível ao usuário está em pt-BR
@@ -147,7 +147,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACCS-01 | Phase 4 | Pending |
 | ACCS-02 | Phase 1 | Pending |
 | ACCS-03 | Phase 1 | Pending |
-| ACCS-04 | Phase 1 | Pending |
+| ACCS-04 | Phase 1 | Complete |
 | ACCS-05 | Phase 2 | Pending |
 | ACCS-06 | Phase 2 | Pending |
 | ACCS-07 | Phase 1 | Pending |
@@ -198,17 +198,19 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TOOL-04 | Phase 6 | Pending |
 | PLAT-01 | Phase 3 | Pending |
 | PLAT-02 | Phase 3 | Pending |
-| PLAT-03 | Phase 1 | Pending |
+| PLAT-03 | Phase 1 | Complete |
 | PLAT-04 | Phase 3 | Pending |
 | PLAT-05 | Phase 5 | Pending |
 | PLAT-06 | Phase 1 | Pending |
 
 **Coverage:**
+
 - v1 requirements: 58 total
 - Mapped to phases: 58
 - Unmapped: 0 ✓
 
 **Mapping notes:**
+
 - ACCS-01 is mapped to Phase 4 because its literal condition (create the table *with the system's sheet template*) is only verifiable once the built-in templates exist; Phases 1-3 create tables with a name only.
 - PLAT-03, PLAT-05 and PLAT-06 are constraints: they are owned by the mapped phase and must stay true in every later phase.
 
