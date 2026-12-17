@@ -35,3 +35,16 @@ export const limitByDevice = createMiddleware<AppEnv>(async (c, next) => {
 	if (!success) return errorResponse(c, "rate_limited");
 	await next();
 });
+
+/**
+ * WR-01: every other authenticated write (create table, new/cancelled invite, WebSocket ticket,
+ * rename) shares one budget of 60 per 60 s per device. Same MESSAGE_LIMITER binding, but its
+ * own `write:` bucket, so it never eats into the message budget. Runs after requireDevice.
+ */
+export const limitWritesByDevice = createMiddleware<AppEnv>(async (c, next) => {
+	const { success } = await c.env.MESSAGE_LIMITER.limit({
+		key: `write:${c.var.device.deviceId}`,
+	});
+	if (!success) return errorResponse(c, "rate_limited");
+	await next();
+});

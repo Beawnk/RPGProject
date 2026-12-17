@@ -11,6 +11,7 @@ import {
 	createDevice,
 	createGmTable,
 	createInvite,
+	createTable,
 	getTicket,
 	joinWith,
 	json,
@@ -164,5 +165,47 @@ describe("WebSocket tickets (T-06-02, T-06-03)", () => {
 		const ticket = await getTicket(gm.token, tableId);
 		const response = await call(`/api/tables/${tableId}/ws?t=${ticket}`);
 		expect(response.status).toBe(426);
+	});
+});
+
+describe("authenticated writes — rate limit (WR-01)", () => {
+	it("answers 429 to the 61st write in 60 s from one device, without touching the message budget", async () => {
+		const { gm, tableId } = await createGmTable();
+		// createGmTable already spent one write (POST /api/tables).
+		for (let i = 1; i <= 59; i++) {
+			expect((await ticketFor(gm.token, tableId)).status).toBe(200);
+		}
+		const blocked = await ticketFor(gm.token, tableId);
+		expect(blocked.status).toBe(429);
+		expect(await blocked.json()).toEqual({ error: "rate_limited" });
+
+		const message = await call(
+			`/api/tables/${tableId}/messages`,
+			authed(
+				gm.token,
+				json({ type: "narration", text: "Ainda posso narrar", clientCmdId: cmdId() }),
+			),
+		);
+		expect(message.status).toBe(201);
+	});
+
+	it("limits renames and table creation with the same per-device budget", async () => {
+		const { gm } = await createGmTable();
+		const statuses: number[] = [];
+		for (let i = 0; i < 61; i++) {
+			const response = await call(
+				"/api/devices/me",
+				authed(gm.token, {
+					method: "PATCH",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ displayName: `Bea ${i}` }),
+				}),
+			);
+			statuses.push(response.status);
+		}
+		// createGmTable already spent one write (POST /api/tables).
+		expect(statuses.slice(0, 59).every((status) => status === 200)).toBe(true);
+		expect(statuses[59]).toBe(429);
+		expect((await createTable(gm.token, "Outra mesa")).status).toBe(429);
 	});
 });

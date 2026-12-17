@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { createDeviceSchema, renameDeviceSchema } from "@rpg/core";
 import type { AppEnv } from "../app";
 import { errorResponse, readJson } from "../errors";
-import { limitByIp } from "../ratelimit";
+import { limitByIp, limitWritesByDevice } from "../ratelimit";
 import { hashToken, newDeviceToken } from "../tokens";
 
 export const devices = new Hono<AppEnv>();
@@ -33,7 +33,7 @@ devices.get("/me", (c) => c.json(c.var.device, 200));
  * belongs to, one room at a time. A room that fails does not block the others: its seat
  * keeps the old name until the next rename.
  */
-devices.patch("/me", async (c) => {
+devices.patch("/me", limitWritesByDevice, async (c) => {
 	const parsed = renameDeviceSchema.safeParse(await readJson(c));
 	if (!parsed.success) return errorResponse(c, "invalid_input");
 

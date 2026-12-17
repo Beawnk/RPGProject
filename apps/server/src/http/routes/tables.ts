@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { createTableSchema, uuidSchema } from "@rpg/core";
 import type { AppEnv } from "../app";
 import { errorResponse, readJson, respond } from "../errors";
-import { limitByDevice, limitSocketsByIp } from "../ratelimit";
+import { limitByDevice, limitSocketsByIp, limitWritesByDevice } from "../ratelimit";
 
 export const tables = new Hono<AppEnv>();
 
@@ -10,7 +10,7 @@ export const tables = new Hono<AppEnv>();
  * Behind the /api device gate (src/index.ts).
  * reserve (idempotent per clientCmdId) → room init (idempotent) → "my tables" index.
  */
-tables.post("/", async (c) => {
+tables.post("/", limitWritesByDevice, async (c) => {
 	const parsed = createTableSchema.safeParse(await readJson(c));
 	if (!parsed.success) return errorResponse(c, "invalid_input");
 
@@ -66,7 +66,7 @@ tables.get("/:tableId/invite", async (c) => {
  * D-18, D-19: a new 7-day code that replaces the active one. The Directory reserves the code
  * first (it must be unique across tables); if the room refuses, the unused code is released.
  */
-tables.post("/:tableId/invite", async (c) => {
+tables.post("/:tableId/invite", limitWritesByDevice, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
 	if (!tableId.success) return errorResponse(c, "table_not_found");
 
@@ -85,7 +85,7 @@ tables.post("/:tableId/invite", async (c) => {
 });
 
 /** D-18: the GM cancels the active invite; already seated players stay (idempotent). */
-tables.delete("/:tableId/invite", async (c) => {
+tables.delete("/:tableId/invite", limitWritesByDevice, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
 	if (!tableId.success) return errorResponse(c, "table_not_found");
 
@@ -106,7 +106,7 @@ tables.post("/:tableId/messages", limitByDevice, async (c) => {
 });
 
 /** T-06-02: a single-use, 60-second ticket for this table's WebSocket (members only). */
-tables.post("/:tableId/ws-ticket", async (c) => {
+tables.post("/:tableId/ws-ticket", limitWritesByDevice, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
 	if (!tableId.success) return errorResponse(c, "table_not_found");
 
