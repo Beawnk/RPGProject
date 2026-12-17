@@ -7,6 +7,8 @@ import { formatFullDateTime, formatTime } from "@/lib/format";
  * The time is intentionally not a Tab stop (author, 2026-12-17): keyboard users read the date
  * from the day divider, and screen readers read the full date from the sr-only text below,
  * while the short time is hidden from them so it is not read twice.
+ * `relative` on the time keeps the absolutely positioned sr-only text inside the feed's scroll
+ * container; without a positioned ancestor it escapes it and stretches the whole window.
  * Formatted in the device time zone from the server's createdAt.
  * The provider is local so a message renders on its own (tests, future previews).
  */
@@ -18,7 +20,7 @@ export function MessageTime({ createdAt }: { createdAt: number }) {
 				<TooltipTrigger asChild>
 					<time
 						dateTime={new Date(createdAt).toISOString()}
-						className="text-sm text-muted-foreground"
+						className="relative text-sm text-muted-foreground"
 					>
 						<span aria-hidden="true">{formatTime(createdAt)}</span>
 						<span className="sr-only">{full}</span>

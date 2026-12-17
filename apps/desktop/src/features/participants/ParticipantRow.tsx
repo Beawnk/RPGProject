@@ -15,7 +15,7 @@ export function ParticipantRow({ participant }: { participant: ParticipantView }
 	const { displayName, role, online, isMe } = participant;
 	return (
 		<li
-			className="flex h-11 items-center gap-2"
+			className="relative flex h-11 items-center gap-2"
 			data-online={online ? "true" : "false"}
 			data-testid="participant-row"
 		>
