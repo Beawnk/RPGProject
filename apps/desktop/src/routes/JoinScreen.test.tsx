@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -7,7 +7,7 @@ import { tokenKey } from "@/platform/browser";
 import { ApiError, createDevice, getMe, joinInvite, previewInvite } from "@/services/api";
 import { makeStore } from "@/store/store";
 import { strings } from "@/strings";
-import { JoinScreen } from "./JoinScreen";
+import { JoinRoute, JoinScreen } from "./JoinScreen";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -282,5 +282,39 @@ describe("JoinScreen (S2 Entrar numa mesa)", () => {
 		// The first attempt already created the device, so the name now reads "Você vai entrar como Ana."
 		expect(screen.getByText("Ana")).toBeInTheDocument();
 		expect(codeInput()).toHaveValue("K7M-3QX");
+	});
+});
+
+describe("a new invite link while S2 is open (WR-56)", () => {
+	it("shows the new code and its preview, not the old ones", async () => {
+		previewInviteMock.mockImplementation(async (code) => ({
+			tableName: code === "K7M3QX" ? "Mesa antiga" : "Mesa nova",
+			gmName: "Bea",
+			status: code === "K7M3QX" ? "expired" : "ok",
+			expiresAt: EXPIRES,
+		}));
+		const router = createMemoryRouter(
+			[
+				{ path: "/entrar", element: <JoinRoute /> },
+				{ path: "/entrar/:code", element: <JoinRoute /> },
+			],
+			{ initialEntries: ["/entrar/K7M3QX"] },
+		);
+		render(
+			<Provider store={makeStore()}>
+				<RouterProvider router={router} />
+			</Provider>,
+		);
+		expect(await screen.findByTestId("invite-preview")).toHaveTextContent("Este convite venceu");
+
+		await act(() => router.navigate("/entrar/ABC234"));
+
+		expect(codeInput()).toHaveValue("ABC-234");
+		await waitFor(() =>
+			expect(screen.getByTestId("invite-preview")).toHaveTextContent(
+				"Bea convidou você para a mesa Mesa nova.",
+			),
+		);
+		expect(previewInviteMock).toHaveBeenLastCalledWith("ABC234");
 	});
 });

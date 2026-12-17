@@ -60,6 +60,16 @@ const REFUSAL = {
 } as const;
 
 /**
+ * WR-56: the route element for S2. Keyed by the link's code, so opening a new invite link while
+ * S2 is on screen remounts it with the new code and its preview (React Router keeps the same
+ * element when only the param changes).
+ */
+export function JoinRoute() {
+	const { code } = useParams();
+	return <JoinScreen key={code ?? ""} />;
+}
+
+/**
  * S2 Entrar numa mesa (UI-SPEC). One code field (typed, pasted code or pasted link), the name
  * only when the device has none yet, one primary button. Validation runs on submit (no
  * `required`, so no browser bubbles in the OS language); the device is created lazily.
