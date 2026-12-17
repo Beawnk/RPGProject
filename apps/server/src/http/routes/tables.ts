@@ -91,3 +91,38 @@ tables.delete("/:tableId/invite", async (c) => {
 	const room = c.env.TABLE_ROOM.getByName(tableId.data);
 	return respond(c, await room.revokeInvite(c.var.device.deviceId, Date.now()));
 });
+
+/** FEED-01, FEED-02: posts narration (GM) or action/speech (player). Idempotent per clientCmdId. */
+tables.post("/:tableId/messages", async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+
+	const body = await readJson(c);
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	const posted = await room.postMessage(c.var.device.deviceId, body, Date.now());
+	if (!posted.ok) return errorResponse(c, posted.error);
+	return c.json({ event: posted.value }, 201);
+});
+
+/** T-06-02: a single-use, 60-second ticket for this table's WebSocket (members only). */
+tables.post("/:tableId/ws-ticket", async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	return respond(c, await room.issueTicket(c.var.device.deviceId, Date.now()));
+});
+
+/**
+ * FEED-07: the live connection. Public in the /api gate (browsers cannot send a Bearer header
+ * on a WebSocket); the room checks the ticket. The upgrade request is forwarded with fetch,
+ * because RPC cannot carry it.
+ */
+tables.get("/:tableId/ws", async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+	if (c.req.header("Upgrade")?.toLowerCase() !== "websocket") {
+		return c.json({ error: "invalid_input" }, 426);
+	}
+	return c.env.TABLE_ROOM.getByName(tableId.data).fetch(c.req.raw);
+});

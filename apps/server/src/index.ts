@@ -10,7 +10,9 @@ const app = createApp();
 const isPublic = (method: string, path: string) =>
 	(method === "GET" && path === "/api/health") ||
 	(method === "POST" && path === "/api/devices") ||
-	(method === "GET" && /^\/api\/invites\/[^/]+\/preview$/.test(path));
+	(method === "GET" && /^\/api\/invites\/[^/]+\/preview$/.test(path)) ||
+	// The WebSocket upgrade carries a one-time ticket instead of the token (TableRoom.fetch).
+	(method === "GET" && /^\/api\/tables\/[^/]+\/ws$/.test(path));
 
 // Every other /api request (even an unknown path) needs a valid Bearer token: 401 otherwise.
 app.use("/api/*", async (c, next) => {

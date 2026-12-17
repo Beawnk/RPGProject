@@ -1,30 +1,16 @@
-import { can, type Seat, type TableEvent } from "@rpg/core";
+import { can } from "@rpg/core";
 import { UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SystemLine } from "@/features/feed/SystemLine";
+import { Composer } from "@/features/composer/Composer";
+import { FeedItem } from "@/features/feed/FeedItem";
 import { InviteDialog } from "@/features/invite/InviteDialog";
+import { connectTable } from "@/services/socket";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { openTable } from "@/store/tableSlice";
 import { strings } from "@/strings";
-
-function seatName(seats: readonly Seat[], seatId: string): string {
-	return seats.find((seat) => seat.id === seatId)?.displayName ?? "";
-}
-
-/** One feed row. The author's name is always the seat's current name (D-16, UI-SPEC D2). */
-function FeedItem({ event, seats }: { event: TableEvent; seats: readonly Seat[] }) {
-	const name = seatName(seats, event.seatId);
-	if (event.type === "table.created") {
-		return <SystemLine kind="created" text={strings.feed.created(name)} />;
-	}
-	if (event.type === "member.joined") {
-		return <SystemLine kind="joined" text={strings.feed.joined(name)} />;
-	}
-	return null;
-}
 
 /** S5 Mesa, minimal: header with the table name and the feed read from the server. */
 export function TableScreen() {
@@ -40,6 +26,9 @@ export function TableScreen() {
 	useEffect(() => {
 		void dispatch(openTable(tableId));
 	}, [dispatch, tableId]);
+
+	// FEED-07: live connection while the table is on screen (reloads the snapshot on every open).
+	useEffect(() => connectTable(tableId), [tableId]);
 
 	const notFound = errorCode === "not_member" || errorCode === "table_not_found";
 
@@ -101,6 +90,14 @@ export function TableScreen() {
 					)}
 				</div>
 			</main>
+
+			{mySeat && can(mySeat, "post:narration") && (
+				<footer className="shrink-0 border-t bg-card p-4">
+					<div className="mx-auto w-full max-w-[720px]">
+						<Composer tableId={tableId} />
+					</div>
+				</footer>
+			)}
 		</div>
 	);
 }

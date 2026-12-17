@@ -15,3 +15,5 @@ export * from "./seats";
 export * from "./events";
 export * from "./responses";
 export * from "./invite";
+export * from "./messages";
+export * from "./protocol";

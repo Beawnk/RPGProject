@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import {
+	MAX_MESSAGE_CHARS,
+	actionForMessageType,
+	messageCounter,
+	postMessageSchema,
+} from "../src/index";
+
+const CMD = "cmd_0123456789abcdef";
+const post = (text: string, type = "narration") =>
+	postMessageSchema.safeParse({ type, text, clientCmdId: CMD });
+
+describe("postMessageSchema (D-12)", () => {
+	it("accepts exactly 8,000 code points and refuses 8,001", () => {
+		expect(post("a".repeat(MAX_MESSAGE_CHARS)).success).toBe(true);
+		expect(post("a".repeat(MAX_MESSAGE_CHARS + 1)).success).toBe(false);
+	});
+
+	it("refuses empty and whitespace-only text", () => {
+		expect(post("").success).toBe(false);
+		expect(post("   \n\t  ").success).toBe(false);
+	});
+
+	it("counts an emoji once (8,000 emoji fit, though their UTF-16 length is 16,000)", () => {
+		expect(post("😀".repeat(MAX_MESSAGE_CHARS)).success).toBe(true);
+		expect(post("😀".repeat(MAX_MESSAGE_CHARS + 1)).success).toBe(false);
+	});
+
+	it("stores CRLF and lone CR as LF and trims the ends", () => {
+		const parsed = post("  linha 1\r\nlinha 2\rlinha 3  ");
+		expect(parsed.data?.text).toBe("linha 1\nlinha 2\nlinha 3");
+	});
+
+	it("accepts the three types and refuses anything else or extra fields", () => {
+		for (const type of ["narration", "action", "speech"])
+			expect(post("oi", type).success).toBe(true);
+		expect(post("oi", "whisper").success).toBe(false);
+		expect(
+			postMessageSchema.safeParse({ type: "action", text: "oi", clientCmdId: CMD, seq: 1 }).success,
+		).toBe(false);
+		expect(
+			postMessageSchema.safeParse({ type: "action", text: "oi", clientCmdId: "x" }).success,
+		).toBe(false);
+	});
+});
+
+describe("actionForMessageType (D-09)", () => {
+	it("maps each message type to its seat permission", () => {
+		expect(actionForMessageType("narration")).toBe("post:narration");
+		expect(actionForMessageType("action")).toBe("post:action");
+		expect(actionForMessageType("speech")).toBe("post:speech");
+	});
+});
+
+describe("messageCounter (D-12)", () => {
+	it("is hidden below 6,400 and visible from 6,400", () => {
+		expect(messageCounter("a".repeat(6399)).visible).toBe(false);
+		const at = messageCounter("a".repeat(6400));
+		expect(at.visible).toBe(true);
+		expect(at.live).toBe(false);
+	});
+
+	it("is announced live from 7,600", () => {
+		expect(messageCounter("a".repeat(7599)).live).toBe(false);
+		expect(messageCounter("a".repeat(7600)).live).toBe(true);
+	});
+
+	it("is over with the excess above 8,000 and not sendable", () => {
+		const atLimit = messageCounter("a".repeat(8000));
+		expect(atLimit).toMatchObject({ over: false, excess: 0, sendable: true });
+		const over = messageCounter("a".repeat(8001));
+		expect(over).toMatchObject({ count: 8001, over: true, excess: 1, sendable: false });
+	});
+
+	it("is not sendable for empty or whitespace text", () => {
+		expect(messageCounter("").sendable).toBe(false);
+		expect(messageCounter(" \r\n ").sendable).toBe(false);
+		expect(messageCounter(" \r\n ").count).toBe(0);
+	});
+});

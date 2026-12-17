@@ -91,6 +91,18 @@ export const strings = {
 		joined: (name: string) => `${name} entrou na mesa.`,
 		today: "Hoje",
 		yesterday: "Ontem",
+		narration: "Narração",
+		action: "ação",
+		speech: "fala",
+	},
+	composer: {
+		send: "Enviar",
+		sendLabel: "Enviar mensagem",
+		sending: "Enviando…",
+		connecting: "Conectando…",
+		gmLabel: "Narração",
+		gmHelper: "Narre a cena. Fala de NPC vai dentro do texto.",
+		gmPlaceholder: "Narre o que acontece…",
 	},
 } as const;
 

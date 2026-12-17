@@ -1,8 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import {
 	INVITE_TTL_MS,
+	WS_TICKET_TTL_MS,
+	actionForMessageType,
 	can,
 	fail,
+	postMessageSchema,
+	randomBase64Url,
 	inviteStatus,
 	ok,
 	type ActiveInvite,
@@ -16,6 +20,7 @@ import {
 	type Role,
 	type Seat,
 	type SeatKind,
+	type ServerMessage,
 	type Snapshot,
 	type TableEvent,
 } from "@rpg/core";
@@ -47,6 +52,11 @@ type InviteRow = {
 };
 
 export type JoinOutcome = { alreadyMember: boolean; tableName: string; role: Role };
+
+/** What a hibernatable socket carries (survives hibernation; max 16 KiB). */
+export type SocketAttachment = { seatId: string; connectedAt: number };
+
+const EVENT_COLUMNS = "seq, type, seat_id, body, created_at";
 
 /** Why a join is refused, per invite status (the "ok" entry is never used). */
 const JOIN_ERROR: Record<InviteStatus, ErrorCode> = {
@@ -193,7 +203,8 @@ export class TableRoom extends DurableObject<Env> {
 	 * transaction, so two concurrent joins can never both take the last seat (T-04-04).
 	 */
 	join(deviceId: string, displayName: string, code: string, now: number): Result<JoinOutcome> {
-		return this.ctx.storage.transactionSync((): Result<JoinOutcome> => {
+		let joinedEvent: TableEvent | null = null;
+		const result = this.ctx.storage.transactionSync((): Result<JoinOutcome> => {
 			const meta = this.meta();
 			if (!meta) return fail("table_not_found");
 
@@ -223,13 +234,136 @@ export class TableRoom extends DurableObject<Env> {
 				displayName,
 				now,
 			);
-			this.sql.exec(
-				"INSERT INTO events (type, seat_id, body, created_at) VALUES ('member.joined', ?, '', ?)",
-				seatId,
-				now,
-			);
+			const eventRow = this.sql
+				.exec<EventRow>(
+					`INSERT INTO events (type, seat_id, body, created_at) VALUES ('member.joined', ?, '', ?) RETURNING ${EVENT_COLUMNS}`,
+					seatId,
+					now,
+				)
+				.one();
+			joinedEvent = toEvent(eventRow);
 			return ok({ alreadyMember: false, tableName: meta.name, role: "player" });
 		});
+
+		// After the commit: everyone already at the table sees the new seat and the system line.
+		if (joinedEvent) {
+			this.broadcast({ v: 1, type: "events", events: [joinedEvent] });
+			this.broadcast({ v: 1, type: "seats", seats: this.seats() });
+		}
+		return result;
+	}
+
+	/**
+	 * FEED-01, FEED-02 (D-08, D-09, D-12): stores one feed message. The seat comes from the
+	 * authenticated device, the role check uses core `can` (T-06-01), and a repeated clientCmdId
+	 * returns the stored event instead of writing a second row (T-06-07). The insert happens
+	 * before the broadcast, so nobody sees a message the table does not have.
+	 */
+	postMessage(deviceId: string, raw: unknown, now: number): Result<TableEvent> {
+		const parsed = postMessageSchema.safeParse(raw);
+		if (!parsed.success) return fail("invalid_input");
+		const { type, text, clientCmdId } = parsed.data;
+
+		if (!this.meta()) return fail("table_not_found");
+		const seat = this.seatOf(deviceId);
+		if (!seat) return fail("not_member");
+		if (!can(seat, actionForMessageType(type))) return fail("forbidden");
+
+		const existing = this.sql
+			.exec<EventRow>(
+				`SELECT ${EVENT_COLUMNS} FROM events WHERE seat_id = ? AND client_cmd_id = ?`,
+				seat.id,
+				clientCmdId,
+			)
+			.toArray()[0];
+		if (existing) return ok(toEvent(existing));
+
+		const row = this.sql
+			.exec<EventRow>(
+				`INSERT INTO events (type, seat_id, body, audience, client_cmd_id, created_at) VALUES (?, ?, ?, 'table', ?, ?) RETURNING ${EVENT_COLUMNS}`,
+				type,
+				seat.id,
+				text,
+				clientCmdId,
+				now,
+			)
+			.one();
+		const event = toEvent(row);
+		this.broadcast({ v: 1, type: "events", events: [event] });
+		return ok(event);
+	}
+
+	/**
+	 * T-06-02: a one-time ticket (32 random bytes, WS_TICKET_TTL_MS) for opening this table's
+	 * WebSocket. Browsers cannot send headers on a WebSocket, and the device token must never
+	 * appear in a URL (T-06-03), so the socket URL carries this ticket instead.
+	 */
+	issueTicket(deviceId: string, now: number): Result<{ ticket: string }> {
+		if (!this.meta()) return fail("table_not_found");
+		const seat = this.seatOf(deviceId);
+		if (!seat) return fail("not_member");
+
+		const ticket = randomBase64Url(32, (bytes) => crypto.getRandomValues(bytes));
+		this.ctx.storage.transactionSync(() => {
+			this.sql.exec("DELETE FROM ws_tickets WHERE expires_at <= ?", now);
+			this.sql.exec(
+				"INSERT INTO ws_tickets (ticket, seat_id, expires_at) VALUES (?, ?, ?)",
+				ticket,
+				seat.id,
+				now + WS_TICKET_TTL_MS,
+			);
+		});
+		return ok({ ticket });
+	}
+
+	/**
+	 * FEED-07: the WebSocket upgrade forwarded by the Worker (RPC cannot carry an upgrade).
+	 * Consumes the ticket in one transaction (single use), then accepts the socket with the
+	 * Hibernation API so an idle connection costs nothing.
+	 */
+	async fetch(request: Request): Promise<Response> {
+		const ticket = new URL(request.url).searchParams.get("t") ?? "";
+		const now = Date.now();
+		const seatId = this.ctx.storage.transactionSync((): string | null => {
+			const row = this.sql
+				.exec<{ seat_id: string }>(
+					"SELECT seat_id FROM ws_tickets WHERE ticket = ? AND expires_at > ?",
+					ticket,
+					now,
+				)
+				.toArray()[0];
+			this.sql.exec("DELETE FROM ws_tickets WHERE ticket = ?", ticket);
+			return row?.seat_id ?? null;
+		});
+		if (!seatId) {
+			return Response.json({ error: "ticket_invalid" } satisfies { error: ErrorCode }, {
+				status: 401,
+			});
+		}
+
+		const pair = new WebSocketPair();
+		const client = pair[0];
+		const server = pair[1];
+		this.ctx.acceptWebSocket(server, [seatId]);
+		server.serializeAttachment({ seatId, connectedAt: now } satisfies SocketAttachment);
+		return new Response(null, { status: 101, webSocket: client });
+	}
+
+	/** Answers the peer's close frame (sockets accepted with the Hibernation API). */
+	webSocketClose(ws: WebSocket, code: number, reason: string): void {
+		try {
+			ws.close(code, reason);
+		} catch {
+			// Already closed, or a code (1005/1006) that cannot be sent back: nothing to answer.
+		}
+	}
+
+	webSocketError(ws: WebSocket): void {
+		try {
+			ws.close(1011, "error");
+		} catch {
+			// Already closed.
+		}
 	}
 
 	/**
@@ -273,14 +407,9 @@ export class TableRoom extends DurableObject<Env> {
 			.toArray()[0];
 		if (!mySeat) return fail("not_member");
 
-		const seats = this.sql
-			.exec<SeatRow>(
-				"SELECT id, device_id, role, kind, display_name, joined_at FROM seats ORDER BY joined_at, id",
-			)
-			.toArray()
-			.map(toSeat);
+		const seats = this.seats();
 		const events = this.sql
-			.exec<EventRow>("SELECT seq, type, seat_id, body, created_at FROM events ORDER BY seq")
+			.exec<EventRow>(`SELECT ${EVENT_COLUMNS} FROM events ORDER BY seq`)
 			.toArray()
 			.map(toEvent);
 
@@ -290,6 +419,41 @@ export class TableRoom extends DurableObject<Env> {
 			seats,
 			events,
 		});
+	}
+
+	/**
+	 * Sends a message to every open socket of this table (T-06-05: a room only holds its own
+	 * sockets). One failing socket never stops the others.
+	 */
+	private broadcast(message: ServerMessage): void {
+		const data = JSON.stringify(message);
+		for (const ws of this.ctx.getWebSockets()) {
+			if (ws.readyState !== WebSocket.OPEN) continue;
+			try {
+				ws.send(data);
+			} catch {
+				// The socket died between the check and the send; its close handler cleans up.
+			}
+		}
+	}
+
+	private seats(): Seat[] {
+		return this.sql
+			.exec<SeatRow>(
+				"SELECT id, device_id, role, kind, display_name, joined_at FROM seats ORDER BY joined_at, id",
+			)
+			.toArray()
+			.map(toSeat);
+	}
+
+	private seatOf(deviceId: string): { id: string; role: Role } | undefined {
+		const row = this.sql
+			.exec<{ id: string; role: string }>(
+				"SELECT id, role FROM seats WHERE device_id = ?",
+				deviceId,
+			)
+			.toArray()[0];
+		return row ? { id: row.id, role: row.role as Role } : undefined;
 	}
 
 	private meta(): TableMetaRow | undefined {

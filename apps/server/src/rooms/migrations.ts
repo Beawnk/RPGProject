@@ -99,4 +99,13 @@ export const TABLE_ROOM_MIGRATIONS: readonly Migration[] = [
 			revoked_at INTEGER
 		)`,
 	],
+	// v3 (plan 01-06): one-time WebSocket tickets. In SQL, not memory, so a ticket issued just
+	// before the object hibernates still works (Open Question 7). Single use, 60 s lifetime.
+	[
+		`CREATE TABLE ws_tickets (
+			ticket TEXT PRIMARY KEY,
+			seat_id TEXT NOT NULL,
+			expires_at INTEGER NOT NULL
+		)`,
+	],
 ];

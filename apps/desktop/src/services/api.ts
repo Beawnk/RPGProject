@@ -7,6 +7,7 @@ import {
 	invitePreviewSchema,
 	inviteStateSchema,
 	joinResultSchema,
+	postedMessageSchema,
 	revokeResultSchema,
 	snapshotSchema,
 	type ActiveInvite,
@@ -17,9 +18,12 @@ import {
 	type InvitePreview,
 	type InviteState,
 	type JoinResult,
+	type MessageType,
+	type PostedMessage,
 	type RevokeResult,
 	type Schema,
 	type Snapshot,
+	wsTicketSchema,
 } from "@rpg/core";
 import { platform } from "@/platform";
 
@@ -125,4 +129,27 @@ export function previewInvite(code: string): Promise<InvitePreview> {
 /** ACCS-03: joins with a normalized code; alreadyMember when this device already has a seat. */
 export function joinInvite(code: string): Promise<JoinResult> {
 	return apiFetch("POST", `/api/invites/${encodeURIComponent(code)}/join`, joinResultSchema);
+}
+
+/** FEED-01, FEED-02: posts a feed message; a retry with the same clientCmdId returns the same event. */
+export function postMessage(
+	tableId: string,
+	body: { type: MessageType; text: string; clientCmdId: string },
+): Promise<PostedMessage> {
+	return apiFetch(
+		"POST",
+		`/api/tables/${encodeURIComponent(tableId)}/messages`,
+		postedMessageSchema,
+		body,
+	);
+}
+
+/** A one-time, 60-second ticket for opening the table's WebSocket (the token never goes in a URL). */
+export async function wsTicket(tableId: string): Promise<string> {
+	const { ticket } = await apiFetch(
+		"POST",
+		`/api/tables/${encodeURIComponent(tableId)}/ws-ticket`,
+		wsTicketSchema,
+	);
+	return ticket;
 }
