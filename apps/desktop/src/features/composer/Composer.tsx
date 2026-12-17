@@ -30,10 +30,11 @@ type SendState = "idle" | "sending" | "failed";
 export function Composer({ tableId }: { tableId: string }) {
 	const dispatch = useAppDispatch();
 	const connection = useAppSelector((state) => state.connection.status);
-	const isGm = useAppSelector((state) => {
+	const myRole = useAppSelector((state) => {
 		const { seats, mySeatId } = state.table;
-		return seats.find((seat) => seat.id === mySeatId)?.role === "gm";
+		return seats.find((seat) => seat.id === mySeatId)?.role;
 	});
+	const isGm = myRole === "gm";
 	const mode = useAppSelector((state) => state.composer.modeByTable[tableId] ?? "action");
 
 	const [text, setText] = useState("");
@@ -44,15 +45,17 @@ export function Composer({ tableId }: { tableId: string }) {
 
 	const type: MessageType = isGm ? "narration" : mode;
 	const connected = connection === "open";
+	// UI-SPEC "Abrindo a mesa": until the socket first opens (or the seat is known) the box is
+	// disabled and says "Conectando…". A drop later never disables it: the text stays.
+	const opening = connection === "connecting" || myRole === undefined;
 	const counter = messageCounter(text);
 	const sending = sendState === "sending";
-	const canSend = connected && counter.sendable && !sending;
-	const placeholder =
-		connection === "connecting"
-			? s.connecting
-			: isGm
-				? s.gmPlaceholder
-				: PLAYER_COPY[mode].placeholder;
+	const canSend = connected && !opening && counter.sendable && !sending;
+	const placeholder = opening
+		? s.connecting
+		: isGm
+			? s.gmPlaceholder
+			: PLAYER_COPY[mode].placeholder;
 
 	function startNewText() {
 		pendingCmdId.current = null;
@@ -92,44 +95,46 @@ export function Composer({ tableId }: { tableId: string }) {
 				void send();
 			}}
 		>
-			<div className="flex flex-wrap items-center gap-2">
-				{isGm ? (
-					<p className="flex items-center gap-1 text-sm font-semibold text-feed-narration">
-						<ScrollText className="size-4" aria-hidden="true" />
-						{s.gmLabel}
+			{myRole !== undefined && (
+				<div className="flex flex-wrap items-center gap-2">
+					{isGm ? (
+						<p className="flex items-center gap-1 text-sm font-semibold text-feed-narration">
+							<ScrollText className="size-4" aria-hidden="true" />
+							{s.gmLabel}
+						</p>
+					) : (
+						<ToggleGroup
+							type="single"
+							variant="outline"
+							aria-label={s.typeLabel}
+							value={mode}
+							onValueChange={(value) => {
+								if (value !== "action" && value !== "speech") return;
+								startNewText();
+								dispatch(modeChosen({ tableId, mode: value }));
+							}}
+						>
+							<ToggleGroupItem
+								value="action"
+								className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+							>
+								<Footprints aria-hidden="true" />
+								{s.action}
+							</ToggleGroupItem>
+							<ToggleGroupItem
+								value="speech"
+								className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+							>
+								<MessageCircle aria-hidden="true" />
+								{s.speech}
+							</ToggleGroupItem>
+						</ToggleGroup>
+					)}
+					<p className="text-sm text-muted-foreground">
+						{isGm ? s.gmHelper : PLAYER_COPY[mode].helper}
 					</p>
-				) : (
-					<ToggleGroup
-						type="single"
-						variant="outline"
-						aria-label={s.typeLabel}
-						value={mode}
-						onValueChange={(value) => {
-							if (value !== "action" && value !== "speech") return;
-							startNewText();
-							dispatch(modeChosen({ tableId, mode: value }));
-						}}
-					>
-						<ToggleGroupItem
-							value="action"
-							className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-						>
-							<Footprints aria-hidden="true" />
-							{s.action}
-						</ToggleGroupItem>
-						<ToggleGroupItem
-							value="speech"
-							className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-						>
-							<MessageCircle aria-hidden="true" />
-							{s.speech}
-						</ToggleGroupItem>
-					</ToggleGroup>
-				)}
-				<p className="text-sm text-muted-foreground">
-					{isGm ? s.gmHelper : PLAYER_COPY[mode].helper}
-				</p>
-			</div>
+				</div>
+			)}
 
 			<div className="flex items-end gap-2">
 				<Textarea
@@ -145,7 +150,7 @@ export function Composer({ tableId }: { tableId: string }) {
 					aria-label={placeholder}
 					aria-invalid={counter.over || undefined}
 					readOnly={sending}
-					disabled={connection === "connecting"}
+					disabled={opening}
 					className="max-h-[calc(12*1.5rem+1rem+2px)] min-h-11 resize-none overflow-y-auto text-base leading-6 md:text-base"
 				/>
 				<Button type="submit" className="h-11" aria-label={s.sendLabel} disabled={!canSend}>

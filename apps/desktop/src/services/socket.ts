@@ -2,9 +2,27 @@ import { PING_INTERVAL_MS, PONG_TIMEOUT_MS, serverMessageSchema } from "@rpg/cor
 import ReconnectingWebSocket from "partysocket/ws";
 import { platform } from "@/platform";
 import { getSnapshot, wsTicket } from "@/services/api";
-import { connectionChanged } from "@/store/connectionSlice";
+import {
+	connectionChanged,
+	connectionLost,
+	connectionOpened,
+	retryRequested,
+} from "@/store/connectionSlice";
 import { store } from "@/store/store";
 import { eventsReceived, presenceChanged, seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
+
+/** The open table's socket, so "Tentar agora" can force an attempt (one table at a time). */
+let activeSocket: ReconnectingWebSocket | null = null;
+
+/**
+ * "Tentar agora" (UI-SPEC): starts a new attempt right away and restarts the 30 s count.
+ * Automatic retries go on regardless.
+ */
+export function reconnectNow(): void {
+	if (!activeSocket) return;
+	store.dispatch(retryRequested(Date.now()));
+	activeSocket.reconnect();
+}
 
 /**
  * FEED-07 (D-02: lives outside React and talks to the store). Opens the table's live
@@ -25,6 +43,7 @@ export function connectTable(tableId: string): () => void {
 		// Commands go over HTTP: nothing is ever queued on the socket (T-06-06).
 		{ maxEnqueuedMessages: 0 },
 	);
+	activeSocket = ws;
 
 	// Pitfall 11: a ping every PING_INTERVAL_MS keeps this seat online (the room answers "pong"
 	// without waking up); no pong within PONG_TIMEOUT_MS means a dead link, so reconnect.
@@ -51,9 +70,10 @@ export function connectTable(tableId: string): () => void {
 		if (stopped) return;
 		stopHeartbeat();
 		pingTimer = setInterval(ping, PING_INTERVAL_MS);
-		dispatch(connectionChanged("open"));
-		// Socket first, snapshot second (D-11): events pushed while the snapshot loads are merged
-		// by seq, so nothing is lost or shown twice.
+		dispatch(connectionOpened(Date.now()));
+		// Socket first, snapshot second (D-11), on the first open and after every reconnection:
+		// events pushed while the snapshot loads are merged by seq, so whatever happened during
+		// a drop shows up, and nothing is lost or shown twice.
 		getSnapshot(tableId)
 			.then((snapshot) => {
 				if (!stopped) dispatch(snapshotLoaded(snapshot));
@@ -87,12 +107,17 @@ export function connectTable(tableId: string): () => void {
 
 	ws.addEventListener("close", () => {
 		stopHeartbeat();
-		if (!stopped) dispatch(connectionChanged("reconnecting"));
+		if (!stopped) dispatch(connectionLost(Date.now()));
+	});
+	// A failed attempt that never got a socket (no ticket: server unreachable) only fires "error".
+	ws.addEventListener("error", () => {
+		if (!stopped) dispatch(connectionLost(Date.now()));
 	});
 
 	return () => {
 		stopped = true;
 		stopHeartbeat();
+		if (activeSocket === ws) activeSocket = null;
 		ws.close(1000, "leave");
 	};
 }

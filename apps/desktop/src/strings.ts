@@ -117,12 +117,20 @@ export const strings = {
 		notFoundBody: "Esta mesa não existe mais ou você não faz parte dela.",
 		backToTablesLong: "Voltar para minhas mesas",
 	},
+	connection: {
+		reconnecting: "Conexão perdida. Tentando reconectar…",
+		failed: "Não foi possível reconectar. Verifique sua internet.",
+		retryNow: "Tentar agora",
+		reconnected: "Conectado de novo.",
+	},
 	participants: {
 		title: "Participantes",
 		/** "2 de 3 online" */
 		summary: (online: number, total: number) => `${online} de ${total} online`,
 		/** Header button count: "1 online" / "2 online" (invariable). */
 		onlineCount: (online: number) => `${online} online`,
+		/** Accessible name of the header button (keeps the visible label inside it). */
+		openLabel: (online: number) => `Participantes, ${online} online`,
 		gmSection: "Mestre",
 		/** "Jogadores (1)" */
 		playersSection: (count: number) => `Jogadores (${count})`,

@@ -1,15 +1,19 @@
 import { can } from "@rpg/core";
-import { ArrowLeft, UserPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Composer } from "@/features/composer/Composer";
+import { ConnectionBanner } from "@/features/connection/ConnectionBanner";
 import { FeedList } from "@/features/feed/FeedList";
 import { InviteDialog } from "@/features/invite/InviteDialog";
 import { ParticipantsPanel } from "@/features/participants/ParticipantsPanel";
+import { countOnline } from "@/features/participants/order";
 import { clearLastTableId } from "@/services/prefs";
-import { connectTable } from "@/services/socket";
+import { connectTable, reconnectNow } from "@/services/socket";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { openTable } from "@/store/tableSlice";
 import { strings } from "@/strings";
@@ -23,9 +27,76 @@ function cameFromStart(state: unknown): boolean {
 }
 
 /**
- * S5 Mesa: header with the table name, the feed column (FeedList) and the composer.
- * A failed open shows "Não foi possível abrir a mesa" (retry) or "Mesa não encontrada", both
- * with the way back; a table gone while reopening it from the start sends the person to S4.
+ * A header control (UI-SPEC S5 < 640px): below 640px only the icon shows, with the aria-label
+ * and a Tooltip carrying the name; from 640px on, the text is visible and the Tooltip is off.
+ */
+function HeaderButton({
+	icon: Icon,
+	label,
+	ariaLabel = label,
+	children,
+	variant,
+	className,
+	to,
+	onClick,
+}: {
+	icon: LucideIcon;
+	label: string;
+	ariaLabel?: string;
+	children?: ReactNode;
+	variant: "ghost" | "outline";
+	className?: string;
+	to?: string;
+	onClick?: () => void;
+}) {
+	const content = (
+		<>
+			<Icon aria-hidden="true" />
+			<span className="hidden sm:inline">{label}</span>
+			{children}
+		</>
+	);
+	return (
+		<Tooltip>
+			<TooltipTrigger asChild>
+				{to ? (
+					<Button asChild variant={variant} className={className} aria-label={ariaLabel}>
+						<Link to={to}>{content}</Link>
+					</Button>
+				) : (
+					<Button variant={variant} className={className} aria-label={ariaLabel} onClick={onClick}>
+						{content}
+					</Button>
+				)}
+			</TooltipTrigger>
+			<TooltipContent className="sm:hidden">{label}</TooltipContent>
+		</Tooltip>
+	);
+}
+
+/** UI-SPEC "Abrindo a mesa": one wide 96px block and two 56px rows with an avatar circle. */
+function FeedSkeleton() {
+	return (
+		<div
+			className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4"
+			data-testid="feed-skeleton"
+		>
+			<Skeleton className="h-24 w-full" />
+			{[0, 1].map((key) => (
+				<div key={key} className="flex h-14 gap-2">
+					<Skeleton className="size-8 shrink-0 rounded-full" />
+					<Skeleton className="h-full flex-1" />
+				</div>
+			))}
+		</div>
+	);
+}
+
+/**
+ * S5 Mesa: header, connection band, the feed column (FeedList + composer) and the participants
+ * list (280px sidebar from 1024px; a Sheet opened from the header below that). A failed open
+ * shows "Não foi possível abrir a mesa" (retry) or "Mesa não encontrada", both with the way
+ * back; a table gone while reopening it from the start sends the person to S4.
  */
 export function TableScreen() {
 	const { tableId = "" } = useParams();
@@ -33,12 +104,14 @@ export function TableScreen() {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const fromStart = cameFromStart(location.state);
-	const { table, seats, events, status, loadError, mySeatId } = useAppSelector(
+	const { table, seats, events, status, loadError, mySeatId, online } = useAppSelector(
 		(state) => state.table,
 	);
 	const [inviteOpen, setInviteOpen] = useState(false);
+	const [participantsOpen, setParticipantsOpen] = useState(false);
 	const mySeat = seats.find((seat) => seat.id === mySeatId);
 	const canInvite = mySeat !== undefined && can(mySeat, "invite:manage");
+	const onlineCount = countOnline(seats, online);
 
 	useEffect(() => {
 		void dispatch(openTable(tableId));
@@ -50,6 +123,7 @@ export function TableScreen() {
 	const errorKind = status === "error" && loadError ? openErrorKind(loadError) : null;
 	const notFound = errorKind === "notFound";
 	const leaveForList = notFound && fromStart;
+	const tableShown = !errorKind && !leaveForList;
 
 	// D-13: the last table is gone, so the start never tries it again; S4 explains it.
 	useEffect(() => {
@@ -60,24 +134,42 @@ export function TableScreen() {
 
 	return (
 		<div className="flex h-svh flex-col">
-			<header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
-				{/* D-13: the way back to the list, always visible. */}
-				<Button asChild variant="ghost">
-					<Link to="/mesas">
-						<ArrowLeft aria-hidden="true" />
-						{strings.table.backToTables}
-					</Link>
-				</Button>
-				<h1 className="min-w-0 flex-1 truncate text-xl font-semibold" title={table?.name}>
-					{table?.name}
-				</h1>
-				{canInvite && (
-					<Button variant="outline" onClick={() => setInviteOpen(true)}>
-						<UserPlus aria-hidden="true" />
-						{strings.invite.open}
-					</Button>
-				)}
-			</header>
+			<TooltipProvider>
+				<header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
+					{/* D-13: the way back to the list, always visible. */}
+					<HeaderButton
+						icon={ArrowLeft}
+						label={strings.table.backToTables}
+						variant="ghost"
+						to="/mesas"
+					/>
+					<h1 className="min-w-0 flex-1 truncate text-xl font-semibold" title={table?.name}>
+						{table?.name}
+					</h1>
+					{tableShown && (
+						<HeaderButton
+							icon={Users}
+							label={strings.participants.title}
+							ariaLabel={strings.participants.openLabel(onlineCount)}
+							variant="outline"
+							className="lg:hidden"
+							onClick={() => setParticipantsOpen(true)}
+						>
+							<span className="hidden text-muted-foreground sm:inline">
+								{strings.participants.onlineCount(onlineCount)}
+							</span>
+						</HeaderButton>
+					)}
+					{canInvite && (
+						<HeaderButton
+							icon={UserPlus}
+							label={strings.invite.open}
+							variant="outline"
+							onClick={() => setInviteOpen(true)}
+						/>
+					)}
+				</header>
+			</TooltipProvider>
 			{canInvite && (
 				<InviteDialog
 					tableId={tableId}
@@ -86,6 +178,19 @@ export function TableScreen() {
 					onOpenChange={setInviteOpen}
 				/>
 			)}
+			{tableShown && (
+				<Sheet open={participantsOpen} onOpenChange={setParticipantsOpen}>
+					<SheetContent
+						side="right"
+						aria-describedby={undefined}
+						className="w-[280px] overflow-y-auto border-sidebar-border bg-sidebar p-4 text-sidebar-foreground"
+					>
+						<ParticipantsPanel titleAs={SheetTitle} />
+					</SheetContent>
+				</Sheet>
+			)}
+
+			{tableShown && <ConnectionBanner onRetry={reconnectNow} />}
 
 			<div className="flex min-h-0 flex-1">
 				<div className="flex min-w-0 flex-1 flex-col">
@@ -111,18 +216,14 @@ export function TableScreen() {
 									</div>
 								</div>
 							</div>
-						) : status === "loading" && events.length === 0 ? (
-							<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">
-								<Skeleton className="h-24 w-full" />
-								<Skeleton className="h-14 w-full" />
-								<Skeleton className="h-14 w-full" />
-							</div>
+						) : status !== "ready" && events.length === 0 ? (
+							<FeedSkeleton />
 						) : (
 							<FeedList key={tableId} />
 						)}
 					</main>
 
-					{mySeat && (
+					{tableShown && (
 						<footer className="shrink-0 border-t bg-card p-4">
 							<div className="mx-auto w-full max-w-[720px]">
 								<Composer tableId={tableId} />
@@ -132,7 +233,7 @@ export function TableScreen() {
 				</div>
 
 				{/* D-14/D-15: >= 1024px, a fixed 280px sidebar that scrolls on its own when short. */}
-				{!errorKind && !leaveForList && (
+				{tableShown && (
 					<aside className="hidden w-[280px] shrink-0 overflow-y-auto border-l border-sidebar-border bg-sidebar p-4 text-sidebar-foreground lg:block">
 						<ParticipantsPanel />
 					</aside>

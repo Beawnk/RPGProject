@@ -21,7 +21,9 @@ describe("errorText (PLAT-06)", () => {
 	});
 
 	it("uses the server copy for network failures", () => {
-		expect(networkError).toBe("Sem conexão com o servidor. Verifique sua internet e tente de novo.");
+		expect(networkError).toBe(
+			"Sem conexão com o servidor. Verifique sua internet e tente de novo.",
+		);
 		expect(errorText.internal()).toBe(networkError);
 	});
 });

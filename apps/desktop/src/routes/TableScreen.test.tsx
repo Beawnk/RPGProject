@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Snapshot } from "@rpg/core";
 import { Provider } from "react-redux";
@@ -11,7 +11,7 @@ import { strings } from "@/strings";
 import { TableScreen } from "./TableScreen";
 
 // The live connection is plan 01-06's; these cases exercise the HTTP open path only.
-vi.mock("@/services/socket", () => ({ connectTable: () => () => {} }));
+vi.mock("@/services/socket", () => ({ connectTable: () => () => {}, reconnectNow: () => {} }));
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const SNAPSHOT_PATH = `/api/tables/${TABLE_ID}/snapshot`;
@@ -152,5 +152,57 @@ describe("TableScreen open errors (UI-SPEC Estados de conexão)", () => {
 			screen.queryByRole("heading", { name: strings.table.openErrorTitle }),
 		).not.toBeInTheDocument();
 		await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+	});
+});
+
+describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
+	it("while the table opens shows the feed and participant skeletons and a disabled composer", async () => {
+		let release: (response: Response) => void = () => {};
+		vi.spyOn(globalThis, "fetch").mockImplementation(
+			() => new Promise<Response>((resolve) => (release = resolve)),
+		);
+		renderTable();
+
+		expect(await screen.findByTestId("feed-skeleton")).toBeInTheDocument();
+		expect(screen.getByTestId("participants-skeleton")).toBeInTheDocument();
+		const box = screen.getByRole("textbox");
+		expect(box).toBeDisabled();
+		expect(box).toHaveAttribute("placeholder", strings.composer.connecting);
+
+		release(
+			new Response(JSON.stringify(snapshot), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			}),
+		);
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		expect(screen.queryByTestId("feed-skeleton")).not.toBeInTheDocument();
+	});
+
+	it("opens the participants Sheet from the header button (narrow windows)", async () => {
+		answerSnapshot({ status: 200, body: snapshot });
+		renderTable();
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+
+		const button = screen.getByRole("button", { name: "Participantes, 0 online" });
+		expect(button).toHaveTextContent("0 online");
+		await userEvent.click(button);
+
+		const sheet = await screen.findByRole("dialog", { name: strings.participants.title });
+		expect(within(sheet).getByText("Mestre")).toBeInTheDocument();
+		expect(within(sheet).getByText("Nenhum jogador ainda.")).toBeInTheDocument();
+		expect(within(sheet).getByRole("button", { name: strings.common.close })).toBeInTheDocument();
+	});
+
+	it("gives icon-only header buttons their names (below 640px)", async () => {
+		answerSnapshot({ status: 200, body: snapshot });
+		renderTable();
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+
+		expect(screen.getByRole("link", { name: strings.table.backToTables })).toHaveAttribute(
+			"href",
+			"/mesas",
+		);
+		expect(screen.getByRole("button", { name: strings.invite.open })).toBeInTheDocument();
 	});
 });
