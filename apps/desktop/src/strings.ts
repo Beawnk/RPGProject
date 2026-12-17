@@ -94,6 +94,15 @@ export const strings = {
 		narration: "Narração",
 		action: "ação",
 		speech: "fala",
+		/** Author of an event whose seat is no longer in the seat list. */
+		unknownAuthor: "Alguém",
+		newMessages: "Novas mensagens",
+		emptyGmTitle: "A mesa está pronta",
+		emptyGmBody: "Convide o grupo e escreva a primeira narração quando quiser começar.",
+		emptyGmInvite: "Convidar jogadores",
+		emptyPlayerTitle: "A história ainda não começou",
+		emptyPlayerBody:
+			"Quando o mestre narrar, a história aparece aqui. Você já pode escrever a apresentação da sua personagem.",
 	},
 	composer: {
 		typeLabel: "Tipo de mensagem",

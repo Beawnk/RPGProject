@@ -5,14 +5,14 @@ import { useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Composer } from "@/features/composer/Composer";
-import { FeedItem } from "@/features/feed/FeedItem";
+import { FeedList } from "@/features/feed/FeedList";
 import { InviteDialog } from "@/features/invite/InviteDialog";
 import { connectTable } from "@/services/socket";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { openTable } from "@/store/tableSlice";
 import { strings } from "@/strings";
 
-/** S5 Mesa, minimal: header with the table name and the feed read from the server. */
+/** S5 Mesa: header with the table name, the feed column (FeedList) and the composer. */
 export function TableScreen() {
 	const { tableId = "" } = useParams();
 	const dispatch = useAppDispatch();
@@ -54,10 +54,10 @@ export function TableScreen() {
 				/>
 			)}
 
-			<main className="min-h-0 flex-1 overflow-y-auto">
-				<div className="mx-auto w-full max-w-[720px] px-4 py-4">
-					{status === "error" ? (
-						<div className="flex flex-col items-center gap-4 pt-12 text-center">
+			<main className="flex min-h-0 flex-1 flex-col">
+				{status === "error" ? (
+					<div className="min-h-0 flex-1 overflow-y-auto">
+						<div className="mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 px-4 pt-12 text-center">
 							<h2 className="text-xl font-semibold">
 								{notFound ? strings.table.notFoundTitle : strings.table.openErrorTitle}
 							</h2>
@@ -70,25 +70,16 @@ export function TableScreen() {
 								</Button>
 							)}
 						</div>
-					) : status === "loading" && events.length === 0 ? (
-						<div className="flex flex-col gap-4">
-							<Skeleton className="h-24 w-full" />
-							<Skeleton className="h-14 w-full" />
-							<Skeleton className="h-14 w-full" />
-						</div>
-					) : (
-						<div
-							role="log"
-							aria-live="polite"
-							aria-label={strings.table.feedLabel}
-							className="flex flex-col gap-4"
-						>
-							{events.map((event) => (
-								<FeedItem key={event.seq} event={event} seats={seats} />
-							))}
-						</div>
-					)}
-				</div>
+					</div>
+				) : status === "loading" && events.length === 0 ? (
+					<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">
+						<Skeleton className="h-24 w-full" />
+						<Skeleton className="h-14 w-full" />
+						<Skeleton className="h-14 w-full" />
+					</div>
+				) : (
+					<FeedList key={tableId} />
+				)}
 			</main>
 
 			{mySeat && (
