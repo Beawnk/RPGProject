@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import { runInDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { MAX_PLAYERS } from "@rpg/core";
+import type { TableRoom } from "../src/rooms/TableRoom";
+import {
+	createDevice,
+	createGmTable,
+	createInvite,
+	joinWith,
+	json,
+	call,
+	previewInvite,
+} from "./helpers";
+
+/** Moves every invite of the table into the past (D-18 expiry) straight in the room's SQLite. */
+async function expireInvites(tableId: string) {
+	const stub = env.TABLE_ROOM.getByName(tableId);
+	await runInDurableObject(stub, async (_instance: TableRoom, state) => {
+		state.storage.sql.exec("UPDATE invites SET expires_at = ?", Date.now() - 1000);
+	});
+}
+
+async function seatPlayers(code: string, count: number) {
+	for (let i = 0; i < count; i++) {
+		const player = await createDevice(`Jogador ${i + 1}`);
+		const response = await joinWith(player.token, code);
+		expect(response.status).toBe(200);
+	}
+}
+
+describe("GET /api/invites/:code/preview (ACCS-02)", () => {
+	it("answers without a token with exactly tableName, gmName, status and expiresAt", async () => {
+		const { gm, tableId } = await createGmTable("Bea", "A Sala Escura");
+		const invite = await createInvite(gm.token, tableId);
+
+		const response = await previewInvite(invite.code);
+		expect(response.status).toBe(200);
+		const body = await response.json<Record<string, unknown>>();
+		expect(Object.keys(body).sort()).toEqual(["expiresAt", "gmName", "status", "tableName"]);
+		expect(body).toEqual({
+			tableName: "A Sala Escura",
+			gmName: "Bea",
+			status: "ok",
+			expiresAt: invite.expiresAt,
+		});
+	});
+
+	it("accepts a lowercase code with a hyphen", async () => {
+		const { gm, tableId } = await createGmTable();
+		const { code } = await createInvite(gm.token, tableId);
+		const typed = `${code.slice(0, 3)}-${code.slice(3)}`.toLowerCase();
+		expect((await previewInvite(typed)).status).toBe(200);
+	});
+
+	it("answers 404 invite_not_found for an unknown or malformed code", async () => {
+		for (const code of ["ZZZZZZ", "K7M3Q0", "x"]) {
+			const response = await previewInvite(code);
+			expect(response.status).toBe(404);
+			expect(await response.json()).toEqual({ error: "invite_not_found" });
+		}
+	});
+
+	it("reports an expired invite, and join answers 410 invite_expired", async () => {
+		const { gm, tableId } = await createGmTable();
+		const { code } = await createInvite(gm.token, tableId);
+		await expireInvites(tableId);
+
+		const preview = await previewInvite(code);
+		expect(preview.status).toBe(200);
+		expect(await preview.json()).toMatchObject({ status: "expired" });
+
+		const ana = await createDevice("Ana");
+		const join = await joinWith(ana.token, code);
+		expect(join.status).toBe(410);
+		expect(await join.json()).toEqual({ error: "invite_expired" });
+	});
+
+	it("reports a replaced invite as revoked, and join answers 410 invite_revoked", async () => {
+		const { gm, tableId } = await createGmTable();
+		const old = await createInvite(gm.token, tableId);
+		const fresh = await createInvite(gm.token, tableId);
+		expect(fresh.code).not.toBe(old.code);
+
+		const preview = await previewInvite(old.code);
+		expect(await preview.json()).toMatchObject({ status: "revoked" });
+
+		const ana = await createDevice("Ana");
+		const join = await joinWith(ana.token, old.code);
+		expect(join.status).toBe(410);
+		expect(await join.json()).toEqual({ error: "invite_revoked" });
+
+		expect(await (await previewInvite(fresh.code)).json()).toMatchObject({ status: "ok" });
+		expect((await joinWith(ana.token, fresh.code)).status).toBe(200);
+	});
+
+	it("reports a full table, and the 7th player gets 409 table_full (D-22)", async () => {
+		const { gm, tableId } = await createGmTable();
+		const { code } = await createInvite(gm.token, tableId);
+		await seatPlayers(code, MAX_PLAYERS);
+
+		expect(await (await previewInvite(code)).json()).toMatchObject({ status: "full" });
+
+		const seventh = await createDevice("Sétimo");
+		const join = await joinWith(seventh.token, code);
+		expect(join.status).toBe(409);
+		expect(await join.json()).toEqual({ error: "table_full" });
+	});
+});
+
+describe("rate limiting (T-04-01)", () => {
+	it("answers 429 rate_limited to the 31st preview from one IP inside 60 s", async () => {
+		const ip = "203.0.113.7";
+		for (let i = 0; i < 30; i++) {
+			expect((await previewInvite("ZZZZZZ", ip)).status).toBe(404);
+		}
+		const blocked = await previewInvite("ZZZZZZ", ip);
+		expect(blocked.status).toBe(429);
+		expect(await blocked.json()).toEqual({ error: "rate_limited" });
+
+		// Another IP is not affected.
+		expect((await previewInvite("ZZZZZZ", "203.0.113.8")).status).toBe(404);
+	});
+
+	it("limits device creation and join from one IP too", async () => {
+		const ip = "203.0.113.9";
+		const headers = { "cf-connecting-ip": ip };
+		let last = 0;
+		for (let i = 0; i < 31; i++) {
+			last = (await call("/api/devices", json({ displayName: `D${i}` }, headers))).status;
+		}
+		expect(last).toBe(429);
+
+		const ana = await createDevice("Ana");
+		const join = await call("/api/invites/ZZZZZZ/join", {
+			method: "POST",
+			headers: { Authorization: `Bearer ${ana.token}`, ...headers },
+		});
+		expect(join.status).toBe(429);
+	});
+});

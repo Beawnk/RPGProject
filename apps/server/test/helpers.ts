@@ -1,8 +1,20 @@
 import { exports } from "cloudflare:workers";
 
-/** Calls the real Worker entry (exports.default.fetch) with a path under the test origin. */
+let ipCounter = 0;
+/** A distinct client IP per call, so normal tests never share a rate-limit bucket. */
+export function nextIp(): string {
+	ipCounter += 1;
+	return `10.${(ipCounter >> 16) & 255}.${(ipCounter >> 8) & 255}.${ipCounter & 255}`;
+}
+
+/**
+ * Calls the real Worker entry (exports.default.fetch) with a path under the test origin.
+ * Sends a fresh `cf-connecting-ip` unless the request sets one (the rate-limit test does).
+ */
 export function call(path: string, init?: RequestInit): Promise<Response> {
-	return exports.default.fetch(new Request(`https://rpgmesa.test${path}`, init));
+	const request = new Request(`https://rpgmesa.test${path}`, init);
+	if (!request.headers.has("cf-connecting-ip")) request.headers.set("cf-connecting-ip", nextIp());
+	return exports.default.fetch(request);
 }
 
 export function json(body: unknown, headers: Record<string, string> = {}): RequestInit {
@@ -69,4 +81,11 @@ export async function createInvite(token: string, tableId: string): Promise<Crea
 
 export function joinWith(token: string, code: string): Promise<Response> {
 	return call(`/api/invites/${encodeURIComponent(code)}/join`, authed(token, { method: "POST" }));
+}
+
+export function previewInvite(code: string, ip?: string): Promise<Response> {
+	return call(
+		`/api/invites/${encodeURIComponent(code)}/preview`,
+		ip ? { headers: { "cf-connecting-ip": ip } } : undefined,
+	);
 }

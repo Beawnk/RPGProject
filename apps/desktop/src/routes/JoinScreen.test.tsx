@@ -1,0 +1,284 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Provider } from "react-redux";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { tokenKey } from "@/platform/browser";
+import { ApiError, createDevice, getMe, joinInvite, previewInvite } from "@/services/api";
+import { makeStore } from "@/store/store";
+import { strings } from "@/strings";
+import { JoinScreen } from "./JoinScreen";
+
+vi.mock("@/services/api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/services/api")>();
+	return {
+		...actual,
+		createDevice: vi.fn(),
+		getMe: vi.fn(),
+		joinInvite: vi.fn(),
+		previewInvite: vi.fn(),
+	};
+});
+
+const createDeviceMock = vi.mocked(createDevice);
+const getMeMock = vi.mocked(getMe);
+const joinInviteMock = vi.mocked(joinInvite);
+const previewInviteMock = vi.mocked(previewInvite);
+
+const NETWORK = "Sem conexão com o servidor. Verifique sua internet e tente de novo.";
+const FORMAT =
+	"O código tem 6 letras e números, como K7M-3QX. Os códigos não usam 0, O, 1, I nem L.";
+const EXPIRES = new Date(2026, 11, 22, 14, 30).getTime();
+
+function renderScreen(path = "/entrar") {
+	const router = createMemoryRouter(
+		[
+			{ path: "/entrar", element: <JoinScreen /> },
+			{ path: "/entrar/:code", element: <JoinScreen /> },
+			{ path: "/mesa/:tableId", element: <p data-testid="table-screen" /> },
+			{ path: "/", element: <p data-testid="start" /> },
+		],
+		{ initialEntries: [path] },
+	);
+	const view = render(
+		<Provider store={makeStore()}>
+			<RouterProvider router={router} />
+		</Provider>,
+	);
+	return { router, user: userEvent.setup(), container: view.container };
+}
+
+/** A stored token + getMe answer: the device already has a name. */
+function knownDevice(displayName = "Ana") {
+	localStorage.setItem(tokenKey(location.host), "stored-token");
+	getMeMock.mockResolvedValue({ deviceId: "dev-ana", displayName });
+}
+
+const codeInput = () => screen.getByLabelText(strings.join.codeLabel);
+const nameInput = () => screen.getByLabelText(strings.identity.nameLabel);
+const submitButton = () => screen.getByRole("button", { name: /Entrar na mesa|Entrando…/ });
+const skeleton = (container: HTMLElement) => container.querySelector('[data-slot="skeleton"]');
+
+beforeEach(() => {
+	createDeviceMock.mockReset();
+	getMeMock.mockReset();
+	joinInviteMock.mockReset();
+	previewInviteMock.mockReset();
+	createDeviceMock.mockResolvedValue({ deviceId: "dev-1", displayName: "Ana", token: "tok" });
+	previewInviteMock.mockResolvedValue({
+		tableName: "A Sala Escura",
+		gmName: "Bea",
+		status: "ok",
+		expiresAt: EXPIRES,
+	});
+});
+
+describe("JoinScreen (S2 Entrar numa mesa)", () => {
+	it("shows the code as typed in the XXX-XXX form", async () => {
+		const { user } = renderScreen();
+		await user.type(codeInput(), "k7m 3q");
+		expect(codeInput()).toHaveValue("K7M-3Q");
+		expect(previewInviteMock).not.toHaveBeenCalled();
+	});
+
+	it("extracts the code from a pasted link", async () => {
+		const { user } = renderScreen();
+		await user.click(codeInput());
+		await user.paste("https://rpgmesa.bsineleck.workers.dev/#/entrar/K7M3QX");
+		expect(codeInput()).toHaveValue("K7M-3QX");
+	});
+
+	it("shows a Skeleton while the preview loads, then who invited you", async () => {
+		let resolve!: (value: Awaited<ReturnType<typeof previewInvite>>) => void;
+		previewInviteMock.mockReturnValue(new Promise((r) => (resolve = r)));
+		const { user, container } = renderScreen();
+		await user.type(codeInput(), "k7m3qx");
+
+		expect(previewInviteMock).toHaveBeenCalledWith("K7M3QX");
+		expect(skeleton(container)).not.toBeNull();
+
+		resolve({ tableName: "A Sala Escura", gmName: "Bea", status: "ok", expiresAt: EXPIRES });
+		const card = await screen.findByTestId("invite-preview");
+		expect(card).toHaveTextContent("Bea convidou você para a mesa A Sala Escura.");
+		expect(skeleton(container)).toBeNull();
+	});
+
+	it("explains an expired invite with its date before the name is typed", async () => {
+		previewInviteMock.mockResolvedValue({
+			tableName: "A Sala Escura",
+			gmName: "Bea",
+			status: "expired",
+			expiresAt: EXPIRES,
+		});
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		expect(
+			await screen.findByText(
+				"Este convite venceu em 22 de dezembro. Peça um código novo para quem mestra a mesa.",
+			),
+		).toBeInTheDocument();
+		expect(nameInput()).toHaveValue("");
+	});
+
+	it("explains revoked, full and unknown codes", async () => {
+		previewInviteMock.mockResolvedValueOnce({
+			tableName: "A Sala Escura",
+			gmName: "Bea",
+			status: "full",
+			expiresAt: EXPIRES,
+		});
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		expect(
+			await screen.findByText(
+				"A mesa A Sala Escura já está cheia (6 jogadores). Fale com quem mestra a mesa.",
+			),
+		).toBeInTheDocument();
+
+		previewInviteMock.mockResolvedValueOnce({
+			tableName: "A Sala Escura",
+			gmName: "Bea",
+			status: "revoked",
+			expiresAt: EXPIRES,
+		});
+		await user.clear(codeInput());
+		await user.type(codeInput(), "K7M3QY");
+		expect(
+			await screen.findByText(
+				"Este convite foi cancelado. Peça um código novo para quem mestra a mesa.",
+			),
+		).toBeInTheDocument();
+
+		previewInviteMock.mockRejectedValueOnce(new ApiError("invite_not_found"));
+		await user.clear(codeInput());
+		await user.type(codeInput(), "K7M3QZ");
+		expect(
+			await screen.findByText(
+				"Não encontramos uma mesa com o código K7M-3QZ. Confira se digitou certo: os códigos não usam 0, O, 1, I nem L.",
+			),
+		).toBeInTheDocument();
+	});
+
+	it("explains too many attempts and a missing server", async () => {
+		previewInviteMock.mockRejectedValueOnce(new ApiError("rate_limited"));
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		expect(
+			await screen.findByText("Muitas tentativas seguidas. Espere um minuto e tente de novo."),
+		).toBeInTheDocument();
+
+		previewInviteMock.mockRejectedValueOnce(new ApiError("network"));
+		await user.clear(codeInput());
+		await user.type(codeInput(), "K7M3QY");
+		expect(await screen.findByText(NETWORK)).toBeInTheDocument();
+	});
+
+	it("shows the format error for a code with O and keeps the typed text", async () => {
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7O3QX");
+		expect(codeInput()).toHaveValue("K7O-3QX");
+		expect(await screen.findByText(FORMAT)).toBeInTheDocument();
+		expect(codeInput()).toHaveAttribute("aria-invalid", "true");
+		expect(previewInviteMock).not.toHaveBeenCalled();
+	});
+
+	it("arriving by link fills the code, fetches the preview and focuses the name field", async () => {
+		renderScreen("/entrar/K7M3QX");
+		expect(codeInput()).toHaveValue("K7M-3QX");
+		await screen.findByTestId("invite-preview");
+		expect(previewInviteMock).toHaveBeenCalledWith("K7M3QX");
+		await waitFor(() => expect(nameInput()).toHaveFocus());
+		expect(screen.queryByRole("link", { name: strings.common.back })).toBeNull();
+	});
+
+	it("arriving by link with a known name focuses the button", async () => {
+		knownDevice("Ana");
+		renderScreen("/entrar/K7M3QX");
+		expect(await screen.findByText("Ana")).toBeInTheDocument();
+		await waitFor(() => expect(submitButton()).toHaveFocus());
+	});
+
+	it("without a code focuses the code field and offers Voltar", async () => {
+		renderScreen();
+		await waitFor(() => expect(codeInput()).toHaveFocus());
+		expect(screen.getByRole("link", { name: strings.common.back })).toBeInTheDocument();
+	});
+
+	it("partial form: the button stays enabled and the missing name is marked and focused", async () => {
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		expect(submitButton()).toBeEnabled();
+		await user.click(submitButton());
+
+		expect(
+			await screen.findByText("Escreva um nome para o grupo reconhecer você."),
+		).toBeInTheDocument();
+		expect(nameInput()).toHaveAttribute("aria-invalid", "true");
+		expect(nameInput()).toHaveAccessibleDescription(/Escreva um nome/);
+		expect(nameInput()).toHaveFocus();
+		expect(joinInviteMock).not.toHaveBeenCalled();
+	});
+
+	it("partial form: a missing code is marked and focused", async () => {
+		const { user } = renderScreen();
+		await user.type(nameInput(), "Ana");
+		await user.click(submitButton());
+		expect(await screen.findByText(FORMAT)).toBeInTheDocument();
+		expect(codeInput()).toHaveAttribute("aria-invalid", "true");
+		expect(codeInput()).toHaveFocus();
+	});
+
+	it("joins with code and name and opens the table", async () => {
+		joinInviteMock.mockResolvedValue({ tableId: "table-1", alreadyMember: false });
+		const { user, router } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await user.type(nameInput(), "Ana");
+		await user.click(submitButton());
+
+		await screen.findByTestId("table-screen");
+		expect(createDeviceMock).toHaveBeenCalledWith("Ana");
+		expect(joinInviteMock).toHaveBeenCalledWith("K7M3QX");
+		expect(router.state.location.pathname).toBe("/mesa/table-1");
+	});
+
+	it("opens the table directly when the device is already a member", async () => {
+		knownDevice("Ana");
+		joinInviteMock.mockResolvedValue({ tableId: "table-1", alreadyMember: true });
+		const { user, router } = renderScreen("/entrar/K7M3QX");
+		await screen.findByText("Ana");
+		await user.click(submitButton());
+
+		await screen.findByTestId("table-screen");
+		expect(createDeviceMock).not.toHaveBeenCalled();
+		expect(router.state.location.pathname).toBe("/mesa/table-1");
+	});
+
+	it("shows 'Entrando…' on a disabled button while joining", async () => {
+		joinInviteMock.mockReturnValue(new Promise(() => {}));
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await user.type(nameInput(), "Ana");
+		await user.click(submitButton());
+		await waitFor(() => expect(submitButton()).toBeDisabled());
+		expect(submitButton()).toHaveTextContent("Entrando…");
+	});
+
+	it("shows join errors with the table name and the server copy for a network failure", async () => {
+		joinInviteMock.mockRejectedValueOnce(new ApiError("table_full"));
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await screen.findByTestId("invite-preview");
+		await user.type(nameInput(), "Ana");
+		await user.click(submitButton());
+		expect(
+			await screen.findAllByText(
+				"A mesa A Sala Escura já está cheia (6 jogadores). Fale com quem mestra a mesa.",
+			),
+		).not.toHaveLength(0);
+
+		joinInviteMock.mockRejectedValueOnce(new ApiError("network"));
+		await user.click(submitButton());
+		expect(await screen.findByText(NETWORK)).toBeInTheDocument();
+		expect(nameInput()).toHaveValue("Ana");
+	});
+});

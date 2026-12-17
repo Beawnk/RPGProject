@@ -138,3 +138,26 @@ describe("invite management is GM-only (T-04-02)", () => {
 		expect(await write.json()).toEqual({ error: "not_member" });
 	});
 });
+
+describe("capacity under concurrency (D-22, T-04-04)", () => {
+	it("gives the 6th seat to exactly one of two concurrent joins", async () => {
+		const { gm, tableId } = await createGmTable();
+		const { code } = await createInvite(gm.token, tableId);
+		for (let i = 0; i < 5; i++) {
+			const player = await createDevice(`Jogador ${i + 1}`);
+			expect((await joinWith(player.token, code)).status).toBe(200);
+		}
+
+		const [a, b] = [await createDevice("A"), await createDevice("B")];
+		const results = await Promise.all([joinWith(a.token, code), joinWith(b.token, code)]);
+		const statuses = results.map((response) => response.status).sort();
+		expect(statuses).toEqual([200, 409]);
+
+		const loser = results.find((response) => response.status === 409)!;
+		expect(await loser.json()).toEqual({ error: "table_full" });
+
+		const view = await snapshot(gm.token, tableId);
+		expect(view.seats.filter((seat) => seat.role === "player")).toHaveLength(6);
+		expect(view.events.filter((event) => event.type === "member.joined")).toHaveLength(6);
+	});
+});
