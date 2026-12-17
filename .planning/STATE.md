@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Mesa ao vivo
 status: executing
-stopped_at: Completed 01-06-PLAN.md
-last_updated: "2026-12-17T02:03:20.496Z"
+stopped_at: Completed 01-07-PLAN.md
+last_updated: "2026-12-17T02:12:33.864Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 01 execution started
-state_head: 84923f4d48e3b42f78689902d0b3e9a91918c087
+state_head: 7323e40304db001a67baf8b54fc61603ae06286a
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 11
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 ## Current Position
 
 Phase: 01 (Mesa ao vivo) — EXECUTING
-Plan: 7 of 11
+Plan: 8 of 11
 Status: Ready to execute
 Last activity: 2026-12-16 - Completed quick task 261216-q9y: Trocar cn() local pelo pacote cn@0.5.2
 
@@ -64,6 +64,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P04 | 13min | 2 tasks | 29 files |
 | Phase 01 P05 | 9min | 2 tasks | 14 files |
 | Phase 01 P06 | 11min | 2 tasks | 26 files |
+| Phase 01 P07 | 9min | 2 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,8 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-06: A8 holds — real WebSockets open in @cloudflare/vitest-plugin tests (exports.default.fetch + Upgrade + response.webSocket.accept()); no fallback needed for 01-08/01-10
 - [Phase 01]: 01-06: GET /api/tables/:id/ws is public in the /api gate; the single-use 60 s ticket (ws_tickets, consumed in one transaction) is the auth
 - [Phase 01]: 01-06: composer drops the pending clientCmdId when text or mode changes (edited text = new command); retry reuses it
+- [Phase 01]: 01-07: feed scroll-follow decided during render from the near-bottom flag saved on scroll; layout effect only scrolls (no setState in effects)
+- [Phase 01]: 01-07: long text uses Tailwind wrap-anywhere (not break-words + arbitrary property); EmptyFeed owns its own InviteDialog instance
 
 ### Pending Todos
 
@@ -122,6 +125,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T02:03:20.470Z
-Stopped at: Completed 01-06-PLAN.md
+Last session: 2026-12-17T02:12:33.840Z
+Stopped at: Completed 01-07-PLAN.md
 Resume file: None
