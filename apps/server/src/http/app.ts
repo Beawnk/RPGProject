@@ -1,5 +1,6 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { routePath } from "hono/route";
 import { corsMiddleware } from "./cors";
 import { errorResponse } from "./errors";
 
@@ -10,6 +11,23 @@ export type AppEnv = {
 
 /** WR-03: the largest request body the API accepts (64 KiB). */
 export const MAX_BODY_BYTES = 64 * 1024;
+
+/**
+ * WR-05: what onError logs. `route` is the matched pattern ("/api/tables/:tableId/snapshot"),
+ * never the concrete path, so no table id or invite code reaches the logs.
+ */
+export function errorFingerprint(err: unknown, method: string, route: string) {
+	return { at: "onError", method, route, name: err instanceof Error ? err.name : "unknown" };
+}
+
+/** The pattern of the last matched route (the handler's), or "?" when none matched. */
+function matchedPattern(c: Context): string {
+	try {
+		return routePath(c, -1) || "?";
+	} catch {
+		return "?";
+	}
+}
 
 export function createApp() {
 	const app = new Hono<AppEnv>();
@@ -25,7 +43,12 @@ export function createApp() {
 	);
 
 	// PLAT-06 / T-01-06: no stack trace, message or request data ever leaves the API (or the logs).
-	app.onError((_err, c) => c.json({ error: "internal" }, 500));
+	// WR-05: the logs still get a fingerprint (route pattern, method, error class), so a 500 in
+	// `wrangler tail` has a cause. Never the message, stack, ids, body or headers.
+	app.onError((err, c) => {
+		console.error(JSON.stringify(errorFingerprint(err, c.req.method, matchedPattern(c))));
+		return c.json({ error: "internal" }, 500);
+	});
 	app.notFound((c) => c.json({ error: "table_not_found" }, 404));
 
 	return app;
