@@ -104,6 +104,19 @@ describe("tableSlice: answers for another table (CR-51)", () => {
 	});
 });
 
+describe("a failed openTable after the socket loaded the table (WR-55)", () => {
+	it("keeps the loaded table instead of showing the error", () => {
+		const state = reduce(
+			pending(A),
+			snapshotLoaded(snapshotOf(A, [1, 2])),
+			openTable.rejected(null, "request", A, "network"),
+		);
+		expect(state.status).toBe("ready");
+		expect(state.loadError).toBeNull();
+		expect(seqsOf(state)).toEqual([1, 2]);
+	});
+});
+
 describe("openTable thunk (CR-51, D-13)", () => {
 	beforeEach(() => {
 		getSnapshotMock.mockReset();
@@ -126,5 +139,18 @@ describe("openTable thunk (CR-51, D-13)", () => {
 
 		expect(store.getState().table.table?.id).toBe(B);
 		expect(getLastTableId()).toBe(B);
+	});
+
+	it("still opens the table when remembering it fails (WR-55)", async () => {
+		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1]));
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new DOMException("full", "QuotaExceededError");
+		});
+		const store = makeStore();
+		const result = await store.dispatch(openTable(A));
+		vi.restoreAllMocks();
+
+		expect(result.meta.requestStatus).toBe("fulfilled");
+		expect(store.getState().table.status).toBe("ready");
 	});
 });

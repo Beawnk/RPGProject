@@ -43,13 +43,20 @@ export const openTable = createAsyncThunk<
 	string,
 	{ rejectValue: ApiError["code"]; state: { table: TableState } }
 >("table/open", async (tableId, { dispatch, getState, rejectWithValue }) => {
+	let snapshot: Snapshot;
 	try {
-		const snapshot = await getSnapshot(tableId);
-		dispatch(snapshotLoaded(snapshot));
-		// CR-51: a late answer for a table the person already left is not "the last table".
-		if (isCurrent(getState().table, tableId)) markOpened(snapshot.table.id, Date.now());
+		snapshot = await getSnapshot(tableId);
 	} catch (error) {
 		return rejectWithValue(error instanceof ApiError ? error.code : "internal");
+	}
+	dispatch(snapshotLoaded(snapshot));
+	// CR-51: a late answer for a table the person already left is not "the last table".
+	if (!isCurrent(getState().table, tableId)) return;
+	// WR-55: remembering the table is best effort; a storage failure never fails the open.
+	try {
+		markOpened(snapshot.table.id, Date.now());
+	} catch {
+		// localStorage full or blocked: the app just will not reopen this table at start.
 	}
 });
 
@@ -100,6 +107,8 @@ const tableSlice = createSlice({
 			.addCase(openTable.rejected, (state, action) => {
 				// CR-51: a failure for a table the person already left changes nothing here.
 				if (!isCurrent(state, action.meta.arg)) return;
+				// WR-55: the socket already loaded this table; a failed duplicate read keeps it.
+				if (state.status === "ready") return;
 				state.status = "error";
 				state.loadError = action.payload ?? "internal";
 			});
