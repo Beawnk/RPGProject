@@ -8,6 +8,10 @@ export const strings = {
 	app: {
 		name: "Mesa de RPG",
 	},
+	common: {
+		close: "Fechar",
+		back: "Voltar",
+	},
 	identity: {
 		nameLabel: "Seu nome",
 		nameHelper: "É assim que o grupo vai ver você. Dá para mudar depois.",
@@ -26,6 +30,31 @@ export const strings = {
 	validation: {
 		tableNameEmpty: "Dê um nome para a mesa.",
 		displayNameEmpty: "Escreva um nome para o grupo reconhecer você.",
+		inviteCodeFormat:
+			"O código tem 6 letras e números, como K7M-3QX. Os códigos não usam 0, O, 1, I nem L.",
+	},
+	join: {
+		title: "Entrar numa mesa",
+		codeLabel: "Código do convite",
+		codePlaceholder: "K7M-3QX",
+		submit: "Entrar na mesa",
+		submitting: "Entrando…",
+		/** "**{mestre}** convidou você para a mesa **{mesa}**." split around the two bold names. */
+		previewBefore: "",
+		previewMiddle: " convidou você para a mesa ",
+		previewAfter: ".",
+	},
+	invite: {
+		open: "Convidar",
+		title: "Convidar para a mesa",
+		intro:
+			"Gere um código para o grupo todo. Ele vale por 7 dias e você pode cancelar quando quiser.",
+		generate: "Gerar convite",
+		generating: "Gerando…",
+		codeLabel: "Código",
+		linkLabel: "Link",
+		validUntil: (date: string, time: string) => `Vale até ${date} às ${time}.`,
+		updateError: "Não foi possível atualizar o convite. Tente de novo.",
 	},
 	table: {
 		backToTables: "Minhas mesas",
@@ -39,6 +68,8 @@ export const strings = {
 	feed: {
 		created: (name: string) => `${name} criou a mesa.`,
 		joined: (name: string) => `${name} entrou na mesa.`,
+		today: "Hoje",
+		yesterday: "Ontem",
 	},
 } as const;
 

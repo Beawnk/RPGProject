@@ -42,3 +42,31 @@ export async function createTable(
 ): Promise<Response> {
 	return call("/api/tables", authed(token, json({ name, clientCmdId })));
 }
+
+/** Creates a device and a table it masters; returns the GM device and the table id. */
+export async function createGmTable(
+	gmName = "Bea",
+	tableName = "A Sala Escura",
+): Promise<{ gm: CreatedDevice; tableId: string }> {
+	const gm = await createDevice(gmName);
+	const response = await createTable(gm.token, tableName);
+	if (response.status !== 201) throw new Error(`createTable failed: ${response.status}`);
+	const { tableId } = await response.json<{ tableId: string }>();
+	return { gm, tableId };
+}
+
+export type CreatedInvite = { code: string; createdAt: number; expiresAt: number };
+
+export function postInvite(token: string, tableId: string): Promise<Response> {
+	return call(`/api/tables/${tableId}/invite`, authed(token, { method: "POST" }));
+}
+
+export async function createInvite(token: string, tableId: string): Promise<CreatedInvite> {
+	const response = await postInvite(token, tableId);
+	if (response.status !== 201) throw new Error(`createInvite failed: ${response.status}`);
+	return response.json<CreatedInvite>();
+}
+
+export function joinWith(token: string, code: string): Promise<Response> {
+	return call(`/api/invites/${encodeURIComponent(code)}/join`, authed(token, { method: "POST" }));
+}

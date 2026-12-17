@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { fail, ok, type Result, type Role } from "@rpg/core";
+import { fail, generateInviteCode, ok, type Result, type Role } from "@rpg/core";
 import { DIRECTORY_MIGRATIONS, runMigrations } from "./migrations";
 
 export type DeviceIdentity = { deviceId: string; displayName: string };
@@ -63,6 +63,40 @@ export class Directory extends DurableObject<Env> {
 			tableId,
 		);
 		return ok({ tableId });
+	}
+
+	/**
+	 * Reserves a fresh invite code for the table (T-04-03: crypto randomness, never reused).
+	 * A collision with any code ever issued draws again, up to 5 times.
+	 */
+	allocateInviteCode(tableId: string, now: number): Result<{ code: string }> {
+		for (let attempt = 0; attempt < 5; attempt++) {
+			const code = generateInviteCode((bytes) => crypto.getRandomValues(bytes));
+			const taken = this.sql.exec("SELECT 1 FROM invite_codes WHERE code = ?", code).toArray()[0];
+			if (taken) continue;
+			this.sql.exec(
+				"INSERT INTO invite_codes (code, table_id, created_at) VALUES (?, ?, ?)",
+				code,
+				tableId,
+				now,
+			);
+			return ok({ code });
+		}
+		return fail("internal");
+	}
+
+	/** Undoes allocateInviteCode for a code the room refused (it never reached anyone). */
+	releaseInviteCode(code: string): Result<{ released: boolean }> {
+		this.sql.exec("DELETE FROM invite_codes WHERE code = ?", code);
+		return ok({ released: true });
+	}
+
+	tableForCode(code: string): Result<{ tableId: string }> {
+		const row = this.sql
+			.exec<{ table_id: string }>("SELECT table_id FROM invite_codes WHERE code = ?", code)
+			.toArray()[0];
+		if (!row) return fail("invite_not_found");
+		return ok({ tableId: row.table_id });
 	}
 
 	upsertMembership(

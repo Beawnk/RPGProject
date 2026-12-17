@@ -1,6 +1,7 @@
 import { createApp } from "./http/app";
 import { requireDevice } from "./http/auth";
 import { devices } from "./http/routes/devices";
+import { invites } from "./http/routes/invites";
 import { tables } from "./http/routes/tables";
 
 const app = createApp();
@@ -18,6 +19,7 @@ app.use("/api/*", async (c, next) => {
 app.get("/api/health", (c) => c.json({ ok: true }, 200));
 app.route("/api/devices", devices);
 app.route("/api/tables", tables);
+app.route("/api/invites", invites);
 
 export default app;
 export { Directory } from "./rooms/Directory";

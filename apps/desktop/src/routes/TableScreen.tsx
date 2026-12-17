@@ -1,9 +1,11 @@
-import type { Seat, TableEvent } from "@rpg/core";
-import { useEffect } from "react";
+import { can, type Seat, type TableEvent } from "@rpg/core";
+import { UserPlus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SystemLine } from "@/features/feed/SystemLine";
+import { InviteDialog } from "@/features/invite/InviteDialog";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { openTable } from "@/store/tableSlice";
 import { strings } from "@/strings";
@@ -28,7 +30,12 @@ function FeedItem({ event, seats }: { event: TableEvent; seats: readonly Seat[] 
 export function TableScreen() {
 	const { tableId = "" } = useParams();
 	const dispatch = useAppDispatch();
-	const { table, seats, events, status, errorCode } = useAppSelector((state) => state.table);
+	const { table, seats, events, status, errorCode, mySeatId } = useAppSelector(
+		(state) => state.table,
+	);
+	const [inviteOpen, setInviteOpen] = useState(false);
+	const mySeat = seats.find((seat) => seat.id === mySeatId);
+	const canInvite = mySeat !== undefined && can(mySeat, "invite:manage");
 
 	useEffect(() => {
 		void dispatch(openTable(tableId));
@@ -38,11 +45,20 @@ export function TableScreen() {
 
 	return (
 		<div className="flex h-svh flex-col">
-			<header className="flex h-14 shrink-0 items-center border-b bg-card px-4">
-				<h1 className="min-w-0 truncate text-xl font-semibold" title={table?.name}>
+			<header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
+				<h1 className="min-w-0 flex-1 truncate text-xl font-semibold" title={table?.name}>
 					{table?.name}
 				</h1>
+				{canInvite && (
+					<Button variant="outline" onClick={() => setInviteOpen(true)}>
+						<UserPlus aria-hidden="true" />
+						{strings.invite.open}
+					</Button>
+				)}
 			</header>
+			{canInvite && (
+				<InviteDialog tableId={tableId} open={inviteOpen} onOpenChange={setInviteOpen} />
+			)}
 
 			<main className="min-h-0 flex-1 overflow-y-auto">
 				<div className="mx-auto w-full max-w-[720px] px-4 py-4">

@@ -51,3 +51,34 @@ tables.get("/:tableId/snapshot", async (c) => {
 	const room = c.env.TABLE_ROOM.getByName(tableId.data);
 	return respond(c, await room.snapshot(c.var.device.deviceId));
 });
+
+/** D1: the GM reads the table's invite state (players get 403 forbidden). */
+tables.get("/:tableId/invite", async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	return respond(c, await room.getInvite(c.var.device.deviceId, Date.now()));
+});
+
+/**
+ * D-18, D-19: a new 7-day code that replaces the active one. The Directory reserves the code
+ * first (it must be unique across tables); if the room refuses, the unused code is released.
+ */
+tables.post("/:tableId/invite", async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+
+	const now = Date.now();
+	const directory = c.env.DIRECTORY.getByName("directory");
+	const allocated = await directory.allocateInviteCode(tableId.data, now);
+	if (!allocated.ok) return errorResponse(c, allocated.error);
+
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	const invite = await room.setInvite(c.var.device.deviceId, allocated.value.code, now);
+	if (!invite.ok) {
+		await directory.releaseInviteCode(allocated.value.code);
+		return errorResponse(c, invite.error);
+	}
+	return c.json(invite.value, 201);
+});

@@ -1,8 +1,16 @@
 import { DurableObject } from "cloudflare:workers";
 import {
+	INVITE_TTL_MS,
+	can,
 	fail,
+	inviteStatus,
 	ok,
+	type ActiveInvite,
+	type ErrorCode,
 	type EventType,
+	type InviteRecord,
+	type InviteState,
+	type InviteStatus,
 	type Result,
 	type Role,
 	type Seat,
@@ -30,6 +38,29 @@ type SeatRow = {
 };
 type EventRow = { seq: number; type: string; seat_id: string; body: string; created_at: number };
 type TableMetaRow = { id: string; name: string; created_at: number };
+type InviteRow = {
+	code: string;
+	created_at: number;
+	expires_at: number;
+	revoked_at: number | null;
+};
+
+export type JoinOutcome = { alreadyMember: boolean; tableName: string; role: Role };
+
+/** Why a join is refused, per invite status (the "ok" entry is never used). */
+const JOIN_ERROR: Record<InviteStatus, ErrorCode> = {
+	ok: "internal",
+	expired: "invite_expired",
+	revoked: "invite_revoked",
+	full: "table_full",
+};
+
+const toInviteRecord = (row: InviteRow): InviteRecord => ({
+	code: row.code,
+	createdAt: row.created_at,
+	expiresAt: row.expires_at,
+	revokedAt: row.revoked_at,
+});
 
 const toSeat = (row: SeatRow): Seat => ({
 	id: row.id,
@@ -89,6 +120,99 @@ export class TableRoom extends DurableObject<Env> {
 		});
 	}
 
+	/** D1: the active invite (if any), when the last one expired and how many players sit here. */
+	getInvite(deviceId: string, now: number): Result<InviteState> {
+		const allowed = this.checkInviteManager(deviceId);
+		if (!allowed.ok) return allowed;
+
+		const latest = this.sql
+			.exec<InviteRow>(
+				"SELECT code, created_at, expires_at, revoked_at FROM invites ORDER BY created_at DESC, rowid DESC LIMIT 1",
+			)
+			.toArray()[0];
+		const record = latest ? toInviteRecord(latest) : null;
+		const active = record && record.revokedAt === null && now < record.expiresAt;
+		const expired = record && record.revokedAt === null && now >= record.expiresAt;
+
+		return ok({
+			invite: active
+				? { code: record.code, createdAt: record.createdAt, expiresAt: record.expiresAt }
+				: null,
+			lastExpiredAt: expired ? record.expiresAt : null,
+			playerCount: this.playerCount(),
+		});
+	}
+
+	/**
+	 * D-18, D-19: revokes the active invite (if any) and stores the new code, valid for
+	 * INVITE_TTL_MS. Check and writes in one synchronous transaction (Pitfall 3).
+	 */
+	setInvite(deviceId: string, code: string, now: number): Result<ActiveInvite> {
+		return this.ctx.storage.transactionSync(() => {
+			const allowed = this.checkInviteManager(deviceId);
+			if (!allowed.ok) return allowed;
+
+			const expiresAt = now + INVITE_TTL_MS;
+			this.sql.exec(
+				"UPDATE invites SET revoked_at = ? WHERE revoked_at IS NULL AND expires_at > ?",
+				now,
+				now,
+			);
+			this.sql.exec(
+				"INSERT INTO invites (code, created_at, expires_at, revoked_at) VALUES (?, ?, ?, NULL)",
+				code,
+				now,
+				expiresAt,
+			);
+			return ok({ code, createdAt: now, expiresAt });
+		});
+	}
+
+	/**
+	 * ACCS-03, D-16, D-22: seats the device as a player. A device that already has a seat gets
+	 * alreadyMember (no second event). Capacity check and insert happen in one synchronous
+	 * transaction, so two concurrent joins can never both take the last seat (T-04-04).
+	 */
+	join(deviceId: string, displayName: string, code: string, now: number): Result<JoinOutcome> {
+		return this.ctx.storage.transactionSync((): Result<JoinOutcome> => {
+			const meta = this.meta();
+			if (!meta) return fail("table_not_found");
+
+			const existing = this.sql
+				.exec<{ role: string }>("SELECT role FROM seats WHERE device_id = ?", deviceId)
+				.toArray()[0];
+			if (existing) {
+				return ok({ alreadyMember: true, tableName: meta.name, role: existing.role as Role });
+			}
+
+			const row = this.sql
+				.exec<InviteRow>(
+					"SELECT code, created_at, expires_at, revoked_at FROM invites WHERE code = ?",
+					code,
+				)
+				.toArray()[0];
+			if (!row) return fail("invite_not_found");
+
+			const status = inviteStatus(toInviteRecord(row), now, this.playerCount());
+			if (status !== "ok") return fail(JOIN_ERROR[status]);
+
+			const seatId = crypto.randomUUID();
+			this.sql.exec(
+				"INSERT INTO seats (id, device_id, role, kind, display_name, joined_at) VALUES (?, ?, 'player', 'human', ?, ?)",
+				seatId,
+				deviceId,
+				displayName,
+				now,
+			);
+			this.sql.exec(
+				"INSERT INTO events (type, seat_id, body, created_at) VALUES ('member.joined', ?, '', ?)",
+				seatId,
+				now,
+			);
+			return ok({ alreadyMember: false, tableName: meta.name, role: "player" });
+		});
+	}
+
 	/** D-11: the whole feed, ordered by seq, for a device that has a seat at this table. */
 	snapshot(deviceId: string): Result<Snapshot> {
 		const meta = this.sql
@@ -118,5 +242,30 @@ export class TableRoom extends DurableObject<Env> {
 			seats,
 			events,
 		});
+	}
+
+	private meta(): TableMetaRow | undefined {
+		return this.sql
+			.exec<TableMetaRow>("SELECT id, name, created_at FROM table_meta LIMIT 1")
+			.toArray()[0];
+	}
+
+	private playerCount(): number {
+		const row = this.sql
+			.exec<{ n: number }>("SELECT COUNT(*) AS n FROM seats WHERE role = 'player'")
+			.toArray()[0];
+		return row?.n ?? 0;
+	}
+
+	/** T-04-02: only a seat allowed to manage invites (the GM) gets past this. */
+	private checkInviteManager(deviceId: string): Result<{ role: Role }> {
+		if (!this.meta()) return fail("table_not_found");
+		const seat = this.sql
+			.exec<{ role: string }>("SELECT role FROM seats WHERE device_id = ?", deviceId)
+			.toArray()[0];
+		if (!seat) return fail("not_member");
+		const role = seat.role as Role;
+		if (!can({ role }, "invite:manage")) return fail("forbidden");
+		return ok({ role });
 	}
 }

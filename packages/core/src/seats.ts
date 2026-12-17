@@ -15,3 +15,15 @@ export const seatSchema = z.object({
 export type Role = z.infer<typeof roleSchema>;
 export type SeatKind = z.infer<typeof seatKindSchema>;
 export type Seat = z.infer<typeof seatSchema>;
+
+export type SeatAction = "post:narration" | "post:action" | "post:speech" | "invite:manage";
+
+const ALLOWED: Record<Role, readonly SeatAction[]> = {
+	gm: ["post:narration", "invite:manage"],
+	player: ["post:action", "post:speech"],
+};
+
+/** D-09: what each seat may do. The server is the only place where this decides anything. */
+export function can(seat: Pick<Seat, "role">, action: SeatAction): boolean {
+	return ALLOWED[seat.role].includes(action);
+}

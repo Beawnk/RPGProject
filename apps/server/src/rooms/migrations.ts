@@ -52,6 +52,15 @@ export const DIRECTORY_MIGRATIONS: readonly Migration[] = [
 			PRIMARY KEY (device_id, table_id)
 		)`,
 	],
+	// v2 (plan 01-04): code → table index. Rows are never deleted once a room uses the code, so a
+	// replaced code answers "revoked" (never "unknown") and no code is ever handed out twice.
+	[
+		`CREATE TABLE invite_codes (
+			code TEXT PRIMARY KEY,
+			table_id TEXT NOT NULL,
+			created_at INTEGER NOT NULL
+		)`,
+	],
 ];
 
 export const TABLE_ROOM_MIGRATIONS: readonly Migration[] = [
@@ -79,6 +88,15 @@ export const TABLE_ROOM_MIGRATIONS: readonly Migration[] = [
 			client_cmd_id TEXT,
 			created_at INTEGER NOT NULL,
 			UNIQUE (seat_id, client_cmd_id)
+		)`,
+	],
+	// v2 (plan 01-04): every invite this table ever had; at most one is active (D-19).
+	[
+		`CREATE TABLE invites (
+			code TEXT PRIMARY KEY,
+			created_at INTEGER NOT NULL,
+			expires_at INTEGER NOT NULL,
+			revoked_at INTEGER
 		)`,
 	],
 ];

@@ -1,13 +1,19 @@
 import {
+	activeInviteSchema,
 	createdDeviceSchema,
 	createdTableSchema,
 	deviceIdentitySchema,
 	errorBodySchema,
+	inviteStateSchema,
+	joinResultSchema,
 	snapshotSchema,
+	type ActiveInvite,
 	type CreatedDevice,
 	type CreatedTable,
 	type DeviceIdentity,
 	type ErrorCode,
+	type InviteState,
+	type JoinResult,
 	type Schema,
 	type Snapshot,
 } from "@rpg/core";
@@ -86,4 +92,19 @@ export function createTable(name: string, clientCmdId: string): Promise<CreatedT
 
 export function getSnapshot(tableId: string): Promise<Snapshot> {
 	return apiFetch("GET", `/api/tables/${encodeURIComponent(tableId)}/snapshot`, snapshotSchema);
+}
+
+/** D1: the GM's view of the table invite (players get forbidden). */
+export function getInvite(tableId: string): Promise<InviteState> {
+	return apiFetch("GET", `/api/tables/${encodeURIComponent(tableId)}/invite`, inviteStateSchema);
+}
+
+/** D-18, D-19: a new 7-day code; the previous one stops working. */
+export function createInvite(tableId: string): Promise<ActiveInvite> {
+	return apiFetch("POST", `/api/tables/${encodeURIComponent(tableId)}/invite`, activeInviteSchema);
+}
+
+/** ACCS-03: joins with a normalized code; alreadyMember when this device already has a seat. */
+export function joinInvite(code: string): Promise<JoinResult> {
+	return apiFetch("POST", `/api/invites/${encodeURIComponent(code)}/join`, joinResultSchema);
 }
