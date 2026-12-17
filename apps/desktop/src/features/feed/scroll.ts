@@ -10,3 +10,14 @@ export function isNearBottom(
 ): boolean {
 	return scrollHeight - clientHeight - scrollTop <= threshold;
 }
+
+/**
+ * How "Novas mensagens" takes the reader to the end (author's ask of 2026-12-17): a smooth glide,
+ * but an instant jump under prefers-reduced-motion (UI-SPEC "Movimento": no animation then).
+ * "auto" is the instant jump here because the scroller has no CSS scroll-behavior (never add a
+ * scroll-smooth class to it) and, unlike "instant", it is valid in every engine. Same rule as the
+ * author's Utils/vue/BackToTop.vue.
+ */
+export function scrollBehaviorFor(prefersReducedMotion: boolean): ScrollBehavior {
+	return prefersReducedMotion ? "auto" : "smooth";
+}

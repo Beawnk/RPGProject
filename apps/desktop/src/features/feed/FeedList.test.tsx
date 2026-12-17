@@ -45,7 +45,9 @@ const SCROLL_HEIGHT = 1000;
 const CLIENT_HEIGHT = 400;
 const END = SCROLL_HEIGHT - CLIENT_HEIGHT;
 const tops = new WeakMap<Element, number>();
-const patched = ["scrollHeight", "clientHeight", "scrollTop"] as const;
+const patched = ["scrollHeight", "clientHeight", "scrollTop", "scrollTo"] as const;
+/** Every options object the feed passed to scrollTo, in order. */
+let scrollToCalls: ScrollToOptions[] = [];
 
 beforeEach(() => {
 	getInviteMock.mockReset();
@@ -67,13 +69,33 @@ beforeEach(() => {
 			tops.set(this, Math.max(0, Math.min(value, END)));
 		},
 	});
+	// Like a browser: any behavior but "smooth" jumps at once; a smooth glide leaves the
+	// position alone so each test drives its frames with scrollReaderTo.
+	scrollToCalls = [];
+	Object.defineProperty(HTMLElement.prototype, "scrollTo", {
+		configurable: true,
+		writable: true,
+		value(this: HTMLElement, options: ScrollToOptions) {
+			scrollToCalls.push(options);
+			if (options.behavior !== "smooth") this.scrollTop = options.top ?? this.scrollTop;
+		},
+	});
 });
 
 afterEach(() => {
 	for (const key of patched) {
 		delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key];
 	}
+	vi.unstubAllGlobals();
 });
+
+/** jsdom has no matchMedia: stub the OS "reduce motion" setting for one test. */
+function prefersReducedMotion(reduce: boolean) {
+	vi.stubGlobal("matchMedia", (query: string) => ({
+		matches: reduce && query === "(prefers-reduced-motion: reduce)",
+		media: query,
+	}));
+}
 
 function setup(mySeatId: "gm" | "p1", events: TableEvent[] = story): AppStore {
 	const store = makeStore();
@@ -94,8 +116,8 @@ function setup(mySeatId: "gm" | "p1", events: TableEvent[] = story): AppStore {
 
 const log = () => screen.getByRole("log", { name: "Mensagens da mesa" });
 
-/** The reader scrolls up to read older messages. */
-function scrollTo(top: number) {
+/** The scroller reaches `top` (the reader scrolling, or a frame of a smooth glide). */
+function scrollReaderTo(top: number) {
 	const element = log();
 	element.scrollTop = top;
 	fireEvent.scroll(element);
@@ -124,7 +146,7 @@ describe("FeedList column (UI-SPEC Feed)", () => {
 describe("FeedList scrolling with 'Novas mensagens'", () => {
 	it("keeps following when the reader is within 80px of the end", () => {
 		const store = setup("gm");
-		scrollTo(END - 80);
+		scrollReaderTo(END - 80);
 		receive(store, event(5, "speech", "p1"));
 		expect(log().scrollTop).toBe(END);
 		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
@@ -132,31 +154,101 @@ describe("FeedList scrolling with 'Novas mensagens'", () => {
 
 	it("keeps the position and shows 'Novas mensagens' when the reader scrolled up", async () => {
 		const store = setup("gm");
-		scrollTo(END - 81);
+		scrollReaderTo(END - 81);
 		receive(store, event(5, "speech", "p1"));
 		expect(log().scrollTop).toBe(END - 81);
 		const button = screen.getByRole("button", { name: NEW_MESSAGES });
 
 		await userEvent.setup().click(button);
+		expect(scrollToCalls.at(-1)).toEqual({ top: SCROLL_HEIGHT, behavior: "smooth" });
+		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
+		scrollReaderTo(END);
 		expect(log().scrollTop).toBe(END);
 		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
 	});
 
 	it("hides 'Novas mensagens' when the reader scrolls back to the end", () => {
 		const store = setup("gm");
-		scrollTo(100);
+		scrollReaderTo(100);
 		receive(store, event(5, "speech", "p1"));
 		expect(screen.getByRole("button", { name: NEW_MESSAGES })).toBeInTheDocument();
-		scrollTo(END);
+		scrollReaderTo(END);
 		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
 	});
 
 	it("always goes to the end for the reader's own message, without the button", () => {
 		const store = setup("gm");
-		scrollTo(100);
+		scrollReaderTo(100);
 		receive(store, event(5, "narration", "gm"));
 		expect(log().scrollTop).toBe(END);
 		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
+	});
+});
+
+describe("FeedList 'Novas mensagens' glide (UI-SPEC Rolagem and Movimento)", () => {
+	/** The reader scrolled up to 100, someone else wrote, and the reader clicks the button. */
+	async function clickNewMessages(store: AppStore) {
+		scrollReaderTo(100);
+		receive(store, event(5, "speech", "p1"));
+		await userEvent.setup().click(screen.getByRole("button", { name: NEW_MESSAGES }));
+	}
+
+	it("reduced motion: jumps to the end ('auto') and the button goes away", async () => {
+		prefersReducedMotion(true);
+		const store = setup("gm");
+		await clickNewMessages(store);
+		expect(scrollToCalls.at(-1)).toEqual({ top: SCROLL_HEIGHT, behavior: "auto" });
+		expect(log().scrollTop).toBe(END);
+		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
+	});
+
+	it("motion allowed: glides ('smooth') with no instant jump right after the click", async () => {
+		prefersReducedMotion(false);
+		const store = setup("gm");
+		await clickNewMessages(store);
+		expect(scrollToCalls.at(-1)).toEqual({ top: SCROLL_HEIGHT, behavior: "smooth" });
+		expect(log().scrollTop).toBe(100);
+		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
+	});
+
+	it("in-between frames keep the button hidden; a message mid-glide follows to the end", async () => {
+		const store = setup("gm");
+		await clickNewMessages(store);
+		scrollReaderTo(300);
+		scrollReaderTo(500);
+		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
+		receive(store, event(6, "speech", "p1"));
+		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
+		expect(log().scrollTop).toBe(END);
+	});
+
+	it("after the glide reaches the end, scrolling up and a new message show the button again", async () => {
+		const store = setup("gm");
+		await clickNewMessages(store);
+		scrollReaderTo(400);
+		scrollReaderTo(END);
+		scrollReaderTo(100);
+		receive(store, event(6, "speech", "p1"));
+		expect(screen.getByRole("button", { name: NEW_MESSAGES })).toBeInTheDocument();
+	});
+
+	it("the reader takes over with the wheel mid-glide: their position counts again", async () => {
+		const store = setup("gm");
+		await clickNewMessages(store);
+		scrollReaderTo(300);
+		fireEvent.wheel(log());
+		scrollReaderTo(200);
+		receive(store, event(6, "speech", "p1"));
+		expect(screen.getByRole("button", { name: NEW_MESSAGES })).toBeInTheDocument();
+	});
+
+	it("a glide that ends away from the end (scrollend) counts as scrolled up", async () => {
+		const store = setup("gm");
+		await clickNewMessages(store);
+		scrollReaderTo(300);
+		fireEvent(log(), new Event("scrollend"));
+		receive(store, event(6, "speech", "p1"));
+		expect(screen.getByRole("button", { name: NEW_MESSAGES })).toBeInTheDocument();
 	});
 });
 

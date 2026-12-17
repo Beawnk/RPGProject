@@ -7,7 +7,7 @@ import { EmptyFeed } from "./EmptyFeed";
 import { FeedItem } from "./FeedItem";
 import { NewMessagesButton } from "./NewMessagesButton";
 import { buildFeedRows, hasStoryMessages } from "./rows";
-import { isNearBottom } from "./scroll";
+import { isNearBottom, scrollBehaviorFor } from "./scroll";
 
 /**
  * "Now" for the day labels, refreshed at the next local midnight so "Hoje"/"Ontem" stay right
@@ -28,7 +28,9 @@ function useNow(): number {
  * The feed column (UI-SPEC "Anatomia do feed" and "Rolagem"): its own scroll, whole feed
  * oldest first with day dividers (D-11). Opens at the end; a new message keeps following while
  * the reader is within 80px of the end or when it is the reader's own; otherwise the position
- * stays and "Novas mensagens" appears. Messages appear without animation.
+ * stays and "Novas mensagens" appears. Messages appear without animation. The button glides to
+ * the end (instant under reduced motion) and in-between positions of that glide never count as
+ * "scrolled up".
  */
 export function FeedList() {
 	const { tableId, table, seats, events, mySeatId } = useAppSelector((state) => state.table);
@@ -41,6 +43,10 @@ export function FeedList() {
 	/** Whether the reader was within 80px of the end at the last scroll (before new rows). */
 	const [atBottom, setAtBottom] = useState(true);
 	const [showNew, setShowNew] = useState(false);
+	/** The last seq the view already followed to the end (undefined until the first follow). */
+	const followedSeqRef = useRef<number | null | undefined>(undefined);
+	/** A smooth glide from the button is in flight: its in-between frames are not the reader's. */
+	const glidingRef = useRef(false);
 
 	// New rows arrived: decide here, during render, from the position before they were added.
 	if (lastSeq !== trackedSeq) {
@@ -49,10 +55,13 @@ export function FeedList() {
 		setShowNew(trackedSeq !== null && !atBottom && !own);
 	}
 
-	// Follow to the end on open and whenever the decision above was to follow.
+	// Follow to the end on open and whenever the decision above was to follow. Skipped for a seq
+	// already followed, so the run caused by the button hiding never cancels its glide.
 	useLayoutEffect(() => {
 		const scroller = scrollerRef.current;
-		if (showNew || !scroller) return;
+		if (showNew || !scroller || followedSeqRef.current === lastSeq) return;
+		followedSeqRef.current = lastSeq;
+		glidingRef.current = false;
 		scroller.scrollTop = scroller.scrollHeight;
 	}, [lastSeq, showNew]);
 
@@ -60,13 +69,36 @@ export function FeedList() {
 		const scroller = scrollerRef.current;
 		if (!scroller) return;
 		const near = isNearBottom(scroller.scrollTop, scroller.clientHeight, scroller.scrollHeight);
+		if (glidingRef.current) {
+			if (!near) return;
+			glidingRef.current = false;
+		}
 		setAtBottom(near);
 		if (near) setShowNew(false);
 	}
 
+	/** The glide ended (possibly away from the end): read the final position. */
+	function handleScrollEnd() {
+		glidingRef.current = false;
+		handleScroll();
+	}
+
+	/** The reader took over mid-glide: their own scrolling counts again at once. */
+	function handleReaderScroll() {
+		glidingRef.current = false;
+	}
+
 	function jumpToEnd() {
 		const scroller = scrollerRef.current;
-		if (scroller) scroller.scrollTop = scroller.scrollHeight;
+		if (scroller) {
+			// Read at click time, so a change in the OS setting applies without a reload.
+			const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+			const behavior = scrollBehaviorFor(reduce);
+			const near = isNearBottom(scroller.scrollTop, scroller.clientHeight, scroller.scrollHeight);
+			glidingRef.current = behavior === "smooth" && !near;
+			scroller.scrollTo({ top: scroller.scrollHeight, behavior });
+		}
+		followedSeqRef.current = lastSeq;
 		setAtBottom(true);
 		setShowNew(false);
 	}
@@ -82,6 +114,9 @@ export function FeedList() {
 				aria-live="polite"
 				aria-label={strings.table.feedLabel}
 				onScroll={handleScroll}
+				onScrollEnd={handleScrollEnd}
+				onWheel={handleReaderScroll}
+				onTouchStart={handleReaderScroll}
 				className="h-full overflow-y-auto"
 			>
 				<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">

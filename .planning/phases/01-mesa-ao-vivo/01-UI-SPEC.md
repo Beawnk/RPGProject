@@ -321,7 +321,7 @@ Tratamento visual dos três tipos: **aprovado pela autora em 2026-12-15**. A dif
 
 **Rolagem:**
 - Ao abrir a mesa: posiciona no fim do feed.
-- Mensagem nova chegando: se a pessoa está a até 80px do fim, acompanha; se subiu para ler, a posição não pula e aparece o botão flutuante (acento, `rounded-full`, centralizado acima do compositor) "Novas mensagens" com `ArrowDown`, que leva ao fim e some.
+- Mensagem nova chegando: se a pessoa está a até 80px do fim, acompanha; se subiu para ler, a posição não pula e aparece o botão flutuante (acento, `rounded-full`, centralizado acima do compositor) "Novas mensagens" com `ArrowDown`, que leva ao fim com rolagem suave (instantânea com `prefers-reduced-motion: reduce`) e some (autora, 2026-12-17).
 - A própria mensagem enviada sempre leva ao fim.
 
 **Texto longo:** mensagens de até 8.000 caracteres aparecem inteiras, sem "ver mais" nem corte. `overflow-wrap: anywhere` para palavra ou URL sem espaço não estourar a coluna. URLs ficam como texto, sem link (D-10).
@@ -371,7 +371,7 @@ Tratamento visual dos três tipos: **aprovado pela autora em 2026-12-15**. A dif
 | Erro ao abrir a mesa | No lugar do feed, estado de erro centralizado (ver Copywriting) com "Tentar de novo" (primário) e "Voltar para minhas mesas" (`outline`) |
 | Mesa não encontrada ou sem acesso | Estado centralizado (ver Copywriting) com "Voltar para minhas mesas". Se aconteceu ao reabrir a última mesa (D-13), vai direto para S4 e mostra o aviso no topo da lista |
 
-Movimento: só fades de 150ms (diálogos, faixa de conexão, botão "Novas mensagens"). Com `prefers-reduced-motion: reduce`, sem animação. Mensagens novas aparecem sem animação.
+Movimento: só fades de 150ms (diálogos, faixa de conexão, botão "Novas mensagens") e a rolagem suave do botão "Novas mensagens" até o fim (autora, 2026-12-17). Com `prefers-reduced-motion: reduce`, sem animação. Mensagens novas aparecem sem animação.
 
 ---
 

@@ -16,7 +16,10 @@ export function MessageTime({ createdAt }: { createdAt: number }) {
 		<TooltipProvider>
 			<Tooltip>
 				<TooltipTrigger asChild>
-					<time dateTime={new Date(createdAt).toISOString()} className="text-sm text-muted-foreground">
+					<time
+						dateTime={new Date(createdAt).toISOString()}
+						className="text-sm text-muted-foreground"
+					>
 						<span aria-hidden="true">{formatTime(createdAt)}</span>
 						<span className="sr-only">{full}</span>
 					</time>
