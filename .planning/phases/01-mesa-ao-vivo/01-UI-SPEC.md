@@ -316,7 +316,7 @@ Ordem cronológica, a mais nova embaixo. Carrega o feed inteiro ao abrir (D-11):
 Tratamento visual dos três tipos: **aprovado pela autora em 2026-12-15**. A diferença vem de layout (bloco largo × linha com avatar × balão), ícone, rótulo escrito e cor do rótulo, nunca só da cor.
 
 **Horário e divisória de dia** — aprovado pela autora em 2026-12-15:
-- Horário "14:32" (Label, `--muted-foreground`) ao lado do nome; data e hora completas ("15 de dezembro de 2026, 14:32") no `title`/Tooltip. Formato por `Intl.DateTimeFormat('pt-BR')`, no fuso do aparelho, a partir do horário do servidor.
+- Horário "14:32" (Label, `--muted-foreground`) ao lado do nome; data e hora completas ("15 de dezembro de 2026, 14:32") só no Tooltip, ao passar o mouse (uma dica só, sem `title` nativo); o horário não é parada de Tab, e quem usa teclado lê a data na divisória de dia; leitores de tela leem a data completa num texto oculto (autora, 2026-12-17, revisão IN-53). Formato por `Intl.DateTimeFormat('pt-BR')`, no fuso do aparelho, a partir do horário do servidor.
 - Quando o dia muda entre duas mensagens: divisória centralizada com `Separator` e o texto "Hoje", "Ontem" ou "12 de dezembro" (com o ano se não for o ano corrente), Label 600, `--muted-foreground`.
 
 **Rolagem:**

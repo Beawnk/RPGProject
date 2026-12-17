@@ -3,7 +3,11 @@ import { formatFullDateTime, formatTime } from "@/lib/format";
 
 /**
  * UI-SPEC "Horário": "14:32" next to the name, the full date ("15 de dezembro de 2026, 14:32")
- * in the tooltip and the title. Formatted in the device time zone from the server's createdAt.
+ * in the Tooltip on mouse hover. One mechanism only, so hovering shows one tip (review IN-53).
+ * The time is intentionally not a Tab stop (author, 2026-12-17): keyboard users read the date
+ * from the day divider, and screen readers read the full date from the sr-only text below,
+ * while the short time is hidden from them so it is not read twice.
+ * Formatted in the device time zone from the server's createdAt.
  * The provider is local so a message renders on its own (tests, future previews).
  */
 export function MessageTime({ createdAt }: { createdAt: number }) {
@@ -12,12 +16,9 @@ export function MessageTime({ createdAt }: { createdAt: number }) {
 		<TooltipProvider>
 			<Tooltip>
 				<TooltipTrigger asChild>
-					<time
-						dateTime={new Date(createdAt).toISOString()}
-						title={full}
-						className="text-sm text-muted-foreground"
-					>
-						{formatTime(createdAt)}
+					<time dateTime={new Date(createdAt).toISOString()} className="text-sm text-muted-foreground">
+						<span aria-hidden="true">{formatTime(createdAt)}</span>
+						<span className="sr-only">{full}</span>
 					</time>
 				</TooltipTrigger>
 				<TooltipContent>{full}</TooltipContent>

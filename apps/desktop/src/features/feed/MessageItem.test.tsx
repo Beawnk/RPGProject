@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { TableEvent } from "@rpg/core";
 import { describe, expect, it } from "vitest";
 import { formatFullDateTime, formatTime } from "@/lib/format";
@@ -57,14 +58,34 @@ describe("MessageItem anatomy (UI-SPEC, D-08)", () => {
 		}
 	});
 
-	it("shows HH:MM with the full pt-BR date in the title and an ISO dateTime", () => {
+	it("time: ISO dateTime, no native title and not a Tab stop (IN-53, author 2026-12-17)", () => {
 		const { container } = renderMessage("narration");
 		const time = container.querySelector("time");
 		expect(time).not.toBeNull();
-		expect(time).toHaveTextContent(formatTime(CREATED_AT));
-		expect(time).toHaveAttribute("title", formatFullDateTime(CREATED_AT));
-		expect(time).toHaveAttribute("title", "15 de dezembro de 2026, 14:32");
 		expect(time).toHaveAttribute("dateTime", new Date(CREATED_AT).toISOString());
+		expect(time).not.toHaveAttribute("title");
+		expect(time).not.toHaveAttribute("tabindex");
+	});
+
+	it("time: sighted users see HH:MM, screen readers read the full pt-BR date", () => {
+		const { container } = renderMessage("narration");
+		const time = container.querySelector("time");
+		const short = time?.querySelector('[aria-hidden="true"]');
+		const full = time?.querySelector(".sr-only");
+		expect(short).toHaveTextContent(formatTime(CREATED_AT));
+		expect(full).toHaveTextContent(formatFullDateTime(CREATED_AT));
+		expect(full).toHaveTextContent("15 de dezembro de 2026, 14:32");
+	});
+
+	it("time: hovering shows exactly one tip, with the full date", async () => {
+		const user = userEvent.setup();
+		const { container } = renderMessage("narration");
+		const time = container.querySelector("time");
+		expect(time).not.toBeNull();
+		await user.hover(time as HTMLElement);
+		const tips = await screen.findAllByRole("tooltip");
+		expect(tips).toHaveLength(1);
+		expect(tips[0]).toHaveTextContent("15 de dezembro de 2026, 14:32");
 	});
 
 	it("long text and long names wrap inside the column (plain text, pre-wrap)", () => {
