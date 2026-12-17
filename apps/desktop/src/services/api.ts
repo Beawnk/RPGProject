@@ -42,9 +42,20 @@ export class ApiError extends Error {
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
+let onUnauthorized: (() => void) | null = null;
+
+/**
+ * ACCS-04: what to do when the server no longer recognizes this device (any 401). One handler
+ * at a time (the store installs it at startup); null removes it.
+ */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+	onUnauthorized = handler;
+}
+
 /**
  * Sends a request to the API with the device token (when there is one) and parses the answer
- * with the given schema. Any non-2xx answer becomes ApiError with the server's error code.
+ * with the given schema. Any non-2xx answer becomes ApiError with the server's error code;
+ * a 401 first calls the unauthorized handler (once per answer).
  */
 export async function apiFetch<T>(
 	method: Method,
@@ -72,13 +83,21 @@ export async function apiFetch<T>(
 	try {
 		json = await response.json();
 	} catch {
-		throw new ApiError(response.ok ? "internal" : "network");
+		json = undefined;
 	}
 
 	if (!response.ok) {
 		const parsed = errorBodySchema.safeParse(json);
-		throw new ApiError(parsed.success ? parsed.data.error : "internal");
+		const code = parsed.success ? parsed.data.error : null;
+		// ACCS-04: the device token is no longer known. (ticket_invalid, the other 401, belongs
+		// to the WebSocket upgrade and never means the device is gone.)
+		if (response.status === 401 && code !== "ticket_invalid") {
+			onUnauthorized?.();
+			throw new ApiError("unauthorized");
+		}
+		throw new ApiError(code ?? (json === undefined ? "network" : "internal"));
 	}
+	if (json === undefined) throw new ApiError("internal");
 	const parsed = schema.safeParse(json);
 	if (!parsed.success) throw new ApiError("internal");
 	return parsed.data;

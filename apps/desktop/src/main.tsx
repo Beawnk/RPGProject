@@ -4,7 +4,10 @@ import { Provider } from "react-redux";
 import { RouterProvider } from "react-router/dom";
 import "./index.css";
 import { router } from "./routes/router";
-import { store } from "./store/store";
+import { installUnauthorizedHandler, store } from "./store/store";
+
+// ACCS-04: a device the server no longer knows goes back to S1 instead of looping on errors.
+installUnauthorizedHandler(store, router);
 
 createRoot(document.getElementById("root")!).render(
 	<StrictMode>

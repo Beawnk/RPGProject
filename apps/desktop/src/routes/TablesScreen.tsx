@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { NameDialog } from "@/features/identity/NameDialog";
 import { CreateTableDialog } from "@/features/tables/CreateTableDialog";
 import { orderMyTables } from "@/lib/orderTables";
@@ -87,26 +88,43 @@ export function TablesScreen() {
 						</Button>
 					</div>
 				</div>
-				{ordered.length > 0 && (
-					<ul className="flex flex-col gap-2">
-						{ordered.map((table) => (
-							<li key={table.tableId}>
-								<Link
-									to={`/mesa/${table.tableId}`}
-									className="flex min-h-16 items-center gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-								>
-									<span className="line-clamp-2 min-w-0 flex-1 text-base font-semibold break-words">
-										{table.tableName}
-									</span>
-									<Badge variant="secondary">{table.role === "gm" ? s.roleGm : s.rolePlayer}</Badge>
-									<ChevronRight
-										className="size-4 shrink-0 text-muted-foreground"
-										aria-hidden="true"
-									/>
-								</Link>
-							</li>
-						))}
-					</ul>
+				{status === "idle" || status === "loading" ? (
+					<div className="flex flex-col gap-2">
+						<Skeleton className="h-16 w-full rounded-xl" />
+						<Skeleton className="h-16 w-full rounded-xl" />
+						<Skeleton className="h-16 w-full rounded-xl" />
+					</div>
+				) : status === "error" ? (
+					<div className="flex flex-col items-start gap-2">
+						<p className="text-sm text-destructive">{s.loadError}</p>
+						<Button variant="outline" onClick={() => void dispatch(loadMyTables())}>
+							{s.retry}
+						</Button>
+					</div>
+				) : (
+					ordered.length > 0 && (
+						<ul className="flex flex-col gap-2">
+							{ordered.map((table) => (
+								<li key={table.tableId}>
+									<Link
+										to={`/mesa/${table.tableId}`}
+										className="flex min-h-16 items-center gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+									>
+										<span className="line-clamp-2 min-w-0 flex-1 text-base font-semibold break-words">
+											{table.tableName}
+										</span>
+										<Badge variant="secondary">
+											{table.role === "gm" ? s.roleGm : s.rolePlayer}
+										</Badge>
+										<ChevronRight
+											className="size-4 shrink-0 text-muted-foreground"
+											aria-hidden="true"
+										/>
+									</Link>
+								</li>
+							))}
+						</ul>
+					)
 				)}
 			</main>
 		</div>

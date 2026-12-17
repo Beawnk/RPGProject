@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import type { DeviceIdentity } from "@rpg/core";
 import { platform } from "@/platform";
 import { ApiError, createDevice, getMe, renameDevice as renameDeviceRequest } from "@/services/api";
+import { clearLastTableId } from "@/services/prefs";
 
 export type IdentityStatus = "unknown" | "anonymous" | "ready";
 
@@ -68,6 +69,20 @@ export const renameDevice = createAsyncThunk("identity/rename", (displayName: st
 	renameDeviceRequest(displayName),
 );
 
+/**
+ * ACCS-04: the server no longer recognizes this device. Forgets the token and the last table
+ * so the start never retries them, and the identity becomes anonymous (S1).
+ */
+export const forgetDevice = createAsyncThunk(
+	"identity/forget",
+	async (_arg: void, { dispatch }) => {
+		// Anonymous first (synchronously): S1 must not ask the server again with the old token.
+		dispatch(identitySlice.actions.deviceForgotten());
+		clearLastTableId();
+		await platform.tokenStore.clear();
+	},
+);
+
 function setIdentity(state: IdentityState, identity: DeviceIdentity | null) {
 	state.loading = false;
 	state.checked = true;
@@ -79,13 +94,22 @@ function setIdentity(state: IdentityState, identity: DeviceIdentity | null) {
 const identitySlice = createSlice({
 	name: "identity",
 	initialState,
-	reducers: {},
+	reducers: {
+		deviceForgotten: (state) => setIdentity(state, null),
+	},
 	extraReducers: (builder) => {
 		builder
 			.addCase(loadIdentity.pending, (state) => {
 				state.loading = true;
 			})
-			.addCase(loadIdentity.fulfilled, (state, action) => setIdentity(state, action.payload))
+			.addCase(loadIdentity.fulfilled, (state, action) => {
+				// The device was forgotten (401) while this check was in flight: stay anonymous.
+				if (state.checked) {
+					state.loading = false;
+					return;
+				}
+				setIdentity(state, action.payload);
+			})
 			.addCase(loadIdentity.rejected, (state) => {
 				// No answer from the server: identity stays unknown (ensureDevice asks again).
 				state.loading = false;
