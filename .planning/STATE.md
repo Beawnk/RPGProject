@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Mesa ao vivo
 status: executing
-stopped_at: Completed 01-09-PLAN.md
-last_updated: "2026-12-17T02:35:00.681Z"
+stopped_at: Completed 01-10-PLAN.md
+last_updated: "2026-12-17T02:56:13.964Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 01 execution started
-state_head: 442f94118e6faa5e6f5c5391c36f144c17892d9a
+state_head: 9d77f2614213548a3277ea70ecbd95881a959b6c
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 10
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 ## Current Position
 
 Phase: 01 (Mesa ao vivo) — EXECUTING
-Plan: 10 of 11
+Plan: 11 of 11
 Status: Ready to execute
 Last activity: 2026-12-16 - Completed quick task 261216-q9y: Trocar cn() local pelo pacote cn@0.5.2
 
@@ -67,6 +67,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P07 | 9min | 2 tasks | 17 files |
 | Phase 01 P08 | 11min | 2 tasks | 30 files |
 | Phase 01 P09 | 9min | 2 tasks | 12 files |
+| Phase 01 P10 | 13min | 2 tasks | 29 files |
 
 ## Accumulated Context
 
@@ -104,6 +105,9 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-08: Trocar nome in S2/S3 saves the rename before create/join only when the normalized name changed
 - [Phase 01]: 01-09: a 401 on /entrar or /criar forgets the device without leaving the screen (invite links survive a stale token; the form registers a new device)
 - [Phase 01]: 01-09: apiFetch treats every 401 as 'device unknown' except ticket_invalid (the WebSocket ticket's 401), checked from the error body
+- [Phase 01]: 01-10: presence is computed from the room's sockets on every accept/close/error and by a DO alarm sweep (stale > 60 s without ping); nothing about presence touches SQL, events or logs
+- [Phase 01]: 01-10: the 'failed' banner is derived from lostAt + 30 s (bannerState), not dispatched; 'Tentar agora' restarts the 30 s count and forces ws.reconnect()
+- [Phase 01]: 01-10: the composer renders while the table opens (no seat yet: no mode row, disabled box with 'Conectando…'); a drop never disables the box, only 'Enviar'
 
 ### Pending Todos
 
@@ -133,6 +137,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T02:35:00.644Z
-Stopped at: Completed 01-09-PLAN.md
+Last session: 2026-12-17T02:56:13.937Z
+Stopped at: Completed 01-10-PLAN.md
 Resume file: None

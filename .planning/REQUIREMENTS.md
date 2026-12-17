@@ -15,7 +15,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **ACCS-04**: Participante continua com a mesma identidade depois de fechar e reabrir o app (token do aparelho guardado no cofre do sistema)
 - [ ] **ACCS-05**: Participante recupera o próprio assento em outro aparelho com um convite de recuperação gerado pelo mestre
 - [ ] **ACCS-06**: Cada participante ocupa um assento com papel (mestre ou jogador), e o servidor só envia a cada assento o que ele pode ver
-- [ ] **ACCS-07**: Participantes veem quem está online na mesa
+- [x] **ACCS-07**: Participantes veem quem está online na mesa
 
 ### Feed da sessão
 
@@ -150,7 +150,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACCS-04 | Phase 1 | Complete |
 | ACCS-05 | Phase 2 | Pending |
 | ACCS-06 | Phase 2 | Pending |
-| ACCS-07 | Phase 1 | Pending |
+| ACCS-07 | Phase 1 | Complete |
 | FEED-01 | Phase 1 | Complete |
 | FEED-02 | Phase 1 | Complete |
 | FEED-03 | Phase 2 | Pending |
