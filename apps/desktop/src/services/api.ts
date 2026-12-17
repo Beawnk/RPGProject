@@ -4,6 +4,7 @@ import {
 	createdTableSchema,
 	deviceIdentitySchema,
 	errorBodySchema,
+	invitePreviewSchema,
 	inviteStateSchema,
 	joinResultSchema,
 	snapshotSchema,
@@ -12,6 +13,7 @@ import {
 	type CreatedTable,
 	type DeviceIdentity,
 	type ErrorCode,
+	type InvitePreview,
 	type InviteState,
 	type JoinResult,
 	type Schema,
@@ -102,6 +104,11 @@ export function getInvite(tableId: string): Promise<InviteState> {
 /** D-18, D-19: a new 7-day code; the previous one stops working. */
 export function createInvite(tableId: string): Promise<ActiveInvite> {
 	return apiFetch("POST", `/api/tables/${encodeURIComponent(tableId)}/invite`, activeInviteSchema);
+}
+
+/** S2: public, rate-limited preview of an invite (who invited, which table, still valid?). */
+export function previewInvite(code: string): Promise<InvitePreview> {
+	return apiFetch("GET", `/api/invites/${encodeURIComponent(code)}/preview`, invitePreviewSchema);
 }
 
 /** ACCS-03: joins with a normalized code; alreadyMember when this device already has a seat. */

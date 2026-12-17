@@ -2,12 +2,13 @@ import { Hono } from "hono";
 import { createDeviceSchema } from "@rpg/core";
 import type { AppEnv } from "../app";
 import { errorResponse, readJson } from "../errors";
+import { limitByIp } from "../ratelimit";
 import { hashToken, newDeviceToken } from "../tokens";
 
 export const devices = new Hono<AppEnv>();
 
-/** ACCS-03: a device is created from a display name only (no email, no password). */
-devices.post("/", async (c) => {
+/** ACCS-03: a device is created from a display name only (no email, no password). Rate-limited. */
+devices.post("/", limitByIp, async (c) => {
 	const parsed = createDeviceSchema.safeParse(await readJson(c));
 	if (!parsed.success) return errorResponse(c, "invalid_input");
 

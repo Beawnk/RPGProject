@@ -279,6 +279,8 @@ describe("JoinScreen (S2 Entrar numa mesa)", () => {
 		joinInviteMock.mockRejectedValueOnce(new ApiError("network"));
 		await user.click(submitButton());
 		expect(await screen.findByText(NETWORK)).toBeInTheDocument();
-		expect(nameInput()).toHaveValue("Ana");
+		// The first attempt already created the device, so the name now reads "Você vai entrar como Ana."
+		expect(screen.getByText("Ana")).toBeInTheDocument();
+		expect(codeInput()).toHaveValue("K7M-3QX");
 	});
 });

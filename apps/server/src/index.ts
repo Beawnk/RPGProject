@@ -8,7 +8,9 @@ const app = createApp();
 
 /** The only /api routes that work without a device token. */
 const isPublic = (method: string, path: string) =>
-	(method === "GET" && path === "/api/health") || (method === "POST" && path === "/api/devices");
+	(method === "GET" && path === "/api/health") ||
+	(method === "POST" && path === "/api/devices") ||
+	(method === "GET" && /^\/api\/invites\/[^/]+\/preview$/.test(path));
 
 // Every other /api request (even an unknown path) needs a valid Bearer token: 401 otherwise.
 app.use("/api/*", async (c, next) => {

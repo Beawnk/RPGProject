@@ -9,6 +9,7 @@ import {
 	type ErrorCode,
 	type EventType,
 	type InviteRecord,
+	type InvitePreview,
 	type InviteState,
 	type InviteStatus,
 	type Result,
@@ -210,6 +211,35 @@ export class TableRoom extends DurableObject<Env> {
 				now,
 			);
 			return ok({ alreadyMember: false, tableName: meta.name, role: "player" });
+		});
+	}
+
+	/**
+	 * S2 preview for someone who only has the code (ACCS-02): the table name, the GM's display
+	 * name, the invite status and its expiry. Nothing else is read into the answer.
+	 */
+	preview(code: string, now: number): Result<InvitePreview> {
+		const meta = this.meta();
+		if (!meta) return fail("table_not_found");
+		const row = this.sql
+			.exec<InviteRow>(
+				"SELECT code, created_at, expires_at, revoked_at FROM invites WHERE code = ?",
+				code,
+			)
+			.toArray()[0];
+		if (!row) return fail("invite_not_found");
+		const gm = this.sql
+			.exec<{ display_name: string }>(
+				"SELECT display_name FROM seats WHERE role = 'gm' ORDER BY joined_at LIMIT 1",
+			)
+			.toArray()[0];
+
+		const invite = toInviteRecord(row);
+		return ok({
+			tableName: meta.name,
+			gmName: gm?.display_name ?? "",
+			status: inviteStatus(invite, now, this.playerCount()),
+			expiresAt: invite.expiresAt,
 		});
 	}
 

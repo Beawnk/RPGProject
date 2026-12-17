@@ -5,18 +5,21 @@ import {
 	extractInviteCode,
 	formatInviteCode,
 	isValidInviteCode,
+	type InvitePreview,
 } from "@rpg/core";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, CircleAlert, Loader2, Users } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { joinInvite } from "@/services/api";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDayMonth } from "@/lib/format";
+import { joinInvite, previewInvite } from "@/services/api";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { ensureDevice, loadIdentity } from "@/store/identitySlice";
-import { messageForError, strings } from "@/strings";
+import { errorText, messageForError, strings, type ErrorContext } from "@/strings";
 
 const s = strings.join;
 
@@ -30,6 +33,28 @@ function describedBy(...ids: (string | false | null | undefined)[]): string | un
 function hasFormatProblem(code: string): boolean {
 	return code.length > INVITE_CODE_LENGTH || [...code].some((ch) => !INVITE_ALPHABET.includes(ch));
 }
+
+type PreviewState =
+	| { status: "idle" }
+	| { status: "loading"; code: string }
+	| { status: "ready"; code: string; preview: InvitePreview }
+	| { status: "failed"; code: string; error: unknown };
+
+/** What the pt-BR error texts may mention: the formatted code, and from the preview the table and date. */
+function errorContext(code: string, preview: InvitePreview | null): ErrorContext {
+	return {
+		code: formatInviteCode(code),
+		tableName: preview?.tableName,
+		date: preview ? formatDayMonth(preview.expiresAt) : undefined,
+	};
+}
+
+/** The invite statuses that refuse a join, as the error code the texts map. */
+const REFUSAL = {
+	expired: "invite_expired",
+	revoked: "invite_revoked",
+	full: "table_full",
+} as const;
 
 /**
  * S2 Entrar numa mesa (UI-SPEC). One code field (typed, pasted code or pasted link), the name
@@ -50,9 +75,16 @@ export function JoinScreen() {
 	};
 	const codeRef = useRef<HTMLInputElement>(null);
 	const displayNameRef = useRef<HTMLInputElement>(null);
+	const submitRef = useRef<HTMLButtonElement>(null);
+	/** The code whose preview the screen is waiting for; older answers are ignored. */
+	const previewFor = useRef<string | null>(null);
+	const initialFocusDone = useRef(false);
 
 	const fromLink = params.code !== undefined;
 	const [code, setCode] = useState(() => extractInviteCode(params.code ?? ""));
+	const [preview, setPreview] = useState<PreviewState>(() =>
+		isValidInviteCode(code) ? { status: "loading", code } : { status: "idle" },
+	);
 	const [displayName, setDisplayName] = useState("");
 	const [pending, setPending] = useState(false);
 	const [codeError, setCodeError] = useState<string | null>(null);
@@ -63,13 +95,56 @@ export function JoinScreen() {
 	}, [dispatch]);
 
 	const knownName = identity.status === "ready" ? identity.displayName : null;
+
+	/** Asks the server about a 6-character code; only the answer for the latest code is kept. */
+	function fetchPreview(target: string) {
+		previewFor.current = target;
+		previewInvite(target).then(
+			(loaded) => {
+				if (previewFor.current === target) {
+					setPreview({ status: "ready", code: target, preview: loaded });
+				}
+			},
+			(error: unknown) => {
+				if (previewFor.current === target) setPreview({ status: "failed", code: target, error });
+			},
+		);
+	}
+
+	// Arriving by link (D-20): the code is already there, so the preview starts right away.
+	const linkCode = useRef(code);
+	useEffect(() => {
+		if (isValidInviteCode(linkCode.current)) fetchPreview(linkCode.current);
+		// Runs once: later codes are fetched from the change handler.
+	}, []);
+
+	// UI-SPEC focus: by link → the name field (or the button when the device has a name);
+	// without a code → the code field. Waits until the identity check finished.
+	useEffect(() => {
+		if (initialFocusDone.current || !identity.checked) return;
+		initialFocusDone.current = true;
+		if (!fromLink) codeRef.current?.focus();
+		else if (knownName) submitRef.current?.focus();
+		else displayNameRef.current?.focus();
+	}, [identity.checked, fromLink, knownName]);
 	const formatted = formatInviteCode(code);
 	const shownCodeError = hasFormatProblem(code) ? strings.validation.inviteCodeFormat : codeError;
 
 	function handleCodeChange(value: string) {
-		setCode(extractInviteCode(value));
+		const next = extractInviteCode(value);
 		setCodeError(null);
+		if (next === code) return;
+		setCode(next);
+		if (isValidInviteCode(next)) {
+			setPreview({ status: "loading", code: next });
+			fetchPreview(next);
+		} else {
+			previewFor.current = null;
+			setPreview({ status: "idle" });
+		}
 	}
+
+	const loadedPreview = preview.status === "ready" ? preview.preview : null;
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -94,7 +169,7 @@ export function JoinScreen() {
 			const { tableId } = await joinInvite(code);
 			navigate(`/mesa/${tableId}`);
 		} catch (error) {
-			setCodeError(messageForError(error, { code: formatted }));
+			setCodeError(messageForError(error, errorContext(code, loadedPreview)));
 		} finally {
 			setPending(false);
 		}
@@ -139,6 +214,43 @@ export function JoinScreen() {
 							)}
 						</div>
 
+						{preview.status === "loading" && <Skeleton className="h-14 w-full" />}
+						{preview.status === "ready" && preview.preview.status === "ok" && (
+							<div
+								data-testid="invite-preview"
+								className="flex gap-2 rounded-lg bg-secondary p-4 text-sm"
+							>
+								<Users className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
+								<p className="min-w-0 break-words">
+									{s.previewBefore}
+									<strong className="font-semibold">{preview.preview.gmName}</strong>
+									{s.previewMiddle}
+									<strong className="font-semibold">{preview.preview.tableName}</strong>
+									{s.previewAfter}
+								</p>
+							</div>
+						)}
+						{((preview.status === "ready" && preview.preview.status !== "ok") ||
+							preview.status === "failed") && (
+							<div
+								data-testid="invite-preview"
+								role="alert"
+								className="flex gap-2 rounded-lg bg-secondary p-4 text-sm text-destructive"
+							>
+								<CircleAlert className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
+								<p className="min-w-0 break-words">
+									{preview.status === "ready" && preview.preview.status !== "ok"
+										? errorText[REFUSAL[preview.preview.status]](
+												errorContext(preview.code, preview.preview),
+											)
+										: messageForError(
+												preview.status === "failed" ? preview.error : undefined,
+												errorContext(preview.code, null),
+											)}
+								</p>
+							</div>
+						)}
+
 						{knownName ? (
 							<p className="text-sm">
 								{strings.identity.joiningAsBefore}
@@ -173,7 +285,7 @@ export function JoinScreen() {
 							</div>
 						)}
 
-						<Button type="submit" className="h-11 w-full" disabled={pending}>
+						<Button ref={submitRef} type="submit" className="h-11 w-full" disabled={pending}>
 							{pending ? (
 								<>
 									<Loader2 className="animate-spin" aria-hidden="true" />
