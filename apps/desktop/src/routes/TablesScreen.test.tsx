@@ -1,0 +1,183 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { deviceIdentitySchema, type MyTable } from "@rpg/core";
+import { Provider } from "react-redux";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tokenKey } from "@/platform/browser";
+import { ApiError, apiFetch, setUnauthorizedHandler } from "@/services/api";
+import { getLastTableId, setLastTableId } from "@/services/prefs";
+import { installUnauthorizedHandler, makeStore, type AppStore } from "@/store/store";
+import { strings } from "@/strings";
+import { TablesScreen } from "./TablesScreen";
+
+const s = strings.tables;
+const TABLE: MyTable = {
+	tableId: "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e",
+	tableName: "A Sala Escura",
+	role: "gm",
+	joinedAt: 1,
+};
+
+type Answer = { status: number; body: unknown } | "offline" | "pending";
+
+function json(status: number, body: unknown): Response {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: { "Content-Type": "application/json" },
+	});
+}
+
+/**
+ * Mocks the global fetch: the device is known (GET /api/devices/me) and GET /api/me/tables
+ * answers the given answers in order (the last one repeats).
+ */
+function answerTables(...answers: Answer[]) {
+	const queue = [...answers];
+	return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+		const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+		if (url.endsWith("/api/devices/me"))
+			return json(200, { deviceId: "dev-bea", displayName: "Bea" });
+		if (!url.endsWith("/api/me/tables")) throw new Error(`unexpected request ${url}`);
+		const answer = queue.length > 1 ? queue.shift()! : queue[0]!;
+		if (answer === "offline") throw new TypeError("Failed to fetch");
+		if (answer === "pending") return new Promise<Response>(() => {});
+		return json(answer.status, answer.body);
+	});
+}
+
+function renderTables(state?: unknown) {
+	const store = makeStore();
+	const router = createMemoryRouter(
+		[
+			{ path: "/", element: <p data-testid="start-screen" /> },
+			{ path: "/mesas", element: <TablesScreen /> },
+			{ path: "/mesa/:tableId", element: <p data-testid="table-screen" /> },
+			{ path: "/entrar", element: <p data-testid="join-screen" /> },
+		],
+		{ initialEntries: [{ pathname: "/mesas", state }] },
+	);
+	installUnauthorizedHandler(store, router);
+	render(
+		<Provider store={store}>
+			<RouterProvider router={router} />
+		</Provider>,
+	);
+	return { store, router };
+}
+
+const skeletons = () => document.querySelectorAll('[data-slot="skeleton"]');
+
+beforeEach(() => {
+	localStorage.setItem(tokenKey(location.host), "stored-token");
+});
+
+afterEach(() => {
+	setUnauthorizedHandler(null);
+	vi.restoreAllMocks();
+});
+
+describe("TablesScreen loading and errors (UI-SPEC S4)", () => {
+	it("shows three 64px Skeletons while the list loads", async () => {
+		answerTables("pending");
+		renderTables();
+
+		await waitFor(() => expect(skeletons()).toHaveLength(3));
+		for (const skeleton of skeletons()) expect(skeleton).toHaveClass("h-16");
+		expect(screen.getByRole("heading", { name: s.title })).toBeInTheDocument();
+	});
+
+	it("explains a failed load and 'Tentar de novo' loads the list again", async () => {
+		answerTables("offline", { status: 200, body: { tables: [TABLE] } });
+		renderTables();
+
+		expect(await screen.findByText(s.loadError)).toBeInTheDocument();
+		expect(skeletons()).toHaveLength(0);
+
+		await userEvent.click(screen.getByRole("button", { name: s.retry }));
+
+		expect(await screen.findByRole("link", { name: /A Sala Escura/ })).toHaveAttribute(
+			"href",
+			`/mesa/${TABLE.tableId}`,
+		);
+		expect(screen.queryByText(s.loadError)).not.toBeInTheDocument();
+	});
+
+	it("shows the notice at the top when the last table could not be reopened (D-13)", async () => {
+		answerTables({ status: 200, body: { tables: [TABLE] } });
+		renderTables({ notice: "lastTableGone" });
+
+		expect(await screen.findByText(s.lastTableGone)).toBeInTheDocument();
+		expect(await screen.findByRole("link", { name: /A Sala Escura/ })).toBeInTheDocument();
+	});
+
+	it("has no notice on a normal visit", async () => {
+		answerTables({ status: 200, body: { tables: [TABLE] } });
+		renderTables();
+
+		expect(await screen.findByRole("link", { name: /A Sala Escura/ })).toBeInTheDocument();
+		expect(screen.queryByText(s.lastTableGone)).not.toBeInTheDocument();
+	});
+});
+
+describe("unrecognized device (ACCS-04)", () => {
+	it("a 401 on the list clears the token and the last table and returns to S1", async () => {
+		setLastTableId(TABLE.tableId);
+		answerTables({ status: 401, body: { error: "unauthorized" } });
+		const { store, router } = renderTables();
+
+		expect(await screen.findByTestId("start-screen")).toBeInTheDocument();
+		expect(router.state.location.pathname).toBe("/");
+		expect(localStorage.getItem(tokenKey(location.host))).toBeNull();
+		expect(getLastTableId()).toBeNull();
+		expect(store.getState().identity.status).toBe("anonymous");
+	});
+
+	it("keeps the person on the invite screen (S2) while forgetting the device", async () => {
+		const store: AppStore = makeStore();
+		const router = createMemoryRouter(
+			[
+				{ path: "/", element: <p data-testid="start-screen" /> },
+				{ path: "/entrar", element: <p data-testid="join-screen" /> },
+			],
+			{ initialEntries: ["/entrar"] },
+		);
+		installUnauthorizedHandler(store, router);
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(json(401, { error: "unauthorized" }));
+
+		await expect(apiFetch("GET", "/api/devices/me", deviceIdentitySchema)).rejects.toEqual(
+			new ApiError("unauthorized"),
+		);
+
+		await waitFor(() => expect(store.getState().identity.status).toBe("anonymous"));
+		expect(router.state.location.pathname).toBe("/entrar");
+		expect(localStorage.getItem(tokenKey(location.host))).toBeNull();
+	});
+});
+
+describe("apiFetch unauthorized handler", () => {
+	it.each([
+		[404, "not_member"],
+		[500, "internal"],
+	])("never calls it on a %i answer", async (status, error) => {
+		const handler = vi.fn();
+		setUnauthorizedHandler(handler);
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(json(status, { error }));
+
+		await expect(apiFetch("GET", "/api/me/tables", deviceIdentitySchema)).rejects.toEqual(
+			new ApiError(error as "not_member" | "internal"),
+		);
+		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it("calls it once per 401 answer, before throwing unauthorized", async () => {
+		const handler = vi.fn();
+		setUnauthorizedHandler(handler);
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(json(401, { error: "unauthorized" }));
+
+		await expect(apiFetch("GET", "/api/me/tables", deviceIdentitySchema)).rejects.toEqual(
+			new ApiError("unauthorized"),
+		);
+		expect(handler).toHaveBeenCalledTimes(1);
+	});
+});
