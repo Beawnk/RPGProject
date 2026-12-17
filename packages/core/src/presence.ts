@@ -40,3 +40,27 @@ export function computePresence(
 	});
 	return { online: [...online].sort(), stale };
 }
+
+/**
+ * T-10-03: when the room's single sweep alarm should fire next, so a silent socket is dropped
+ * about `staleMs` after its last sign of life instead of up to two sweep periods later. It is the
+ * moment the oldest open, fresh socket would turn stale (1 ms past the limit, since a socket
+ * exactly `staleMs` old still counts). Closed sockets and open ones already stale (the room is
+ * closing them) are ignored; null when no open, fresh socket remains, so an empty table has no
+ * alarm. Pure: the room passes the clock in.
+ */
+export function nextSweepAt(
+	sockets: readonly SocketInfo[],
+	now: number,
+	staleMs: number = PRESENCE_STALE_MS,
+): number | null {
+	let next: number | null = null;
+	for (const socket of sockets) {
+		if (!socket.open) continue;
+		const lastSeen = socket.lastPingAt ?? socket.connectedAt;
+		if (now - lastSeen > staleMs) continue;
+		const at = lastSeen + staleMs + 1;
+		if (next === null || at < next) next = at;
+	}
+	return next;
+}

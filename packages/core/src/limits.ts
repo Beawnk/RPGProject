@@ -19,8 +19,14 @@ export const WS_TICKET_TTL_MS = 60000;
 export const PING_INTERVAL_MS = 25000;
 /** No "pong" within this time after a ping: the client drops the socket and reconnects. */
 export const PONG_TIMEOUT_MS = 10000;
-/** A socket whose last ping (or connection, if it never pinged) is older than this is gone. */
-export const PRESENCE_STALE_MS = 60000;
+/**
+ * A socket whose last ping (or connection, if it never pinged) is older than this is gone.
+ * 2.5 min: a hidden browser tab (the web fallback, PLAT-03) has its timers throttled to about one
+ * per minute, so the 25 s ping can arrive about 60 s apart. A normal close still drops presence at
+ * once (webSocketClose); only a socket that vanished silently (a laptop that slept) stays online
+ * up to this long. Author's decision of 2026-12-17.
+ */
+export const PRESENCE_STALE_MS = 150000;
 /** After this long without reconnecting, the connection band says it could not reconnect. */
 export const RECONNECT_FAILED_AFTER_MS = 30000;
 /** How long "Conectado de novo." stays on screen after a reconnection. */

@@ -169,6 +169,28 @@ describe("presence (D-14, ACCS-07)", () => {
 		gmSocket.ws.close(1000, "done");
 	});
 
+	it("reschedules the sweep for the moment the oldest fresh socket turns stale (T-10-03)", async () => {
+		const { gm, tableId } = await createGmTable();
+		const socket = await connect(gm.token, tableId);
+		const stub = env.TABLE_ROOM.getByName(tableId);
+		// The only socket never pinged and connected 100 s ago: still fresh under the 150 s limit.
+		const connectedAt = await runInDurableObject(stub, (_room: TableRoom, state) => {
+			const c = Date.now() - 100_000;
+			for (const ws of state.getWebSockets()) {
+				const attachment = ws.deserializeAttachment() as SocketAttachment;
+				ws.serializeAttachment({ ...attachment, connectedAt: c } satisfies SocketAttachment);
+			}
+			return c;
+		});
+
+		expect(await runDurableObjectAlarm(stub)).toBe(true);
+		const alarm = await runInDurableObject(stub, (_room: TableRoom, state) =>
+			state.storage.getAlarm(),
+		);
+		expect(alarm).toBe(connectedAt + PRESENCE_STALE_MS + 1);
+		socket.ws.close(1000, "done");
+	});
+
 	it("does not reschedule the sweep once the table has no sockets", async () => {
 		const { gm, tableId } = await createGmTable();
 		const socket = await connect(gm.token, tableId);

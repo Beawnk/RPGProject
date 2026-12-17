@@ -1,12 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import {
 	INVITE_TTL_MS,
-	PRESENCE_STALE_MS,
 	WS_TICKET_TTL_MS,
 	actionForMessageType,
 	can,
 	computePresence,
 	fail,
+	nextSweepAt,
 	postMessageSchema,
 	randomBase64Url,
 	inviteStatus,
@@ -400,10 +400,12 @@ export class TableRoom extends DurableObject<Env> {
 		const server = pair[1];
 		this.ctx.acceptWebSocket(server, [seatId]);
 		server.serializeAttachment({ seatId, connectedAt: now } satisfies SocketAttachment);
-		this.refreshPresence(now);
-		// T-10-03: one alarm sweeps sockets that stopped pinging; it lives only while sockets do.
-		if ((await this.ctx.storage.getAlarm()) === null) {
-			await this.ctx.storage.setAlarm(now + PRESENCE_STALE_MS);
+		const sweepAt = this.refreshPresence(now);
+		// T-10-03: one alarm sweeps sockets that stopped pinging, timed to the moment the oldest
+		// fresh socket would turn stale. An existing alarm is never later than this new socket's
+		// stale moment, so it is kept.
+		if (sweepAt !== null && (await this.ctx.storage.getAlarm()) === null) {
+			await this.ctx.storage.setAlarm(sweepAt);
 		}
 		return new Response(null, { status: 101, webSocket: client });
 	}
@@ -429,13 +431,14 @@ export class TableRoom extends DurableObject<Env> {
 
 	/**
 	 * T-10-03: closes the sockets that stopped pinging (a laptop that slept sends no close frame)
-	 * and reschedules itself only while sockets remain, so an empty table has no alarm.
+	 * and reschedules itself for the moment the oldest fresh socket would turn stale (nextSweepAt),
+	 * so a silent socket is dropped about PRESENCE_STALE_MS after its last sign of life. No alarm
+	 * when no open, fresh socket remains, so an empty table has none.
 	 */
 	async alarm(): Promise<void> {
-		const now = Date.now();
-		this.refreshPresence(now, undefined, false);
-		if (this.ctx.getWebSockets().length > 0) {
-			await this.ctx.storage.setAlarm(now + PRESENCE_STALE_MS);
+		const sweepAt = this.refreshPresence(Date.now(), undefined, false);
+		if (sweepAt !== null) {
+			await this.ctx.storage.setAlarm(sweepAt);
 		}
 	}
 
@@ -498,8 +501,9 @@ export class TableRoom extends DurableObject<Env> {
 	 * here touches SQL, the event log or the logs (D-16, T-10-02): presence leaves no history.
 	 * `leaving` is the socket being closed right now (its readyState may still read OPEN).
 	 * `always` false (the alarm) broadcasts only when a stale socket was dropped.
+	 * Returns when the sweep alarm should fire next (nextSweepAt), or null when none is needed.
 	 */
-	private refreshPresence(now: number, leaving?: WebSocket, always = true): void {
+	private refreshPresence(now: number, leaving?: WebSocket, always = true): number | null {
 		const sockets = this.ctx.getWebSockets();
 		const infos: SocketInfo[] = sockets.map((ws) => {
 			const attachment = ws.deserializeAttachment() as SocketAttachment | null;
@@ -522,6 +526,7 @@ export class TableRoom extends DurableObject<Env> {
 			// Closed sockets are no longer OPEN, so broadcast skips them.
 			this.broadcast({ v: 1, type: "presence", online });
 		}
+		return nextSweepAt(infos, now);
 	}
 
 	/**
