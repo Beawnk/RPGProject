@@ -1,9 +1,11 @@
+import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { getLastTableId } from "@/services/prefs";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { loadIdentity } from "@/store/identitySlice";
 import { loadMyTables } from "@/store/tablesSlice";
+import { strings } from "@/strings";
 import { WelcomeScreen } from "./WelcomeScreen";
 
 /**
@@ -52,5 +54,18 @@ export function StartGate() {
 	}, [checked, status, dispatch, navigate]);
 
 	if (checked && status === "anonymous") return <WelcomeScreen />;
-	return welcome ? <WelcomeScreen /> : null;
+	return welcome ? <WelcomeScreen /> : <StartLoading />;
+}
+
+/** WR-58: what the window shows while the start decides (never an empty window). */
+function StartLoading() {
+	return (
+		<div
+			role="status"
+			className="flex h-svh items-center justify-center gap-2 text-sm text-muted-foreground"
+		>
+			<Loader2 className="size-4 animate-spin" aria-hidden="true" />
+			{strings.start.connecting}
+		</div>
+	);
 }

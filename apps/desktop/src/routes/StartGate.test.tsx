@@ -100,4 +100,12 @@ describe("StartGate (UI-SPEC first-open tree)", () => {
 		await waitFor(() => expect(getMyTablesMock).toHaveBeenCalled());
 		expect(router.state.location.pathname).toBe("/");
 	});
+
+	it("shows 'Conectando…' instead of an empty window while the identity check hangs (WR-58)", async () => {
+		localStorage.setItem(tokenKey(location.host), "stored-token");
+		getMeMock.mockReturnValue(new Promise(() => {}));
+		renderGate();
+
+		expect(await screen.findByRole("status")).toHaveTextContent(strings.start.connecting);
+	});
 });

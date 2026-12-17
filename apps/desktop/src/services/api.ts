@@ -42,6 +42,9 @@ export class ApiError extends Error {
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
+/** WR-58: how long a request may take before it counts as "no answer from the server". */
+export const REQUEST_TIMEOUT_MS = 15_000;
+
 let onUnauthorized: (() => void) | null = null;
 
 /**
@@ -68,22 +71,31 @@ export async function apiFetch<T>(
 	if (token) headers["Authorization"] = `Bearer ${token}`;
 	if (body !== undefined) headers["Content-Type"] = "application/json";
 
+	// WR-58: a request that hangs (captive portal, half-open Wi-Fi, an antivirus holding the
+	// connection) is aborted after REQUEST_TIMEOUT_MS and reads as "network", like no answer.
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 	let response: Response;
-	try {
-		response = await fetch(`${platform.apiBase()}${path}`, {
-			method,
-			headers,
-			body: body === undefined ? undefined : JSON.stringify(body),
-		});
-	} catch {
-		throw new ApiError("network");
-	}
-
 	let json: unknown;
 	try {
-		json = await response.json();
-	} catch {
-		json = undefined;
+		try {
+			response = await fetch(`${platform.apiBase()}${path}`, {
+				method,
+				headers,
+				body: body === undefined ? undefined : JSON.stringify(body),
+				signal: controller.signal,
+			});
+		} catch {
+			throw new ApiError("network");
+		}
+		try {
+			json = await response.json();
+		} catch {
+			// Not JSON, or the body was cut off by the timeout: handled below like no body.
+			json = undefined;
+		}
+	} finally {
+		clearTimeout(timer);
 	}
 
 	if (!response.ok) {

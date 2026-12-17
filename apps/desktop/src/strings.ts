@@ -30,6 +30,10 @@ export const strings = {
 		saving: "Salvando…",
 		saveError: "Não foi possível salvar o nome. Tente de novo.",
 	},
+	start: {
+		/** WR-58: while the first identity check is in flight (never a blank window). */
+		connecting: "Conectando…",
+	},
 	welcome: {
 		title: "Vamos jogar?",
 		body: "Entre na mesa de um amigo com o código do convite ou crie a sua para mestrar.",
