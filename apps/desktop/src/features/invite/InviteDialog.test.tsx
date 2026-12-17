@@ -272,3 +272,23 @@ describe("'Revogar convite'", () => {
 		expect(screen.getByText("K7M-3QX")).toBeTruthy();
 	});
 });
+
+describe("InviteDialog when the invite cannot be read (WR-54)", () => {
+	const LOAD_ERROR = "Não foi possível carregar o convite. Verifique sua internet e tente de novo.";
+
+	it("offers only 'Tentar de novo', never 'Gerar convite', and loads again on click", async () => {
+		getInviteMock.mockRejectedValueOnce(new ApiError("network")).mockResolvedValue(activeState());
+		const user = renderDialog();
+
+		expect(await screen.findByText(LOAD_ERROR)).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Gerar convite" })).toBeNull();
+		expect(createInviteMock).not.toHaveBeenCalled();
+
+		await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+
+		expect(await loadedCode()).toBeTruthy();
+		expect(screen.queryByText(LOAD_ERROR)).toBeNull();
+		expect(getInviteMock).toHaveBeenCalledTimes(2);
+		expect(createInviteMock).not.toHaveBeenCalled();
+	});
+});

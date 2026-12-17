@@ -54,6 +54,12 @@ function InviteDialogBody({ tableId, tableName }: { tableId: string; tableName: 
 	const [loading, setLoading] = useState(true);
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	/**
+	 * WR-54: the invite state could not be read. The dialog then offers only "Tentar de novo",
+	 * never "Gerar convite", which would silently replace a code the group already has.
+	 */
+	const [loadFailed, setLoadFailed] = useState(false);
+	const [loadAttempt, setLoadAttempt] = useState(0);
 
 	useEffect(() => {
 		let active = true;
@@ -62,7 +68,7 @@ function InviteDialogBody({ tableId, tableName }: { tableId: string; tableName: 
 				if (active) setState(loaded);
 			})
 			.catch(() => {
-				if (active) setError(s.updateError);
+				if (active) setLoadFailed(true);
 			})
 			.finally(() => {
 				if (active) setLoading(false);
@@ -70,7 +76,14 @@ function InviteDialogBody({ tableId, tableName }: { tableId: string; tableName: 
 		return () => {
 			active = false;
 		};
-	}, [tableId]);
+	}, [tableId, loadAttempt]);
+
+	function reload() {
+		setLoading(true);
+		setLoadFailed(false);
+		setError(null);
+		setLoadAttempt((attempt) => attempt + 1);
+	}
 
 	/**
 	 * D-18, D-19: "Gerar convite" and "Gerar código novo" (the server revokes the old code in
@@ -120,16 +133,26 @@ function InviteDialogBody({ tableId, tableName }: { tableId: string; tableName: 
 		<>
 			<DialogHeader>
 				<DialogTitle className="text-xl font-semibold">{s.title}</DialogTitle>
-				{!invite && !loading && lastExpiredAt !== null && (
+				{!invite && !loading && !loadFailed && lastExpiredAt !== null && (
 					<p className="text-sm text-muted-foreground">
 						{s.lastExpired(formatDayMonth(lastExpiredAt))}
 					</p>
 				)}
-				{!invite && !loading && <DialogDescription>{s.intro}</DialogDescription>}
+				{!invite && !loading && !loadFailed && <DialogDescription>{s.intro}</DialogDescription>}
 			</DialogHeader>
 
 			{loading ? (
 				<Skeleton className="h-24 w-full" />
+			) : loadFailed ? (
+				<div className="flex flex-col items-start gap-3">
+					<p role="alert" className="text-sm text-destructive">
+						{s.loadError}
+					</p>
+					<Button variant="outline" className="h-11" onClick={reload}>
+						<RefreshCw aria-hidden="true" />
+						{s.retryLoad}
+					</Button>
+				</div>
 			) : invite ? (
 				// Keyed by code: a new code starts with fresh copy feedback and no fallback hint.
 				<ActiveInviteView

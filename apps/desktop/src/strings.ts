@@ -85,6 +85,8 @@ export const strings = {
 		linkLabel: "Link",
 		validUntil: (date: string, time: string) => `Vale até ${date} às ${time}.`,
 		updateError: "Não foi possível atualizar o convite. Tente de novo.",
+		loadError: "Não foi possível carregar o convite. Verifique sua internet e tente de novo.",
+		retryLoad: "Tentar de novo",
 		lastExpired: (date: string) => `O último convite venceu em ${date}.`,
 		copyCode: "Copiar código",
 		copyLink: "Copiar link",
