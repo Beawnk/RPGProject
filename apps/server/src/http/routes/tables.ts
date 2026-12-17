@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { createTableSchema, uuidSchema } from "@rpg/core";
 import type { AppEnv } from "../app";
 import { errorResponse, readJson, respond } from "../errors";
-import { limitByDevice } from "../ratelimit";
+import { limitByDevice, limitSocketsByIp } from "../ratelimit";
 
 export const tables = new Hono<AppEnv>();
 
@@ -117,9 +117,9 @@ tables.post("/:tableId/ws-ticket", async (c) => {
 /**
  * FEED-07: the live connection. Public in the /api gate (browsers cannot send a Bearer header
  * on a WebSocket); the room checks the ticket. The upgrade request is forwarded with fetch,
- * because RPC cannot carry it.
+ * because RPC cannot carry it. Rate-limited per IP, and an unknown id writes nothing (CR-01).
  */
-tables.get("/:tableId/ws", async (c) => {
+tables.get("/:tableId/ws", limitSocketsByIp, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
 	if (!tableId.success) return errorResponse(c, "table_not_found");
 	if (c.req.header("Upgrade")?.toLowerCase() !== "websocket") {

@@ -98,11 +98,24 @@ const toEvent = (row: EventRow): TableEvent => ({
  */
 export class TableRoom extends DurableObject<Env> {
 	private readonly sql: SqlStorage;
+	/**
+	 * CR-01: true once this object holds the table schema. Only init() (the authenticated create
+	 * path) creates it, so a request for an id that was never a table writes nothing: every
+	 * other method answers table_not_found (or ticket_invalid) without touching storage.
+	 */
+	private hasSchema = false;
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
 		this.sql = ctx.storage.sql;
-		void ctx.blockConcurrencyWhile(async () => runMigrations(ctx.storage, TABLE_ROOM_MIGRATIONS));
+		void ctx.blockConcurrencyWhile(async () => {
+			// Read-only check: an object that never ran init() has no tables at all.
+			this.hasSchema =
+				this.sql
+					.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_meta'")
+					.toArray().length > 0;
+			if (this.hasSchema) runMigrations(ctx.storage, TABLE_ROOM_MIGRATIONS);
+		});
 		// Pitfall 11: the client's heartbeat is answered without waking the object; the time of
 		// each socket's last ping is read back in refreshPresence.
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -110,6 +123,10 @@ export class TableRoom extends DurableObject<Env> {
 
 	/** Creates the table with its creator as the GM seat (D-23). Idempotent: a second call is a no-op. */
 	init(input: InitTableInput): Result<{ created: boolean }> {
+		if (!this.hasSchema) {
+			runMigrations(this.ctx.storage, TABLE_ROOM_MIGRATIONS);
+			this.hasSchema = true;
+		}
 		return this.ctx.storage.transactionSync(() => {
 			const existing = this.sql.exec("SELECT id FROM table_meta LIMIT 1").toArray()[0];
 			if (existing) return ok({ created: false });
@@ -165,6 +182,7 @@ export class TableRoom extends DurableObject<Env> {
 	 * INVITE_TTL_MS. Check and writes in one synchronous transaction (Pitfall 3).
 	 */
 	setInvite(deviceId: string, code: string, now: number): Result<ActiveInvite> {
+		if (!this.hasSchema) return fail("table_not_found");
 		return this.ctx.storage.transactionSync(() => {
 			const allowed = this.checkInviteManager(deviceId);
 			if (!allowed.ok) return allowed;
@@ -190,6 +208,7 @@ export class TableRoom extends DurableObject<Env> {
 	 * taken are untouched. Revoking with nothing active is not an error (revoked: false).
 	 */
 	revokeInvite(deviceId: string, now: number): Result<{ revoked: boolean }> {
+		if (!this.hasSchema) return fail("table_not_found");
 		return this.ctx.storage.transactionSync((): Result<{ revoked: boolean }> => {
 			const allowed = this.checkInviteManager(deviceId);
 			if (!allowed.ok) return allowed;
@@ -209,6 +228,7 @@ export class TableRoom extends DurableObject<Env> {
 	 * transaction, so two concurrent joins can never both take the last seat (T-04-04).
 	 */
 	join(deviceId: string, displayName: string, code: string, now: number): Result<JoinOutcome> {
+		if (!this.hasSchema) return fail("table_not_found");
 		let joinedEvent: TableEvent | null = null;
 		const result = this.ctx.storage.transactionSync((): Result<JoinOutcome> => {
 			const meta = this.meta();
@@ -305,6 +325,7 @@ export class TableRoom extends DurableObject<Env> {
 	 * without a seat here is not an error (renamed: false).
 	 */
 	renameSeat(deviceId: string, displayName: string): Result<{ renamed: boolean }> {
+		if (!this.hasSchema) return ok({ renamed: false });
 		const cursor = this.sql.exec(
 			"UPDATE seats SET display_name = ? WHERE device_id = ?",
 			displayName,
@@ -346,6 +367,10 @@ export class TableRoom extends DurableObject<Env> {
 	async fetch(request: Request): Promise<Response> {
 		const ticket = new URL(request.url).searchParams.get("t") ?? "";
 		const now = Date.now();
+		const refuse = () =>
+			Response.json({ error: "ticket_invalid" } satisfies { error: ErrorCode }, { status: 401 });
+		// CR-01: an id that was never a table has no tickets; answer without creating storage.
+		if (!this.hasSchema) return refuse();
 		const seatId = this.ctx.storage.transactionSync((): string | null => {
 			const row = this.sql
 				.exec<{ seat_id: string }>(
@@ -357,11 +382,7 @@ export class TableRoom extends DurableObject<Env> {
 			this.sql.exec("DELETE FROM ws_tickets WHERE ticket = ?", ticket);
 			return row?.seat_id ?? null;
 		});
-		if (!seatId) {
-			return Response.json({ error: "ticket_invalid" } satisfies { error: ErrorCode }, {
-				status: 401,
-			});
-		}
+		if (!seatId) return refuse();
 
 		const pair = new WebSocketPair();
 		const client = pair[0];
@@ -438,9 +459,7 @@ export class TableRoom extends DurableObject<Env> {
 
 	/** D-11: the whole feed, ordered by seq, for a device that has a seat at this table. */
 	snapshot(deviceId: string): Result<Snapshot> {
-		const meta = this.sql
-			.exec<TableMetaRow>("SELECT id, name, created_at FROM table_meta LIMIT 1")
-			.toArray()[0];
+		const meta = this.meta();
 		if (!meta) return fail("table_not_found");
 
 		const mySeat = this.sql
@@ -529,7 +548,9 @@ export class TableRoom extends DurableObject<Env> {
 		return row ? { id: row.id, role: row.role as Role } : undefined;
 	}
 
+	/** The table row, or undefined for an object that is not a table (CR-01: no SQL then). */
 	private meta(): TableMetaRow | undefined {
+		if (!this.hasSchema) return undefined;
 		return this.sql
 			.exec<TableMetaRow>("SELECT id, name, created_at FROM table_meta LIMIT 1")
 			.toArray()[0];

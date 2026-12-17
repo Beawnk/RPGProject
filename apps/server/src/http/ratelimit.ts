@@ -15,6 +15,18 @@ export const limitByIp = createMiddleware<AppEnv>(async (c, next) => {
 });
 
 /**
+ * CR-01: the WebSocket upgrade is public at the gate (it carries a ticket, not the token), so it
+ * is limited per IP too. Same PUBLIC_LIMITER binding, but its own `ws:` bucket, so reconnects
+ * never eat into the join/preview budget of friends sharing one IP.
+ */
+export const limitSocketsByIp = createMiddleware<AppEnv>(async (c, next) => {
+	const key = `ws:${c.req.header("cf-connecting-ip") ?? "unknown"}`;
+	const { success } = await c.env.PUBLIC_LIMITER.limit({ key });
+	if (!success) return errorResponse(c, "rate_limited");
+	await next();
+});
+
+/**
  * T-06-06: at most 60 messages per 60 s per device (MESSAGE_LIMITER binding), so one device
  * cannot burn the free daily quota. Runs after requireDevice, which sets c.var.device.
  */

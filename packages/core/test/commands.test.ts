@@ -9,6 +9,7 @@ import {
 	newClientCmdId,
 	renameDeviceSchema,
 	tableNameSchema,
+	uuidSchema,
 } from "../src/index";
 
 const fillWith = (byte: number) => (bytes: Uint8Array) => bytes.fill(byte);
@@ -90,5 +91,17 @@ describe("myTablesSchema (D-06)", () => {
 			tables: [{ tableId: "t1", tableName: "Mesa", role: "admin", joinedAt: 1 }],
 		});
 		expect(parsed.success).toBe(false);
+	});
+});
+
+describe("uuidSchema (CR-01)", () => {
+	it("accepts a UUID in any case and returns it in lower case", () => {
+		const id = "6f9619ff-8b86-4011-b42d-00c04fc964ff";
+		expect(uuidSchema.parse(id)).toBe(id);
+		expect(uuidSchema.parse(id.toUpperCase())).toBe(id);
+	});
+
+	it("rejects anything that is not a UUID", () => {
+		expect(uuidSchema.safeParse("nao-e-uuid").success).toBe(false);
 	});
 });

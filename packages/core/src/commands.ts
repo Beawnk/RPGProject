@@ -16,7 +16,11 @@ function boundedName(max: number) {
 export const displayNameSchema = boundedName(MAX_DISPLAY_NAME_CHARS);
 export const tableNameSchema = boundedName(MAX_TABLE_NAME_CHARS);
 export const clientCmdIdSchema = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
-export const uuidSchema = z.uuid();
+/**
+ * CR-01: ids are canonical lower case (crypto.randomUUID). Durable Object names are
+ * case-sensitive, so an upper-case spelling would otherwise address a second, empty object.
+ */
+export const uuidSchema = z.uuid().transform((id) => id.toLowerCase());
 
 /** ACCS-03: a device is created from a display name only; any other field is rejected. */
 export const createDeviceSchema = z.object({ displayName: displayNameSchema }).strict();
