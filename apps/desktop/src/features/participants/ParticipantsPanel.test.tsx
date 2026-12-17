@@ -25,7 +25,7 @@ function setup(seats: Seat[], online: string[], mySeatId: string, loaded = true)
 			events: [],
 		};
 		store.dispatch(snapshotLoaded(snapshot));
-		store.dispatch(presenceChanged(online));
+		store.dispatch(presenceChanged({ tableId: TABLE_ID, online }));
 	}
 	render(
 		<Provider store={store}>

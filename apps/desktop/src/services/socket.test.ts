@@ -1,0 +1,145 @@
+import type { Snapshot, TableEvent } from "@rpg/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getSnapshot } from "@/services/api";
+import { store } from "@/store/store";
+import { openTable } from "@/store/tableSlice";
+import { connectTable } from "./socket";
+
+/** Stands in for partysocket: records listeners so a test can fire open/message/close by hand. */
+const fake = vi.hoisted(() => {
+	class FakeSocket {
+		static instances: FakeSocket[] = [];
+		readonly OPEN = 1;
+		readyState = 0;
+		closed = false;
+		reconnects = 0;
+		private listeners = new Map<string, ((event: unknown) => void)[]>();
+
+		constructor() {
+			FakeSocket.instances.push(this);
+		}
+
+		addEventListener(type: string, listener: (event: unknown) => void) {
+			this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+		}
+
+		emit(type: string, event: unknown = {}) {
+			if (type === "open") this.readyState = this.OPEN;
+			for (const listener of this.listeners.get(type) ?? []) listener(event);
+		}
+
+		send() {}
+
+		reconnect() {
+			this.reconnects += 1;
+		}
+
+		close() {
+			this.closed = true;
+		}
+	}
+	return { FakeSocket };
+});
+
+vi.mock("partysocket/ws", () => ({ default: fake.FakeSocket }));
+
+vi.mock("@/services/api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/services/api")>();
+	return { ...actual, getSnapshot: vi.fn(), wsTicket: vi.fn(async () => "ticket") };
+});
+
+const getSnapshotMock = vi.mocked(getSnapshot);
+
+const A = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
+const B = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+function event(seq: number, seatId: string): TableEvent {
+	return { seq, type: "narration", seatId, body: `#${seq}`, createdAt: seq };
+}
+
+function snapshotOf(tableId: string, seqs: number[]): Snapshot {
+	const seatId = `gm-${tableId.slice(0, 4)}`;
+	return {
+		table: { id: tableId, name: `Mesa ${tableId.slice(0, 4)}`, createdAt: 1 },
+		mySeatId: seatId,
+		seats: [{ id: seatId, role: "gm", kind: "human", displayName: "Bea", joinedAt: 1 }],
+		events: seqs.map((seq) => event(seq, seatId)),
+	};
+}
+
+/** A snapshot request the test answers later, in the order it chooses. */
+function deferredSnapshots() {
+	const waiting: { tableId: string; resolve: (snapshot: Snapshot) => void }[] = [];
+	getSnapshotMock.mockImplementation(
+		(tableId) => new Promise<Snapshot>((resolve) => waiting.push({ tableId, resolve })),
+	);
+	return {
+		answerAll(tableId: string, snapshot: Snapshot) {
+			for (const request of waiting.filter((r) => r.tableId === tableId)) {
+				request.resolve(snapshot);
+			}
+		},
+	};
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const lastSocket = () => fake.FakeSocket.instances.at(-1)!;
+const seqs = () => store.getState().table.events.map((e) => e.seq);
+
+let stops: (() => void)[] = [];
+
+beforeEach(() => {
+	getSnapshotMock.mockReset();
+	fake.FakeSocket.instances = [];
+});
+
+afterEach(() => {
+	for (const stop of stops) stop();
+	stops = [];
+});
+
+describe("connectTable and the table state", () => {
+	it("keeps events pushed before the first snapshot of the table (CR-52)", async () => {
+		const snapshots = deferredSnapshots();
+		const opening = store.dispatch(openTable(A));
+		stops.push(connectTable(A));
+		lastSocket().emit("open");
+		lastSocket().emit("message", {
+			data: JSON.stringify({ v: 1, type: "events", events: [event(5, "gm-6f1c")] }),
+		});
+
+		snapshots.answerAll(A, snapshotOf(A, [1, 2, 3, 4]));
+		await opening;
+		await flush();
+
+		expect(store.getState().table.table?.id).toBe(A);
+		expect(seqs()).toEqual([1, 2, 3, 4, 5]);
+	});
+
+	it("never shows a late snapshot or push of a table the person left (CR-51)", async () => {
+		const snapshots = deferredSnapshots();
+		const openingA = store.dispatch(openTable(A));
+		const stopA = connectTable(A);
+		const socketA = lastSocket();
+		socketA.emit("open");
+		stopA();
+
+		const openingB = store.dispatch(openTable(B));
+		stops.push(connectTable(B));
+		lastSocket().emit("open");
+		snapshots.answerAll(B, snapshotOf(B, [1, 2]));
+		await openingB;
+
+		snapshots.answerAll(A, snapshotOf(A, [1, 2, 3]));
+		await openingA;
+		socketA.emit("message", {
+			data: JSON.stringify({ v: 1, type: "events", events: [event(9, "gm-6f1c")] }),
+		});
+		await flush();
+
+		const table = store.getState().table;
+		expect(table.table?.id).toBe(B);
+		expect(table.events.every((e) => e.seatId === "gm-0a1b")).toBe(true);
+		expect(seqs()).toEqual([1, 2]);
+	});
+});

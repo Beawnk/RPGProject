@@ -100,9 +100,10 @@ export function connectTable(tableId: string): () => void {
 		const parsed = serverMessageSchema.safeParse(json);
 		if (!parsed.success) return;
 		const message = parsed.data;
-		if (message.type === "events") dispatch(eventsReceived(message.events));
-		else if (message.type === "seats") dispatch(seatsUpdated(message.seats));
-		else dispatch(presenceChanged(message.online));
+		// CR-51: every push names its table, so the slice drops it if another table is on screen.
+		if (message.type === "events") dispatch(eventsReceived({ tableId, events: message.events }));
+		else if (message.type === "seats") dispatch(seatsUpdated({ tableId, seats: message.seats }));
+		else dispatch(presenceChanged({ tableId, online: message.online }));
 	});
 
 	ws.addEventListener("close", () => {

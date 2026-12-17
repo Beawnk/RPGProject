@@ -69,7 +69,8 @@ export function Composer({ tableId }: { tableId: string }) {
 		setSendState("sending");
 		try {
 			const { event } = await postMessage(tableId, { type, text, clientCmdId });
-			dispatch(eventsReceived([event]));
+			// CR-51: dropped by the slice if the person already left this table.
+			dispatch(eventsReceived({ tableId, events: [event] }));
 			pendingCmdId.current = null;
 			setText("");
 			setSendState("idle");

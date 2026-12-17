@@ -103,7 +103,7 @@ function scrollTo(top: number) {
 
 function receive(store: AppStore, ...events: TableEvent[]) {
 	act(() => {
-		store.dispatch(eventsReceived(events));
+		store.dispatch(eventsReceived({ tableId: TABLE_ID, events }));
 	});
 }
 
