@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatNumber } from "@/lib/format";
+import { useConnectionView } from "@/features/connection/useConnectionView";
 import { postMessage } from "@/services/api";
 import { modeChosen, type PlayerMode } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -29,7 +30,7 @@ type SendState = "idle" | "sending" | "failed";
  */
 export function Composer({ tableId }: { tableId: string }) {
 	const dispatch = useAppDispatch();
-	const connection = useAppSelector((state) => state.connection.status);
+	const { status: connection, online } = useConnectionView();
 	const myRole = useAppSelector((state) => {
 		const { seats, mySeatId } = state.table;
 		return seats.find((seat) => seat.id === mySeatId)?.role;
@@ -44,7 +45,10 @@ export function Composer({ tableId }: { tableId: string }) {
 	const box = useRef<HTMLTextAreaElement>(null);
 
 	const type: MessageType = isGm ? "narration" : mode;
-	const connected = connection === "open";
+	// During RECONNECT_GRACE_MS of a drop the composer still counts as connected: sending is an
+	// HTTP POST with an idempotent clientCmdId, so it lands or fails with the text kept. After the
+	// grace "Enviar" turns off and the text stays (author, 2026-12-17).
+	const connected = online;
 	// UI-SPEC "Abrindo a mesa": until the socket first opens (or the seat is known) the box is
 	// disabled and says "Conectando…". A drop later never disables it: the text stays.
 	const opening = connection === "connecting" || myRole === undefined;

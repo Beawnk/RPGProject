@@ -1,6 +1,12 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Seat, Snapshot } from "@rpg/core";
+import {
+	RECONNECT_FAILED_AFTER_MS,
+	RECONNECT_GRACE_MS,
+	RECONNECTED_NOTICE_MS,
+	type Seat,
+	type Snapshot,
+} from "@rpg/core";
 import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Composer } from "@/features/composer/Composer";
@@ -9,6 +15,7 @@ import {
 	connectionLost,
 	connectionOpened,
 	type ConnectionStatus,
+	retryRequested,
 } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
 import { snapshotLoaded } from "@/store/tableSlice";
@@ -45,6 +52,21 @@ function renderBanner(store: AppStore, onRetry = vi.fn()) {
 	return onRetry;
 }
 
+/** Advances fake time inside act, so React commits the re-render that schedules the next mark. */
+async function advance(ms: number) {
+	await act(async () => {
+		await vi.advanceTimersByTimeAsync(ms);
+	});
+}
+
+/** A table that was open and just dropped. */
+function droppedStore() {
+	const store = makeStore();
+	store.dispatch(connectionOpened(Date.now()));
+	store.dispatch(connectionLost(Date.now()));
+	return store;
+}
+
 describe("ConnectionBanner", () => {
 	it("renders nothing while connected", () => {
 		const store = makeStore();
@@ -53,11 +75,28 @@ describe("ConnectionBanner", () => {
 		expect(screen.queryByTestId("connection-banner")).not.toBeInTheDocument();
 	});
 
-	it("says the connection dropped and that it is trying again", () => {
-		const store = makeStore();
-		store.dispatch(connectionOpened(Date.now()));
-		store.dispatch(connectionLost(Date.now()));
+	it("a drop that comes back within 3 s never shows the band", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const store = droppedStore();
 		renderBanner(store);
+		expect(screen.queryByTestId("connection-banner")).not.toBeInTheDocument();
+
+		await advance(1000);
+		act(() => {
+			store.dispatch(connectionOpened(Date.now()));
+		});
+		expect(screen.queryByTestId("connection-banner")).not.toBeInTheDocument();
+		await advance(RECONNECT_GRACE_MS + RECONNECTED_NOTICE_MS);
+		expect(screen.queryByTestId("connection-banner")).not.toBeInTheDocument();
+	});
+
+	it("says the connection dropped only once the drop lasts RECONNECT_GRACE_MS", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const store = droppedStore();
+		renderBanner(store);
+		expect(screen.queryByTestId("connection-banner")).not.toBeInTheDocument();
+
+		await advance(RECONNECT_GRACE_MS);
 		const banner = screen.getByTestId("connection-banner");
 		expect(banner).toHaveTextContent(RECONNECTING);
 		expect(banner).toHaveClass("bg-warning-surface", "text-warning-foreground");
@@ -66,35 +105,43 @@ describe("ConnectionBanner", () => {
 
 	it("after 30 s offers 'Tentar agora', which calls the reconnect callback", async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
-		const store = makeStore();
-		store.dispatch(connectionOpened(Date.now()));
-		store.dispatch(connectionLost(Date.now()));
+		const store = droppedStore();
 		const onRetry = renderBanner(store);
-		expect(screen.getByTestId("connection-banner")).toHaveTextContent(RECONNECTING);
 
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(30_000);
-		});
+		await advance(RECONNECT_GRACE_MS);
+		expect(screen.getByTestId("connection-banner")).toHaveTextContent(RECONNECTING);
+		await advance(RECONNECT_FAILED_AFTER_MS - RECONNECT_GRACE_MS);
 		expect(screen.getByTestId("connection-banner")).toHaveTextContent(FAILED);
 		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 		await user.click(screen.getByRole("button", { name: "Tentar agora" }));
 		expect(onRetry).toHaveBeenCalledTimes(1);
 	});
 
-	it("shows 'Conectado de novo.' for 3 s after reconnecting, then nothing", async () => {
+	it("'Tentar agora' never brings the grace back: the band stays", async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
-		const store = makeStore();
-		store.dispatch(connectionOpened(Date.now()));
-		store.dispatch(connectionLost(Date.now()));
+		const store = droppedStore();
 		renderBanner(store);
+		await advance(RECONNECT_GRACE_MS);
+		await advance(RECONNECT_FAILED_AFTER_MS - RECONNECT_GRACE_MS);
+		expect(screen.getByTestId("connection-banner")).toHaveTextContent(FAILED);
+
+		act(() => {
+			store.dispatch(retryRequested(Date.now()));
+		});
+		expect(screen.getByTestId("connection-banner")).toHaveTextContent(RECONNECTING);
+	});
+
+	it("shows 'Conectado de novo.' for 3 s after a drop that was shown, then nothing", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const store = droppedStore();
+		renderBanner(store);
+		await advance(RECONNECT_GRACE_MS);
 		act(() => {
 			store.dispatch(connectionOpened(Date.now()));
 		});
 		expect(screen.getByTestId("connection-banner")).toHaveTextContent(RECONNECTED);
 
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(3100);
-		});
+		await advance(RECONNECTED_NOTICE_MS + 100);
 		expect(screen.queryByTestId("connection-banner")).not.toBeInTheDocument();
 	});
 
@@ -126,9 +173,10 @@ const box = () => screen.getByRole("textbox");
 const sendButton = () => screen.getByRole("button", { name: "Enviar mensagem" });
 
 describe("Composer without a connection", () => {
-	it("keeps the typed text, disables 'Enviar' and swaps the hint when the connection drops", async () => {
+	it("keeps 'Enviar' on during the grace, then disables it and swaps the hint, keeping the text", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
 		const store = renderComposer("loaded-open");
-		const user = userEvent.setup();
+		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 		await user.type(box(), "Abro a porta devagar.");
 		expect(sendButton()).toBeEnabled();
 		expect(screen.getByText(KEY_HINT)).toBeInTheDocument();
@@ -136,6 +184,10 @@ describe("Composer without a connection", () => {
 		act(() => {
 			store.dispatch(connectionLost(Date.now()));
 		});
+		expect(sendButton()).toBeEnabled();
+		expect(screen.getByText(KEY_HINT)).toBeInTheDocument();
+
+		await advance(RECONNECT_GRACE_MS);
 		expect(box()).toHaveValue("Abro a porta devagar.");
 		expect(box()).toBeEnabled();
 		expect(sendButton()).toBeDisabled();

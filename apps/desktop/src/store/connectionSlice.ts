@@ -9,9 +9,20 @@ export interface ConnectionState {
 	lostAt: number | null;
 	/** When the socket reopened after a drop; the first open of a table never sets it. */
 	reconnectedAt: number | null;
+	/**
+	 * When the latest drop started. Unlike lostAt, "Tentar agora" never moves it, and it stays
+	 * after the reopen, so the band can tell a drop shorter than RECONNECT_GRACE_MS (never shown)
+	 * from a real one.
+	 */
+	droppedAt: number | null;
 }
 
-const initialState: ConnectionState = { status: "connecting", lostAt: null, reconnectedAt: null };
+const initialState: ConnectionState = {
+	status: "connecting",
+	lostAt: null,
+	reconnectedAt: null,
+	droppedAt: null,
+};
 
 const connectionSlice = createSlice({
 	name: "connection",
@@ -23,6 +34,7 @@ const connectionSlice = createSlice({
 			if (action.payload === "connecting") {
 				state.lostAt = null;
 				state.reconnectedAt = null;
+				state.droppedAt = null;
 			}
 		},
 		/** The socket opened: after a drop this is a reconnection ("Conectado de novo."). */
@@ -31,13 +43,14 @@ const connectionSlice = createSlice({
 			state.status = "open";
 			state.lostAt = null;
 		},
-		/** The socket closed or an attempt failed; the first failure of a drop sets lostAt. */
+		/** The socket closed or an attempt failed; the first failure of a drop sets lostAt and droppedAt. */
 		connectionLost: (state, action: PayloadAction<number>) => {
 			if (state.status !== "failed") state.status = "reconnecting";
+			if (state.lostAt === null) state.droppedAt = action.payload;
 			state.lostAt ??= action.payload;
 			state.reconnectedAt = null;
 		},
-		/** "Tentar agora": a fresh attempt, so the 30 s count starts again. */
+		/** "Tentar agora": a fresh attempt, so the 30 s count starts again (droppedAt stays). */
 		retryRequested: (state, action: PayloadAction<number>) => {
 			if (state.status === "open") return;
 			state.status = "reconnecting";

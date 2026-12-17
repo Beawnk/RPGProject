@@ -1,29 +1,18 @@
 import { Check, Loader2, WifiOff } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
-import { bannerState, nextBannerChangeAt } from "./banner";
+import { useConnectionView } from "./useConnectionView";
 
 const s = strings.connection;
 
 /**
- * The band below the S5 header (UI-SPEC "Estados de conexão"): dropped and retrying, not back
- * after 30 s (with "Tentar agora"), and "Conectado de novo." for 3 s. Nothing while all is
- * well. A client timer re-renders it only while a state is waiting for its time mark.
+ * The band below the S5 header (UI-SPEC "Estados de conexão"): dropped and retrying (only once
+ * the drop lasts 3 s), not back after 30 s (with "Tentar agora"), and "Conectado de novo." for
+ * 3 s after a drop that was shown. A drop that comes back within 3 s shows nothing, and so does a
+ * connection that is well. useConnectionView re-renders it at each time mark.
  */
 export function ConnectionBanner({ onRetry }: { onRetry: () => void }) {
-	const connection = useAppSelector((state) => state.connection);
-	const [now, setNow] = useState(() => Date.now());
-	const nextAt = nextBannerChangeAt(connection, now);
-
-	useEffect(() => {
-		if (nextAt === null) return;
-		const timer = setTimeout(() => setNow(Date.now()), Math.max(0, nextAt - Date.now()));
-		return () => clearTimeout(timer);
-	}, [nextAt]);
-
-	const state = bannerState(connection, now);
+	const { banner: state } = useConnectionView();
 	if (state === "none") return null;
 
 	return (
