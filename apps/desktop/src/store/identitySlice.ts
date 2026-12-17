@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import type { DeviceIdentity } from "@rpg/core";
+import { normalizeName, type DeviceIdentity } from "@rpg/core";
 import { platform } from "@/platform";
 import { ApiError, createDevice, getMe, renameDevice as renameDeviceRequest } from "@/services/api";
 import { clearLastTableId } from "@/services/prefs";
@@ -39,11 +39,15 @@ async function identify(): Promise<DeviceIdentity | null> {
 	}
 }
 
-/** token → GET /api/devices/me; 401 clears the token (anonymous). null = anonymous. */
+/**
+ * token → GET /api/devices/me; 401 clears the token (anonymous). null = anonymous.
+ * WR-53: runs again (on the next screen that asks) while the identity is still unknown, so a
+ * check that got no answer at startup does not hide the known name for the whole session.
+ */
 export const loadIdentity = createAsyncThunk("identity/load", identify, {
 	condition: (_arg, { getState }) => {
 		const { identity } = getState() as { identity: IdentityState };
-		return !identity.loading && !identity.checked;
+		return !identity.loading && identity.status === "unknown";
 	},
 });
 
@@ -59,7 +63,13 @@ export const ensureDevice = createAsyncThunk(
 			return { deviceId: identity.deviceId, displayName: identity.displayName };
 		}
 		const existing = await identify();
-		if (existing) return existing;
+		if (existing) {
+			// WR-53: the form asked for a name (the identity was unknown), so the name typed there
+			// wins over the stored one instead of being silently dropped.
+			const typed = normalizeName(displayName);
+			if (typed.length === 0 || typed === existing.displayName) return existing;
+			return renameDeviceRequest(typed);
+		}
 		const created = await createDevice(displayName);
 		return { deviceId: created.deviceId, displayName: created.displayName };
 	},
@@ -104,9 +114,11 @@ const identitySlice = createSlice({
 				state.loading = true;
 			})
 			.addCase(loadIdentity.fulfilled, (state, action) => {
-				// The device was forgotten (401) while this check was in flight: stay anonymous.
-				if (state.checked) {
+				// Something else settled the identity while this check was in flight (forgotten by
+				// a 401, or a device created by a form): keep that answer.
+				if (state.status !== "unknown") {
 					state.loading = false;
+					state.checked = true;
 					return;
 				}
 				setIdentity(state, action.payload);
