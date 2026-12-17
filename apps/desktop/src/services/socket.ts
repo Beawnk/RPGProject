@@ -1,7 +1,13 @@
-import { PING_INTERVAL_MS, PONG_TIMEOUT_MS, serverMessageSchema } from "@rpg/core";
+import {
+	PING_INTERVAL_MS,
+	PONG_TIMEOUT_MS,
+	serverMessageSchema,
+	WS_CONNECT_TIMEOUT_MS,
+} from "@rpg/core";
 import ReconnectingWebSocket from "partysocket/ws";
 import { platform } from "@/platform";
 import { getSnapshot, wsTicket } from "@/services/api";
+import { heartbeatStep } from "@/services/heartbeat";
 import {
 	connectionChanged,
 	connectionLost,
@@ -38,14 +44,18 @@ export function connectTable(tableId: string): () => void {
 	dispatch(connectionChanged("connecting"));
 
 	// Pitfall 11: a ping every PING_INTERVAL_MS keeps this seat online (the room answers "pong"
-	// without waking up); no pong within PONG_TIMEOUT_MS means a dead link, so reconnect.
+	// without waking up). A ping with no pong within PONG_TIMEOUT_MS is one miss, and only
+	// MAX_MISSED_PONGS misses in a row (any pong resets) mean a dead link, so one lost pong on a
+	// shaky network no longer drops the table (author, 2026-12-17; heartbeatStep decides).
 	let pingTimer: ReturnType<typeof setInterval> | undefined;
 	let pongTimer: ReturnType<typeof setTimeout> | undefined;
+	let missedPongs = 0;
 	const stopHeartbeat = () => {
 		clearInterval(pingTimer);
 		clearTimeout(pongTimer);
 		pingTimer = undefined;
 		pongTimer = undefined;
+		missedPongs = 0;
 	};
 
 	/** Builds one socket with its listeners; only the current socket of a live connection acts. */
@@ -57,7 +67,8 @@ export function connectTable(tableId: string): () => void {
 			},
 			undefined,
 			// Commands go over HTTP: nothing is ever queued on the socket (T-06-06).
-			{ maxEnqueuedMessages: 0 },
+			// connectionTimeout: see WS_CONNECT_TIMEOUT_MS (a slow handshake gets 10 s, not 4 s).
+			{ maxEnqueuedMessages: 0, connectionTimeout: WS_CONNECT_TIMEOUT_MS },
 		);
 		const current = () => !stopped && ws === socket;
 
@@ -67,7 +78,10 @@ export function connectTable(tableId: string): () => void {
 			if (pongTimer === undefined) {
 				pongTimer = setTimeout(() => {
 					pongTimer = undefined;
-					if (current()) socket.reconnect();
+					if (!current()) return;
+					const step = heartbeatStep(missedPongs, "timeout");
+					missedPongs = step.missed;
+					if (step.reconnect) socket.reconnect();
 				}, PONG_TIMEOUT_MS);
 			}
 		};
@@ -94,6 +108,7 @@ export function connectTable(tableId: string): () => void {
 			if (event.data === "pong") {
 				clearTimeout(pongTimer);
 				pongTimer = undefined;
+				missedPongs = heartbeatStep(missedPongs, "pong").missed;
 				return;
 			}
 			let json: unknown;

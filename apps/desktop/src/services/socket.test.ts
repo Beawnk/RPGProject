@@ -1,4 +1,10 @@
-import type { Snapshot, TableEvent } from "@rpg/core";
+import {
+	PING_INTERVAL_MS,
+	PONG_TIMEOUT_MS,
+	type Snapshot,
+	type TableEvent,
+	WS_CONNECT_TIMEOUT_MS,
+} from "@rpg/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getSnapshot } from "@/services/api";
 import { store } from "@/store/store";
@@ -13,9 +19,12 @@ const fake = vi.hoisted(() => {
 		readyState = 0;
 		closed = false;
 		reconnects = 0;
+		sent: unknown[] = [];
+		readonly options: unknown;
 		private listeners = new Map<string, ((event: unknown) => void)[]>();
 
-		constructor() {
+		constructor(_url?: unknown, _protocols?: unknown, options?: unknown) {
+			this.options = options;
 			FakeSocket.instances.push(this);
 		}
 
@@ -28,7 +37,9 @@ const fake = vi.hoisted(() => {
 			for (const listener of this.listeners.get(type) ?? []) listener(event);
 		}
 
-		send() {}
+		send(data: unknown) {
+			this.sent.push(data);
+		}
 
 		reconnect() {
 			this.reconnects += 1;
@@ -172,5 +183,54 @@ describe("reconnectNow (WR-51)", () => {
 		stop();
 		reconnectNow();
 		expect(fake.FakeSocket.instances).toHaveLength(1);
+	});
+});
+
+describe("heartbeat and connection options", () => {
+	beforeEach(() => {
+		getSnapshotMock.mockImplementation(() => new Promise<Snapshot>(() => {}));
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("builds every socket with a 10 s connection timeout and no queue", () => {
+		stops.push(connectTable(A));
+		expect(lastSocket().options).toMatchObject({
+			connectionTimeout: WS_CONNECT_TIMEOUT_MS,
+			maxEnqueuedMessages: 0,
+		});
+	});
+
+	it("tolerates one ping without a pong and reconnects after two in a row", () => {
+		stops.push(connectTable(A));
+		const socket = lastSocket();
+		socket.emit("open");
+
+		vi.advanceTimersByTime(PING_INTERVAL_MS);
+		expect(socket.sent).toEqual(["ping"]);
+		vi.advanceTimersByTime(PONG_TIMEOUT_MS);
+		expect(socket.reconnects).toBe(0);
+		expect(store.getState().connection.status).toBe("open");
+
+		vi.advanceTimersByTime(PING_INTERVAL_MS - PONG_TIMEOUT_MS);
+		expect(socket.sent).toEqual(["ping", "ping"]);
+		vi.advanceTimersByTime(PONG_TIMEOUT_MS);
+		expect(socket.reconnects).toBe(1);
+	});
+
+	it("starts the count over when a late pong arrives", () => {
+		stops.push(connectTable(A));
+		const socket = lastSocket();
+		socket.emit("open");
+
+		vi.advanceTimersByTime(PING_INTERVAL_MS + PONG_TIMEOUT_MS);
+		socket.emit("message", { data: "pong" });
+		vi.advanceTimersByTime(PING_INTERVAL_MS - PONG_TIMEOUT_MS);
+		expect(socket.sent).toEqual(["ping", "ping"]);
+		vi.advanceTimersByTime(PONG_TIMEOUT_MS);
+		expect(socket.reconnects).toBe(0);
 	});
 });

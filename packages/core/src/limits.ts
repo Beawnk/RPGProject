@@ -17,8 +17,23 @@ export const MAX_TABLE_NAME_CHARS = 60;
 export const WS_TICKET_TTL_MS = 60000;
 /** The client pings the table's socket this often (answered by the room's auto-response). */
 export const PING_INTERVAL_MS = 25000;
-/** No "pong" within this time after a ping: the client drops the socket and reconnects. */
+/**
+ * No "pong" within this time after a ping counts as one miss; MAX_MISSED_PONGS misses in a row
+ * drop the socket and the client reconnects.
+ */
 export const PONG_TIMEOUT_MS = 10000;
+/**
+ * Pings in a row without a "pong" before the client drops the socket and reconnects; any pong
+ * resets the count. 2 tolerates one lost pong on a shaky network (author, 2026-12-17).
+ */
+export const MAX_MISSED_PONGS = 2;
+/**
+ * How long one WebSocket attempt may take to open. partysocket starts this timer after the URL
+ * provider, so it covers the handshake only (the ticket POST is bounded by REQUEST_TIMEOUT_MS in
+ * the desktop api.ts). partysocket's 4 s default looped attempts on a slow network (answers up to
+ * 3.5 s); author, 2026-12-17.
+ */
+export const WS_CONNECT_TIMEOUT_MS = 10000;
 /**
  * A socket whose last ping (or connection, if it never pinged) is older than this is gone.
  * 2.5 min: a hidden browser tab (the web fallback, PLAT-03) has its timers throttled to about one
@@ -29,5 +44,10 @@ export const PONG_TIMEOUT_MS = 10000;
 export const PRESENCE_STALE_MS = 150000;
 /** After this long without reconnecting, the connection band says it could not reconnect. */
 export const RECONNECT_FAILED_AFTER_MS = 30000;
+/**
+ * A drop shorter than this shows nothing (no "Conexão perdida…", no "Conectado de novo.") and the
+ * composer keeps "Enviar" on, because sending is HTTP; author, 2026-12-17.
+ */
+export const RECONNECT_GRACE_MS = 3000;
 /** How long "Conectado de novo." stays on screen after a reconnection. */
 export const RECONNECTED_NOTICE_MS = 3000;
