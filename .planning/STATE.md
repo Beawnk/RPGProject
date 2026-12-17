@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 Phase: 01 (Mesa ao vivo) — EXECUTING
 Plan: 11 of 11
 Status: Ready to execute
-Last activity: 2026-12-16 - Completed quick task 261216-q9y: Trocar cn() local pelo pacote cn@0.5.2
+Last activity: 2026-12-17 - Completed quick task 261217-hfx: ajustes do teste manual (dica única, rolagem suave, presença 150 s)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -126,6 +126,7 @@ None yet.
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 261216-q9y | Trocar cn() local pelo pacote cn@0.5.2 | 2026-12-16 | d4d760f | [261216-q9y-trocar-cn-local-pelo-pacote-cn-0-5-2](./quick/261216-q9y-trocar-cn-local-pelo-pacote-cn-0-5-2/) |
+| 261217-hfx | Ajustes do teste manual: dica única no horário, rolagem suave em Novas mensagens, presença 150 s com varredura no socket mais antigo | 2026-12-17 | cbe6b5c | [261217-hfx-ajustes-do-teste-manual-dica-dupla-no-ho](./quick/261217-hfx-ajustes-do-teste-manual-dica-dupla-no-ho/) |
 
 ## Deferred Items
 
