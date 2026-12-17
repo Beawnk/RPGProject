@@ -4,10 +4,10 @@ current_phase: 01
 current_phase_name: Mesa ao vivo
 status: executing
 stopped_at: "01-11 Task 2 checkpoint:human-action (author: git push, npm run deploy incl. first test of the ratelimits bindings on Free, npm run smoke:prod, install CI build, two-computer test with a beginner friend, pending manual checks 01-04..01-10); Task 1 committed 4c28751 (+ test fix b50d901)"
-last_updated: "2026-12-17T17:40:57.725Z"
+last_updated: "2026-12-17T20:22:26.542Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 01 execution started
-state_head: 118a3c9e69665495cd215b7d2e2500a9bc8b381c
+state_head: 514c6750bda3d2689b457327e94f246d5b05d90b
 progress:
   total_phases: 7
   completed_phases: 0
@@ -129,6 +129,7 @@ None yet.
 | 261217-hfx | Ajustes do teste manual: dica única no horário, rolagem suave em Novas mensagens, presença 150 s com varredura no socket mais antigo | 2026-12-17 | cbe6b5c | [261217-hfx-ajustes-do-teste-manual-dica-dupla-no-ho](./quick/261217-hfx-ajustes-do-teste-manual-dica-dupla-no-ho/) |
 | 3 | Rolagem da janela inteira: sr-only do horário escapava do feed (relative no time e na linha de participante) | 2026-12-17 | 118a3c9 | — |
 | 261217-ne4 | Conexão tolerante em rede lenta (2 pongs, 10 s para abrir, carência de 3 s na faixa) e ação em lilás #E29ED6 | 2026-12-17 | e642b53 | [261217-ne4-conexao-mais-tolerante-em-rede-lenta-e-a](./quick/261217-ne4-conexao-mais-tolerante-em-rede-lenta-e-a/) |
+| 5 | Testes do servidor instáveis: testTimeout 15 s no apps/server | 2026-12-17 | 514c675 | — |
 
 ## Deferred Items
 
