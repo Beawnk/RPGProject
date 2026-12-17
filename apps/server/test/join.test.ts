@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { runInDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import type { Directory } from "../src/rooms/Directory";
 import { INVITE_TTL_MS, isValidInviteCode, snapshotSchema } from "@rpg/core";
 import {
 	authed,
@@ -136,6 +139,28 @@ describe("invite management is GM-only (T-04-02)", () => {
 		const write = await postInvite(stranger.token, tableId);
 		expect(write.status).toBe(404);
 		expect(await write.json()).toEqual({ error: "not_member" });
+	});
+
+	it("reserves no code in the Directory for a refused POST (WR-02)", async () => {
+		const { gm, tableId } = await createGmTable();
+		const { code } = await createInvite(gm.token, tableId);
+		const ana = await createDevice("Ana");
+		await joinWith(ana.token, code);
+		const stranger = await createDevice("Estranho");
+
+		expect((await postInvite(ana.token, tableId)).status).toBe(403);
+		expect((await postInvite(stranger.token, tableId)).status).toBe(404);
+		expect((await postInvite(gm.token, crypto.randomUUID())).status).toBe(404);
+
+		const codes = await runInDurableObject(
+			env.DIRECTORY.getByName("directory"),
+			(_directory: Directory, state) =>
+				state.storage.sql
+					.exec<{ code: string }>("SELECT code FROM invite_codes WHERE table_id = ?", tableId)
+					.toArray()
+					.map((row) => row.code),
+		);
+		expect(codes).toEqual([code]);
 	});
 });
 

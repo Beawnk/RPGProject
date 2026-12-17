@@ -177,6 +177,11 @@ export class TableRoom extends DurableObject<Env> {
 		});
 	}
 
+	/** WR-02: read-only check that the device may manage invites (the route asks before allocating). */
+	canManageInvites(deviceId: string): Result<{ role: Role }> {
+		return this.checkInviteManager(deviceId);
+	}
+
 	/**
 	 * D-18, D-19: revokes the active invite (if any) and stores the new code, valid for
 	 * INVITE_TTL_MS. Check and writes in one synchronous transaction (Pitfall 3).

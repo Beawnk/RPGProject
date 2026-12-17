@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { createTableSchema, uuidSchema } from "@rpg/core";
+import { createTableSchema, uuidSchema, type ActiveInvite, type Result } from "@rpg/core";
 import type { AppEnv } from "../app";
 import { errorResponse, readJson, respond } from "../errors";
 import { limitByDevice, limitSocketsByIp, limitWritesByDevice } from "../ratelimit";
@@ -63,24 +63,32 @@ tables.get("/:tableId/invite", async (c) => {
 });
 
 /**
- * D-18, D-19: a new 7-day code that replaces the active one. The Directory reserves the code
- * first (it must be unique across tables); if the room refuses, the unused code is released.
+ * D-18, D-19: a new 7-day code that replaces the active one. WR-02: the room checks the GM
+ * first (read-only), so a refused call never writes to the Directory. Then the Directory
+ * reserves the code (unique across tables); if the room refuses it or the call throws, the
+ * unused code is released.
  */
 tables.post("/:tableId/invite", limitWritesByDevice, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
 	if (!tableId.success) return errorResponse(c, "table_not_found");
+
+	const { deviceId } = c.var.device;
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	const allowed = await room.canManageInvites(deviceId);
+	if (!allowed.ok) return errorResponse(c, allowed.error);
 
 	const now = Date.now();
 	const directory = c.env.DIRECTORY.getByName("directory");
 	const allocated = await directory.allocateInviteCode(tableId.data, now);
 	if (!allocated.ok) return errorResponse(c, allocated.error);
 
-	const room = c.env.TABLE_ROOM.getByName(tableId.data);
-	const invite = await room.setInvite(c.var.device.deviceId, allocated.value.code, now);
-	if (!invite.ok) {
-		await directory.releaseInviteCode(allocated.value.code);
-		return errorResponse(c, invite.error);
+	let invite: Result<ActiveInvite> | undefined;
+	try {
+		invite = await room.setInvite(deviceId, allocated.value.code, now);
+	} finally {
+		if (!invite?.ok) await directory.releaseInviteCode(allocated.value.code);
 	}
+	if (!invite.ok) return errorResponse(c, invite.error);
 	return c.json(invite.value, 201);
 });
 
