@@ -3,11 +3,11 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Mesa ao vivo
 status: executing
-stopped_at: Completed 01-10-PLAN.md
-last_updated: "2026-12-17T02:56:13.964Z"
+stopped_at: "01-11 Task 2 checkpoint:human-action (author: git push, npm run deploy incl. first test of the ratelimits bindings on Free, npm run smoke:prod, install CI build, two-computer test with a beginner friend, pending manual checks 01-04..01-10); Task 1 committed 4c28751 (+ test fix b50d901)"
+last_updated: "2026-12-17T03:03:15.622Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 01 execution started
-state_head: 9d77f2614213548a3277ea70ecbd95881a959b6c
+state_head: b50d901b8dbff3fc724451aee4c38f3d3ee851ac
 progress:
   total_phases: 7
   completed_phases: 0
@@ -137,6 +137,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T02:56:13.937Z
-Stopped at: Completed 01-10-PLAN.md
-Resume file: None
+Last session: 2026-12-17T03:03:15.584Z
+Stopped at: 01-11 Task 2 checkpoint:human-action (author: git push, npm run deploy incl. first test of the ratelimits bindings on Free, npm run smoke:prod, install CI build, two-computer test with a beginner friend, pending manual checks 01-04..01-10); Task 1 committed 4c28751 (+ test fix b50d901)
+Resume file: .planning/phases/01-mesa-ao-vivo/01-11-PLAN.md
