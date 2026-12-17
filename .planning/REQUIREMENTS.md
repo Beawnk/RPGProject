@@ -10,8 +10,8 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Mesa e acesso
 
 - [ ] **ACCS-01**: Mestre cria uma mesa (campanha) com nome e o modelo de ficha do sistema
-- [ ] **ACCS-02**: Mestre convida amigos por link ou código; o convite expira e pode ser revogado
-- [ ] **ACCS-03**: Amigo entra na mesa só com um nome de exibição, sem cadastro de e-mail e senha
+- [x] **ACCS-02**: Mestre convida amigos por link ou código; o convite expira e pode ser revogado
+- [x] **ACCS-03**: Amigo entra na mesa só com um nome de exibição, sem cadastro de e-mail e senha
 - [x] **ACCS-04**: Participante continua com a mesma identidade depois de fechar e reabrir o app (token do aparelho guardado no cofre do sistema)
 - [ ] **ACCS-05**: Participante recupera o próprio assento em outro aparelho com um convite de recuperação gerado pelo mestre
 - [ ] **ACCS-06**: Cada participante ocupa um assento com papel (mestre ou jogador), e o servidor só envia a cada assento o que ele pode ver
@@ -145,8 +145,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | ACCS-01 | Phase 4 | Pending |
-| ACCS-02 | Phase 1 | Pending |
-| ACCS-03 | Phase 1 | Pending |
+| ACCS-02 | Phase 1 | Complete |
+| ACCS-03 | Phase 1 | Complete |
 | ACCS-04 | Phase 1 | Complete |
 | ACCS-05 | Phase 2 | Pending |
 | ACCS-06 | Phase 2 | Pending |

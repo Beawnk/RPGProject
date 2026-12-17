@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Mesa ao vivo
 status: executing
-stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-12-17T01:25:33.896Z"
+stopped_at: Completed 01-04-PLAN.md
+last_updated: "2026-12-17T01:40:35.519Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 01 execution started
-state_head: 1f8fba386ee3b129701f27adf53b29a9e3a85d88
+state_head: d35bda3e5a0803371e8030aaba0475e989d7bafe
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 11
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 ## Current Position
 
 Phase: 01 (Mesa ao vivo) — EXECUTING
-Plan: 4 of 11
+Plan: 5 of 11
 Status: Ready to execute
 Last activity: 2026-12-16 - Completed quick task 261216-q9y: Trocar cn() local pelo pacote cn@0.5.2
 
@@ -61,6 +61,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P01 | 8min | 2 tasks | 45 files |
 | Phase 01 P02 | 42min | 2 tasks | 52 files |
 | Phase 01 P03 | 25min | 3 tasks | 72 files |
+| Phase 01 P04 | 13min | 2 tasks | 29 files |
 
 ## Accumulated Context
 
@@ -83,6 +84,8 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-02: a failed create keeps its clientCmdId and reuses it on retry
 - [Phase 01]: 01-03: Worker live at https://rpgmesa.bsineleck.workers.dev, repo public (Beawnk/RPGProject); CORS allows only http://tauri.localhost; deploy stays manual (no secrets in CI)
 - [Phase 01]: 01-03: PLAT-06 kept Pending (constraint on all visible text, later plans add screens); ACCS-04 and PLAT-03 marked complete
+- [Phase 01]: 01-04: PUBLIC_LIMITER ratelimits binding used as planned (miniflare honors it); Free-plan availability to confirm at next deploy (A3), fallback Directory rate_hits
+- [Phase 01]: 01-04: invite status decided in TableRoom (core inviteStatus); Directory keeps every code ever issued so replaced codes answer revoked and are never reused
 
 ### Pending Todos
 
@@ -112,6 +115,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-17T01:25:33.870Z
-Stopped at: Completed 01-03-PLAN.md
+Last session: 2026-12-17T01:40:35.496Z
+Stopped at: Completed 01-04-PLAN.md
 Resume file: None
