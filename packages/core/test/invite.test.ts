@@ -54,6 +54,21 @@ describe("normalizeInviteCode / extractInviteCode", () => {
 		expect(extractInviteCode("https://x.dev/#/entrar/K7M3QX?utm=1")).toBe("K7M3QX");
 	});
 
+	it("takes only the code from a link pasted with the text around it (WR-57)", () => {
+		const message =
+			'Entra na minha mesa de RPG "A Sala Escura"! Abre este link: https://x.dev/#/entrar/K7M3QX — ou, no app, usa o código K7M-3QX. Vale até 22 de dezembro.';
+		expect(extractInviteCode(message)).toBe("K7M3QX");
+		expect(extractInviteCode("(https://x.dev/#/entrar/K7M3QX)")).toBe("K7M3QX");
+		expect(extractInviteCode("https://x.dev/#/entrar/K7M3QX.")).toBe("K7M3QX");
+		expect(extractInviteCode("<https://x.dev/#/entrar/K7M3QX>")).toBe("K7M3QX");
+		expect(extractInviteCode("https://x.dev/#/entrar/K7M-3QX e mais texto")).toBe("K7M3QX");
+	});
+
+	it("keeps a short or invalid link segment as is, so the format error can show", () => {
+		expect(extractInviteCode("https://x.dev/#/entrar/K7M e mais")).toBe("K7M");
+		expect(extractInviteCode("https://x.dev/#/entrar/K0M3QX")).toBe("K0M3QX");
+	});
+
 	it("keeps characters outside the alphabet so the field can show what was typed", () => {
 		expect(extractInviteCode("k0m-3qx")).toBe("K0M3QX");
 	});

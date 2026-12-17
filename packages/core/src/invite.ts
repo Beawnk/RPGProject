@@ -10,6 +10,9 @@ export const INVITE_CODE_LENGTH = 6;
 const REJECT_FROM = 256 - (256 % INVITE_ALPHABET.length);
 const LINK_MARKER = "#/entrar/";
 const VALID_CODE = new RegExp(`^[${INVITE_ALPHABET}]{${INVITE_CODE_LENGTH}}$`);
+const CODE_PREFIX = new RegExp(`^[${INVITE_ALPHABET}]{${INVITE_CODE_LENGTH}}`);
+/** What a code segment in a link can hold (letters, digits, hyphen); anything else ends it. */
+const LINK_SEGMENT = /^[A-Za-z0-9-]*/;
 
 /** Uppercases and drops whitespace and hyphens: "k7m 3qx" and "K7M-3QX" both become "K7M3QX". */
 export function normalizeInviteCode(input: string): string {
@@ -19,14 +22,17 @@ export function normalizeInviteCode(input: string): string {
 /**
  * Turns whatever the person typed or pasted into a code: a full invite link
  * (".../#/entrar/K7M3QX") gives the segment after "#/entrar/", anything else is normalized as is.
+ * WR-57: the segment ends at the first character a code cannot have, so a link pasted with
+ * the text around it (the app's own invite message, or a chat's trailing ")", "." or ">")
+ * still gives the code; when that segment starts with a valid code, only the code is kept.
  * Client and server use this same function (Pitfall 6).
  */
 export function extractInviteCode(input: string): string {
 	const at = input.indexOf(LINK_MARKER);
 	if (at === -1) return normalizeInviteCode(input);
 	const rest = input.slice(at + LINK_MARKER.length);
-	const end = rest.search(/[/?]/);
-	return normalizeInviteCode(end === -1 ? rest : rest.slice(0, end));
+	const segment = normalizeInviteCode(LINK_SEGMENT.exec(rest)?.[0] ?? "");
+	return CODE_PREFIX.exec(segment)?.[0] ?? segment;
 }
 
 /** True for exactly 6 symbols of the alphabet (expects a normalized code). */

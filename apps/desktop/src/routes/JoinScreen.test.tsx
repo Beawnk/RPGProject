@@ -88,6 +88,22 @@ describe("JoinScreen (S2 Entrar numa mesa)", () => {
 		expect(codeInput()).toHaveValue("K7M-3QX");
 	});
 
+	it("extracts the code from the app's whole invite message (WR-57)", async () => {
+		const { user } = renderScreen();
+		await user.click(codeInput());
+		await user.paste(
+			strings.invite.message({
+				tableName: "A Sala Escura",
+				link: "https://rpgmesa.bsineleck.workers.dev/#/entrar/K7M3QX",
+				code: "K7M-3QX",
+				date: "22 de dezembro",
+			}),
+		);
+		expect(codeInput()).toHaveValue("K7M-3QX");
+		expect(screen.queryByText(FORMAT)).toBeNull();
+		expect(previewInviteMock).toHaveBeenCalledWith("K7M3QX");
+	});
+
 	it("shows a Skeleton while the preview loads, then who invited you", async () => {
 		let resolve!: (value: Awaited<ReturnType<typeof previewInvite>>) => void;
 		previewInviteMock.mockReturnValue(new Promise((r) => (resolve = r)));
