@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 Phase: 01 (Mesa ao vivo) — EXECUTING
 Plan: 11 of 11
 Status: Ready to execute
-Last activity: 2026-12-17 - Completed quick task 261217-hfx: ajustes do teste manual (dica única, rolagem suave, presença 150 s)
+Last activity: 2026-12-17 - Completed quick task 261217-ne4: conexão tolerante e ação em lilás
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -128,6 +128,7 @@ None yet.
 | 261216-q9y | Trocar cn() local pelo pacote cn@0.5.2 | 2026-12-16 | d4d760f | [261216-q9y-trocar-cn-local-pelo-pacote-cn-0-5-2](./quick/261216-q9y-trocar-cn-local-pelo-pacote-cn-0-5-2/) |
 | 261217-hfx | Ajustes do teste manual: dica única no horário, rolagem suave em Novas mensagens, presença 150 s com varredura no socket mais antigo | 2026-12-17 | cbe6b5c | [261217-hfx-ajustes-do-teste-manual-dica-dupla-no-ho](./quick/261217-hfx-ajustes-do-teste-manual-dica-dupla-no-ho/) |
 | 3 | Rolagem da janela inteira: sr-only do horário escapava do feed (relative no time e na linha de participante) | 2026-12-17 | 118a3c9 | — |
+| 261217-ne4 | Conexão tolerante em rede lenta (2 pongs, 10 s para abrir, carência de 3 s na faixa) e ação em lilás #E29ED6 | 2026-12-17 | e642b53 | [261217-ne4-conexao-mais-tolerante-em-rede-lenta-e-a](./quick/261217-ne4-conexao-mais-tolerante-em-rede-lenta-e-a/) |
 
 ## Deferred Items
 
