@@ -65,14 +65,17 @@ Fora desta fase (não planejar aqui): dados e rolagens (Fase 3), deep link `rpgm
 - **D-31:** **Migrar** as mesas de teste da Fase 1 (fecha a opção que D-18 deixava aberta). A migração v4 põe as mensagens da história numa "Sessão 1" encerrada, tudo em SQL, com teste que monta uma sala v3 antes. Não zerar mesas.
 - **D-32:** **Mestre que perde o aparelho fica sem recuperação até a Fase 3.1** (contas). A Fase 2 gera código só para assento de jogador. O guia de instalação avisa, em pt-BR, que o mestre deve guardar o aparelho, porque ninguém consegue recuperar o lugar dele antes da 3.1.
 - **D-33:** **Ausência muito longa:** a recuperação busca o que faltou de 200 em 200 eventos. Acima de cerca de 1.000 eventos, o app recarrega o capítulo aberto e a Conversa como quem acabou de abrir a mesa (vai para o fim), em vez de buscar tudo. Nada se perde: o resto aparece ao rolar para cima.
+- **D-34:** A linha **"Fulano entrou na mesa"** (D-16 da Fase 1) aparece **só na Conversa (OOC)**, nunca no chat de um capítulo.
+- **D-35:** O mestre **pode trocar o título** de um capítulo depois de aberto. É um comando de mestre como os de D-19.
+- **D-36:** Na migração D-18/D-31, uma mesa que só tem eventos de sistema (criação, entrada) **começa sem capítulo**. A "Sessão 1" encerrada só nasce onde já havia mensagem da história.
 
 ### Claude's Discretion
 - Tamanho dos blocos e paginação dentro de um capítulo longo: abre com as mensagens mais recentes e busca as anteriores ao rolar para cima.
-- Onde aparece a linha "Fulano entrou na mesa" (D-16 da Fase 1) agora que a história é por capítulo e pode não haver capítulo aberto.
-- Se o mestre pode trocar o título de um capítulo depois de aberto.
+- ~~Onde aparece a linha "Fulano entrou na mesa" (D-16 da Fase 1).~~ **Decidido pela autora (2026-12-18):** D-34.
+- ~~Se o mestre pode trocar o título de um capítulo depois de aberto.~~ **Decidido pela autora (2026-12-18):** D-35.
 - ~~Editar a própria mensagem num capítulo já encerrado: a leitura desta discussão é que continua possível.~~ **Decidido pela autora (2026-12-17, no /gsd-ui-phase 2):** não dá para editar em capítulo encerrado, só depois de reabri-lo (D-16). O servidor recusa. A Conversa (fora dos capítulos, D-08) continua editável. Ver `02-UI-SPEC.md`, "Edição".
 - O que acontece com o nome quando o código de recuperação é usado num aparelho que ainda não tem identidade, e como a lista "Minhas mesas" do Directory acompanha a mudança de aparelho.
-- Se a migração D-18 cria a "Sessão 1" também em mesas que só têm eventos de sistema (criação, entrada).
+- ~~Se a migração D-18 cria a "Sessão 1" também em mesas que só têm eventos de sistema (criação, entrada).~~ **Decidido pela autora (2026-12-18):** D-36.
 - Formato exato dos eventos novos (`message.edited`, `chapter.opened/closed/reopened`, OOC) e da versão do protocolo do socket.
 
 </decisions>
