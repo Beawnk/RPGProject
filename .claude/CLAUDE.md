@@ -12,7 +12,7 @@ Uma mesa virtual de RPG em app desktop (Tauri), para jogar com amigos ao vivo e 
 
 - **Plataforma**: app desktop em Tauri desde o v1, frontend React (Redux Toolkit para estado) como SPA (sem depender de SSR), para o mesmo frontend servir ao mobile depois — decisão da autora, que quer cara de app, Rust e React no portfólio (React substituiu Vue em 2026-12-15)
 - **Linguagem**: TypeScript em todo o projeto (cliente, servidor e `core`); estilo com Tailwind CSS e tokens como variáveis CSS; código em inglês, texto visível em pt-BR — decisão da autora em 2026-12-15 (antes: JavaScript e SCSS), pelo portfólio e mercado de React
-- **Banco/servidor**: Cloudflare Workers + Durable Objects (SQLite, um objeto por campanha), no plano grátis — o assíncrono exige um servidor sempre no ar; era a única opção grátis que nunca dorme, guarda dados de forma permanente e roda a lógica dos dados no servidor. O servidor é JavaScript; regras ficam num pacote puro compartilhado (`core`) para não prender o jogo à Cloudflare
+- **Banco/servidor**: Cloudflare Workers + Durable Objects (SQLite, um objeto por campanha), no plano grátis — o assíncrono exige um servidor sempre no ar; era a única opção grátis que nunca dorme, guarda dados de forma permanente e roda a lógica dos dados no servidor. O servidor é TypeScript; regras ficam num pacote puro compartilhado (`core`) para não prender o jogo à Cloudflare
 - **Distribuição**: amigos instalam um executável sem assinatura paga; avisos do SmartScreen/antivírus (Kaspersky) precisam ser previstos, assim como atualização do app
 - **IA (v2)**: chave de API de cada mestre, nunca embutida no app nem paga pela autora
 - **Dependências**: toda dependência nova é aprovada pela autora antes de instalar
@@ -23,25 +23,27 @@ Uma mesa virtual de RPG em app desktop (Tauri), para jogar com amigos ao vivo e 
 
 ## Technology Stack
 
-## TL;DR (the decision)
+## TL;DR: current stack (2026-12-17; this table wins over the Vue/JS research rows below)
 
-> **Superseded for the client (2026-12-15):** the frontend is **React + Redux Toolkit**, not Vue + Pinia + Vue Router, the whole project is **TypeScript** (not plain JavaScript) and styling is **Tailwind CSS** (not SCSS) (`.planning/phases/01-mesa-ao-vivo/01-CONTEXT.md` D-01..D-03, D-24, D-25). Every Vue, Pinia, Vue Router, `@vitejs/plugin-vue`, `@vue/devtools-api`, `eslint-plugin-vue`, `sass-embedded` and "plain JavaScript" row below is outdated until the Phase 1 research re-verifies the React client stack. Server, Tauri, Zod, Vitest and distribution rows still hold.
-
-| Layer | Pick | One-line why |
+| Layer | Pick (in the repo) | One-line why |
 |-------|------|--------------|
-| Desktop shell | **Tauri 2.13** (stay on 2.x, ignore the 3.0 alpha) | Already the author's choice; stable, has official updater/notification/tray/deep-link plugins, mobile later from the same project |
-| Frontend | **Vue 3.5 + Vite 8 + Pinia 4 + Vue Router 5 + SCSS**, plain JavaScript | Author's stack; SPA by construction; nothing here needs SSR |
-| Backend | **Cloudflare Workers + Durable Objects (SQLite-backed), one Durable Object per campaign ("room")** | Free plan, never pauses, WebSockets with hibernation, embedded SQLite per room, server-authoritative logic written as plain JS you can unit-test. Authorization is code, not policies |
-| Database | **Durable Object SQLite storage** (one DB per campaign + one small "directory" DB) | No separate DB product, no connection strings, strongly consistent, 5 GB free. Inspectable in the dashboard's Data Studio |
-| HTTP routing | **Hono 5** in the Worker | Tiny, Workers-native, CORS middleware for the Tauri origins |
-| Realtime transport | **Native WebSocket** (DO Hibernation API on the server, `partysocket` reconnecting client) | One bidirectional channel for feed, rolls, presence; reconnect logic for laptops sleeping |
-| Validation / protocol | **Zod 4** schemas in a shared package | Runtime validation is the real security boundary; shared between client and server without TypeScript |
-| Auth | **Invite codes + device token (JWT via `jose`)**, no email/password | Friends type a code, pick a name, done. No signup flow |
-| Hosting | **Cloudflare Workers Free plan** ($0), `*.workers.dev` subdomain (custom domain optional) | 100k requests/day and 13,000 GB-s/day of DO duration is orders of magnitude above 2-7 players |
-| Distribution | **GitHub Releases (public repo) + `tauri-action` + Tauri updater (NSIS, per-user, passive mode)** | Free, automated, updater signature is free (minisign), no paid code-signing needed |
-| Async notifications | **Discord webhook per campaign (server-side, debounced via DO alarm)** as primary; **`tauri-plugin-notification` + tray** while the app runs | Discord reaches phones with zero infra; native toasts only work while the app process is alive |
+| Monorepo | npm workspaces: `apps/desktop` (React SPA + `src-tauri`), `apps/server` (Worker), `packages/core` (`@rpg/core`: Zod schemas, rules, permissions, pure functions) | No extra tool; `core` is the anti-lock-in layer shared by client and server |
+| Language | **TypeScript** everywhere, `typescript ~6.0.3` (must not move to 7.x) | Compile-time check of the client/server/core contract; types come from Zod (`z.infer`) |
+| Desktop shell | **Tauri 2.13** (CLI 2.13.0, `@tauri-apps/api` 2.13.0), NSIS per-user installer built by GitHub Actions | Installable app, Rust side, same SPA for mobile later |
+| Frontend | **React 19.3 + Vite 8.4 (`@vitejs/plugin-react`) + Redux Toolkit 2.16 (`react-redux` 9.3) + React Router 8.5** (hash router) | Author's choice for portfolio/jobs (Phase 1 D-01, D-02); slices are thin shells that call `core` |
+| Styling | **Tailwind CSS 4.3** (`@tailwindcss/vite`), design tokens as CSS variables; shadcn components copied into `components/ui` (Radix, lucide-react, `cn`) | Tokens swappable at runtime for the per-campaign theme (Phase 5); no CSS-in-JS |
+| Backend | **Cloudflare Workers + Durable Objects (SQLite-backed)**: one `TableRoom` per table + one `Directory` | Free plan, never pauses, WebSocket Hibernation, authorization as tested code |
+| HTTP routing | **Hono 5.0.0** | Workers-native router + CORS for `http://tauri.localhost` |
+| Realtime | Native WebSocket on the server (Hibernation API, single-use 60 s ticket), **`partysocket` 1.3.0** reconnecting client; commands go over HTTP with an idempotent `clientCmdId`, never over the socket | One channel for events and presence |
+| Validation | **Zod 4.6** in `packages/core` (jitless) | Runtime validation is the security boundary |
+| Auth (today) | Invite code + display name; **opaque device token** (32 random bytes, only the SHA-256 hash stored in `Directory`), kept in Windows Credential Manager via the `keyring` crate in the app and in the browser for the web version | No signup in Phases 1-3. **Replaced by mandatory accounts (e-mail + password, Discord, Google) in Phase 3.1** |
+| Tests | **Vitest 5.1** repo-wide + **`@cloudflare/vitest-plugin` 1.11** (renamed successor of `@cloudflare/vitest-pool-workers`) for real Durable Objects and WebSockets; Testing Library + jsdom for React | One Vitest version; the old "Vitest 4.1 only" rule no longer applies |
+| Lint/format | ESLint 10 flat config + `typescript-eslint` + `eslint-plugin-react-hooks`/`react-refresh`; Prettier 3.10 | |
+| Hosting | **Workers Free plan**, `https://rpgmesa.bsineleck.workers.dev`; the web version is served as static assets by the same Worker (same origin); deploy is manual from the author's machine (`npm run deploy`) | $0; one configuration point for the server URL |
+| Distribution | GitHub Releases (public repo `Beawnk/RPGProject`) + `tauri-action` + Tauri updater (from Phase 3) | Free; updater signature is free |
+| Async notifications | Discord webhook per campaign (Phase 7) + `tauri-plugin-notification` + tray | Discord reaches phones with zero infra |
 
-## Recommended Stack
+## Recommended Stack (research snapshot 2026-12-15, written for Vue + JS; versions in 01-DEPENDENCIES.md)
 
 ### Core Technologies
 
@@ -97,7 +99,7 @@ Uma mesa virtual de RPG em app desktop (Tauri), para jogar com amigos ao vivo e 
 |------|---------|---------|-------|
 | npm workspaces | built into npm | Monorepo: `apps/desktop` (Vue + `src-tauri`), `apps/server` (Worker), `packages/shared` (Zod schemas, dice, sheet-template logic, `viewFor()` visibility rules) | No new tool to learn (no Turborepo/Nx). `packages/shared` is the anti-lock-in layer |
 | `wrangler` | 4.173.1 | Local dev (`wrangler dev` runs workerd + DOs offline), deploy, secrets, tail logs | `wrangler types` generates env types usable from JSDoc |
-| Vitest | **4.1.12 in `apps/server`** (and repo-wide for simplicity) | Unit tests | `@cloudflare/vitest-pool-workers` 0.23.0 has peer `vitest ^4.1.0`: **do not use Vitest 5.x** (5.1.2 exists) until the pool supports it |
+| Vitest | ~~4.1.12~~ **5.1.2 in the repo** (Phase 1 D-29) | Unit tests | Research-time advice was Vitest 4.1 for `@cloudflare/vitest-pool-workers`; that pool was replaced by `@cloudflare/vitest-plugin`, which supports Vitest 5 |
 | `@cloudflare/vitest-pool-workers` | 0.23.0 | Run tests inside workerd with real Durable Objects | Integration tests for the room object (auth, visibility, dice persisted). Pure logic in `packages/shared` tests with plain Vitest |
 | ESLint | 10.17.0 + `eslint-plugin-vue` 10.13.0 | Lint | Flat config |
 | Prettier | 3.10.3 | Format | |
@@ -184,7 +186,6 @@ Uma mesa virtual de RPG em app desktop (Tauri), para jogar com amigos ao vivo e 
 | Sending full state and hiding GM data in the UI | Anything sent to a player socket is readable in devtools | `viewFor(event, viewer)` on the server; GM-only data never serialized for players |
 | Vue 3.6 RC / Vapor Mode | Still pre-release in late 2026; Vue's policy says RCs are not for production | Vue 3.5.x |
 | Tauri 3.0 alpha | Alpha; plugin ecosystem targets 2.x | Tauri 2.13.x |
-| Vitest 5.x in the server workspace | `@cloudflare/vitest-pool-workers` 0.23 peers on `vitest ^4.1` | Vitest 4.1.x |
 | Free tiers that sleep (Render free web services, etc.) | Cold starts of tens of seconds and dropped WebSockets break live play | Durable Objects (hibernate without dropping connections) |
 | Fly.io "free" plan | No longer offered to new accounts; smallest always-on machine is roughly US$2/month plus volume | Workers Free, or a VPS if you go PocketBase |
 | `setInterval` / `setTimeout` loops inside Durable Objects | Prevent hibernation, burn the daily duration budget | DO alarms |
@@ -204,7 +205,7 @@ Uma mesa virtual de RPG em app desktop (Tauri), para jogar com amigos ao vivo e 
 
 | Package A | Compatible With | Notes |
 |-----------|-----------------|-------|
-| `@cloudflare/vitest-pool-workers@0.23.0` | `vitest@^4.1.0` | **Not** Vitest 5. Pin `vitest@^4.1` repo-wide to keep one version |
+| `@cloudflare/vitest-plugin@1.11.1` | `vitest@5`, `wrangler@4.172.1` (same `miniflare`) | Replaces the research-time `@cloudflare/vitest-pool-workers` + Vitest 4.1 pairing |
 | `pinia@4.1.0` | `vue@^3.5.11`, `@vue/devtools-api@^8.2.1`, peer `typescript >=5.6.0` | ESM-only. The TS peer is a type-level peer: in a JS project it is just an extra dev dependency npm may install (author approval needed). If that is unwanted, Pinia 3.0.x is the fallback with the same API |
 | `@vitejs/plugin-vue@6.1.1` | `vite@^5-^8`, `vue@^3.2.25` | OK with Vite 8.4 |
 | `tauri@2.13.1` / `@tauri-apps/cli@2.13.1` / `@tauri-apps/api@2.13.0` | Tauri plugins 2.x | Keep the CLI and core crate on the same minor; plugins track 2.x independently |

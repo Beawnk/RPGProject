@@ -59,7 +59,7 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 
 - **Plataforma**: app desktop em Tauri desde o v1, frontend React (Redux Toolkit para estado) como SPA (sem depender de SSR), para o mesmo frontend servir ao mobile depois — decisão da autora, que quer cara de app, Rust e React no portfólio (React substituiu Vue em 2026-12-15)
 - **Linguagem**: TypeScript em todo o projeto (cliente, servidor e `core`); estilo com Tailwind CSS e tokens como variáveis CSS; código em inglês, texto visível em pt-BR — decisão da autora em 2026-12-15 (antes: JavaScript e SCSS), pelo portfólio e mercado de React
-- **Banco/servidor**: Cloudflare Workers + Durable Objects (SQLite, um objeto por campanha), no plano grátis — o assíncrono exige um servidor sempre no ar; era a única opção grátis que nunca dorme, guarda dados de forma permanente e roda a lógica dos dados no servidor. O servidor é JavaScript; regras ficam num pacote puro compartilhado (`core`) para não prender o jogo à Cloudflare
+- **Banco/servidor**: Cloudflare Workers + Durable Objects (SQLite, um objeto por campanha), no plano grátis — o assíncrono exige um servidor sempre no ar; era a única opção grátis que nunca dorme, guarda dados de forma permanente e roda a lógica dos dados no servidor. O servidor é TypeScript; regras ficam num pacote puro compartilhado (`core`) para não prender o jogo à Cloudflare
 - **Distribuição**: amigos instalam um executável sem assinatura paga; avisos do SmartScreen/antivírus (Kaspersky) precisam ser previstos, assim como atualização do app
 - **IA (v2)**: chave de API de cada mestre, nunca embutida no app nem paga pela autora
 - **Dependências**: toda dependência nova é aprovada pela autora antes de instalar

@@ -11,3 +11,6 @@ apps/desktop/src-tauri/gen/
 .dev.vars*
 .env*
 *.log
+
+# Estado local do GSD (sentinela de isolamento etc.)
+.gsd/
