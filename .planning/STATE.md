@@ -4,10 +4,10 @@ current_phase: 2
 current_phase_name: Feed completo e segredos por assento
 status: planning
 stopped_at: Phase 2 context gathered
-last_updated: "2026-12-18T00:05:55.706Z"
+last_updated: "2026-12-18T00:15:46.286Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 01 complete, transitioned to Phase 2
-state_head: e12a86e0bba6232601b62e8cd6a11e8918e006a6
+state_head: 15d5b143b69c14aa47fdb76626e5c1da17548e66
 progress:
   total_phases: 8
   completed_phases: 1
@@ -137,6 +137,7 @@ None yet.
 | 261217-ne4 | Conexão tolerante em rede lenta (2 pongs, 10 s para abrir, carência de 3 s na faixa) e ação em lilás #E29ED6 | 2026-12-17 | e642b53 | [261217-ne4-conexao-mais-tolerante-em-rede-lenta-e-a](./quick/261217-ne4-conexao-mais-tolerante-em-rede-lenta-e-a/) |
 | 5 | Testes do servidor instáveis: testTimeout 15 s no apps/server | 2026-12-17 | 514c675 | — |
 | 6 | Teste de regressão dos cabeçalhos de segurança da versão web (public/_headers), decisão do item 5 do 01-UAT | 2026-12-17 | e143afd | — |
+| 7 | Stack do .claude/CLAUDE.md atualizada (React/TS/Tailwind, Vitest 5, contas na 3.1) e .gsd/ no .gitignore | 2026-12-18 | 15d5b14 | — |
 
 ### Roadmap Evolution
 
