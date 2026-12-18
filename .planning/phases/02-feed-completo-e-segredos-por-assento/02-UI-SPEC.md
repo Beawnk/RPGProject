@@ -68,14 +68,14 @@ Exceptions: **uma**. O botão de ícone "Editar mensagem" mede 32px (`size-8`) c
 | Linha da lista de sessões | altura mínima 56px (duas linhas de Label) | Nova |
 | Abas da coluna da mesa | altura 48px | Nova |
 | Popover "Para:" | largura 288px, lista com altura máx. 320px e rolagem própria | Novo |
-
-**Camadas (z-index):** conteúdo do feed e da Conversa `z-0` → botão "Novas mensagens" `z-10` → trilho recolhido `z-20` → lista de sessões aberta `z-30` → tudo que o Radix põe em portal (`Sheet`, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Tooltip`) `z-50`, o padrão dos componentes shadcn. Um diálogo aberto a partir da lista fica sempre por cima dela (e a lista fecha, ver "Lista de sessões").
 | Diálogo "Versões da mensagem" | largura máx. 560px; área das versões com altura máx. `70vh` e rolagem própria | Novo |
 | Diálogos "Abrir sessão", "Título da sessão", "Código de recuperação" | largura máx. 480px (igual ao D1) | Novos |
 | Textarea da Conversa | cresce de 1 até 6 linhas (20px por linha), depois rola | Nova |
 | Textarea de edição | cresce de 1 até 12 linhas (24px por linha), como o compositor | Nova |
 | Contador de não lidas | altura 20px, largura mínima 20px, `rounded-full`, padding horizontal 4px | Novo |
 | Contorno de sussurro | borda tracejada de 1px | Novo |
+
+**Camadas (z-index):** conteúdo do feed e da Conversa `z-0` → botão "Novas mensagens" `z-10` → trilho recolhido `z-20` → lista de sessões aberta `z-30` → tudo que o Radix põe em portal (`Sheet`, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Tooltip`) `z-50`, o padrão dos componentes shadcn. Um diálogo aberto a partir da lista fica sempre por cima dela (e a lista fecha, ver "Lista de sessões").
 
 ---
 
@@ -114,7 +114,7 @@ Paleta da Fase 1 sem mudança de valor. Um token novo, neutro.
 O sussurro nunca é dito só pela borda: vem sempre com o ícone `Lock` e a linha escrita "Sussurro para…".
 
 **Accent reserved for** (lista completa; extende a da Fase 1):
-1. Botão primário de cada tela ou diálogo. Fase 1: "Entrar na mesa", "Criar mesa", "Enviar" (história), "Gerar convite", "Salvar nome", "Gerar código novo" (confirmação), "Tentar de novo" (erro ao abrir a mesa), cartão "Entrar com código". **Fase 2:** "Abrir Sessão {n}" (estado vazio da mesa nova, aviso do compositor e botão de confirmação do diálogo "Abrir a Sessão {n}"), "Encerrar sessão" (só o botão de confirmação do AlertDialog; o do rodapé da lista de sessões é `outline`), "Salvar" (edição de mensagem), "Salvar título", "Gerar código" (recuperação) e "Recuperar meu lugar" (S2 com código de recuperação).
+1. Botão primário de cada tela ou diálogo. Fase 1: "Entrar na mesa", "Criar mesa", "Enviar" (história), "Gerar convite", "Salvar nome", "Gerar código novo" (confirmação), "Tentar de novo" (erro ao abrir a mesa), cartão "Entrar com código". **Fase 2:** "Abrir Sessão {n}" (estado vazio da mesa nova, aviso do compositor e botão de confirmação do diálogo "Abrir a Sessão {n}"), "Encerrar sessão" (só o botão de confirmação do AlertDialog; o do rodapé da lista de sessões é `outline`), "Salvar edição" (edição de mensagem), "Salvar título", "Gerar código" (recuperação) e "Recuperar meu lugar" (S2 com código de recuperação).
 2. Anel de foco (`--ring`).
 3. Estado selecionado do seletor Ação/Fala.
 4. Botão flutuante "Novas mensagens" (no feed do capítulo e na Conversa).
@@ -311,13 +311,13 @@ Visual dos estados vazios = o da Fase 1 (centralizado, respiro `2xl`, título He
 `Dialog`, 480px, padding `lg`.
 - Título: "Abrir a Sessão {n}".
 - Campo "Título da sessão (opcional)", `Input`, máx. 60 caracteres, placeholder "Ex.: O porão". Texto auxiliar: "Aparece como “Sessão {n}: O porão”. Dá para trocar depois."
-- Botões: "Cancelar" (`outline`) e "Abrir Sessão {n}" (primário; no envio "Abrindo…").
+- Botões: "Voltar sem abrir" (`outline`) e "Abrir Sessão {n}" (primário; no envio "Abrindo…").
 - Sucesso: fecha, o feed troca para a sessão nova (linha de início) e o foco vai para a caixa do compositor.
 - Erro: "Não foi possível abrir a sessão. Tente de novo." dentro do diálogo, acima dos botões; o título digitado fica.
 
 ### D5 Título da sessão
 
-`Dialog`, 480px. Título "Título da Sessão {n}". Campo "Título" (máx. 60, preenchido com o atual), auxiliar "Deixe vazio para ficar só “Sessão {n}”." Botões "Cancelar" (`outline`) e "Salvar título" (primário; "Salvando…"). Erro: "Não foi possível salvar o título. Tente de novo."
+`Dialog`, 480px. Título "Título da Sessão {n}". Campo "Título" (máx. 60, preenchido com o atual), auxiliar "Deixe vazio para ficar só “Sessão {n}”." Botões "Manter título" (`outline`) e "Salvar título" (primário; "Salvando…"). Erro: "Não foi possível salvar o título. Tente de novo."
 
 ### Para: (sussurro, D-01, D-02, D-03, D-07)
 
@@ -367,10 +367,10 @@ Mesmo controle nos dois compositores (história e Conversa). Sussurro é destino
 
 **Edição no lugar:**
 - O texto da mensagem vira um `Textarea` do mesmo tamanho de fonte do texto original (Body 16/24 na história, Label 14/20 na Conversa), preenchido, com o cursor no fim, 1 a 12 linhas.
-- Abaixo: à esquerda, "Enter salva · Esc cancela" (Label, `--muted-foreground`); à direita, "Cancelar" (`ghost`) e "Salvar" (primário; no envio "Salvando…" com `Loader2`). Botões 44px.
-- Contador de 8.000 com as regras da Fase 1. "Salvar" desliga com texto igual ao atual, vazio, acima do limite ou sem conexão (depois da carência de 3 s).
-- Texto vazio: abaixo da caixa, "A mensagem não pode ficar vazia. Para desistir, use Cancelar." (`--destructive`).
-- Esc ou "Cancelar" descarta sem perguntar (a mensagem original continua lá).
+- Abaixo: à esquerda, "Enter salva · Esc descarta" (Label, `--muted-foreground`); à direita, "Descartar edição" (`ghost`) e "Salvar edição" (primário; no envio "Salvando…" com `Loader2`). Botões 44px.
+- Contador de 8.000 com as regras da Fase 1. "Salvar edição" desliga com texto igual ao atual, vazio, acima do limite ou sem conexão (depois da carência de 3 s).
+- Texto vazio: abaixo da caixa, "A mensagem não pode ficar vazia. Para desistir, use Descartar edição." (`--destructive`).
+- Esc ou "Descartar edição" descarta sem perguntar (a mensagem original continua lá).
 - Falhou: o texto fica na caixa, aparece "Não foi possível salvar a edição. Seu texto continua aqui." + "Tentar de novo" (mesmo `clientCmdId`).
 - Uma edição por vez: clicar em "Editar" em outra mensagem fecha a edição aberta se o texto dela não mudou; se mudou, o foco volta para a edição aberta.
 - Salvou: a caixa some, o texto novo aparece no lugar, a marca "editada" aparece e o foco volta para o botão de editar daquela mensagem.
@@ -391,7 +391,7 @@ Mesmo controle nos dois compositores (história e Conversa). Sussurro é destino
   - Texto no mesmo tamanho da mensagem (Body na história, Label na Conversa), `whitespace-pre-wrap`, `wrap-anywhere`, texto puro. Sem destacar diferenças (simples de ler; diferenças ficam para depois se a mesa pedir).
 - Carregando (as versões vêm do servidor, filtradas por `visibleTo`): 3 Skeletons de linha no lugar da lista.
 - Erro: "Não foi possível carregar as versões. Tente de novo." + botão `outline` "Tentar de novo".
-- Rodapé: "Fechar" (`outline`). Esc fecha; o foco volta para a marca "editada".
+- Rodapé: "Fechar versões" (`outline`). Esc fecha; o foco volta para a marca "editada".
 
 ### D3 Código de recuperação (ACCS-05, D-20 a D-23)
 
@@ -459,7 +459,7 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 
 | Element | Copy |
 |---------|------|
-| Primary CTA (fase) | "Abrir Sessão {n}" (mestre; o que destrava a história). Outros primários novos: "Encerrar sessão" (na confirmação), "Salvar" (edição), "Salvar título", "Gerar código" (recuperação), "Recuperar meu lugar" (S2) |
+| Primary CTA (fase) | "Abrir Sessão {n}" (mestre; o que destrava a história). Outros primários novos: "Encerrar sessão" (na confirmação), "Salvar edição", "Salvar título", "Gerar código" (recuperação), "Recuperar meu lugar" (S2) |
 | Empty state heading (mesa sem sessão, mestre) | "A mesa está pronta" |
 | Empty state body (mesa sem sessão, mestre) | "Convide o grupo e abra a Sessão 1 quando quiser começar a história." + "Abrir Sessão 1" (primário) e "Convidar jogadores" (`outline`) |
 | Empty state (mesa sem sessão, jogador) | Título "A história ainda não começou" · texto "Quando o mestre abrir a Sessão 1, a história aparece aqui. Enquanto isso, dá para conversar com o grupo na Conversa." |
@@ -475,7 +475,7 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 | Error state (próximas mensagens, sessão encerrada aberta no começo) | "Não foi possível carregar as próximas mensagens." + "Tentar de novo" |
 | Error state (título, D5) | "Não foi possível salvar o título. Tente de novo." |
 | Error state (salvar edição) | "Não foi possível salvar a edição. Seu texto continua aqui." + "Tentar de novo" |
-| Error state (edição vazia) | "A mensagem não pode ficar vazia. Para desistir, use Cancelar." |
+| Error state (edição vazia) | "A mensagem não pode ficar vazia. Para desistir, use Descartar edição." |
 | Error state (versões, D6) | "Não foi possível carregar as versões. Tente de novo." + "Tentar de novo" |
 | Error state (destinatário saiu) | "{nome} não está mais na mesa. Escolha para quem vai o sussurro ou volte para Todos." |
 | Error state (código de recuperação vencido) | "Este código de recuperação venceu. Peça um novo para quem mestra a mesa." |
@@ -486,7 +486,7 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 | Error state (lugar foi para outro aparelho, S5) | Título "Seu lugar foi para outro aparelho" · texto "Alguém usou um código de recuperação para levar seu lugar na mesa {mesa} para outro aparelho. Se não foi você, fale com quem mestra a mesa." · botão "Voltar para minhas mesas" |
 | Error state (lugar foi para outro aparelho, S4) | "Seu lugar na mesa {mesa} foi para outro aparelho." |
 | Destructive confirmation | Cancelar código de recuperação: título "Cancelar o código de {nome}?" · texto "O código {código} para de funcionar na hora. {nome} continua na mesa no aparelho de agora." · botões "Manter código" (`outline`) / "Cancelar código" (`--destructive-strong`) |
-| Confirmation (não destrutiva) | Encerrar sessão: título "Encerrar a Sessão {n}?" · texto "Ninguém escreve mais na história até você abrir a próxima sessão ou reabrir esta. A Conversa continua aberta." · botões "Continuar a sessão" (`outline`) / "Encerrar sessão" (primário). Reabrir não pede confirmação (é o caminho de volta). Editar e cancelar edição não pedem confirmação (a versão anterior fica guardada) |
+| Confirmation (não destrutiva) | Encerrar sessão: título "Encerrar a Sessão {n}?" · texto "Ninguém escreve mais na história até você abrir a próxima sessão ou reabrir esta. A Conversa continua aberta." · botões "Continuar a sessão" (`outline`) / "Encerrar sessão" (primário). Reabrir não pede confirmação (é o caminho de volta). Editar e descartar edição não pedem confirmação (a versão anterior fica guardada) |
 
 **Demais strings da fase** (para o `strings.ts`; chaves em inglês, decididas pelo planner):
 
@@ -498,13 +498,13 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 | Lista de sessões | `aria-label` da `nav` "Sessões da mesa" · título "Sessões" · "Sessão {n}" · "Sessão {n}: {título}" · badge "aberta" · "aberta desde {data}" · "{data}" · "{dia} a {dia} de {mês}" (ou datas completas quando o mês muda: "30 de novembro a 2 de dezembro") · "Trocar título da Sessão {n}" (Tooltip "Trocar título") · "Encerrar Sessão {n}" · "Abrir Sessão {n}" · "Reabrir Sessão {n}" · "Nenhuma sessão ainda." · "Não foi possível carregar as sessões." · "Tentar de novo" |
 | Linhas de sessão | "Sessão {n} começou · {data}, {hora}" · "Sessão {n} encerrada · {data}, {hora}" · "{mestre} reabriu a sessão · {data}, {hora}" |
 | Aviso do compositor | as 5 frases da tabela "Compositor da história fora de uma sessão aberta" · "Abrir Sessão {n}" · "Reabrir Sessão {n}" · "Ir para a Sessão {n}" |
-| D4 | "Abrir a Sessão {n}" · "Título da sessão (opcional)" · placeholder "Ex.: O porão" · "Aparece como “Sessão {n}: O porão”. Dá para trocar depois." · "Cancelar" · "Abrir Sessão {n}" · "Abrindo…" |
-| D5 | "Título da Sessão {n}" · "Título" · "Deixe vazio para ficar só “Sessão {n}”." · "Cancelar" · "Salvar título" · "Salvando…" |
+| D4 | "Abrir a Sessão {n}" · "Título da sessão (opcional)" · placeholder "Ex.: O porão" · "Aparece como “Sessão {n}: O porão”. Dá para trocar depois." · "Voltar sem abrir" · "Abrir Sessão {n}" · "Abrindo…" |
+| D5 | "Título da Sessão {n}" · "Título" · "Deixe vazio para ficar só “Sessão {n}”." · "Manter título" · "Salvar título" · "Salvando…" |
 | Para: | "Para: Todos" · "Para: {nomes}" · "Para: {n} pessoas" · "Para: escolha alguém" · `aria-label` "Para quem vai a mensagem: {destino}" · "Voltar para Todos" · popover "Quem vê esta mensagem?" · "Todos" · "Só para:" · badge "Mestre" · "O mestre vê todos os sussurros da mesa." · desligado "Ainda não tem ninguém para receber um sussurro." |
 | Compositor em sussurro | "Sussurro: só {nomes} veem. O mestre também vê todos os sussurros." · "Sussurro: só o mestre vê." · "Sussurro: só {nomes} veem." · `aria-label` "Enviar sussurro" (singular: "só Ana vê") |
 | Mensagem sussurrada | "Sussurro para {nomes}" · "Sussurro para você" · "Sussurro para você e {nomes}" · "Sussurro para {nomes} · você vê porque mestra a mesa" · "Responder em sussurro" |
-| Edição | `aria-label` "Editar mensagem", Tooltip "Editar" · "Enter salva · Esc cancela" · "Cancelar" · "Salvar" · "Salvando…" · marca "editada" · Tooltip "Editada em {data}, {hora}" · `aria-label` "Mensagem editada. Ver versões" |
-| D6 | "Versões da mensagem" · "Todo mundo que recebeu esta mensagem pode ver as versões anteriores." · "Versão atual · {data}, {hora}" · "Versão de {data}, {hora}" · "Original · {data}, {hora}" · "Fechar" |
+| Edição | `aria-label` "Editar mensagem", Tooltip "Editar" · "Enter salva · Esc descarta" · "Descartar edição" · "Salvar edição" · "Salvando…" · marca "editada" · Tooltip "Editada em {data}, {hora}" · `aria-label` "Mensagem editada. Ver versões" |
+| D6 | "Versões da mensagem" · "Todo mundo que recebeu esta mensagem pode ver as versões anteriores." · "Versão atual · {data}, {hora}" · "Versão de {data}, {hora}" · "Original · {data}, {hora}" · "Fechar versões" |
 | D3 | "Opções de {nome}" · "Opções" · "Gerar código de recuperação" · "Código de recuperação de {nome}" · "Use quando {nome} trocar de computador ou perder o acesso. O código vale uma vez, por 24 horas, e só devolve o lugar de {nome} nesta mesa." · "No aparelho antigo, {nome} perde o lugar nesta mesa." · "Gerar código" · "Gerando…" · "Código" · "Copiar código" · "Copiar mensagem para {nome}" · "Copiado!" · "Vale até {data} às {hora}, uma vez só." · "Cancelar código" · confirmação "Cancelar o código de {nome}?" / "Manter código" / "Cancelar código" |
 | Mensagem de recuperação copiada | `{nome}, abre o app (ou {link}) e usa o código {código} em "Entrar com código". Ele devolve seu lugar na mesa "{mesa}" e vale até {data} às {hora}.` |
 | S2 | auxiliar "Recebeu um código de recuperação? Use este mesmo campo." · prévia "Este código devolve o lugar de **{nome}** na mesa **{mesa}**." · "Você volta a ser **{nome}**, com seu histórico. O lugar que você criou depois (**{nome novo}**) sai da lista de participantes." · "Você vai voltar como **{nome}**." · "Recuperar meu lugar" · "Recuperando…" |
@@ -560,10 +560,10 @@ Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, 
 | zero-one-many | Contador de não lidas | ✅ covered | 0 = sem pílula; "1"…"9"; "9+"; `aria-label` "Conversa (OOC), 1 mensagem nova" / "Conversa (OOC), {n} mensagens novas" |
 | zero-one-many | Destinatários do sussurro | ✅ covered | Botão: 1 ou 2 nomes, 3+ vira "{n} pessoas"; linha da mensagem lista todos com `Intl.ListFormat` ("Ana", "Ana e Bia", "Ana, Bia e Caio") |
 | long-text | Título de sessão de 60 caracteres | 🧪 backstop | Teste visual: na linha da lista de 280px, até 2 linhas e depois reticências, nome completo no `title`, sem empurrar o lápis do mestre para fora; badge "aberta" quebra para baixo em vez de estourar |
-| unclassified | Trilho de sessões (hover, clique, toque, teclado) | 🧪 backstop | Teste de componente com timers falsos: cursor de mouse que só atravessa o trilho (< 300 ms) não abre; parado 300 ms abre sem tirar o foco do compositor; sair por < 500 ms e voltar não fecha; clique e toque abrem na hora; Enter/Espaço abre e põe o foco na linha lida; Esc fecha e devolve o foco ao botão; a lista aberta não muda o `scrollTop` nem a largura do feed e fica abaixo de diálogos e popovers (`z-30` < `z-50`) |
+| unclassified | Trilho de sessões (hover, clique, toque, teclado) | 🧪 backstop | Teste de componente com timers falsos: cursor de mouse que só atravessa o trilho (< 300 ms) não abre; parado 300 ms abre sem tirar o foco do compositor; sair por < 500 ms e voltar não fecha; clique e toque abrem na hora; Enter/Espaço abre e põe o foco na linha lida; Esc fecha e devolve o foco ao botão; a lista aberta não muda o `scrollTop` nem a largura do feed e fica abaixo de diálogos e popovers (`z-30` < `z-50`); com a lista aberta pelo hover e o foco no compositor da história, levar o mouse de volta para o compositor fecha a lista depois dos 500 ms, e o foco continua no compositor (ninguém digita embaixo da lista) |
 | long-text | Linha "Sussurro para…" com 6 nomes de 32 caracteres | 🧪 backstop | Teste visual: a linha quebra dentro do contorno, "Responder em sussurro" desce para a linha de baixo sem estourar a coluna de 720px nem a de 320px |
 | long-text | Mensagem de 8.000 caracteres na Conversa (320px) e em D6 | 🧪 backstop | Teste visual: palavra/URL de 300 caracteres sem espaço não cria rolagem horizontal na coluna de 320px nem no diálogo de 560px |
-| long-text | Edição de mensagem longa | 🧪 backstop | Teste de unidade: o contador da edição usa a mesma função do `core` que o servidor; colar 8.100 caracteres mostra "8.100 / 8.000 · 100 acima do limite" e desliga "Salvar" |
+| long-text | Edição de mensagem longa | 🧪 backstop | Teste de unidade: o contador da edição usa a mesma função do `core` que o servidor; colar 8.100 caracteres mostra "8.100 / 8.000 · 100 acima do limite" e desliga "Salvar edição" |
 | populated | Edição chegando ao vivo | 🧪 backstop | Teste de componente: um `message.edited` de outra pessoa troca o texto no lugar, não muda `scrollTop` e não mostra "Novas mensagens" |
 | populated | Recuperação depois de queda (FEED-08) | 🧪 backstop | Teste: com eventos perdidos durante a queda (mensagem, edição, sussurro, abertura de sessão), a tela fica igual à de quem não caiu, sem linha duplicada; "Conectado de novo." só depois de aplicar a recuperação |
 | loading | Sessão com milhares de mensagens já carregadas | ⚠ unresolved | Sem virtualização nesta fase; o planner assume que, rolando para cima, ninguém passa de ~1.000 mensagens renderizadas numa sessão. Medir no teste de dois computadores e abrir virtualização como trabalho futuro se travar |
