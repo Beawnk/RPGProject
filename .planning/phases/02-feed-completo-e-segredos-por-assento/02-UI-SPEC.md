@@ -1,7 +1,8 @@
 ---
 phase: 2
 slug: feed-completo-e-segredos-por-assento
-status: draft
+status: approved
+reviewed_at: 2026-12-17
 shadcn_initialized: true
 preset: none (components.json style "new-york", baseColor "neutral", cssVariables, ícones lucide; componentes copiados com `shadcn view` e `cn` do pacote `cn`)
 created: 2026-12-17
@@ -13,6 +14,7 @@ created: 2026-12-17
 > **Base:** `01-UI-SPEC.md` (aprovado em 2026-12-15) continua valendo inteiro: tokens, escala de espaçamento, tipografia, regras gerais, anatomia do feed, compositor, estados de conexão e copy. Este contrato **estende** a base e só repete um valor quando a fase o muda (e diz o que mudou).
 > Fonte das decisões: `02-CONTEXT.md` (D-xx), código atual em `apps/desktop/src` (React 19 + TypeScript + Tailwind 4 + shadcn/Radix + lucide-react, tokens em `index.css`, copy em `strings.ts`) e pesquisa de apps comparáveis (seção "Research Sources").
 > **Decisões da autora (Bea, 2026-12-17):** D-06 (Conversa em abas na coluna da direita) e D-10 (versões num diálogo), como o pesquisador recomendou; D-13 (sessões) numa **lista lateral à esquerda que abre com hover, sobreposta ao resto da tela**, escolha dela no lugar da barra no topo do feed. Os reforços de acessibilidade da lista (atrasos de abrir e fechar, botão de verdade, teclado, toque) foram acrescentados pelo pesquisador e estão marcados.
+> **D-16 emendado pela autora (2026-12-17, depois da verificação):** os dois caminhos existem, em lugares diferentes. "Encerrar sessão" fica no menu "⋯" do canto superior direito da mesa (que também recebe "Convidar" e, no futuro, outras opções da sessão e do app); "Abrir Sessão {n+1}" fica no rodapé da lista de sessões, inclusive com uma sessão aberta, e nesse caso avisa que a atual vai ser encerrada (abrir a próxima encerra a atual sozinho, como diz o D-16 original).
 > Itens marcados **proposta do pesquisador — a autora ainda pode trocar** são escolhas de "Claude's Discretion" que a autora viu e não contestou. O planner os trata como contrato.
 
 **Regras gerais da Fase 1 que continuam (lembrete, não muda nada):** todo texto visível em pt-BR vindo do `strings.ts`; texto do usuário é texto puro (nó de texto React, `whitespace-pre-wrap`, `wrap-anywhere`, sem HTML, sem Markdown, sem link); componentes só com tokens semânticos (nada de hex, paleta crua ou `style={{}}` no JSX); ação principal sempre com rótulo de texto visível, ícone sozinho só em controle secundário com `aria-label` + Tooltip.
@@ -68,6 +70,7 @@ Exceptions: **uma**. O botão de ícone "Editar mensagem" mede 32px (`size-8`) c
 | Linha da lista de sessões | altura mínima 56px (duas linhas de Label) | Nova |
 | Abas da coluna da mesa | altura 48px | Nova |
 | Popover "Para:" | largura 288px, lista com altura máx. 320px e rolagem própria | Novo |
+| Menu "⋯" da mesa (M1) | gatilho de 44px no canto direito do cabeçalho; menu de 240px, itens de 44px | Novo (substitui o botão "Convidar" do cabeçalho) |
 | Diálogo "Versões da mensagem" | largura máx. 560px; área das versões com altura máx. `70vh` e rolagem própria | Novo |
 | Diálogos "Abrir sessão", "Título da sessão", "Código de recuperação" | largura máx. 480px (igual ao D1) | Novos |
 | Textarea da Conversa | cresce de 1 até 6 linhas (20px por linha), depois rola | Nova |
@@ -75,7 +78,7 @@ Exceptions: **uma**. O botão de ícone "Editar mensagem" mede 32px (`size-8`) c
 | Contador de não lidas | altura 20px, largura mínima 20px, `rounded-full`, padding horizontal 4px | Novo |
 | Contorno de sussurro | borda tracejada de 1px | Novo |
 
-**Camadas (z-index):** conteúdo do feed e da Conversa `z-0` → botão "Novas mensagens" `z-10` → trilho recolhido `z-20` → lista de sessões aberta `z-30` → tudo que o Radix põe em portal (`Sheet`, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Tooltip`) `z-50`, o padrão dos componentes shadcn. Um diálogo aberto a partir da lista fica sempre por cima dela (e a lista fecha, ver "Lista de sessões").
+**Camadas (z-index):** conteúdo do feed e da Conversa `z-0` → botão "Novas mensagens" `z-10` → trilho recolhido `z-20` → lista de sessões aberta `z-30` → tudo que o Radix põe em portal (`Sheet`, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu` — inclusive o menu "⋯" da mesa —, `Tooltip`) `z-50`, o padrão dos componentes shadcn. Um diálogo aberto a partir da lista fica sempre por cima dela (e a lista fecha, ver "Lista de sessões").
 
 ---
 
@@ -114,7 +117,7 @@ Paleta da Fase 1 sem mudança de valor. Um token novo, neutro.
 O sussurro nunca é dito só pela borda: vem sempre com o ícone `Lock` e a linha escrita "Sussurro para…".
 
 **Accent reserved for** (lista completa; extende a da Fase 1):
-1. Botão primário de cada tela ou diálogo. Fase 1: "Entrar na mesa", "Criar mesa", "Enviar" (história), "Gerar convite", "Salvar nome", "Gerar código novo" (confirmação), "Tentar de novo" (erro ao abrir a mesa), cartão "Entrar com código". **Fase 2:** "Abrir Sessão {n}" (estado vazio da mesa nova, aviso do compositor e botão de confirmação do diálogo "Abrir a Sessão {n}"), "Encerrar sessão" (só o botão de confirmação do AlertDialog; o do rodapé da lista de sessões é `outline`), "Salvar edição" (edição de mensagem), "Salvar título", "Gerar código" (recuperação) e "Recuperar meu lugar" (S2 com código de recuperação).
+1. Botão primário de cada tela ou diálogo. Fase 1: "Entrar na mesa", "Criar mesa", "Enviar" (história), "Gerar convite", "Salvar nome", "Gerar código novo" (confirmação), "Tentar de novo" (erro ao abrir a mesa), cartão "Entrar com código". **Fase 2:** "Abrir Sessão {n}" (estado vazio da mesa nova, aviso do compositor e botão de confirmação do diálogo "Abrir a Sessão {n}"), "Abrir Sessão {n+1}" no rodapé da lista de sessões e "Encerrar e abrir a Sessão {n+1}" no D4 com sessão aberta, "Encerrar sessão" (só o botão de confirmação do AlertDialog; o item do menu "⋯" não usa acento), "Salvar edição" (edição de mensagem), "Salvar título", "Gerar código" (recuperação) e "Recuperar meu lugar" (S2 com código de recuperação).
 2. Anel de foco (`--ring`).
 3. Estado selecionado do seletor Ação/Fala.
 4. Botão flutuante "Novas mensagens" (no feed do capítulo e na Conversa).
@@ -147,7 +150,8 @@ Não usar o acento em: botão "Para:" (nem em modo sussurro), contorno de sussur
 | S2 Entrar numa mesa | Aceita também o **código de recuperação** (D-21): prévia e botão próprios |
 | S4 Minhas mesas | Aviso quando o lugar de uma mesa foi para outro aparelho |
 | S5 Mesa | Trilho e lista de sessões à esquerda, feed por capítulo, coluna da mesa com abas Conversa/Participantes, "Para:" nos dois compositores, edição e versões |
-| D1 Convidar | Sem mudança |
+| D1 Convidar | Diálogo, fluxo e copy sem mudança; só a porta de entrada muda: o botão "Convidar" do cabeçalho sai e vira o item "Convidar" do menu "⋯" (o botão "Convidar jogadores" do estado vazio continua) |
+| **M1 Menu "⋯" da mesa** (novo) | No cabeçalho de S5, canto superior direito; nesta fase só o mestre o vê |
 | **D3 Código de recuperação** (novo) | Sobre S5, só o mestre, aberto pela linha de um jogador em Participantes |
 | **D4 Abrir a Sessão {n}** (novo) | Sobre S5, só o mestre |
 | **D5 Título da sessão** (novo) | Sobre S5, só o mestre |
@@ -162,7 +166,7 @@ Não usar o acento em: botão "Para:" (nem em modo sussurro), contorno de sussur
 **>= 1024px:**
 ```
 ┌───────────────────────────────────────────────────────────────────────────┐
-│ [← Minhas mesas]   A Sala Escura                          [Convidar]*     │ 56px, bg-card
+│ [← Minhas mesas]   A Sala Escura                               [⋯]*       │ 56px, bg-card
 ├───────────────────────────────────────────────────────────────────────────┤
 │ (faixa de conexão, só quando há problema)                                 │
 ├────┬────────────────────────────────────────────┬─────────────────────────┤
@@ -185,7 +189,7 @@ Lista aberta (hover, clique, toque ou teclado), por cima do feed e do compositor
 │    │  10 de dezembro          │
 │    │  Sessão 1          [✎]*  │
 │    ├──────────────────────────┤
-│    │ [Encerrar Sessão 3]*     │
+│    │ [Abrir Sessão 4]*        │
 └────┴──────────────────────────┘
        280px, z-30, bg-sidebar, borda direita, sombra
 * só o mestre vê
@@ -193,7 +197,20 @@ Lista aberta (hover, clique, toque ou teclado), por cima do feed e do compositor
 
 **< 1024px:** o trilho de sessões continua igual (em qualquer largura); a coluna da mesa some. No cabeçalho ficam dois botões `outline`: **"Conversa (OOC)"** (ícone `MessagesSquare`, "Conversa" no peso do botão e "(OOC)" em Label 400 `--muted-foreground`, depois o contador de não lidas) e **"Participantes"** (ícone `Users`, com "{n} online", como na Fase 1). Os dois abrem o mesmo `Sheet` pela direita (320px), já na aba correspondente. Abaixo de 640px, só ícone + `aria-label` + Tooltip ("Conversa (OOC)"), e o contador continua visível sobre o ícone ("Conversa (OOC), 3 mensagens novas" no `aria-label`).
 
-**Ordem de tabulação:** cabeçalho → botão do trilho de sessões (e a lista, quando aberta) → feed → compositor da história → abas → Conversa → compositor da Conversa.
+### M1 Menu "⋯" da mesa (D-16 emendado, decisão da autora)
+
+**Onde:** no cabeçalho de S5 (56px), no canto superior direito, no lugar exato do antigo botão "Convidar" (`TableScreen.tsx`, `HeaderButton` com `UserPlus`, hoje só para quem tem `can(seat, "invite:manage")`). **Por que o cabeçalho e não o topo do feed** (escolha do pesquisador): o cabeçalho é o canto superior direito que já existe em toda largura de janela e já guardava a ação do mestre; o topo do feed não tem barra própria desde que as sessões foram para o trilho, e um botão solto ali brigaria com a lista de sessões aberta por cima e com a rolagem. O menu também vai guardar opções do app, que não pertencem a uma sessão.
+
+- **Gatilho:** botão `ghost` só com ícone `MoreHorizontal`, 44px, `aria-label` "Mais opções da mesa" + Tooltip "Mais opções", `aria-haspopup="menu"`. Fica à direita de tudo no cabeçalho, inclusive dos botões "Conversa (OOC)" e "Participantes" abaixo de 1024px. Ícone sozinho é permitido aqui (controle secundário, regra da Fase 1).
+- **Conteúdo** (`DropdownMenu` do shadcn, já listado, `align="end"`, largura 240px, `z-50` como os outros portais):
+  1. "Convidar" (ícone `UserPlus`) → abre D1, igual à Fase 1.
+  2. `DropdownMenuSeparator` e "Encerrar Sessão {n}" (ícone `BookCheck`), **só quando há sessão aberta** → abre a mesma confirmação não destrutiva de antes ("Encerrar a Sessão {n}?"). Sem sessão aberta, o item não aparece.
+- Itens de 44px de altura, Label 400 com ícone de 16px; teclado e foco do Radix (setas, Enter, Esc devolve o foco ao gatilho).
+- **Quem vê:** nesta fase todos os itens são do mestre, então **o gatilho não aparece para jogadores** (um menu vazio seria um controle sem uso). Quando entrarem opções que servem a todos (ex.: configurações do app), o gatilho passa a aparecer para todos, mostrando só os itens que cada um pode usar.
+- **Crescimento:** entradas futuras de sessão e de app vão neste menu, agrupadas por `DropdownMenuSeparator` (mesa, sessão, app).
+- Com o antigo botão removido, nada o substitui na barra: o espaço fica com o "⋯". A dica de Participantes muda para apontar a nova porta (ver Copywriting).
+
+**Ordem de tabulação:** cabeçalho (incluindo o "⋯") → botão do trilho de sessões (e a lista, quando aberta) → feed → compositor da história → abas → Conversa → compositor da Conversa.
 
 ### Coluna da mesa: abas
 
@@ -228,6 +245,7 @@ Chat único da mesa, fora dos capítulos, aceito com ou sem sessão aberta. Visu
 **Não lidas (D-06, D-29):**
 - Conta as mensagens da Conversa visíveis para mim, de outras pessoas, com `seq` acima do meu cursor de leitura no servidor. Linhas de sistema não contam.
 - Aparece na aba "Conversa (OOC)" e no botão "Conversa (OOC)" do cabeçalho (< 1024px), depois do "(OOC)": pílula de acento, "1" a "9", depois "9+". `aria-label` da aba: "Conversa (OOC), {n} mensagens novas" ("Conversa (OOC), 1 mensagem nova").
+- **Com a aba "Conversa (OOC)" ativa e a lista a até 80px do fim, a pílula não aparece** (recomendação do checker): a pessoa já está vendo as mensagens, e assim a tela nunca mostra a pílula junto com o "Novas mensagens" da Conversa. Se a janela estiver sem foco nesse momento, as mensagens só viram lidas no servidor quando ela voltar ao foco, mas a pílula continua escondida.
 - **Vira lida** quando as três coisas são verdade: a lista da Conversa está na tela (aba ativa e, abaixo de 1024px, o `Sheet` aberto), a janela está visível e em foco, e a lista está a até 80px do fim. O cliente envia o cursor ao servidor sem pressa (agrupado), e a pílula some na hora na tela.
 - Sem divisória "não lidas" nesta fase (Fase 7).
 
@@ -252,7 +270,8 @@ Chat único da mesa, fora dos capítulos, aceito com ou sem sessão aberta. Visu
 
 - Aberta pelo mouse, a lista **não puxa o foco** (o foco fica onde estava, por exemplo no compositor). Aberta por clique, toque ou teclado, ela se comporta como um popover: o foco entra, Tab percorre as linhas e o rodapé, Esc fecha.
 - Aberta pelo clique, toque ou teclado, ela não fecha só porque o mouse saiu (fecha pelos meios da coluna "Fecha").
-- Abrir um diálogo pela lista (D4, D5, confirmação de encerrar) fecha a lista; ao fechar o diálogo, o foco volta para o botão do trilho.
+- **Clique fora não é engolido** (recomendação do checker): com a lista aberta pelo hover, um clique fora dela a fecha **na hora** (sem esperar os 500 ms) **e** chega ao elemento de baixo (ex.: clicar na caixa do compositor fecha a lista e já põe o foco nela; clicar em "Enviar" envia). O mesmo vale com a lista aberta por clique ou toque. Por isso o `Popover` é **não modal** (`modal={false}`): o Radix não bloqueia os eventos de ponteiro fora dele, só chama `onInteractOutside`, que fecha.
+- Abrir um diálogo pela lista (D4, D5) fecha a lista; ao fechar o diálogo, o foco volta para o botão do trilho.
 - Sem animação de deslizar: aparece e some com o fade de 150ms da Fase 1 (nada com `prefers-reduced-motion: reduce`).
 - **Implementação com o que já existe** (sem dependência nova): `Popover` do Radix controlado (`open`/`onOpenChange`), com `PopoverAnchor` no trilho inteiro, `side="right"`, `align="start"`, `sideOffset={0}`, altura do conteúdo `var(--radix-popper-anchor-height)`, largura 280px; os atrasos são dois timers ligados a `onPointerEnter`/`onPointerLeave` do trilho e do conteúdo (só com `pointerType === "mouse"`); na abertura pelo mouse, `onOpenAutoFocus` com `preventDefault()`. O `HoverCard` do Radix **não** serve: ele ignora toque e não é feito para conteúdo com botões.
 
@@ -263,9 +282,10 @@ Chat único da mesa, fora dos capítulos, aceito com ou sem sessão aberta. Visu
   - **A sessão que está sendo lida:** fundo `--accent` (`#262626`), filete esquerdo de 2px `--foreground` e `aria-current="true"`. Hover nas outras: fundo `--accent`.
   - **Só o mestre:** ao lado do botão principal (irmão, não dentro dele), botão de ícone `Pencil` (`ghost`, 44px, `aria-label` "Trocar título da Sessão {n}" + Tooltip "Trocar título"), sempre visível com a lista aberta; abre D5. Vale para sessão aberta ou encerrada (proposta do pesquisador — a autora ainda pode trocar: o título é só um rótulo, trocar não muda nenhum evento).
 - **Escolher uma linha:** fecha a lista e carrega a sessão (Skeleton da Fase 1 no lugar do feed enquanto carrega). Uma sessão **encerrada** abre no **começo** (na linha "Sessão {n} começou"), porque quem volta a uma sessão antiga quer reler a partir do início; a sessão **aberta** abre no **fim**, onde a conversa está acontecendo (como ao abrir a mesa).
-- **Rodapé da lista, só o mestre** (`border-t`, padding `md`, gap `sm`, botões de largura cheia, 44px):
-  - Sessão aberta: `outline` "Encerrar Sessão {n}" (ícone `BookCheck`), com a confirmação não destrutiva (ver Copywriting).
-  - Nenhuma aberta: "Abrir Sessão {n+1}" (primário, abre D4) e, se valer a regra de D-16, `outline` "Reabrir Sessão {n}" (ícone `RotateCcw`, sem confirmação). São os mesmos botões do aviso do compositor, num segundo lugar para quem já está na lista.
+- **Rodapé da lista, só o mestre** (`border-t`, padding `md`, gap `sm`, botões de largura cheia, 44px, fixo embaixo da lista; escolha do pesquisador: é onde a ação de criar o próximo item fica em listas como a de canais do Discord, e fica sempre no mesmo lugar, com qualquer quantidade de sessões):
+  - **Sempre:** "Abrir Sessão {n+1}" (primário, ícone `BookPlus`), **mesmo com uma sessão aberta** (D-16 emendado). Abre D4; com sessão aberta, o D4 vem com o aviso de que a atual vai ser encerrada (ver D4).
+  - **Nenhuma aberta e valendo a regra de D-16:** também `outline` "Reabrir Sessão {n}" (ícone `RotateCcw`, sem confirmação).
+  - "Encerrar sessão" **não** fica aqui: mora no menu "⋯" da mesa (M1).
 - **Mesa sem nenhuma sessão:** no lugar das linhas, "Nenhuma sessão ainda." (Label, `--muted-foreground`, padding `md`); o mestre tem "Abrir Sessão 1" (primário) no rodapé.
 - **Carregando a lista** (se ela não vier junto com a abertura da mesa): 3 Skeletons de 56px no lugar das linhas; o número do trilho espera a sessão lida ser conhecida (até lá, só o ícone).
 - **Erro ao carregar a lista:** "Não foi possível carregar as sessões." (Label, `--muted-foreground`) + botão de texto "Tentar de novo".
@@ -294,7 +314,7 @@ Chat único da mesa, fora dos capítulos, aceito com ou sem sessão aberta. Visu
 | Lendo uma sessão antiga, outra está aberta | Todos | "Você está lendo a Sessão {n}, já encerrada." | "Ir para a Sessão {m}" (`outline`) |
 | Lendo uma sessão antiga, nenhuma aberta | Todos | Igual à linha "última sessão encerrada" do papel | Mestre: os mesmos dois botões, só se a sessão lida for a última encerrada; senão nenhum |
 
-"Reabrir" só aparece para a **última** sessão encerrada e só enquanto nenhuma outra foi aberta depois dela (D-16). Abrir a próxima sessão só aparece quando nenhuma está aberta: para abrir a próxima, o mestre encerra a atual primeiro (dois passos, nenhum irreversível escondido).
+"Reabrir" só aparece para a **última** sessão encerrada e só enquanto nenhuma outra foi aberta depois dela (D-16). **Os dois caminhos do D-16 emendado:** o mestre pode encerrar pelo menu "⋯" e depois abrir a próxima (pelo aviso do compositor ou pela lista), ou abrir a próxima direto pela lista, que encerra a atual sozinha depois do aviso no D4. O aviso do compositor (tabela acima) não muda: só aparece sem sessão aberta.
 
 ### Estados vazios do feed do capítulo
 
@@ -308,10 +328,19 @@ Visual dos estados vazios = o da Fase 1 (centralizado, respiro `2xl`, título He
 
 ### D4 Abrir a Sessão {n}
 
-`Dialog`, 480px, padding `lg`.
+`Dialog`, 480px, padding `lg`. Duas variantes; **com sessão aberta, o próprio D4 é a confirmação** (D-16 emendado). Escolha do pesquisador: um diálogo só, com o aviso e o título juntos, em vez de uma confirmação seguida de outro diálogo.
+
+**Sem sessão aberta** (aviso do compositor, estado vazio ou rodapé da lista): abre direto, como antes.
 - Título: "Abrir a Sessão {n}".
 - Campo "Título da sessão (opcional)", `Input`, máx. 60 caracteres, placeholder "Ex.: O porão". Texto auxiliar: "Aparece como “Sessão {n}: O porão”. Dá para trocar depois."
 - Botões: "Voltar sem abrir" (`outline`) e "Abrir Sessão {n}" (primário; no envio "Abrindo…").
+
+**Com sessão aberta** (só pelo rodapé da lista de sessões):
+- Título: "Abrir Sessão {n+1}?".
+- Antes do campo, aviso em bloco `bg-warning-surface`, padding `md`, `rounded-lg`, ícone `TriangleAlert` em `--warning`, texto Label `--warning-foreground`: "A Sessão {n}: {título} vai ser encerrada. Depois disso, ela não pode ser reaberta." (sem título: "A Sessão {n} vai ser encerrada. …"). A segunda frase vem do D-16: só a última encerrada pode ser reaberta, e só enquanto nenhuma outra foi aberta depois dela.
+- O mesmo campo de título e o mesmo auxiliar.
+- Botões: "Continuar na Sessão {n}" (`outline`) e "Encerrar e abrir a Sessão {n+1}" (primário; no envio "Abrindo…").
+- Sucesso: a sessão {n} ganha a linha de fim, a {n+1} começa, e todo mundo que lia a {n} passa para a {n+1} (regra "ao vivo" acima).
 - Sucesso: fecha, o feed troca para a sessão nova (linha de início) e o foco vai para a caixa do compositor.
 - Erro: "Não foi possível abrir a sessão. Tente de novo." dentro do diálogo, acima dos botões; o título digitado fica.
 
@@ -459,7 +488,7 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 
 | Element | Copy |
 |---------|------|
-| Primary CTA (fase) | "Abrir Sessão {n}" (mestre; o que destrava a história). Outros primários novos: "Encerrar sessão" (na confirmação), "Salvar edição", "Salvar título", "Gerar código" (recuperação), "Recuperar meu lugar" (S2) |
+| Primary CTA (fase) | "Abrir Sessão {n}" (mestre; o que destrava a história). Outros primários novos: "Encerrar e abrir a Sessão {n+1}" (D4 com sessão aberta), "Encerrar sessão" (na confirmação), "Salvar edição", "Salvar título", "Gerar código" (recuperação), "Recuperar meu lugar" (S2) |
 | Empty state heading (mesa sem sessão, mestre) | "A mesa está pronta" |
 | Empty state body (mesa sem sessão, mestre) | "Convide o grupo e abra a Sessão 1 quando quiser começar a história." + "Abrir Sessão 1" (primário) e "Convidar jogadores" (`outline`) |
 | Empty state (mesa sem sessão, jogador) | Título "A história ainda não começou" · texto "Quando o mestre abrir a Sessão 1, a história aparece aqui. Enquanto isso, dá para conversar com o grupo na Conversa." |
@@ -470,7 +499,8 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 | Error state (mensagens anteriores) | "Não foi possível carregar as mensagens anteriores." + "Tentar de novo" |
 | Error state (envio na Conversa) | "Não foi possível enviar. Seu texto continua aqui." + "Tentar de novo" (mesma copy da história) |
 | Error state (abrir sessão, D4) | "Não foi possível abrir a sessão. Tente de novo." |
-| Error state (encerrar ou reabrir sessão) | "Não foi possível mudar a sessão. Tente de novo." (Label `--destructive`, com "Tentar de novo", logo acima dos botões de onde veio o pedido: rodapé da lista de sessões ou aviso do compositor) |
+| Error state (encerrar ou reabrir sessão) | "Não foi possível mudar a sessão. Tente de novo." (Label `--destructive`, com "Tentar de novo", logo acima dos botões de onde veio o pedido: dentro do AlertDialog de encerrar, que continua aberto, ou no aviso do compositor / rodapé da lista para reabrir) |
+| Dica de Participantes (mudança só da porta de entrada) | "Use Convidar, no menu ⋯ do canto de cima, para chamar o grupo." (antes: "Use Convidar para chamar o grupo.") |
 | Error state (lista de sessões) | "Não foi possível carregar as sessões." + "Tentar de novo" |
 | Error state (próximas mensagens, sessão encerrada aberta no começo) | "Não foi possível carregar as próximas mensagens." + "Tentar de novo" |
 | Error state (título, D5) | "Não foi possível salvar o título. Tente de novo." |
@@ -486,7 +516,8 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 | Error state (lugar foi para outro aparelho, S5) | Título "Seu lugar foi para outro aparelho" · texto "Alguém usou um código de recuperação para levar seu lugar na mesa {mesa} para outro aparelho. Se não foi você, fale com quem mestra a mesa." · botão "Voltar para minhas mesas" |
 | Error state (lugar foi para outro aparelho, S4) | "Seu lugar na mesa {mesa} foi para outro aparelho." |
 | Destructive confirmation | Cancelar código de recuperação: título "Cancelar o código de {nome}?" · texto "O código {código} para de funcionar na hora. {nome} continua na mesa no aparelho de agora." · botões "Manter código" (`outline`) / "Cancelar código" (`--destructive-strong`) |
-| Confirmation (não destrutiva) | Encerrar sessão: título "Encerrar a Sessão {n}?" · texto "Ninguém escreve mais na história até você abrir a próxima sessão ou reabrir esta. A Conversa continua aberta." · botões "Continuar a sessão" (`outline`) / "Encerrar sessão" (primário). Reabrir não pede confirmação (é o caminho de volta). Editar e descartar edição não pedem confirmação (a versão anterior fica guardada) |
+| Confirmation (não destrutiva) | Abrir a próxima com sessão aberta (D4, rodapé da lista): título "Abrir Sessão {n+1}?" · aviso "A Sessão {n}: {título} vai ser encerrada. Depois disso, ela não pode ser reaberta." · botões "Continuar na Sessão {n}" (`outline`) / "Encerrar e abrir a Sessão {n+1}" (primário) |
+| Confirmation (não destrutiva) | Encerrar sessão (item do menu "⋯"): título "Encerrar a Sessão {n}?" · texto "Ninguém escreve mais na história até você abrir a próxima sessão ou reabrir esta. A Conversa continua aberta." · botões "Continuar a sessão" (`outline`) / "Encerrar sessão" (primário). Reabrir não pede confirmação (é o caminho de volta). Editar e descartar edição não pedem confirmação (a versão anterior fica guardada) |
 
 **Demais strings da fase** (para o `strings.ts`; chaves em inglês, decididas pelo planner):
 
@@ -495,10 +526,12 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 | Abas / cabeçalho | "Conversa" + dica "(OOC)" (duas strings separadas, porque têm estilos diferentes) · Tooltip "Conversa (OOC)" · "Participantes · {n}" · `aria-label` "Conversa (OOC), {n} mensagens novas" / "Conversa (OOC), 1 mensagem nova" · pílula "{n}" / "9+" |
 | Conversa | `aria-label` da lista "Conversa da mesa" · placeholder "Escreva para a mesa…" · `aria-label` da caixa "Mensagem na Conversa" · botão `aria-label` "Enviar na Conversa", Tooltip "Enviar" · sistema "{nome} criou a mesa." / "{nome} entrou na mesa." / "{nome} voltou à mesa em outro aparelho." |
 | Trilho de sessões | `aria-label` "Sessões. Você está lendo a {nome}, aberta" / "…, encerrada" / "Sessões. Nenhuma sessão ainda" · Tooltip "Sessões" · número "{n}" |
-| Lista de sessões | `aria-label` da `nav` "Sessões da mesa" · título "Sessões" · "Sessão {n}" · "Sessão {n}: {título}" · badge "aberta" · "aberta desde {data}" · "{data}" · "{dia} a {dia} de {mês}" (ou datas completas quando o mês muda: "30 de novembro a 2 de dezembro") · "Trocar título da Sessão {n}" (Tooltip "Trocar título") · "Encerrar Sessão {n}" · "Abrir Sessão {n}" · "Reabrir Sessão {n}" · "Nenhuma sessão ainda." · "Não foi possível carregar as sessões." · "Tentar de novo" |
+| Lista de sessões | `aria-label` da `nav` "Sessões da mesa" · título "Sessões" · "Sessão {n}" · "Sessão {n}: {título}" · badge "aberta" · "aberta desde {data}" · "{data}" · "{dia} a {dia} de {mês}" (ou datas completas quando o mês muda: "30 de novembro a 2 de dezembro") · "Trocar título da Sessão {n}" (Tooltip "Trocar título") · rodapé "Abrir Sessão {n}" · "Reabrir Sessão {n}" · "Nenhuma sessão ainda." · "Não foi possível carregar as sessões." · "Tentar de novo" |
 | Linhas de sessão | "Sessão {n} começou · {data}, {hora}" · "Sessão {n} encerrada · {data}, {hora}" · "{mestre} reabriu a sessão · {data}, {hora}" |
 | Aviso do compositor | as 5 frases da tabela "Compositor da história fora de uma sessão aberta" · "Abrir Sessão {n}" · "Reabrir Sessão {n}" · "Ir para a Sessão {n}" |
-| D4 | "Abrir a Sessão {n}" · "Título da sessão (opcional)" · placeholder "Ex.: O porão" · "Aparece como “Sessão {n}: O porão”. Dá para trocar depois." · "Voltar sem abrir" · "Abrir Sessão {n}" · "Abrindo…" |
+| D4 | "Abrir a Sessão {n}" · "Título da sessão (opcional)" · placeholder "Ex.: O porão" · "Aparece como “Sessão {n}: O porão”. Dá para trocar depois." · "Voltar sem abrir" · "Abrir Sessão {n}" · "Abrindo…" · com sessão aberta: "Abrir Sessão {n+1}?" · "A Sessão {n}: {título} vai ser encerrada. Depois disso, ela não pode ser reaberta." / "A Sessão {n} vai ser encerrada. Depois disso, ela não pode ser reaberta." · "Continuar na Sessão {n}" · "Encerrar e abrir a Sessão {n+1}" |
+| M1 Menu "⋯" | `aria-label` "Mais opções da mesa" · Tooltip "Mais opções" · itens "Convidar" · "Encerrar Sessão {n}" · confirmação "Encerrar a Sessão {n}?" / "Continuar a sessão" / "Encerrar sessão" (copy de antes) |
+| Participantes (dica) | "Use Convidar, no menu ⋯ do canto de cima, para chamar o grupo." (substitui `participants.noPlayersGmHint`) |
 | D5 | "Título da Sessão {n}" · "Título" · "Deixe vazio para ficar só “Sessão {n}”." · "Manter título" · "Salvar título" · "Salvando…" |
 | Para: | "Para: Todos" · "Para: {nomes}" · "Para: {n} pessoas" · "Para: escolha alguém" · `aria-label` "Para quem vai a mensagem: {destino}" · "Voltar para Todos" · popover "Quem vê esta mensagem?" · "Todos" · "Só para:" · badge "Mestre" · "O mestre vê todos os sussurros da mesa." · desligado "Ainda não tem ninguém para receber um sussurro." |
 | Compositor em sussurro | "Sussurro: só {nomes} veem. O mestre também vê todos os sussurros." · "Sussurro: só o mestre vê." · "Sussurro: só {nomes} veem." · `aria-label` "Enviar sussurro" (singular: "só Ana vê") |
@@ -516,7 +549,7 @@ Plural: "1 mensagem nova" / "{n} mensagens novas"; "Para: 3 pessoas" (3 a 6). Li
 
 ## UI Considerations
 
-Applicable state considerations resolved: 37 covered, 7 backstop, 1 unresolved
+Applicable state considerations resolved: 40 covered, 7 backstop, 1 unresolved
 
 Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, compositor da história, compositor da Conversa, popover "Para:", mensagem sussurrada, edição no lugar, D3, D4, D5, D6, S2 com recuperação, S5 do aparelho antigo, cabeçalho e abas. Dispensadas, com motivo: `zero-one-many` e `partial` não se aplicam a D4, D5 e à edição (um registro só); `overflow` do título em D4/D5 se resume a 60 caracteres num `Input`; `populated` de D3 é um código só.
 
@@ -531,7 +564,10 @@ Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, 
 | empty | Lista de sessões, mesa sem sessão | ✅ covered | O trilho mostra só o ícone, com `aria-label` "Sessões. Nenhuma sessão ainda"; a lista aberta mostra "Nenhuma sessão ainda." e, para o mestre, "Abrir Sessão 1" no rodapé |
 | loading | Lista de sessões | ✅ covered | 3 Skeletons de 56px no lugar das linhas; o trilho mostra só o ícone até a sessão lida ser conhecida |
 | error | Lista de sessões | ✅ covered | "Não foi possível carregar as sessões." + "Tentar de novo" dentro da lista; o feed já carregado continua |
-| populated | Lista de sessões com várias sessões | ✅ covered | Mais nova no topo; a lida com fundo `--accent`, filete de 2px e `aria-current`; a aberta com badge "aberta"; lápis do mestre em cada linha; rodapé do mestre com "Encerrar Sessão {n}" ou "Abrir/Reabrir" |
+| populated | Lista de sessões com várias sessões | ✅ covered | Mais nova no topo; a lida com fundo `--accent`, filete de 2px e `aria-current`; a aberta com badge "aberta"; lápis do mestre em cada linha; rodapé do mestre sempre com "Abrir Sessão {n+1}" e, sem sessão aberta e valendo D-16, "Reabrir Sessão {n}" |
+| empty | Menu "⋯" para jogadores | ✅ covered | Nesta fase todos os itens são do mestre: o gatilho não aparece para jogadores (nenhum menu vazio) |
+| populated | Menu "⋯" do mestre | ✅ covered | "Convidar" (abre D1) sempre; separador e "Encerrar Sessão {n}" só com sessão aberta, com a confirmação "Encerrar a Sessão {n}?" |
+| partial | Abrir a próxima com sessão aberta (D-16 emendado) | ✅ covered | "Abrir Sessão {n+1}" no rodapé da lista abre D4 com o título "Abrir Sessão {n+1}?", o aviso de que a {n} vai ser encerrada e não pode ser reaberta, e os botões "Continuar na Sessão {n}" / "Encerrar e abrir a Sessão {n+1}"; sem sessão aberta, D4 abre direto |
 | loading | Abrir a mesa / trocar de sessão | ✅ covered | Skeleton do feed da Fase 1 (bloco de 96px + duas linhas de 56px) no lugar do feed |
 | loading | Mensagens anteriores (feed e Conversa) | ✅ covered | 2 Skeletons de 56px no topo e texto oculto "Carregando mensagens anteriores…"; a leitura não pula |
 | loading | D6 versões | ✅ covered | 3 Skeletons de linha no lugar da lista |
@@ -541,7 +577,7 @@ Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, 
 | error | Carregar sessão | ✅ covered | "Não foi possível carregar esta sessão" + "Tentar de novo" no lugar do feed |
 | error | Mensagens anteriores | ✅ covered | Linha no topo com "Tentar de novo"; o que já estava carregado continua |
 | error | Envio na Conversa | ✅ covered | Texto fica na caixa, copy da Fase 1, "Tentar de novo" com o mesmo `clientCmdId` |
-| error | Abrir, encerrar, reabrir sessão, título | ✅ covered | Copy própria dentro do diálogo (D4, D5) ou acima dos botões de onde veio o pedido (rodapé da lista de sessões ou aviso do compositor); o estado anterior continua na tela |
+| error | Abrir, encerrar, reabrir sessão, título | ✅ covered | Copy própria dentro do diálogo (D4, D5, AlertDialog de encerrar, que continua aberto) ou acima dos botões de onde veio o pedido (rodapé da lista de sessões ou aviso do compositor, para reabrir); o estado anterior continua na tela |
 | error | Salvar edição | ✅ covered | Texto fica na caixa, "Não foi possível salvar a edição…" + "Tentar de novo" |
 | error | D6 versões | ✅ covered | "Não foi possível carregar as versões. Tente de novo." + "Tentar de novo" |
 | error | Destinatário do sussurro saiu da mesa | ✅ covered | "Para: escolha alguém" com borda `--destructive`, "Enviar" desligado e a frase do nome; nunca vira Todos sozinho |
@@ -557,10 +593,10 @@ Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, 
 | overflow | Lista de sessões com muitas sessões | ✅ covered | A lista ocupa a altura do trilho e rola sozinha, mais nova no topo; o rodapé do mestre fica fixo embaixo |
 | overflow | Sessão encerrada aberta no começo | ✅ covered | Carrega as 50 primeiras e busca as 50 seguintes ao chegar a 200px do fim, com Skeletons embaixo e "Não foi possível carregar as próximas mensagens." no erro |
 | overflow | Popover "Para:" | ✅ covered | No máximo 6 linhas de participante (mesa de 7 assentos); lista com altura máx. 320px e rolagem |
-| zero-one-many | Contador de não lidas | ✅ covered | 0 = sem pílula; "1"…"9"; "9+"; `aria-label` "Conversa (OOC), 1 mensagem nova" / "Conversa (OOC), {n} mensagens novas" |
+| zero-one-many | Contador de não lidas | ✅ covered | 0 = sem pílula; "1"…"9"; "9+"; `aria-label` "Conversa (OOC), 1 mensagem nova" / "Conversa (OOC), {n} mensagens novas"; com a aba "Conversa (OOC)" ativa e a lista a até 80px do fim, a pílula não aparece |
 | zero-one-many | Destinatários do sussurro | ✅ covered | Botão: 1 ou 2 nomes, 3+ vira "{n} pessoas"; linha da mensagem lista todos com `Intl.ListFormat` ("Ana", "Ana e Bia", "Ana, Bia e Caio") |
 | long-text | Título de sessão de 60 caracteres | 🧪 backstop | Teste visual: na linha da lista de 280px, até 2 linhas e depois reticências, nome completo no `title`, sem empurrar o lápis do mestre para fora; badge "aberta" quebra para baixo em vez de estourar |
-| unclassified | Trilho de sessões (hover, clique, toque, teclado) | 🧪 backstop | Teste de componente com timers falsos: cursor de mouse que só atravessa o trilho (< 300 ms) não abre; parado 300 ms abre sem tirar o foco do compositor; sair por < 500 ms e voltar não fecha; clique e toque abrem na hora; Enter/Espaço abre e põe o foco na linha lida; Esc fecha e devolve o foco ao botão; a lista aberta não muda o `scrollTop` nem a largura do feed e fica abaixo de diálogos e popovers (`z-30` < `z-50`); com a lista aberta pelo hover e o foco no compositor da história, levar o mouse de volta para o compositor fecha a lista depois dos 500 ms, e o foco continua no compositor (ninguém digita embaixo da lista) |
+| unclassified | Trilho de sessões (hover, clique, toque, teclado) | 🧪 backstop | Teste de componente com timers falsos: cursor de mouse que só atravessa o trilho (< 300 ms) não abre; parado 300 ms abre sem tirar o foco do compositor; sair por < 500 ms e voltar não fecha; clique e toque abrem na hora; Enter/Espaço abre e põe o foco na linha lida; Esc fecha e devolve o foco ao botão; a lista aberta não muda o `scrollTop` nem a largura do feed e fica abaixo de diálogos e popovers (`z-30` < `z-50`); com a lista aberta pelo hover e o foco no compositor da história, levar o mouse de volta para o compositor fecha a lista depois dos 500 ms, e o foco continua no compositor (ninguém digita embaixo da lista); com a lista aberta pelo hover, um clique na caixa do compositor (ou em "Enviar") fecha a lista na hora e o clique chega ao elemento de baixo (a caixa ganha o foco; "Enviar" envia), sem ser engolido |
 | long-text | Linha "Sussurro para…" com 6 nomes de 32 caracteres | 🧪 backstop | Teste visual: a linha quebra dentro do contorno, "Responder em sussurro" desce para a linha de baixo sem estourar a coluna de 720px nem a de 320px |
 | long-text | Mensagem de 8.000 caracteres na Conversa (320px) e em D6 | 🧪 backstop | Teste visual: palavra/URL de 300 caracteres sem espaço não cria rolagem horizontal na coluna de 320px nem no diálogo de 560px |
 | long-text | Edição de mensagem longa | 🧪 backstop | Teste de unidade: o contador da edição usa a mesma função do `core` que o servidor; colar 8.100 caracteres mostra "8.100 / 8.000 · 100 acima do limite" e desliga "Salvar edição" |
@@ -600,11 +636,11 @@ Sem registros de terceiros (`components.json` → `"registries": {}`). Os quatro
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
 
-**Approval:** pending
+**Approval:** approved 2026-12-17 (gsd-ui-checker, 6/6 PASS na verificação depois da revisão 1). A revisão 2, feita depois da verificação, aplicou a emenda da autora ao D-16 (menu "⋯" com "Convidar" e "Encerrar sessão"; "Abrir Sessão {n+1}" com aviso na lista de sessões) e duas recomendações do checker (clique fora que não é engolido; pílula escondida com a Conversa visível no fim). Nenhuma dependência nova.
