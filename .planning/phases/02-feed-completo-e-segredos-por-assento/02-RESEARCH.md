@@ -634,6 +634,8 @@ IN-04 (every unknown `/api` route answers `table_not_found`) gets more likely to
 
 (Decisões de produto que o CONTEXT não fechou. Cada uma tem uma recomendação, mas a decisão é da autora.)
 
+> **RESOLVIDAS pela autora em 2026-12-18:** 1 = A (migrar), 2 = A (aceitar até a 3.1 e avisar no guia), 3 = A (recarregar acima de ~1.000). Registradas como D-31, D-32 e D-33 no `02-CONTEXT.md`.
+
 1. **Mesas de teste da Fase 1: migrar ou zerar (D-18)?**
    - A) **Migrar** (recomendado): a migração v4 coloca as mensagens da história numa "Sessão 1" encerrada, tudo em SQL, e a mesa continua funcionando. Prós: nenhum passo manual em produção; o teste de dois computadores pode usar uma mesa antiga. Contras: uma migração com dados para testar (um teste a mais).
    - B) **Zerar**: apagar todas as mesas de teste. Prós: nada de dado antigo. Contras: zerar um Durable Object também exige código (apagar cada objeto pelo id que o Directory conhece) e é uma ação em produção que pede seu ok; dá mais trabalho que migrar.

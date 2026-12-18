@@ -61,6 +61,11 @@ Fora desta fase (não planejar aqui): dados e rolagens (Fase 3), deep link `rpgm
 - **D-29:** O ROADMAP lista um **cursor de leitura por assento no servidor** como fundação desta fase. Ele serve ao aviso de OOC novo (D-06) e é a base da divisória de não lidas da Fase 7 (que não entra aqui).
 - **D-30:** Não fechar a porta para a **hierarquia saga > campanha > sessões** (ver `<deferred>`). Hoje o capítulo é filho da mesa, e a mesa vai poder virar uma campanha dentro de uma saga sem refazer capítulos nem eventos. Não usar nomes ou chaves que presumam que a mesa é o nível mais alto.
 
+### Decisões depois da pesquisa (autora, 2026-12-18; respostas às Open Questions do `02-RESEARCH.md`)
+- **D-31:** **Migrar** as mesas de teste da Fase 1 (fecha a opção que D-18 deixava aberta). A migração v4 põe as mensagens da história numa "Sessão 1" encerrada, tudo em SQL, com teste que monta uma sala v3 antes. Não zerar mesas.
+- **D-32:** **Mestre que perde o aparelho fica sem recuperação até a Fase 3.1** (contas). A Fase 2 gera código só para assento de jogador. O guia de instalação avisa, em pt-BR, que o mestre deve guardar o aparelho, porque ninguém consegue recuperar o lugar dele antes da 3.1.
+- **D-33:** **Ausência muito longa:** a recuperação busca o que faltou de 200 em 200 eventos. Acima de cerca de 1.000 eventos, o app recarrega o capítulo aberto e a Conversa como quem acabou de abrir a mesa (vai para o fim), em vez de buscar tudo. Nada se perde: o resto aparece ao rolar para cima.
+
 ### Claude's Discretion
 - Tamanho dos blocos e paginação dentro de um capítulo longo: abre com as mensagens mais recentes e busca as anteriores ao rolar para cima.
 - Onde aparece a linha "Fulano entrou na mesa" (D-16 da Fase 1) agora que a história é por capítulo e pode não haver capítulo aberto.
@@ -142,6 +147,7 @@ Fora desta fase (não planejar aqui): dados e rolagens (Fase 3), deep link `rpgm
 - **Não** precisa levar as identidades de aparelho que existem hoje para as contas: tudo até a v1 é teste e pode ser descartado (autora, 2026-12-17). A fase precisa resolver "esqueci a senha" (envio de e-mail = serviço e dependência novos, com aprovação da autora). Pontos a pesquisar: hash de senha no Worker (limite de CPU do plano grátis), OAuth do Google e do Discord pelo navegador do sistema com volta por deep link, e o que o código de recuperação do mestre (D-20 a D-23) vira quando todo mundo tiver conta.
 
 ### Outras ideias
+- **Mestre gerar código para o próprio assento** (troca planejada de computador do mestre), opção B da pergunta 2 do `02-RESEARCH.md`. Rever na Fase 3.1, junto com as contas (D-32).
 - **Hierarquia saga > campanha > sessões**, como no vault: separar segredos do mestre e fichas entre sagas. Fase futura; a Fase 2 só não pode impedir (D-30).
 - **Apagar a própria mensagem de texto** (deixando a marca "mensagem apagada"): recurso novo, fora do FEED-05.
 
