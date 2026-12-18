@@ -392,7 +392,12 @@ Mesmo controle nos dois compositores (história e Conversa). Sussurro é destino
 
 ### Edição (D-09 a D-12)
 
-**Quem e o quê:** o autor, nas próprias mensagens de texto (narração, ação, fala, Conversa), sem prazo, inclusive em sessão encerrada e em sussurro (proposta do pesquisador, confirmando a leitura do CONTEXT: "só leitura" quer dizer sem mensagem nova). Só o texto muda; tipo e destino ficam (D-12). Linhas de sistema não têm edição.
+**Quem e o quê:** o autor edita as próprias mensagens de texto (narração, ação, fala, Conversa), sem prazo, inclusive em sussurro. Só o texto muda; tipo e destino ficam (D-12). Linhas de sistema não têm edição.
+
+**Sessão encerrada não aceita edição** (decisão da autora, 2026-12-17; a leitura anterior deixava editar): as mensagens da história de uma sessão encerrada ficam só para leitura, e o botão de editar **não aparece** nelas. Elas voltam a ser editáveis se a sessão for reaberta (D-16: só a última encerrada, enquanto nenhuma outra foi aberta depois). O servidor também recusa a edição; não basta esconder o botão.
+- Se uma edição estiver aberta quando a sessão for encerrada (ao vivo), a caixa fecha, o texto digitado fica no `Textarea` só para copiar, e aparece "A sessão foi encerrada e a mensagem não pode mais ser editada." (`--muted-foreground`) com "Fechar edição".
+- A **Conversa** fica fora dos capítulos (D-08), então as mensagens dela continuam editáveis a qualquer momento.
+- A marca "editada" e o diálogo de versões (D6) continuam funcionando em sessão encerrada, porque são só leitura.
 
 **Botão de editar:** só nas minhas mensagens, sempre visível (sem depender de hover, PLAT-05), no fim do cabeçalho da mensagem: botão `ghost` de ícone `Pencil`, `--muted-foreground` (hover `--foreground`), 32px no desktop / 44px no toque, `aria-label` "Editar mensagem" + Tooltip "Editar".
 
@@ -551,7 +556,7 @@ Plural: "1 mensagem nova" / "{n} mensagens novas"; "Para: 3 pessoas" (3 a 6). Li
 
 ## UI Considerations
 
-Applicable state considerations resolved: 40 covered, 7 backstop, 1 unresolved
+Applicable state considerations resolved: 41 covered, 7 backstop, 1 unresolved
 
 Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, compositor da história, compositor da Conversa, popover "Para:", mensagem sussurrada, edição no lugar, D3, D4, D5, D6, S2 com recuperação, S5 do aparelho antigo, cabeçalho e abas. Dispensadas, com motivo: `zero-one-many` e `partial` não se aplicam a D4, D5 e à edição (um registro só); `overflow` do título em D4/D5 se resume a 60 caracteres num `Input`; `populated` de D3 é um código só.
 
@@ -581,6 +586,7 @@ Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, 
 | error | Envio na Conversa | ✅ covered | Texto fica na caixa, copy da Fase 1, "Tentar de novo" com o mesmo `clientCmdId` |
 | error | Abrir, encerrar, reabrir sessão, título | ✅ covered | Copy própria dentro do diálogo (D4, D5, AlertDialog de encerrar, que continua aberto) ou acima dos botões de onde veio o pedido (rodapé da lista de sessões ou aviso do compositor, para reabrir); o estado anterior continua na tela |
 | error | Salvar edição | ✅ covered | Texto fica na caixa, "Não foi possível salvar a edição…" + "Tentar de novo" |
+| partial | Edição em sessão encerrada | ✅ covered | Sem botão de editar nas mensagens da história de sessão encerrada, e o servidor recusa; volta com a sessão reaberta. Edição aberta quando a sessão é encerrada ao vivo: a caixa fecha com o texto disponível para copiar e o aviso "A sessão foi encerrada e a mensagem não pode mais ser editada." A Conversa continua editável (decisão da autora) |
 | error | D6 versões | ✅ covered | "Não foi possível carregar as versões. Tente de novo." + "Tentar de novo" |
 | error | Destinatário do sussurro saiu da mesa | ✅ covered | "Para: escolha alguém" com borda `--destructive`, "Enviar" desligado e a frase do nome; nunca vira Todos sozinho |
 | error | Código de recuperação vencido, usado, cancelado, inexistente | ✅ covered | Copy própria no cartão de prévia, antes do envio |

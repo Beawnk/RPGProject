@@ -64,7 +64,7 @@ Fora desta fase (não planejar aqui): dados e rolagens (Fase 3), deep link `rpgm
 - Tamanho dos blocos e paginação dentro de um capítulo longo: abre com as mensagens mais recentes e busca as anteriores ao rolar para cima.
 - Onde aparece a linha "Fulano entrou na mesa" (D-16 da Fase 1) agora que a história é por capítulo e pode não haver capítulo aberto.
 - Se o mestre pode trocar o título de um capítulo depois de aberto.
-- Editar a própria mensagem num capítulo já encerrado: a leitura desta discussão é que continua possível (D-11 sem prazo; "só leitura" quer dizer sem mensagens novas). O UI-SPEC confirma.
+- ~~Editar a própria mensagem num capítulo já encerrado: a leitura desta discussão é que continua possível.~~ **Decidido pela autora (2026-12-17, no /gsd-ui-phase 2):** não dá para editar em capítulo encerrado, só depois de reabri-lo (D-16). O servidor recusa. A Conversa (fora dos capítulos, D-08) continua editável. Ver `02-UI-SPEC.md`, "Edição".
 - O que acontece com o nome quando o código de recuperação é usado num aparelho que ainda não tem identidade, e como a lista "Minhas mesas" do Directory acompanha a mudança de aparelho.
 - Se a migração D-18 cria a "Sessão 1" também em mesas que só têm eventos de sistema (criação, entrada).
 - Formato exato dos eventos novos (`message.edited`, `chapter.opened/closed/reopened`, OOC) e da versão do protocolo do socket.

@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Referência visual — Fase 2 (UI-SPEC)</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --background: #121212; --foreground: #E8E8E8;
+    --card: #1C1C1C; --secondary: #262626; --muted-foreground: #A3A3A3;
+    --primary: #B7DABB; --primary-foreground: #121212;
+    --destructive: #F2555A; --destructive-strong: #B4232A;
+    --border: #2E2E2E; --input: #3A3A3A; --sidebar: #1C1C1C;
+    --warning: #F5A524; --warning-foreground: #F5C46B; --warning-surface: #2A2112;
+    --presence-online: #4CC38A;
+    --feed-narration: #D9B26F; --feed-action: #E29ED6; --feed-speech: #8FB3F0;
+    --whisper-border: #6B6B6B;
+    --radius: 8px;
+    --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0A0A0A; color: var(--foreground); font: 400 16px/1.5 var(--font-sans); }
+  .doc { max-width: 1320px; margin: 0 auto; padding: 32px 24px 64px; }
+  .doc > header h1 { font-size: 24px; line-height: 32px; font-weight: 600; margin: 0 0 4px; }
+  .doc > header p { color: var(--muted-foreground); margin: 0; font-size: 14px; max-width: 900px; }
+  h2.sec { font-size: 20px; line-height: 28px; font-weight: 600; margin: 48px 0 8px; }
+  p.sec-note { color: var(--muted-foreground); font-size: 14px; margin: 0 0 16px; max-width: 900px; }
+  ul.notes { color: var(--muted-foreground); font-size: 14px; margin: 0 0 16px; padding-left: 20px; max-width: 900px; }
+  ul.notes li { margin-bottom: 4px; }
+  ul.notes b { color: var(--foreground); font-weight: 600; }
+  svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.i.lg { width: 20px; height: 20px; }
+  .muted { color: var(--muted-foreground); }
+  .ooc { color: var(--muted-foreground); font-weight: 400; }
+
+  /* Paleta */
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .sw { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .sw .chip { height: 64px; border-bottom: 1px solid var(--border); display: grid; place-items: center; }
+  .sw .meta { padding: 8px 16px 16px; font-size: 14px; line-height: 20px; }
+  .sw .meta b { font-weight: 600; display: block; }
+  .sw .meta code { font-family: var(--font-mono); color: var(--muted-foreground); }
+  .sw .meta span { color: var(--muted-foreground); display: block; margin-top: 4px; }
+
+  /* Comuns */
+  .frame { background: var(--background); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .frame-label { font-size: 14px; color: var(--muted-foreground); margin: 0 0 8px; font-weight: 600; }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: var(--radius); font: 600 14px/20px var(--font-sans); border: 1px solid transparent; cursor: pointer; color: var(--foreground); background: transparent; white-space: nowrap; }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); }
+  .btn.outline { border-color: var(--input); background: var(--background); }
+  .btn.secondary { background: var(--secondary); }
+  .btn.ghost:hover, .btn.outline:hover { background: var(--secondary); }
+  .btn.block { width: 100%; }
+  .btn.sm { height: 36px; }
+  .btn.icon { width: 44px; padding: 0; }
+  .btn.icon.sm32 { width: 32px; height: 32px; color: var(--muted-foreground); }
+  .btn.textdestructive { color: var(--destructive); }
+  .btn.link { height: auto; padding: 0; font-weight: 400; color: var(--muted-foreground); text-decoration: underline; text-underline-offset: 2px; }
+  .btn.danger-outline { border-color: var(--destructive); background: var(--background); }
+  label.lbl { display: block; font-size: 14px; line-height: 20px; font-weight: 600; margin-bottom: 8px; }
+  .input { width: 100%; height: 44px; border: 1px solid var(--input); background: var(--background); color: var(--foreground); border-radius: var(--radius); padding: 0 16px; font: 400 16px var(--font-sans); }
+  .help { font-size: 14px; line-height: 20px; color: var(--muted-foreground); margin-top: 8px; }
+  .badge { font-size: 12px; font-weight: 600; background: var(--secondary); border-radius: 999px; padding: 2px 8px; color: var(--foreground); }
+  .pill { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; line-height: 1; }
+
+  /* S5 */
+  .s5 { display: grid; grid-template-rows: 56px 1fr; height: 820px; position: relative; }
+  .topbar { height: 56px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; gap: 16px; }
+  .topbar .title { flex: 1; font-size: 20px; line-height: 28px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .main { display: grid; grid-template-columns: 56px 1fr 320px; min-height: 0; position: relative; }
+  .rail { background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; padding-top: 8px; }
+  .railbtn { width: 44px; min-height: 72px; border-radius: var(--radius); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: transparent; border: 0; color: var(--foreground); font: 600 14px/20px var(--font-sans); }
+  .railbtn.hot { background: var(--secondary); }
+  .statusdot { width: 8px; height: 8px; border-radius: 50%; background: var(--foreground); }
+  .statusdot.closed { background: transparent; box-shadow: inset 0 0 0 2px var(--muted-foreground); }
+  .feedcol { display: grid; grid-template-rows: 1fr auto; min-height: 0; position: relative; }
+  .feed { overflow: hidden; padding: 24px; }
+  .feed-inner { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .msg-head { display: flex; align-items: center; gap: 4px; font-size: 14px; line-height: 20px; flex-wrap: wrap; }
+  .msg-head .who { font-weight: 600; }
+  .msg-head .time, .msg-head .dot { color: var(--muted-foreground); }
+  .msg-head .grow { flex: 1; }
+  .edited { color: var(--muted-foreground); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+  .t { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .narr { background: var(--card); border-radius: var(--radius); padding: 16px 24px; }
+  .narr .kind { color: var(--feed-narration); display: inline-flex; gap: 4px; align-items: center; font-weight: 600; }
+  .narr .t { margin-top: 8px; }
+  .pl { display: flex; gap: 8px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--secondary); display: grid; place-items: center; font-size: 14px; font-weight: 600; flex: none; position: relative; }
+  .pl .content { flex: 1; min-width: 0; }
+  .act .kind { color: var(--feed-action); display: inline-flex; gap: 4px; align-items: center; }
+  .act .t { font-style: italic; border-left: 2px solid var(--feed-action); padding-left: 8px; margin-top: 4px; }
+  .sp .kind { color: var(--feed-speech); display: inline-flex; gap: 4px; align-items: center; }
+  .sp .t { background: var(--secondary); border-radius: var(--radius); padding: 8px 16px; margin-top: 4px; display: inline-block; max-width: 100%; }
+  .sp .t::before { content: "\201C"; } .sp .t::after { content: "\201D"; }
+  .sys { display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 14px; color: var(--muted-foreground); text-align: center; }
+  .daydiv { display: flex; align-items: center; gap: 16px; font-size: 14px; font-weight: 600; color: var(--muted-foreground); }
+  .daydiv::before, .daydiv::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  .whisper { border: 1px dashed var(--whisper-border); border-radius: var(--radius); padding: 8px; }
+  .narr.whisper { padding: 16px 24px; border-color: var(--whisper-border); }
+  .wline { display: flex; align-items: center; gap: 4px; font-size: 14px; line-height: 20px; color: var(--muted-foreground); margin-bottom: 8px; flex-wrap: wrap; }
+  .wline .grow { flex: 1; }
+  .composer { background: var(--card); border-top: 1px solid var(--border); padding: 16px 24px; }
+  .composer-inner { max-width: 720px; margin: 0 auto; }
+  .toggle { display: inline-flex; gap: 4px; }
+  .toggle .btn { height: 36px; }
+  .toggle .on { background: var(--primary); color: var(--primary-foreground); }
+  .toggle .off { border-color: var(--input); }
+  .cmp-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cmp-row { display: flex; gap: 8px; align-items: flex-end; }
+  .textarea { flex: 1; width: 100%; min-height: 72px; border: 1px solid var(--input); border-radius: var(--radius); padding: 10px 16px; font: 400 16px/24px var(--font-sans); color: var(--foreground); background: var(--background); resize: none; display: block; }
+  .textarea.whisper-box { border-style: dashed; border-color: var(--whisper-border); }
+  .cmp-foot { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted-foreground); margin-top: 8px; gap: 8px; }
+  .whisper-hint { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--muted-foreground); margin-bottom: 8px; }
+  .notice { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--muted-foreground); }
+  .notice-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+  /* Coluna da mesa */
+  .side { background: var(--sidebar); border-left: 1px solid var(--border); display: grid; grid-template-rows: 48px 1fr auto; min-height: 0; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border); }
+  .tab { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--muted-foreground); border-bottom: 2px solid transparent; }
+  .tab.on { color: var(--foreground); border-bottom-color: var(--foreground); }
+  .conv { overflow: hidden; padding: 16px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 20px; }
+  .cmsg .msg-head { gap: 4px; }
+  .cmsg .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cmp-conv { border-top: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .cmp-conv .textarea { min-height: 44px; font-size: 14px; line-height: 20px; padding: 12px 16px; }
+  .people { padding: 16px; font-size: 14px; }
+  .people .grp { font-weight: 600; color: var(--muted-foreground); margin: 16px 0 4px; }
+  .person { display: flex; align-items: center; gap: 8px; height: 44px; }
+  .person .pn { flex: 1; }
+  .pres { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--sidebar); }
+  .pres.on { background: var(--presence-online); }
+  .pres.off { background: var(--sidebar); box-shadow: inset 0 0 0 2px var(--muted-foreground); }
+  .person.offline .avatar { opacity: .5; }
+  .person.offline .pn { color: var(--muted-foreground); }
+
+  /* Lista de sessões aberta (por cima) */
+  .overlay-catch { position: absolute; inset: 0 0 0 56px; z-index: 29; background: transparent; }
+  .sessions { position: absolute; top: 0; bottom: 0; left: 56px; width: 280px; z-index: 30; background: var(--sidebar); border-right: 1px solid var(--border); box-shadow: 8px 0 24px #0009; display: grid; grid-template-rows: auto 1fr auto; }
+  .sessions h4 { margin: 0; padding: 16px; font-size: 14px; font-weight: 600; color: var(--muted-foreground); }
+  .srow { display: flex; align-items: center; min-height: 56px; padding: 0 8px; gap: 4px; }
+  .srow .main-btn { flex: 1; min-width: 0; padding: 8px; border-radius: var(--radius); font-size: 14px; line-height: 20px; }
+  .srow .main-btn b { font-weight: 600; }
+  .srow .main-btn span { display: block; color: var(--muted-foreground); }
+  .srow.current .main-btn { background: var(--secondary); box-shadow: inset 2px 0 0 var(--foreground); }
+  .sfoot { border-top: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+
+  /* Popovers, menus, diálogos */
+  .pop { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px #000a; }
+  .popfor { width: 288px; padding: 16px; font-size: 14px; }
+  .popfor h5 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  .popitem { display: flex; align-items: center; gap: 8px; height: 44px; }
+  .popitem .pn { flex: 1; }
+  .cb { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--input); display: grid; place-items: center; }
+  .cb.on { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
+  .hr { height: 1px; background: var(--border); margin: 8px 0; }
+  .menu { width: 240px; padding: 4px; font-size: 14px; }
+  .menu .mi { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 6px; }
+  .menu .mi.hl { background: var(--secondary); }
+  .dialog-wrap { background: #000b; padding: 32px; display: grid; place-items: center; min-height: 100%; }
+  .dialog { width: 480px; max-width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+  .dialog.wide { width: 560px; }
+  .dialog h3 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 8px; }
+  .dialog .desc { font-size: 14px; color: var(--muted-foreground); margin: 0 0 16px; }
+  .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; flex-wrap: wrap; }
+  .foot.split { justify-content: space-between; }
+  .warnbox { display: flex; gap: 8px; align-items: flex-start; background: var(--warning-surface); color: var(--warning-foreground); padding: 16px; border-radius: var(--radius); font-size: 14px; margin-bottom: 16px; }
+  .warnbox svg { color: var(--warning); }
+  .version { padding: 16px 0; }
+  .version + .version { border-top: 1px solid var(--border); }
+  .version h6 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  .codebox { display: flex; gap: 8px; align-items: center; }
+  .codebox .code { flex: 1; background: var(--secondary); border-radius: var(--radius); padding: 16px; font: 600 24px/32px var(--font-mono); letter-spacing: .2em; text-align: center; }
+  .meta-line { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted-foreground); margin-top: 8px; }
+  .sep { height: 1px; background: var(--border); margin: 24px 0 16px; }
+  .preview { display: flex; gap: 8px; align-items: flex-start; background: var(--secondary); padding: 16px; border-radius: var(--radius); font-size: 14px; margin-top: 16px; }
+  .preview b { font-weight: 600; }
+  .screen-form { width: 520px; max-width: 100%; padding: 48px 40px; }
+  .code-input { font: 600 24px/32px var(--font-mono); letter-spacing: .2em; text-align: center; height: 56px; }
+  .display { font-size: 24px; line-height: 32px; font-weight: 600; margin: 8px 0; }
+  .back { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--muted-foreground); margin-bottom: 16px; }
+  .anno { position: absolute; z-index: 60; background: #3b2f7a; color: #fff; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; box-shadow: 0 2px 8px #0008; }
+  .mini { width: 560px; max-width: 100%; }
+  .mini .feed { padding: 16px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></symbol>
+    <symbol id="i-foot" viewBox="0 0 24 24"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/></symbol>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+    <symbol id="i-userplus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+    <symbol id="i-login" viewBox="0 0 24 24"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-bookcheck" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="m9 9.5 2 2 4-4"/></symbol>
+    <symbol id="i-bookplus" viewBox="0 0 24 24"><path d="M12 7v6"/><path d="M15 10H9"/><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 24 24"><path d="M20 18v-2a4 4 0 0 0-4-4H4"/><path d="m9 17-5-5 5-5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-chevdown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-triangle" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/></symbol>
+    <symbol id="i-msgs" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol>
+  </defs>
+</svg>
+
+<div class="doc">
+  <header>
+    <h1>Referência visual — Fase 2 · Feed completo e segredos por assento</h1>
+    <p>Referência visual estática do UI-SPEC aprovado (2026-12-17). Usa a mesma paleta, tipografia e escala da Fase 1, mais um token novo (contorno de sussurro). Aproxima a aparência; os componentes reais vêm do shadcn/ui na execução. Exemplos com a mesa "A Sala Escura": Bea mestra, Lucas e Marina jogam.</p>
+  </header>
+
+  <!-- O QUE MUDA -->
+  <h2 class="sec">O que muda nesta fase</h2>
+  <ul class="notes">
+    <li><b>Trilho de sessões à esquerda</b> (56px, sempre visível). Mostra o número da sessão que você está lendo e um ponto: cheio quando ela está aberta, vazado quando encerrada. A lista abre por cima do feed: com o mouse parado 300 ms, com um clique ou toque, ou pelo teclado.</li>
+    <li><b>Coluna da direita com abas.</b> A "Conversa (OOC)" é a aba padrão e tem um contador de não lidas. A outra aba, "Participantes · n", mostra quantas pessoas estão online.</li>
+    <li><b>Sussurro</b> é um destino, não um tipo de mensagem. Você escolhe com o botão "Para:", e a mensagem ganha um contorno tracejado, um cadeado e a linha "Sussurro para…".</li>
+    <li><b>Edição no lugar, com a marca "· editada"</b>, que abre o histórico de versões. O lápis não aparece em mensagens de sessão encerrada.</li>
+    <li><b>Menu "⋯" no canto superior direito</b>, só para o mestre. Guarda "Convidar" e "Encerrar Sessão n" e vai receber outras opções no futuro.</li>
+    <li><b>Código de recuperação.</b> O mestre gera um código para o jogador voltar ao próprio lugar em outro computador.</li>
+  </ul>
+
+  <!-- PALETA -->
+  <h2 class="sec">Cores novas e usos do acento</h2>
+  <p class="sec-note">A paleta da Fase 1 não muda. O único token novo é o contorno de sussurro, neutro de propósito: ele não compete com o dourado (narração), o lilás (ação) e o azul (fala), que continuam dizendo o tipo da mensagem.</p>
+  <div class="swatches">
+    <div class="sw"><div class="chip"><div class="whisper" style="width:70%;height:36px"></div></div><div class="meta"><b>Contorno de sussurro</b><code>--whisper-border #6B6B6B</code><span>Borda tracejada de 1px na mensagem sussurrada e na caixa de texto em modo sussurro (3,5:1 sobre o fundo)</span></div></div>
+    <div class="sw"><div class="chip" style="background:var(--card)"><span>Conversa <span class="pill">3</span></span></div><div class="meta"><b>Contador de não lidas</b><code>--primary #B7DABB</code><span>Novo uso do acento. Some quando você já está no fim da Conversa</span></div></div>
+    <div class="sw"><div class="chip" style="background:var(--card)"><button class="btn primary sm"><svg class="i"><use href="#i-bookplus"/></svg>Abrir Sessão 4</button></div><div class="meta"><b>Ações principais novas</b><code>botão primário</code><span>"Abrir Sessão", "Salvar edição", "Salvar título", "Gerar código", "Recuperar meu lugar"</span></div></div>
+    <div class="sw"><div class="chip" style="background:var(--warning-surface);color:var(--warning-foreground)"><span style="display:flex;gap:8px;align-items:center;font-size:14px"><svg class="i" style="color:var(--warning)"><use href="#i-triangle"/></svg>A Sessão 3 vai ser encerrada.</span></div><div class="meta"><b>Aviso (já existia)</b><code>--warning-surface</code><span>Reaproveitado no aviso de "Abrir Sessão N+1" com uma sessão aberta</span></div></div>
+  </div>
+
+  <!-- TELA 1: MESTRE -->
+  <h2 class="sec">S5 · Mesa, visão do mestre (janela de 1024px ou mais)</h2>
+  <p class="sec-note">Sessão 3 aberta. A Bea (mestre) vê o sussurro do Lucas para a Marina, e a linha explica por quê. A narração dela tem o lápis de editar e a marca "· editada". À direita, a Conversa (OOC) com 3 mensagens novas. No canto superior direito, o menu "⋯".</p>
+  <div class="frame s5">
+    <div class="topbar">
+      <button class="btn ghost sm"><svg class="i"><use href="#i-left"/></svg>Minhas mesas</button>
+      <div class="title">A Sala Escura</div>
+      <button class="btn ghost icon" aria-label="Mais opções da mesa"><svg class="i lg"><use href="#i-more"/></svg></button>
+    </div>
+    <div class="main">
+      <nav class="rail" aria-label="Sessões">
+        <button class="railbtn" aria-label="Sessões. Você está lendo a Sessão 3: O porão, aberta"><svg class="i lg"><use href="#i-book"/></svg>3<span class="statusdot"></span></button>
+      </nav>
+      <div class="feedcol">
+        <div class="feed"><div class="feed-inner">
+          <div class="sys"><svg class="i"><use href="#i-book"/></svg>Sessão 3 começou · 12 de dezembro, 20:00</div>
+          <div class="narr">
+            <div class="msg-head"><span class="kind"><svg class="i"><use href="#i-scroll"/></svg>Narração</span><span class="dot">·</span><span class="who">Bea</span><span class="dot">·</span><span class="time">20:14</span><span class="dot">·</span><span class="edited">editada</span><span class="grow"></span><button class="btn icon sm32" aria-label="Editar mensagem"><svg class="i"><use href="#i-pencil"/></svg></button></div>
+            <div class="t">A escada do porão range a cada degrau. Lá embaixo, o ar é frio e cheira a terra molhada. Uma luz fraca pisca atrás das prateleiras.</div>
+          </div>
+          <div class="pl act">
+            <div class="avatar">LU</div>
+            <div class="content">
+              <div class="msg-head"><span class="who">Lucas</span><span class="dot">·</span><span class="kind"><svg class="i"><use href="#i-foot"/></svg>ação</span><span class="dot">·</span><span class="time">20:16</span></div>
+              <div class="t">Desço na frente, com a tocha baixa, tentando não fazer barulho.</div>
+            </div>
+          </div>
+          <div class="whisper">
+            <div class="wline"><svg class="i"><use href="#i-lock"/></svg>Sussurro para Marina · você vê porque mestra a mesa<span class="grow"></span><button class="btn link"><svg class="i"><use href="#i-reply"/></svg>Responder em sussurro</button></div>
+            <div class="pl sp">
+              <div class="avatar">LU</div>
+              <div class="content">
+                <div class="msg-head"><span class="who">Lucas</span><span class="dot">·</span><span class="kind"><svg class="i"><use href="#i-msg"/></svg>fala</span><span class="dot">·</span><span class="time">20:17</span></div>
+                <div class="t">Fica de olho no velho. Acho que ele trancou a porta atrás da gente.</div>
+              </div>
+            </div>
+          </div>
+          <div class="pl sp">
+            <div class="avatar">MA</div>
+            <div class="content">
+              <div class="msg-head"><span class="who">Marina</span><span class="dot">·</span><span class="kind"><svg class="i"><use href="#i-msg"/></svg>fala</span><span class="dot">·</span><span class="time">20:18</span></div>
+              <div class="t">Tem alguém aí embaixo?</div>
+            </div>
+          </div>
+        </div></div>
+        <div class="composer"><div class="composer-inner">
+          <div class="cmp-top">
+            <button class="btn outline sm"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button>
+          </div>
+          <div class="cmp-row">
+            <textarea class="textarea" placeholder="Narre o que acontece…" aria-label="Narração"></textarea>
+            <button class="btn primary"><svg class="i"><use href="#i-send"/></svg>Enviar</button>
+          </div>
+          <div class="cmp-foot"><span>Enter envia · Shift+Enter pula linha</span><span>0 / 8.000</span></div>
+        </div></div>
+      </div>
+      <aside class="side">
+        <div class="tabs" role="tablist">
+          <div class="tab on" role="tab">Conversa&nbsp;<span class="ooc">(OOC)</span>&nbsp;<span class="pill">3</span></div>
+          <div class="tab" role="tab">Participantes · 3</div>
+        </div>
+        <div class="conv" role="log" aria-label="Conversa da mesa">
+          <div class="sys"><svg class="i"><use href="#i-spark"/></svg>Bea criou a mesa.</div>
+          <div class="sys"><svg class="i"><use href="#i-login"/></svg>Marina entrou na mesa.</div>
+          <div class="daydiv">Hoje</div>
+          <div class="cmsg"><div class="msg-head"><span class="who">Marina</span><span class="dot">·</span><span class="time">20:02</span></div><div class="body">Gente, vou precisar sair 22h hoje</div></div>
+          <div class="cmsg"><div class="msg-head"><span class="who">Bea</span><span class="dot">·</span><span class="time">20:03</span><span class="grow" style="flex:1"></span><button class="btn icon sm32" aria-label="Editar mensagem"><svg class="i"><use href="#i-pencil"/></svg></button></div><div class="body">Tranquilo, a gente para no fim da cena</div></div>
+          <div class="cmsg whisper"><div class="wline" style="margin-bottom:4px"><svg class="i"><use href="#i-lock"/></svg>Sussurro para você</div><div class="msg-head"><span class="who">Lucas</span><span class="dot">·</span><span class="time">20:21</span></div><div class="body">Posso tentar roubar a chave do velho? kkk</div></div>
+          <div class="cmsg"><div class="msg-head"><span class="who">Lucas</span><span class="dot">·</span><span class="time">20:22</span><span class="dot">·</span><span class="edited">editada</span></div><div class="body">Alguém lembra o nome do taverneiro?</div></div>
+        </div>
+        <div class="cmp-conv">
+          <div><button class="btn outline sm"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button></div>
+          <div class="cmp-row">
+            <textarea class="textarea" placeholder="Escreva para a mesa…" aria-label="Mensagem na Conversa"></textarea>
+            <button class="btn secondary icon" aria-label="Enviar na Conversa"><svg class="i"><use href="#i-send"/></svg></button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- TELA 2: LISTA ABERTA + MENU -->
+  <h2 class="sec">Lista de sessões aberta e menu "⋯" (visão do mestre)</h2>
+  <ul class="notes">
+    <li>A lista abre <b>por cima</b> do feed e do compositor. Nada embaixo muda de lugar.</li>
+    <li>Um clique fora da lista <b>só fecha a lista</b> e não aciona o que estava embaixo. Isso fica anotado para conferir no teste de dois computadores.</li>
+    <li>"Abrir Sessão 4" fica no rodapé e funciona mesmo com a Sessão 3 aberta (o diálogo D4 avisa antes). O lápis troca o título.</li>
+    <li>No canto superior direito, o menu "⋯" aparece aberto aqui só para mostrar o que tem dentro. Na tela real, os dois não ficam abertos ao mesmo tempo.</li>
+  </ul>
+  <div class="frame s5" style="height:620px">
+    <div class="topbar">
+      <button class="btn ghost sm"><svg class="i"><use href="#i-left"/></svg>Minhas mesas</button>
+      <div class="title">A Sala Escura</div>
+      <button class="btn ghost icon" style="background:var(--secondary)" aria-label="Mais opções da mesa"><svg class="i lg"><use href="#i-more"/></svg></button>
+    </div>
+    <div class="pop menu" style="position:absolute;top:52px;right:16px;z-index:50">
+      <div class="mi hl"><svg class="i"><use href="#i-userplus"/></svg>Convidar</div>
+      <div class="hr" style="margin:4px 0"></div>
+      <div class="mi"><svg class="i"><use href="#i-bookcheck"/></svg>Encerrar Sessão 3</div>
+    </div>
+    <div class="main">
+      <nav class="rail"><button class="railbtn hot" aria-expanded="true"><svg class="i lg"><use href="#i-book"/></svg>3<span class="statusdot"></span></button></nav>
+      <div class="feedcol">
+        <div class="feed"><div class="feed-inner">
+          <div class="sys"><svg class="i"><use href="#i-book"/></svg>Sessão 3 começou · 12 de dezembro, 20:00</div>
+          <div class="narr"><div class="msg-head"><span class="kind"><svg class="i"><use href="#i-scroll"/></svg>Narração</span><span class="dot">·</span><span class="who">Bea</span><span class="dot">·</span><span class="time">20:14</span></div><div class="t">A escada do porão range a cada degrau. Lá embaixo, o ar é frio e cheira a terra molhada.</div></div>
+          <div class="pl act"><div class="avatar">LU</div><div class="content"><div class="msg-head"><span class="who">Lucas</span><span class="dot">·</span><span class="kind"><svg class="i"><use href="#i-foot"/></svg>ação</span><span class="dot">·</span><span class="time">20:16</span></div><div class="t">Desço na frente, com a tocha baixa, tentando não fazer barulho.</div></div></div>
+        </div></div>
+        <div class="composer"><div class="composer-inner"><div class="cmp-row"><textarea class="textarea" placeholder="Narre o que acontece…"></textarea><button class="btn primary"><svg class="i"><use href="#i-send"/></svg>Enviar</button></div></div></div>
+      </div>
+      <aside class="side">
+        <div class="tabs"><div class="tab on">Conversa&nbsp;<span class="ooc">(OOC)</span></div><div class="tab">Participantes · 3</div></div>
+        <div class="conv"><div class="sys">Bea criou a mesa.</div></div>
+        <div></div>
+      </aside>
+      <div class="overlay-catch" title="Camada transparente: um clique aqui só fecha a lista"></div>
+      <nav class="sessions" aria-label="Sessões da mesa">
+        <h4>Sessões</h4>
+        <div>
+          <div class="srow current"><div class="main-btn" aria-current="true"><b>Sessão 3: O porão</b> <span class="badge">aberta</span><span>aberta desde 12 de dezembro</span></div><button class="btn ghost icon" aria-label="Trocar título da Sessão 3"><svg class="i"><use href="#i-pencil"/></svg></button></div>
+          <div class="srow"><div class="main-btn"><b>Sessão 2: A taverna</b><span>9 a 10 de dezembro</span></div><button class="btn ghost icon" aria-label="Trocar título da Sessão 2"><svg class="i"><use href="#i-pencil"/></svg></button></div>
+          <div class="srow"><div class="main-btn"><b>Sessão 1</b><span>5 de dezembro</span></div><button class="btn ghost icon" aria-label="Trocar título da Sessão 1"><svg class="i"><use href="#i-pencil"/></svg></button></div>
+        </div>
+        <div class="sfoot"><button class="btn primary block"><svg class="i"><use href="#i-bookplus"/></svg>Abrir Sessão 4</button></div>
+      </nav>
+    </div>
+  </div>
+
+  <!-- TELA 3: JOGADOR SUSSURRANDO -->
+  <h2 class="sec">Sussurro, visão do jogador</h2>
+  <p class="sec-note">O Lucas escolhe a Marina no "Para:". A caixa de texto fica com o contorno tracejado, e a linha de cima avisa quem vai ver. Para um jogador, o popover sempre lembra que o mestre vê todos os sussurros. A escolha fica guardada até você voltar para "Todos", com o X ou no popover, e nunca volta sozinha.</p>
+  <div class="row">
+    <div class="frame" style="width:640px;max-width:100%;position:relative">
+      <div class="composer" style="border-top:0"><div class="composer-inner">
+        <div class="cmp-top">
+          <div class="toggle" role="group" aria-label="Tipo de mensagem">
+            <button class="btn off"><svg class="i"><use href="#i-foot"/></svg>Ação</button>
+            <button class="btn on"><svg class="i"><use href="#i-msg"/></svg>Fala</button>
+          </div>
+          <button class="btn secondary sm"><svg class="i"><use href="#i-lock"/></svg>Para: Marina<svg class="i"><use href="#i-chevdown"/></svg></button>
+          <button class="btn ghost icon sm" aria-label="Voltar para Todos"><svg class="i"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="whisper-hint"><svg class="i"><use href="#i-lock"/></svg>Sussurro: só Marina vê. O mestre também vê todos os sussurros.</div>
+        <div class="cmp-row">
+          <textarea class="textarea whisper-box" aria-label="O que sua personagem diz?">Fica de olho no velho. Acho que ele trancou a porta atrás da gente.</textarea>
+          <button class="btn primary" aria-label="Enviar sussurro"><svg class="i"><use href="#i-send"/></svg>Enviar</button>
+        </div>
+        <div class="cmp-foot"><span>Enter envia · Shift+Enter pula linha</span><span>68 / 8.000</span></div>
+      </div></div>
+    </div>
+    <div>
+      <p class="frame-label">Popover "Para:"</p>
+      <div class="pop popfor">
+        <h5>Quem vê esta mensagem?</h5>
+        <div class="popitem"><svg class="i"><use href="#i-users"/></svg><span class="pn">Todos</span></div>
+        <div class="hr"></div>
+        <div class="muted" style="font-weight:600">Só para:</div>
+        <div class="popitem"><span class="cb"></span><span class="pn">Bea</span><span class="badge">Mestre</span></div>
+        <div class="popitem"><span class="cb on"><svg class="i" style="width:12px;height:12px"><use href="#i-check"/></svg></span><span class="pn">Marina</span></div>
+        <div class="help" style="display:flex;gap:4px;align-items:center"><svg class="i"><use href="#i-eye"/></svg>O mestre vê todos os sussurros da mesa.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TELA 4: EDIÇÃO + SESSÃO ENCERRADA -->
+  <h2 class="sec">Edição no lugar e sessão encerrada</h2>
+  <p class="sec-note">À esquerda, o Lucas edita a própria ação na sessão aberta. À direita, a Marina relê a Sessão 2, já encerrada: as mensagens dela ficam sem lápis, e no lugar da caixa de texto aparece um aviso com um atalho para a sessão aberta. A marca "· editada" continua clicável, porque só mostra as versões.</p>
+  <div class="row">
+    <div class="frame mini">
+      <div class="feed"><div class="feed-inner">
+        <div class="pl act">
+          <div class="avatar">LU</div>
+          <div class="content">
+            <div class="msg-head"><span class="who">Lucas</span><span class="dot">·</span><span class="kind"><svg class="i"><use href="#i-foot"/></svg>ação</span><span class="dot">·</span><span class="time">20:16</span></div>
+            <textarea class="textarea" style="margin-top:4px;min-height:72px">Desço na frente, com a tocha baixa, tentando não fazer barulho. Paro no último degrau e escuto.</textarea>
+            <div class="cmp-foot" style="align-items:center"><span>Enter salva · Esc descarta</span><span style="display:flex;gap:8px"><button class="btn ghost">Descartar edição</button><button class="btn primary">Salvar edição</button></span></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div class="frame mini">
+      <div class="feed"><div class="feed-inner">
+        <div class="pl sp">
+          <div class="avatar">MA</div>
+          <div class="content">
+            <div class="msg-head"><span class="who">Marina</span><span class="dot">·</span><span class="kind"><svg class="i"><use href="#i-msg"/></svg>fala</span><span class="dot">·</span><span class="time">22:40</span><span class="dot">·</span><span class="edited">editada</span></div>
+            <div class="t">Amanhã a gente volta pra taverna, combinado.</div>
+          </div>
+        </div>
+        <div class="sys"><svg class="i"><use href="#i-bookcheck"/></svg>Sessão 2 encerrada · 10 de dezembro, 23:10</div>
+      </div></div>
+      <div class="composer"><div class="notice"><svg class="i"><use href="#i-info"/></svg><span>Você está lendo a Sessão 2, já encerrada.</span></div><div class="notice-actions"><button class="btn outline">Ir para a Sessão 3</button></div></div>
+    </div>
+  </div>
+
+  <!-- TELA 5: DIÁLOGOS -->
+  <h2 class="sec">Diálogos novos</h2>
+  <div class="row">
+    <div style="flex:1;min-width:480px">
+      <p class="frame-label">D4 · Abrir a próxima com uma sessão aberta (mestre)</p>
+      <div class="frame dialog-wrap"><div class="dialog">
+        <h3>Abrir Sessão 4?</h3>
+        <div class="warnbox"><svg class="i"><use href="#i-triangle"/></svg><span>A Sessão 3: O porão vai ser encerrada. Depois disso, ela não pode ser reaberta.</span></div>
+        <label class="lbl">Título da sessão (opcional)</label>
+        <input class="input" placeholder="Ex.: O porão">
+        <div class="help">Aparece como “Sessão 4: O porão”. Dá para trocar depois.</div>
+        <div class="foot"><button class="btn outline">Continuar na Sessão 3</button><button class="btn primary">Encerrar e abrir a Sessão 4</button></div>
+      </div></div>
+    </div>
+    <div style="flex:1;min-width:480px">
+      <p class="frame-label">D6 · Versões da mensagem (todos que receberam a mensagem)</p>
+      <div class="frame dialog-wrap"><div class="dialog wide">
+        <h3>Versões da mensagem</h3>
+        <p class="desc">Todo mundo que recebeu esta mensagem pode ver as versões anteriores.</p>
+        <div class="version"><h6>Versão atual · 12 de dezembro, 20:31</h6><div class="t">A escada do porão range a cada degrau. Lá embaixo, o ar é frio e cheira a terra molhada. Uma luz fraca pisca atrás das prateleiras.</div></div>
+        <div class="version"><h6>Original · 12 de dezembro, 20:14</h6><div class="t">A escada do porão range. Lá embaixo está frio.</div></div>
+        <div class="foot"><button class="btn outline">Fechar versões</button></div>
+      </div></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:24px">
+    <div style="flex:1;min-width:480px">
+      <p class="frame-label">D3 · Código de recuperação (mestre, pelo "⋯" na linha do jogador em Participantes)</p>
+      <div class="frame dialog-wrap"><div class="dialog">
+        <h3>Código de recuperação de Marina</h3>
+        <label class="lbl" style="margin-top:16px">Código</label>
+        <div class="codebox"><div class="code">R4T-9KD</div><button class="btn outline"><svg class="i"><use href="#i-copy"/></svg>Copiar código</button></div>
+        <button class="btn secondary block" style="margin-top:16px">Copiar mensagem para Marina</button>
+        <div class="meta-line"><svg class="i"><use href="#i-clock"/></svg>Vale até 18 de dezembro às 21:40, uma vez só.</div>
+        <div class="meta-line"><svg class="i"><use href="#i-info"/></svg>No aparelho antigo, Marina perde o lugar nesta mesa.</div>
+        <div class="sep"></div>
+        <div class="foot split" style="margin-top:0"><span></span><button class="btn textdestructive"><svg class="i"><use href="#i-ban"/></svg>Cancelar código</button></div>
+      </div></div>
+    </div>
+    <div style="flex:1;min-width:480px">
+      <p class="frame-label">S2 · Entrar com o código de recuperação (jogador, no computador novo)</p>
+      <div class="frame screen-form" style="width:100%"><div style="max-width:440px;margin:0 auto">
+        <span class="back"><svg class="i"><use href="#i-left"/></svg>Voltar</span>
+        <div class="display">Entrar numa mesa</div>
+        <label class="lbl" style="margin-top:16px">Código do convite</label>
+        <input class="input code-input" value="R4T-9KD" spellcheck="false">
+        <div class="help">Recebeu um código de recuperação? Use este mesmo campo.</div>
+        <div class="preview"><svg class="i"><use href="#i-key"/></svg><span>Este código devolve o lugar de <b>Marina</b> na mesa <b>A Sala Escura</b>.</span></div>
+        <button class="btn primary block" style="margin-top:24px">Recuperar meu lugar</button>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- TELA 6: ESTREITA -->
+  <h2 class="sec">Janela estreita (abaixo de 1024px)</h2>
+  <p class="sec-note">A coluna da direita some. No cabeçalho entram dois botões que abrem a mesma gaveta (320px) pela direita: "Conversa (OOC)", com o contador, e "Participantes". O trilho de sessões continua igual em qualquer largura.</p>
+  <div class="frame" style="width:760px;max-width:100%">
+    <div class="topbar">
+      <button class="btn ghost icon" aria-label="Minhas mesas"><svg class="i"><use href="#i-left"/></svg></button>
+      <div class="title">A Sala Escura</div>
+      <button class="btn outline sm"><svg class="i"><use href="#i-msgs"/></svg>Conversa <span class="ooc">(OOC)</span> <span class="pill">3</span></button>
+      <button class="btn outline sm"><svg class="i"><use href="#i-users"/></svg>2 online</button>
+      <button class="btn ghost icon" aria-label="Mais opções da mesa"><svg class="i lg"><use href="#i-more"/></svg></button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
