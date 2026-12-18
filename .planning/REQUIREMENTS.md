@@ -11,18 +11,21 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [ ] **ACCS-01**: Mestre cria uma mesa (campanha) com nome e o modelo de ficha do sistema
 - [x] **ACCS-02**: Mestre convida amigos por link ou código; o convite expira e pode ser revogado
-- [x] **ACCS-03**: Amigo entra na mesa só com um nome de exibição, sem cadastro de e-mail e senha
+- [x] **ACCS-03**: Amigo entra na mesa só com um nome de exibição, sem cadastro de e-mail e senha *(substituído pelo ACCS-08 na Phase 3.1, decisão da autora em 2026-12-17: conta obrigatória; vale até a Phase 3.1 entrar)*
 - [x] **ACCS-04**: Participante continua com a mesma identidade depois de fechar e reabrir o app (token do aparelho guardado no cofre do sistema)
 - [ ] **ACCS-05**: Participante recupera o próprio assento em outro aparelho com um convite de recuperação gerado pelo mestre
 - [ ] **ACCS-06**: Cada participante ocupa um assento com papel (mestre ou jogador), e o servidor só envia a cada assento o que ele pode ver
 - [x] **ACCS-07**: Participantes veem quem está online na mesa
+- [ ] **ACCS-08**: Para entrar no app a pessoa cria uma conta com e-mail e senha (cadastro, entrar, sair, esqueci a senha)
+- [ ] **ACCS-09**: A pessoa também pode entrar com Discord ou com Google, ligados à mesma conta
+- [ ] **ACCS-10**: A mesma conta funciona em vários aparelhos ao mesmo tempo, com todas as mesas e o mesmo nome
 
 ### Feed da sessão
 
 - [x] **FEED-01**: Mestre publica narração no feed da sessão
 - [x] **FEED-02**: Jogador publica ação ou fala da personagem
 - [ ] **FEED-03**: Qualquer participante escreve fora da personagem (OOC), com visual mais discreto e fora do diário
-- [ ] **FEED-04**: Mestre sussurra para um jogador, e só os dois veem a mensagem
+- [ ] **FEED-04**: Qualquer participante sussurra para um ou mais participantes; só eles e o mestre veem a mensagem (ampliado pela autora na discussão da Fase 2, 2026-12-17; antes: só mestre para um jogador)
 - [ ] **FEED-05**: Autor edita a própria mensagem de texto, que fica marcada como editada; rolagens não podem ser editadas nem apagadas
 - [ ] **FEED-06**: Mestre abre e encerra sessões (capítulos), que podem durar vários dias
 - [x] **FEED-07**: Mensagens novas aparecem para todos os conectados sem recarregar
@@ -114,6 +117,8 @@ Deferred to future release. Tracked but not in current roadmap.
 - **SHEET-12**: Mestre cria a ficha e entrega pronta para um jogador
 - **CAMP-01**: Exportar a campanha inteira num arquivo (backup)
 - **CAMP-02**: Retratos de personagens e imagens de cena
+- **CAMP-03**: Hierarquia saga > campanha > sessões, como no vault, com segredos do mestre e fichas separados por saga
+- **FEED-09**: Autor apaga a própria mensagem de texto, que fica marcada como apagada
 
 ### Plataforma
 
@@ -131,7 +136,6 @@ Explicitly excluded. Documented to prevent scope creep.
 | Automação de regras (o app aplicar regras do sistema sozinho) | Cada sistema é diferente; o mestre decide, o app só rola e registra |
 | Voz e vídeo embutidos | O grupo usa Discord para isso |
 | Mesa pública, busca de grupo, marketplace de conteúdo | Uso só entre amigos |
-| Sistema de contas pesado (e-mail, senha, perfil) | Iniciantes precisam entrar com nome e convite; a identidade é do aparelho |
 | Editor de ficha arrastar-e-soltar em tela livre | Editor de formulário cobre o necessário com uma fração do esforço |
 | Edição colaborativa em tempo real (CRDT) | Desnecessário para o tamanho do grupo |
 | Supabase | Decisão da autora (plano grátis, RLS, aprender outra stack) |
@@ -151,6 +155,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACCS-05 | Phase 2 | Pending |
 | ACCS-06 | Phase 2 | Pending |
 | ACCS-07 | Phase 1 | Complete |
+| ACCS-08 | Phase 3.1 | Pending |
+| ACCS-09 | Phase 3.1 | Pending |
+| ACCS-10 | Phase 3.1 | Pending |
 | FEED-01 | Phase 1 | Complete |
 | FEED-02 | Phase 1 | Complete |
 | FEED-03 | Phase 2 | Pending |
@@ -205,8 +212,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 **Coverage:**
 
-- v1 requirements: 58 total
-- Mapped to phases: 58
+- v1 requirements: 61 total
+- Mapped to phases: 61
 - Unmapped: 0 ✓
 
 **Mapping notes:**
@@ -216,4 +223,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-12-15*
-*Last updated: 2026-12-15 after roadmap creation*
+*Last updated: 2026-12-17 after Phase 2 discussion (ACCS-08..10 for inserted Phase 3.1, FEED-04 widened, account line removed from Out of Scope)*

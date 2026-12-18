@@ -30,6 +30,7 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 - [ ] Explicação na hora dos termos do sistema (passar o mouse em "DT", "Sanidade" etc. mostra o que significa)
 - [ ] Diário da sessão: resumo oficial escrito pelo mestre + resumo complementar de cada jogador
 - [ ] Caderno de pistas pessoal (privado de cada jogador) + quadro de pistas compartilhado do grupo
+- [ ] Conta obrigatória (e-mail e senha, ou Discord, ou Google), a mesma em vários aparelhos — Phase 3.1
 - [ ] Papéis na mesa (mestre / jogador) com informação que só o mestre vê, modelados de forma que um mestre IA possa ocupar o papel no v2
 - [ ] Visual acolhedor, com cara de jogo e não de planilha, sem esconder controles necessários
 - [ ] Aviso de novidade no assíncrono pelo Discord (webhook por mesa) com o app fechado
@@ -71,6 +72,8 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 | Mesa humana primeiro, mestre IA no v2 | Valida a mesa (o que os amigos usam) antes da parte cara e difícil; a arquitetura já prevê o papel de mestre | — Pending |
 | Banco próprio, não o vault Markdown | Multiplayer e assíncrono pedem servidor; a Sala Escura segue no vault pelo Claude Code | — Pending |
 | Sem Supabase | Limites do plano grátis, RLS chato de depurar, vontade de aprender outra stack | ✓ Good — autorização é código testado (51 ameaças fechadas na Fase 1) |
+| Conta obrigatória com e-mail e senha, Discord e Google (Phase 3.1, depois da Fase 3) | A autora não quer a identidade presa ao aparelho e quer vários aparelhos por pessoa; decidiu sabendo que isso substitui o ACCS-03 (entrar só com nome) e põe um cadastro na frente do iniciante. Fica depois da Fase 3 porque o login social precisa do deep link (2026-12-17) | — Pending |
+| Dados até a v1 são de teste | Nenhuma mesa, mensagem ou identidade atual é jogo de verdade; podem ser zerados sem migrar (autora, 2026-12-17) | — Pending |
 | Modelos de ficha por sistema, com editor no app | Flexível para qualquer sistema; espelha os resumos de `Sistemas/` do vault | — Pending |
 | Online e assíncrono no v1 | Os dois são como o grupo vai jogar; v1 só está pronto quando os dois rodam na mesma campanha | — Pending |
 | Diário: resumo do mestre + complementar de cada jogador; pistas pessoais + do grupo | Escolha da autora; o diário é central no vault de hoje | — Pending |
@@ -102,4 +105,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-17 after Phase 1 (Mesa ao vivo) complete*
+*Last updated: 2026-12-17 after Phase 2 discussion (accounts phase 3.1 inserted)*

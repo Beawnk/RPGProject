@@ -27,6 +27,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Mesa ao vivo** - Criar mesa, entrar por código e trocar narração e ações ao vivo, do app instalado e do navegador (completed 2026-12-17)
 - [ ] **Phase 2: Feed completo e segredos por assento** - Sussurros, OOC, edição, capítulos e reconexão sem perder nada, com cada assento recebendo só o que pode ver
 - [ ] **Phase 3: Dados e a primeira mesa com amigos** - Dados no servidor (públicos, secretos, testes pedidos pelo mestre) e amigos instalando e atualizando o app
+- [ ] **Phase 3.1: Contas de usuário** (INSERTED) - Conta obrigatória com e-mail e senha, Discord ou Google, a mesma conta em vários aparelhos
 - [ ] **Phase 4: Fichas de personagem** - Modelos prontos (Ordem Paranormal e genérico), criação guiada, rolar clicando na ficha e glossário
 - [ ] **Phase 5: Editor de modelos e tema da campanha** - Editor de formulário para modelos, importar/exportar JSON e tema visual por campanha
 - [ ] **Phase 6: Cena, segredos e ferramentas de mesa** - Cena atual, segredos do mestre, tela do mestre, linhas abertas, iniciativa, sessão zero e X-card
@@ -136,6 +137,24 @@ Plans:
 **Foundations**: dice engine in `core/dice` (ported from `Work/Utils/scripts/rolar.py`, seeded RNG in tests), CSPRNG with rejection sampling on the server, intent-only roll API with unique idempotency key, reveal as a new event, NSIS per-user installer + updater with the private key backed up outside the repo and the vaults, fixed bundle identifier and deep-link scheme.
 **Research flag**: yes — `tauri-action` setup, updater on a public vs private repo, deep link + single instance on Windows, Smart App Control / Kaspersky behavior (VirusTotal and false-positive routine).
 
+### Phase 03.1: Contas de usuário (INSERTED)
+
+**Goal**: Cada pessoa tem uma conta (e-mail e senha, ou Discord, ou Google) e entra com ela em qualquer aparelho, com todas as mesas, em vez de a identidade ficar presa ao aparelho.
+**Mode:** mvp
+**Depends on**: Phase 3 (o login com Discord e Google volta ao app pelo deep link da Fase 3)
+**Requirements**: ACCS-08, ACCS-09, ACCS-10 (substitui o ACCS-03 da Fase 1)
+**Success Criteria** (what must be TRUE):
+
+  1. Na primeira abertura a pessoa cria uma conta com e-mail e senha antes da primeira mesa; consegue sair, entrar de novo e trocar a senha esquecida por e-mail.
+  2. A pessoa entra com Discord ou com Google, pelo navegador do sistema, e volta ao app já dentro da conta; as duas formas levam à mesma conta quando ela as liga.
+  3. A mesma conta fica aberta em dois aparelhos ao mesmo tempo (app instalado e versão web), com todas as mesas, o mesmo nome e o mesmo assento em cada mesa.
+  4. Nenhuma identidade de aparelho das fases anteriores precisa ser migrada: todos os dados até a v1 são de teste e podem ser zerados (decisão da autora, 2026-12-17).
+  5. Teste em dois computadores: um amigo iniciante cria a conta e entra na mesa pelo convite sem ajuda.
+
+**Plans**: TBD
+**UI hint**: yes
+**Research flag**: yes — hash de senha no Worker (limite de CPU do plano grátis, rodar no Durable Object), serviço de envio de e-mail para "esqueci a senha" (dependência nova, aprovação da autora), OAuth do Google e do Discord num app Tauri (navegador do sistema + deep link ou loopback; o Google recusa webview embutida), o que vira o código de recuperação do mestre (ACCS-05) com contas, e privacidade de guardar e-mail dos amigos.
+
 ### Phase 4: Fichas de personagem
 
 **Goal**: Cada jogador tem a ficha do sistema da mesa, criada num passo a passo guiado, rola clicando nela sem saber notação e entende os termos do sistema na hora.
@@ -211,13 +230,14 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
+Phases execute in numeric order: 1 → 2 → 3 → 3.1 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
 | 2. Feed completo e segredos por assento | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
+| 3.1. Contas de usuário | 0/TBD | Not started | - |
 | 4. Fichas de personagem | 0/TBD | Not started | - |
 | 5. Editor de modelos e tema da campanha | 0/TBD | Not started | - |
 | 6. Cena, segredos e ferramentas de mesa | 0/TBD | Not started | - |
