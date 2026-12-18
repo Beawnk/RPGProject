@@ -15,6 +15,7 @@ created: 2026-12-17
 > Fonte das decisões: `02-CONTEXT.md` (D-xx), código atual em `apps/desktop/src` (React 19 + TypeScript + Tailwind 4 + shadcn/Radix + lucide-react, tokens em `index.css`, copy em `strings.ts`) e pesquisa de apps comparáveis (seção "Research Sources").
 > **Decisões da autora (Bea, 2026-12-17):** D-06 (Conversa em abas na coluna da direita) e D-10 (versões num diálogo), como o pesquisador recomendou; D-13 (sessões) numa **lista lateral à esquerda que abre com hover, sobreposta ao resto da tela**, escolha dela no lugar da barra no topo do feed. Os reforços de acessibilidade da lista (atrasos de abrir e fechar, botão de verdade, teclado, toque) foram acrescentados pelo pesquisador e estão marcados.
 > **D-16 emendado pela autora (2026-12-17, depois da verificação):** os dois caminhos existem, em lugares diferentes. "Encerrar sessão" fica no menu "⋯" do canto superior direito da mesa (que também recebe "Convidar" e, no futuro, outras opções da sessão e do app); "Abrir Sessão {n+1}" fica no rodapé da lista de sessões, inclusive com uma sessão aberta, e nesse caso avisa que a atual vai ser encerrada (abrir a próxima encerra a atual sozinho, como diz o D-16 original).
+> **Revisão 3, decisões da autora depois da prévia visual (2026-12-17):** "Encerrar sessão" em vermelho; cor da ação `#C7A3E0` (troca o valor da Fase 1); linha do sussurro dizendo de quem veio e sem o sufixo do mestre; abas "História | Sussurros" só para o mestre; "Para:" com nome + contagem; aviso de sussurro mais curto; "Pedir a próxima sessão" para o jogador; D6 compacto. Desfazer "abrir a próxima" ficou para depois (ideia adiada no CONTEXT, fora deste contrato).
 > Itens marcados **proposta do pesquisador — a autora ainda pode trocar** são escolhas de "Claude's Discretion" que a autora viu e não contestou. O planner os trata como contrato.
 
 **Regras gerais da Fase 1 que continuam (lembrete, não muda nada):** todo texto visível em pt-BR vindo do `strings.ts`; texto do usuário é texto puro (nó de texto React, `whitespace-pre-wrap`, `wrap-anywhere`, sem HTML, sem Markdown, sem link); componentes só com tokens semânticos (nada de hex, paleta crua ou `style={{}}` no JSX); ação principal sempre com rótulo de texto visível, ícone sozinho só em controle secundário com `aria-label` + Tooltip.
@@ -52,7 +53,7 @@ Mesma escala da Fase 1, sem passo novo:
 | xs | 4px | `1` | Ícone e rótulo; cabeçalho e corpo de mensagem da Conversa; nome e marca "editada" |
 | sm | 8px | `2` | Gap entre mensagens da Conversa; padding do contorno de sussurro; gap dos botões do rodapé da lista de sessões e da edição; padding horizontal das linhas da lista de sessões |
 | md | 16px | `4` | Padding da coluna da Conversa, do compositor e dos cartões; gap entre mensagens do feed da história |
-| lg | 24px | `6` | Padding dos diálogos novos (versões, abrir sessão, título, recuperação) |
+| lg | 24px | `6` | Padding dos diálogos novos (abrir sessão, título, recuperação); o de versões (D6) usa `md` |
 | xl | 32px | `8` | Separação entre blocos de página (sem uso novo) |
 | 2xl | 48px | `12` | Respiro vertical dos estados vazios do capítulo e da Conversa |
 | 3xl | 64px | `16` | Sem uso novo |
@@ -69,16 +70,18 @@ Exceptions: **uma**. O botão de ícone "Editar mensagem" mede 32px (`size-8`) c
 | Lista de sessões, aberta | largura 280px (abaixo de 640px: `min(280px, 100vw - 56px)`), mesma altura do trilho, encostada à direita do trilho e **por cima** do feed e do compositor, sem empurrar nem estreitar nada | Nova |
 | Linha da lista de sessões | altura mínima 56px (duas linhas de Label) | Nova |
 | Abas da coluna da mesa | altura 48px | Nova |
+| Abas "História \| Sussurros" (só o mestre), topo da coluna do feed | altura 48px, largura da coluna do feed (à direita do trilho), gatilhos alinhados à coluna de 720px | Nova (revisão 3). Jogadores não têm essa barra |
+| Linha "estão sussurrando" (aba História do mestre) | altura mínima 32px, mesma anatomia da linha de sistema | Nova (revisão 3) |
 | Popover "Para:" | largura 288px, lista com altura máx. 320px e rolagem própria | Novo |
 | Menu "⋯" da mesa (M1) | gatilho de 44px no canto direito do cabeçalho; menu de 240px, itens de 44px | Novo (substitui o botão "Convidar" do cabeçalho) |
-| Diálogo "Versões da mensagem" | largura máx. 560px; área das versões com altura máx. `70vh` e rolagem própria | Novo |
+| Diálogo "Versões da mensagem" | largura máx. 560px, padding 16px, sem título visível nem rodapé, `X` de 44px no canto superior direito; área das versões com altura máx. `70vh` e rolagem própria | Novo (compactado na revisão 3) |
 | Diálogos "Abrir sessão", "Título da sessão", "Código de recuperação" | largura máx. 480px (igual ao D1) | Novos |
 | Textarea da Conversa | cresce de 1 até 6 linhas (20px por linha), depois rola | Nova |
 | Textarea de edição | cresce de 1 até 12 linhas (24px por linha), como o compositor | Nova |
 | Contador de não lidas | altura 20px, largura mínima 20px, `rounded-full`, padding horizontal 4px | Novo |
 | Contorno de sussurro | borda tracejada de 1px | Novo |
 
-**Camadas (z-index):** conteúdo do feed e da Conversa `z-0` → botão "Novas mensagens" `z-10` → trilho recolhido `z-20` → lista de sessões aberta `z-30` → tudo que o Radix põe em portal (`Sheet`, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu` — inclusive o menu "⋯" da mesa —, `Tooltip`) `z-50`, o padrão dos componentes shadcn. Um diálogo aberto a partir da lista fica sempre por cima dela (e a lista fecha, ver "Lista de sessões").
+**Camadas (z-index):** conteúdo do feed e da Conversa e as abas "História | Sussurros" do mestre `z-0` (a lista de sessões aberta passa por cima delas) → botão "Novas mensagens" `z-10` → trilho recolhido `z-20` → lista de sessões aberta `z-30` → tudo que o Radix põe em portal (`Sheet`, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu` — inclusive o menu "⋯" da mesa —, `Tooltip`) `z-50`, o padrão dos componentes shadcn. Um diálogo aberto a partir da lista fica sempre por cima dela (e a lista fecha, ver "Lista de sessões").
 
 ---
 
@@ -99,31 +102,39 @@ Pesos: 400 e 600. Itálico: continua só no texto de `action`.
 
 ## Color
 
-Paleta da Fase 1 sem mudança de valor. Um token novo, neutro.
+Paleta da Fase 1 com **um valor alterado** (`--feed-action`, decisão da autora, abaixo) e um token novo, neutro.
 
 | Role | Value | Usage |
 |------|-------|-------|
 | Dominant (60%) | `#121212` (`--background`) | Fundo do app e do feed do capítulo |
 | Secondary (30%) | `#1C1C1C` (`--card`, `--popover`, `--sidebar`) e `#262626` (`--secondary`, `--muted`, `--accent` do shadcn) | Cabeçalho, trilho e lista de sessões (`--sidebar`), coluna da mesa (Conversa e Participantes), compositores, diálogos, popover "Para:"; `#262626` no botão "Para:" em modo sussurro, no badge de status da sessão, no fundo da linha da sessão que está sendo lida e no bloco do código de recuperação |
 | Accent (10%) | `#B7DABB` (`--primary`, `--ring`), texto sobre ele `#121212` | Somente os elementos listados abaixo |
-| Destructive | `#F2555A` (`--destructive`) e `#B4232A` (`--destructive-strong`) | Erros e a ação "Cancelar código" de recuperação (além do "Revogar convite" da Fase 1) |
+| Destructive | `#F2555A` (`--destructive`) e `#B4232A` (`--destructive-strong`) | Erros, a ação "Cancelar código" de recuperação (além do "Revogar convite" da Fase 1) e **"Encerrar sessão"** (decisão da autora, 2026-12-17, para dar destaque): o item "Encerrar Sessão {n}" do menu "⋯" com texto e ícone `--destructive`, e o botão de confirmação do AlertDialog com fundo `--destructive-strong` e texto `--destructive-strong-foreground` (como o "Revogar convite") |
+
+**Valor alterado (decisão da autora, 2026-12-17; substitui o valor da Fase 1):**
+
+| Token | Antes | Agora | Observação |
+|-------|-------|-------|------------|
+| `--feed-action` | `#E29ED6` (lilás rosado) | **`#C7A3E0`** (roxo) | A autora achou o lilás rosado demais e pediu um roxo a partir da referência `#AA87AF`, nivelado com as outras cores de tipo. `#C7A3E0` é HSL 275/50/76, luminância relativa 0,437 (fala `#8FB3F0` 0,444; narração `#D9B26F` 0,477). Contraste 8,69:1 sobre `#121212` e 7,91:1 sobre `#1C1C1C`. Pinta o mesmo que antes: ícone, rótulo "ação" e filete de 2px. **O planner precisa incluir a troca do valor em `apps/desktop/src/index.css` (`--feed-action`)**; nenhum componente muda |
 
 **Token novo:**
 
 | Token | Valor | Observação |
 |-------|-------|------------|
-| `--whisper-border` (`--color-whisper-border`) | `#6B6B6B` | Contorno tracejado de mensagem sussurrada e da caixa de texto em modo sussurro. Neutro de propósito: o sussurro é um **destino**, não um tipo (D-03), então não pode competir com o dourado, o lilás e o azul que já dizem o tipo. Contraste de elemento gráfico: 3,5:1 sobre `--background` e 3,2:1 sobre `--card` (mínimo 3:1) |
+| `--whisper-border` (`--color-whisper-border`) | `#6B6B6B` | Contorno tracejado de mensagem sussurrada e da caixa de texto em modo sussurro. Neutro de propósito: o sussurro é um **destino**, não um tipo (D-03), então não pode competir com o dourado, o roxo e o azul que já dizem o tipo. Contraste de elemento gráfico: 3,5:1 sobre `--background` e 3,2:1 sobre `--card` (mínimo 3:1) |
 
-O sussurro nunca é dito só pela borda: vem sempre com o ícone `Lock` e a linha escrita "Sussurro para…".
+O sussurro nunca é dito só pela borda: vem sempre com o ícone `Lock` e a linha escrita de quem para quem ("Sussurro de Lucas para Marina").
 
 **Accent reserved for** (lista completa; extende a da Fase 1):
-1. Botão primário de cada tela ou diálogo. Fase 1: "Entrar na mesa", "Criar mesa", "Enviar" (história), "Gerar convite", "Salvar nome", "Gerar código novo" (confirmação), "Tentar de novo" (erro ao abrir a mesa), cartão "Entrar com código". **Fase 2:** "Abrir Sessão {n}" (estado vazio da mesa nova, aviso do compositor e botão de confirmação do diálogo "Abrir a Sessão {n}"), "Abrir Sessão {n+1}" no rodapé da lista de sessões e "Encerrar e abrir a Sessão {n+1}" no D4 com sessão aberta, "Encerrar sessão" (só o botão de confirmação do AlertDialog; o item do menu "⋯" não usa acento), "Salvar edição" (edição de mensagem), "Salvar título", "Gerar código" (recuperação) e "Recuperar meu lugar" (S2 com código de recuperação).
+1. Botão primário de cada tela ou diálogo. Fase 1: "Entrar na mesa", "Criar mesa", "Enviar" (história), "Gerar convite", "Salvar nome", "Gerar código novo" (confirmação), "Tentar de novo" (erro ao abrir a mesa), cartão "Entrar com código". **Fase 2:** "Abrir Sessão {n}" (estado vazio da mesa nova, aviso do compositor e botão de confirmação do diálogo "Abrir a Sessão {n}"), "Abrir Sessão {n+1}" no rodapé da lista de sessões e "Encerrar e abrir a Sessão {n+1}" no D4 com sessão aberta, "Salvar edição" (edição de mensagem), "Salvar título", "Gerar código" (recuperação) e "Recuperar meu lugar" (S2 com código de recuperação).
 2. Anel de foco (`--ring`).
 3. Estado selecionado do seletor Ação/Fala.
 4. Botão flutuante "Novas mensagens" (no feed do capítulo e na Conversa).
 5. **Novo:** contador de não lidas da Conversa (na aba "Conversa (OOC)" e no botão "Conversa (OOC)" do cabeçalho), fundo `--primary`, texto `--primary-foreground`, Label 600.
 
-Não usar o acento em: botão "Para:" (nem em modo sussurro), contorno de sussurro, aba selecionada (usa `--foreground`), badge de status da sessão, trilho de sessões e linha da sessão lida, botão "Enviar" da Conversa (é `secondary`: na tela já existe o "Enviar" da história como ação principal), marca "editada", botão de editar.
+"Encerrar sessão" saiu desta lista na revisão 3: o item do menu e a confirmação agora são destrutivos (ver Destructive).
+
+Não usar o acento em: "Encerrar sessão" (menu e confirmação), abas "História | Sussurros" do mestre e o contador da aba "Sussurros" (neutro, ver abaixo), botão "Pedir a próxima sessão", botão "Para:" (nem em modo sussurro), contorno de sussurro, aba selecionada (usa `--foreground`), badge de status da sessão, trilho de sessões e linha da sessão lida, botão "Enviar" da Conversa (é `secondary`: na tela já existe o "Enviar" da história como ação principal), marca "editada", botão de editar.
 
 ---
 
@@ -149,7 +160,7 @@ Não usar o acento em: botão "Para:" (nem em modo sussurro), contorno de sussur
 |------|---------|
 | S2 Entrar numa mesa | Aceita também o **código de recuperação** (D-21): prévia e botão próprios |
 | S4 Minhas mesas | Aviso quando o lugar de uma mesa foi para outro aparelho |
-| S5 Mesa | Trilho e lista de sessões à esquerda, feed por capítulo, coluna da mesa com abas Conversa/Participantes, "Para:" nos dois compositores, edição e versões |
+| S5 Mesa | Trilho e lista de sessões à esquerda, feed por capítulo (com abas "História \| Sussurros" só para o mestre), coluna da mesa com abas Conversa/Participantes, "Para:" nos dois compositores, edição e versões |
 | D1 Convidar | Diálogo, fluxo e copy sem mudança; só a porta de entrada muda: o botão "Convidar" do cabeçalho sai e vira o item "Convidar" do menu "⋯" (o botão "Convidar jogadores" do estado vazio continua) |
 | **M1 Menu "⋯" da mesa** (novo) | No cabeçalho de S5, canto superior direito; nesta fase só o mestre o vê |
 | **D3 Código de recuperação** (novo) | Sobre S5, só o mestre, aberto pela linha de um jogador em Participantes |
@@ -170,15 +181,16 @@ Não usar o acento em: botão "Para:" (nem em modo sussurro), contorno de sussur
 ├───────────────────────────────────────────────────────────────────────────┤
 │ (faixa de conexão, só quando há problema)                                 │
 ├────┬────────────────────────────────────────────┬─────────────────────────┤
-│[📖]│                                            │[Conversa ③][Participantes · 3]│ 48px
-│ 3  │   feed do capítulo (máx. 720px)            ├─────────────────────────┤
-│ ●  │                                            │  Conversa da mesa       │
-│    │                                            │  (lista, rola sozinha)  │
+│[📖]│ [História][Sussurros 2]**                  │[Conversa ③][Participantes · 3]│ 48px
+│ 3  ├────────────────────────────────────────────┼─────────────────────────┤
+│ ●  │   feed do capítulo (máx. 720px)            │  Conversa da mesa       │
+│    │   … 🔒 Lucas e Marina estão sussurrando · Ver** │  (lista, rola sozinha)  │
 │    ├────────────────────────────────────────────┼─────────────────────────┤
 │    │   compositor da história (máx. 720px)      │  compositor da Conversa │
 └────┴────────────────────────────────────────────┴─────────────────────────┘
  trilho  coluna do feed (flex-1)                    coluna da mesa 320px, bg-sidebar
  56px
+** só o mestre: para jogadores não há barra de abas, e o feed começa no topo da coluna
 
 Lista aberta (hover, clique, toque ou teclado), por cima do feed e do compositor:
 ├────┬──────────────────────────┬─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─
@@ -204,13 +216,13 @@ Lista aberta (hover, clique, toque ou teclado), por cima do feed e do compositor
 - **Gatilho:** botão `ghost` só com ícone `MoreHorizontal`, 44px, `aria-label` "Mais opções da mesa" + Tooltip "Mais opções", `aria-haspopup="menu"`. Fica à direita de tudo no cabeçalho, inclusive dos botões "Conversa (OOC)" e "Participantes" abaixo de 1024px. Ícone sozinho é permitido aqui (controle secundário, regra da Fase 1).
 - **Conteúdo** (`DropdownMenu` do shadcn, já listado, `align="end"`, largura 240px, `z-50` como os outros portais):
   1. "Convidar" (ícone `UserPlus`) → abre D1, igual à Fase 1.
-  2. `DropdownMenuSeparator` e "Encerrar Sessão {n}" (ícone `BookCheck`), **só quando há sessão aberta** → abre a mesma confirmação não destrutiva de antes ("Encerrar a Sessão {n}?"). Sem sessão aberta, o item não aparece.
+  2. `DropdownMenuSeparator` e "Encerrar Sessão {n}" (ícone `BookCheck`), **só quando há sessão aberta**, em **vermelho**: texto e ícone `--destructive`, foco/hover com fundo `--accent` e o texto continua `--destructive` (decisão da autora, 2026-12-17, para dar destaque). Abre a confirmação "Encerrar a Sessão {n}?", cujo botão de confirmar é destrutivo (`--destructive-strong`). A copy continua calma: encerrar ainda tem volta por "Reabrir" (D-16). Sem sessão aberta, o item não aparece.
 - Itens de 44px de altura, Label 400 com ícone de 16px; teclado e foco do Radix (setas, Enter, Esc devolve o foco ao gatilho).
 - **Quem vê:** nesta fase todos os itens são do mestre, então **o gatilho não aparece para jogadores** (um menu vazio seria um controle sem uso). Quando entrarem opções que servem a todos (ex.: configurações do app), o gatilho passa a aparecer para todos, mostrando só os itens que cada um pode usar.
 - **Crescimento:** entradas futuras de sessão e de app vão neste menu, agrupadas por `DropdownMenuSeparator` (mesa, sessão, app).
 - Com o antigo botão removido, nada o substitui na barra: o espaço fica com o "⋯". A dica de Participantes muda para apontar a nova porta (ver Copywriting).
 
-**Ordem de tabulação:** cabeçalho (incluindo o "⋯") → botão do trilho de sessões (e a lista, quando aberta) → feed → compositor da história → abas → Conversa → compositor da Conversa.
+**Ordem de tabulação:** cabeçalho (incluindo o "⋯") → botão do trilho de sessões (e a lista, quando aberta) → abas "História | Sussurros" (só o mestre) → feed → compositor da história → abas → Conversa → compositor da Conversa.
 
 ### Coluna da mesa: abas
 
@@ -312,9 +324,15 @@ Chat único da mesa, fora dos capítulos, aceito com ou sem sessão aberta. Visu
 | Mesa sem nenhuma sessão | Mestre | "A história começa quando você abrir a Sessão 1." | nenhum (o botão está no estado vazio do feed) |
 | Mesa sem nenhuma sessão | Jogador | "A história começa quando o mestre abrir a Sessão 1. Enquanto isso, use a Conversa." | nenhum |
 | Última sessão encerrada, nenhuma aberta | Mestre | "A Sessão {n} foi encerrada. Abra a próxima para o grupo voltar a escrever." | "Abrir Sessão {n+1}" (primário, abre D4) e "Reabrir Sessão {n}" (`outline`, ícone `RotateCcw`, sem confirmação) |
-| Última sessão encerrada, nenhuma aberta | Jogador | "A Sessão {n} foi encerrada. A história continua quando o mestre abrir a próxima. Enquanto isso, use a Conversa." | nenhum |
+| Última sessão encerrada, nenhuma aberta | Jogador | "A Sessão {n} foi encerrada. A história continua quando o mestre abrir a próxima. Enquanto isso, use a Conversa." | "Pedir a próxima sessão" (`outline`, ícone `Hand`; decisão da autora, revisão 3, ver abaixo) |
 | Lendo uma sessão antiga, outra está aberta | Todos | "Você está lendo a Sessão {n}, já encerrada." | "Ir para a Sessão {m}" (`outline`) |
-| Lendo uma sessão antiga, nenhuma aberta | Todos | Igual à linha "última sessão encerrada" do papel | Mestre: os mesmos dois botões, só se a sessão lida for a última encerrada; senão nenhum |
+| Lendo uma sessão antiga, nenhuma aberta | Todos | Igual à linha "última sessão encerrada" do papel | Mestre: os mesmos dois botões, só se a sessão lida for a última encerrada; senão nenhum. Jogador: "Pedir a próxima sessão" |
+
+**"Pedir a próxima sessão"** (jogador, decisão da autora, revisão 3): envia uma mensagem **comum da Conversa (OOC)**, de autoria do jogador, para Todos, com o texto fixo "Estou disponível para jogar. Mestre, pode abrir a próxima sessão?". Usa o mesmo envio da Conversa (`clientCmdId`, mesma regra de falha). Não há mudança no servidor: é uma mensagem normal, que o jogador pode editar como qualquer outra.
+- Enviando: "Enviando…" com `Loader2`, botão desligado.
+- Enviado: o botão fica desligado com ícone `Check` e "Pedido enviado", **só neste aparelho** (estado no cliente), para aquela sessão encerrada, até alguma sessão abrir. Reabrir o app volta o botão ao normal (aceitável: no máximo um segundo pedido).
+- Falhou: "Não foi possível enviar o pedido. Tente de novo." (`--destructive`) abaixo, e o botão volta a "Pedir a próxima sessão".
+- O lado do mestre não muda: ele já tem "Abrir Sessão {n+1}" e "Reabrir Sessão {n}" nesse aviso.
 
 "Reabrir" só aparece para a **última** sessão encerrada e só enquanto nenhuma outra foi aberta depois dela (D-16). **Os dois caminhos do D-16 emendado:** o mestre pode encerrar pelo menu "⋯" e depois abrir a próxima (pelo aviso do compositor ou pela lista), ou abrir a próxima direto pela lista, que encerra a atual sozinha depois do aviso no D4. O aviso do compositor (tabela acima) não muda: só aparece sem sessão aberta.
 
@@ -356,8 +374,12 @@ Mesmo controle nos dois compositores (história e Conversa). Sussurro é destino
 
 **Botão "Para:"** (na linha acima da caixa, depois do seletor de tipo na história; sozinho na Conversa):
 - Para todos: botão `outline`, ícone `Users`, "Para: Todos", `ChevronDown`.
-- Sussurro: botão `secondary` (`#262626`), ícone `Lock`, "Para: Ana e Bia" (até 2 nomes; 3 ou mais vira "Para: 3 pessoas"), `ChevronDown`. Ao lado, botão de ícone `X` (`ghost`, 44px, `aria-label` e Tooltip "Voltar para Todos").
-- `aria-label` do botão: "Para quem vai a mensagem: {Todos | Ana e Bia}".
+- Sussurro: botão `secondary` (`#262626`), ícone `Lock`, `ChevronDown`, com o rótulo (decisão da autora, revisão 3: nome + contagem):
+  - 1 pessoa: "Para: Marina".
+  - 2 pessoas: "Para: Marina e Bia".
+  - 3 ou mais: "Para: Marina +2" (o primeiro nome escolhido + quantos faltam).
+  - Ao lado, botão de ícone `X` (`ghost`, 44px, `aria-label` e Tooltip "Voltar para Todos").
+- Tooltip e `aria-label` do botão listam **todo mundo**: "Para quem vai a mensagem: Marina, Bia e Caio" (`Intl.ListFormat`); para todos, "Para quem vai a mensagem: Todos".
 - Sem nenhum outro participante ativo na mesa: botão desligado, Tooltip "Ainda não tem ninguém para receber um sussurro."
 
 **Popover** (288px, padding `md`), título "Quem vê esta mensagem?" (Label 600):
@@ -371,24 +393,47 @@ Mesmo controle nos dois compositores (história e Conversa). Sussurro é destino
 
 **Compositor em modo sussurro:**
 - A caixa de texto ganha a borda tracejada `--whisper-border` (no lugar de `--input`).
-- Linha acima da caixa (Label, `--muted-foreground`, ícone `Lock`):
-  - Jogador para jogadores: "Sussurro: só Ana e Bia veem. O mestre também vê todos os sussurros." (D-01)
+- Linha acima da caixa (Label, `--muted-foreground`, ícone `Lock`; versão curta, decisão da autora, revisão 3; os nomes já estão no botão "Para:"):
+  - Jogador para outros jogadores (com ou sem o mestre marcado): "Sussurro: só os selecionados e o mestre veem." (D-01: o mestre sempre lê)
   - Jogador só para o mestre: "Sussurro: só o mestre vê."
-  - Mestre: "Sussurro: só Ana e Bia veem."
+  - Mestre: "Sussurro: só os selecionados veem."
+  - Grafia "veem", sem acento (Acordo Ortográfico de 2009).
 - "Enviar" continua com o mesmo rótulo; o `aria-label` vira "Enviar sussurro".
 
 **Destinatário que saiu** (assento inativo por recuperação, D-23): sai da seleção. Se a seleção ficar vazia, o botão vira "Para: escolha alguém" com borda `--destructive`, "Enviar" desliga e aparece abaixo da caixa: "{nome} não está mais na mesa. Escolha para quem vai o sussurro ou volte para Todos." **Nunca volta sozinho para Todos.**
 
 **Mensagem sussurrada no feed e na Conversa:**
 - Contorno: o contêiner inteiro da mensagem ganha borda tracejada de 1px `--whisper-border`, `rounded-lg`. Na narração, a borda vai no próprio bloco `bg-card` (padding da Fase 1). Na ação, na fala e na mensagem da Conversa, a linha inteira fica dentro do contorno com padding `sm`.
-- Primeira linha dentro do contorno (Label 400, `--muted-foreground`, ícone `Lock` 16px), conforme quem lê:
-  - Autor: "Sussurro para Ana e Bia"
-  - Destinatário: "Sussurro para você" / "Sussurro para você e Bia"
-  - Mestre que não é destinatário: "Sussurro para Ana · você vê porque mestra a mesa"
-  - Nomes juntados com `Intl.ListFormat('pt-BR', { type: 'conjunction' })` ("Ana, Bia e Caio"), todos listados, quebrando linha se preciso.
+- Primeira linha dentro do contorno (Label 400, `--muted-foreground`, ícone `Lock` 16px), sempre dizendo **de quem** veio (decisão da autora, revisão 3), conforme quem lê:
+  - Autor: "Seu sussurro para Marina" / "Seu sussurro para Marina e Bia"
+  - Destinatário (inclusive o mestre, quando é destinatário): "Sussurro de Lucas para você" / "Sussurro de Lucas para você e Bia"
+  - Mestre que não é destinatário: "Sussurro de Lucas para Marina" (sem sufixo; o "você vê porque mestra a mesa" saiu, decisão da autora. O lembrete do lado do jogador, "O mestre vê todos os sussurros da mesa.", continua no popover "Para:")
+  - Nomes juntados com `Intl.ListFormat('pt-BR', { type: 'conjunction' })` ("Marina, Bia e Caio"), todos listados, quebrando linha se preciso.
 - Na mesma linha, à direita, para quem **não** é o autor: botão de texto (`link`, Label) "Responder em sussurro" (ícone `Reply`). Ele põe no compositor de onde veio a mensagem (história ou Conversa) o destino "autor + outros destinatários, menos eu" e leva o foco à caixa.
-- Texto para leitor de tela no começo do artigo: "Sussurro para {lista}." (a mesma frase da linha).
-- O tipo continua dito pelo próprio layout da Fase 1 (narração dourada, ação lilás, fala azul): uma narração sussurrada é uma narração com contorno.
+- Texto para leitor de tela no começo do artigo: a mesma frase da linha, com ponto final ("Sussurro de Lucas para você.").
+- O tipo continua dito pelo próprio layout da Fase 1 (narração dourada, ação roxa, fala azul): uma narração sussurrada é uma narração com contorno.
+
+### Abas "História | Sussurros" do mestre (decisão da autora, revisão 3)
+
+Para o mestre conseguir focar nos sussurros sem que a conversa particular dos jogadores tome a história. **Só o feed da história**; a Conversa (OOC) continua com os sussurros no meio, como está. É só filtro no cliente do que o mestre já recebe: o servidor e o `visibleTo` não mudam.
+
+**Barra de abas** (só o mestre; jogadores não veem barra e o feed começa no topo da coluna): `Tabs` do Radix/shadcn (o mesmo `tabs` já listado, sem dependência nova), 48px, `border-b`, `bg-background`, no topo da coluna do feed, à direita do trilho e abaixo do cabeçalho; gatilhos alinhados à coluna de 720px, mesmo estilo das abas da coluna da mesa (selecionada `--foreground` com filete de 2px `--foreground`; não selecionada `--muted-foreground`). A lista de sessões aberta (`z-30`) passa por cima dela. Aba padrão ao abrir a mesa: "História"; o app lembra a última por mesa enquanto está aberto. O compositor da história fica embaixo e funciona igual nas duas abas.
+
+**O que é "sussurro só entre jogadores":** o mestre não é o autor nem um dos destinatários; ele só recebe porque lê todos os sussurros (D-01). Exemplo: Lucas sussurra só para Marina. Um sussurro que inclui o mestre (Lucas para o mestre, ou o mestre para Lucas) **não** é desse tipo: é para o mestre agir na cena.
+
+**Aba "História" (padrão):**
+- Sussurros que incluem o mestre ficam no lugar, com o contorno tracejado, como em "Mensagem sussurrada".
+- Sussurros só entre jogadores **não mostram o texto**: viram uma linha compacta no ponto em que aconteceram, com o visual da linha de sistema (centralizada, Label 400, `--muted-foreground`, ícone `Lock` 16px): "Lucas e Marina estão sussurrando · Ver". Nomes = autor + destinatários, com `Intl.ListFormat`.
+- Sussurros só entre jogadores **seguidos** (sem outra linha da história no meio) e entre **as mesmas pessoas** (mesmo conjunto autor + destinatários) viram uma linha só, com a contagem: "Lucas e Marina estão sussurrando (3) · Ver".
+- "Ver" é um botão de texto (`link`, Label): troca para a aba "Sussurros", rola até o primeiro sussurro daquela linha e o destaca com fundo `--accent` por 2 s (some com fade de 150ms; sem fade com `prefers-reduced-motion`). O foco vai para esse sussurro (`tabIndex={-1}`). Nome acessível: "Ver sussurros de Lucas e Marina".
+- Essas linhas contam como linhas novas para a regra de rolagem ("Novas mensagens").
+
+**Aba "Sussurros":**
+- Mostra **todos** os sussurros da sessão que está sendo lida, inclusive os que incluem o mestre, em ordem cronológica, com a mesma anatomia e contorno, divisória de dia, paginação e "Novas mensagens" do feed.
+- O mestre responde dali com o "Responder em sussurro" de sempre (põe o destino no compositor da história e leva o foco a ele).
+- **Contador na aba:** quantos sussurros só entre jogadores o mestre ainda não viu nesta sessão: "Sussurros" + pílula **neutra** (`bg-secondary`, texto `--foreground`, Label 600, 20px, "1"…"9", "9+"). Nome acessível: "Sussurros, {n} novos" / "Sussurros, 1 novo". **Por que neutro e não o acento:** esses sussurros não são para o mestre e não pedem ação dele; o acento fica para o que pede atenção (o contador da Conversa e "Novas mensagens"), e assim o orçamento de 10% não cresce.
+- Um sussurro conta como visto quando aparece na tela com a aba "Sussurros" ativa (a lista a até 80px do fim ou o próprio sussurro destacado por "Ver"). O que já foi visto fica guardado no aparelho (preferências do app, por mesa e por sessão); nada vai ao servidor.
+- Estado vazio: "Nenhum sussurro nesta sessão." (Label, `--muted-foreground`, centralizado, respiro `2xl`).
 
 ### Edição (D-09 a D-12)
 
@@ -421,13 +466,15 @@ Mesmo controle nos dois compositores (história e Conversa). Sussurro é destino
 
 **Decisão da autora, 2026-12-17 (D-10):** um `Dialog`, não um popover, porque uma versão pode ter até 8.000 caracteres e precisa de rolagem confortável.
 
-- `Dialog`, 560px, padding `lg`. Título "Versões da mensagem". Descrição (Label, `--muted-foreground`): "Todo mundo que recebeu esta mensagem pode ver as versões anteriores."
+- `Dialog` compacto (decisão da autora, revisão 3), 560px, padding `md` (16px).
+- **Sem título visível.** O `DialogTitle` "Versões da mensagem" continua no código, escondido com `sr-only` (o Radix exige título para leitor de tela).
+- Primeira linha: a descrição "Todo mundo que recebeu esta mensagem pode ver as versões anteriores." (Label, `--muted-foreground`) e, na mesma linha, no canto superior direito, o botão de fechar: ícone `X` (`ghost`, área de clique de 44px, ícone 16px `--muted-foreground`, hover `--foreground`), `aria-label` e Tooltip "Fechar versões". Substitui o botão grande do rodapé (que sai). O `X` padrão do `DialogContent` do shadcn não é usado em duplicidade: fica só este.
 - Lista da mais nova para a mais antiga, com `Separator` entre elas, área com altura máx. `70vh` e rolagem própria:
   - Cabeçalho de cada versão (Label 600): "Versão atual · {data}, {hora}" / "Versão de {data}, {hora}" / "Original · {data}, {hora}".
   - Texto no mesmo tamanho da mensagem (Body na história, Label na Conversa), `whitespace-pre-wrap`, `wrap-anywhere`, texto puro. Sem destacar diferenças (simples de ler; diferenças ficam para depois se a mesa pedir).
 - Carregando (as versões vêm do servidor, filtradas por `visibleTo`): 3 Skeletons de linha no lugar da lista.
 - Erro: "Não foi possível carregar as versões. Tente de novo." + botão `outline` "Tentar de novo".
-- Rodapé: "Fechar versões" (`outline`). Esc fecha; o foco volta para a marca "editada".
+- Sem rodapé. Esc fecha; o foco volta para a marca "editada" (sem mudança).
 
 ### D3 Código de recuperação (ACCS-05, D-20 a D-23)
 
@@ -495,7 +542,7 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 
 | Element | Copy |
 |---------|------|
-| Primary CTA (fase) | "Abrir Sessão {n}" (mestre; o que destrava a história). Outros primários novos: "Encerrar e abrir a Sessão {n+1}" (D4 com sessão aberta), "Encerrar sessão" (na confirmação), "Salvar edição", "Salvar título", "Gerar código" (recuperação), "Recuperar meu lugar" (S2) |
+| Primary CTA (fase) | "Abrir Sessão {n}" (mestre; o que destrava a história). Outros primários novos: "Encerrar e abrir a Sessão {n+1}" (D4 com sessão aberta), "Salvar edição", "Salvar título", "Gerar código" (recuperação), "Recuperar meu lugar" (S2) |
 | Empty state heading (mesa sem sessão, mestre) | "A mesa está pronta" |
 | Empty state body (mesa sem sessão, mestre) | "Convide o grupo e abra a Sessão 1 quando quiser começar a história." + "Abrir Sessão 1" (primário) e "Convidar jogadores" (`outline`) |
 | Empty state (mesa sem sessão, jogador) | Título "A história ainda não começou" · texto "Quando o mestre abrir a Sessão 1, a história aparece aqui. Enquanto isso, dá para conversar com o grupo na Conversa." |
@@ -511,6 +558,8 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 | Error state (lista de sessões) | "Não foi possível carregar as sessões." + "Tentar de novo" |
 | Error state (próximas mensagens, sessão encerrada aberta no começo) | "Não foi possível carregar as próximas mensagens." + "Tentar de novo" |
 | Error state (título, D5) | "Não foi possível salvar o título. Tente de novo." |
+| Error state (pedir a próxima sessão) | "Não foi possível enviar o pedido. Tente de novo." |
+| Empty state (aba Sussurros do mestre) | "Nenhum sussurro nesta sessão." |
 | Error state (salvar edição) | "Não foi possível salvar a edição. Seu texto continua aqui." + "Tentar de novo" |
 | Error state (edição vazia) | "A mensagem não pode ficar vazia. Para desistir, use Descartar edição." |
 | Error state (versões, D6) | "Não foi possível carregar as versões. Tente de novo." + "Tentar de novo" |
@@ -524,7 +573,7 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 | Error state (lugar foi para outro aparelho, S4) | "Seu lugar na mesa {mesa} foi para outro aparelho." |
 | Destructive confirmation | Cancelar código de recuperação: título "Cancelar o código de {nome}?" · texto "O código {código} para de funcionar na hora. {nome} continua na mesa no aparelho de agora." · botões "Manter código" (`outline`) / "Cancelar código" (`--destructive-strong`) |
 | Confirmation (não destrutiva) | Abrir a próxima com sessão aberta (D4, rodapé da lista): título "Abrir Sessão {n+1}?" · aviso "A Sessão {n}: {título} vai ser encerrada. Depois disso, ela não pode ser reaberta." · botões "Continuar na Sessão {n}" (`outline`) / "Encerrar e abrir a Sessão {n+1}" (primário) |
-| Confirmation (não destrutiva) | Encerrar sessão (item do menu "⋯"): título "Encerrar a Sessão {n}?" · texto "Ninguém escreve mais na história até você abrir a próxima sessão ou reabrir esta. A Conversa continua aberta." · botões "Continuar a sessão" (`outline`) / "Encerrar sessão" (primário). Reabrir não pede confirmação (é o caminho de volta). Editar e descartar edição não pedem confirmação (a versão anterior fica guardada) |
+| Destructive confirmation (visual destrutivo, copy calma) | Encerrar sessão (item vermelho do menu "⋯"; decisão da autora, revisão 3): título "Encerrar a Sessão {n}?" · texto "Ninguém escreve mais na história até você abrir a próxima sessão ou reabrir esta. A Conversa continua aberta." · botões "Continuar a sessão" (`outline`) / "Encerrar sessão" (`--destructive-strong`, como "Revogar convite"). A copy fica sem alarme porque encerrar tem volta por "Reabrir" (D-16). Reabrir não pede confirmação (é o caminho de volta). Editar e descartar edição não pedem confirmação (a versão anterior fica guardada) |
 
 **Demais strings da fase** (para o `strings.ts`; chaves em inglês, decididas pelo planner):
 
@@ -535,30 +584,32 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 | Trilho de sessões | `aria-label` "Sessões. Você está lendo a {nome}, aberta" / "…, encerrada" / "Sessões. Nenhuma sessão ainda" · Tooltip "Sessões" · número "{n}" |
 | Lista de sessões | `aria-label` da `nav` "Sessões da mesa" · título "Sessões" · "Sessão {n}" · "Sessão {n}: {título}" · badge "aberta" · "aberta desde {data}" · "{data}" · "{dia} a {dia} de {mês}" (ou datas completas quando o mês muda: "30 de novembro a 2 de dezembro") · "Trocar título da Sessão {n}" (Tooltip "Trocar título") · rodapé "Abrir Sessão {n}" · "Reabrir Sessão {n}" · "Nenhuma sessão ainda." · "Não foi possível carregar as sessões." · "Tentar de novo" |
 | Linhas de sessão | "Sessão {n} começou · {data}, {hora}" · "Sessão {n} encerrada · {data}, {hora}" · "{mestre} reabriu a sessão · {data}, {hora}" |
-| Aviso do compositor | as 5 frases da tabela "Compositor da história fora de uma sessão aberta" · "Abrir Sessão {n}" · "Reabrir Sessão {n}" · "Ir para a Sessão {n}" |
+| Aviso do compositor | as 5 frases da tabela "Compositor da história fora de uma sessão aberta" · "Abrir Sessão {n}" · "Reabrir Sessão {n}" · "Ir para a Sessão {n}" · jogador: "Pedir a próxima sessão" · "Enviando…" · "Pedido enviado" · "Não foi possível enviar o pedido. Tente de novo." |
+| Pedido de próxima sessão (texto da mensagem enviada na Conversa) | "Estou disponível para jogar. Mestre, pode abrir a próxima sessão?" |
+| Abas do mestre no feed | "História" · "Sussurros" + pílula neutra "{n}" / "9+" · nome acessível "Sussurros, 1 novo" / "Sussurros, {n} novos" · linha "{nomes} estão sussurrando · Ver" / "{nomes} estão sussurrando ({n}) · Ver" · nome acessível de "Ver": "Ver sussurros de {nomes}" · vazio "Nenhum sussurro nesta sessão." |
 | D4 | "Abrir a Sessão {n}" · "Título da sessão (opcional)" · placeholder "Ex.: O porão" · "Aparece como “Sessão {n}: O porão”. Dá para trocar depois." · "Voltar sem abrir" · "Abrir Sessão {n}" · "Abrindo…" · com sessão aberta: "Abrir Sessão {n+1}?" · "A Sessão {n}: {título} vai ser encerrada. Depois disso, ela não pode ser reaberta." / "A Sessão {n} vai ser encerrada. Depois disso, ela não pode ser reaberta." · "Continuar na Sessão {n}" · "Encerrar e abrir a Sessão {n+1}" |
-| M1 Menu "⋯" | `aria-label` "Mais opções da mesa" · Tooltip "Mais opções" · itens "Convidar" · "Encerrar Sessão {n}" · confirmação "Encerrar a Sessão {n}?" / "Continuar a sessão" / "Encerrar sessão" (copy de antes) |
+| M1 Menu "⋯" | `aria-label` "Mais opções da mesa" · Tooltip "Mais opções" · itens "Convidar" · "Encerrar Sessão {n}" (vermelho) · confirmação "Encerrar a Sessão {n}?" / "Continuar a sessão" / "Encerrar sessão" (copy de antes; botão agora destrutivo) |
 | Participantes (dica) | "Use Convidar, no menu ⋯ do canto de cima, para chamar o grupo." (substitui `participants.noPlayersGmHint`) |
 | D5 | "Título da Sessão {n}" · "Título" · "Deixe vazio para ficar só “Sessão {n}”." · "Manter título" · "Salvar título" · "Salvando…" |
-| Para: | "Para: Todos" · "Para: {nomes}" · "Para: {n} pessoas" · "Para: escolha alguém" · `aria-label` "Para quem vai a mensagem: {destino}" · "Voltar para Todos" · popover "Quem vê esta mensagem?" · "Todos" · "Só para:" · badge "Mestre" · "O mestre vê todos os sussurros da mesa." · desligado "Ainda não tem ninguém para receber um sussurro." |
-| Compositor em sussurro | "Sussurro: só {nomes} veem. O mestre também vê todos os sussurros." · "Sussurro: só o mestre vê." · "Sussurro: só {nomes} veem." · `aria-label` "Enviar sussurro" (singular: "só Ana vê") |
-| Mensagem sussurrada | "Sussurro para {nomes}" · "Sussurro para você" · "Sussurro para você e {nomes}" · "Sussurro para {nomes} · você vê porque mestra a mesa" · "Responder em sussurro" |
+| Para: | "Para: Todos" · "Para: {nome}" · "Para: {nome} e {nome}" · "Para: {primeiro nome} +{n}" · "Para: escolha alguém" · Tooltip e `aria-label` "Para quem vai a mensagem: {todos os nomes | Todos}" · "Voltar para Todos" · popover "Quem vê esta mensagem?" · "Todos" · "Só para:" · badge "Mestre" · "O mestre vê todos os sussurros da mesa." · desligado "Ainda não tem ninguém para receber um sussurro." |
+| Compositor em sussurro | jogador: "Sussurro: só os selecionados e o mestre veem." · jogador só para o mestre: "Sussurro: só o mestre vê." · mestre: "Sussurro: só os selecionados veem." · `aria-label` "Enviar sussurro" |
+| Mensagem sussurrada | autor: "Seu sussurro para {nomes}" · destinatário: "Sussurro de {autor} para você" / "Sussurro de {autor} para você e {nomes}" · mestre fora dos destinatários: "Sussurro de {autor} para {nomes}" · "Responder em sussurro" |
 | Edição | `aria-label` "Editar mensagem", Tooltip "Editar" · "Enter salva · Esc descarta" · "Descartar edição" · "Salvar edição" · "Salvando…" · marca "editada" · Tooltip "Editada em {data}, {hora}" · `aria-label` "Mensagem editada. Ver versões" |
-| D6 | "Versões da mensagem" · "Todo mundo que recebeu esta mensagem pode ver as versões anteriores." · "Versão atual · {data}, {hora}" · "Versão de {data}, {hora}" · "Original · {data}, {hora}" · "Fechar versões" |
+| D6 | título só para leitor de tela "Versões da mensagem" · "Todo mundo que recebeu esta mensagem pode ver as versões anteriores." · "Versão atual · {data}, {hora}" · "Versão de {data}, {hora}" · "Original · {data}, {hora}" · botão `X` com `aria-label`/Tooltip "Fechar versões" |
 | D3 | "Opções de {nome}" · "Opções" · "Gerar código de recuperação" · "Código de recuperação de {nome}" · "Use quando {nome} trocar de computador ou perder o acesso. O código vale uma vez, por 24 horas, e só devolve o lugar de {nome} nesta mesa." · "No aparelho antigo, {nome} perde o lugar nesta mesa." · "Gerar código" · "Gerando…" · "Código" · "Copiar código" · "Copiar mensagem para {nome}" · "Copiado!" · "Vale até {data} às {hora}, uma vez só." · "Cancelar código" · confirmação "Cancelar o código de {nome}?" / "Manter código" / "Cancelar código" |
 | Mensagem de recuperação copiada | `{nome}, abre o app (ou {link}) e usa o código {código} em "Entrar com código". Ele devolve seu lugar na mesa "{mesa}" e vale até {data} às {hora}.` |
 | S2 | auxiliar "Recebeu um código de recuperação? Use este mesmo campo." · prévia "Este código devolve o lugar de **{nome}** na mesa **{mesa}**." · "Você volta a ser **{nome}**, com seu histórico. O lugar que você criou depois (**{nome novo}**) sai da lista de participantes." · "Você vai voltar como **{nome}**." · "Recuperar meu lugar" · "Recuperando…" |
 | Paginação | leitor de tela "Carregando mensagens anteriores…" / "Carregando mais mensagens…" · "Não foi possível carregar as próximas mensagens." |
 
-Plural: "1 mensagem nova" / "{n} mensagens novas"; "Para: 3 pessoas" (3 a 6). Listas de nomes com `Intl.ListFormat('pt-BR')`; datas e horas com `Intl.DateTimeFormat('pt-BR')`. Os códigos de erro novos do servidor (ex.: `recovery_expired`, `recovery_used`, `recovery_revoked`, `seat_moved`, `no_open_chapter`, `not_author`) entram no `errorText` com a copy acima; nenhum texto em inglês chega à tela.
+Plural: "1 mensagem nova" / "{n} mensagens novas"; "Sussurros, 1 novo" / "Sussurros, {n} novos"; "Para: Marina +2" (3 a 6 pessoas: primeiro nome + quantos faltam). Listas de nomes com `Intl.ListFormat('pt-BR')`; datas e horas com `Intl.DateTimeFormat('pt-BR')`. Os códigos de erro novos do servidor (ex.: `recovery_expired`, `recovery_used`, `recovery_revoked`, `seat_moved`, `no_open_chapter`, `not_author`) entram no `errorText` com a copy acima; nenhum texto em inglês chega à tela.
 
 ---
 
 ## UI Considerations
 
-Applicable state considerations resolved: 41 covered, 7 backstop, 1 unresolved
+Applicable state considerations resolved: 47 covered, 8 backstop, 1 unresolved
 
-Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, compositor da história, compositor da Conversa, popover "Para:", mensagem sussurrada, edição no lugar, D3, D4, D5, D6, S2 com recuperação, S5 do aparelho antigo, cabeçalho e abas. Dispensadas, com motivo: `zero-one-many` e `partial` não se aplicam a D4, D5 e à edição (um registro só); `overflow` do título em D4/D5 se resume a 60 caracteres num `Input`; `populated` de D3 é um código só.
+Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, compositor da história, compositor da Conversa, popover "Para:", mensagem sussurrada, edição no lugar, D3, D4, D5, D6, S2 com recuperação, S5 do aparelho antigo, cabeçalho e abas, abas "História | Sussurros" do mestre, "Pedir a próxima sessão". Dispensadas, com motivo: `zero-one-many` e `partial` não se aplicam a D4, D5 e à edição (um registro só); `overflow` do título em D4/D5 se resume a 60 caracteres num `Input`; `populated` de D3 é um código só.
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
@@ -573,7 +624,7 @@ Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, 
 | error | Lista de sessões | ✅ covered | "Não foi possível carregar as sessões." + "Tentar de novo" dentro da lista; o feed já carregado continua |
 | populated | Lista de sessões com várias sessões | ✅ covered | Mais nova no topo; a lida com fundo `--accent`, filete de 2px e `aria-current`; a aberta com badge "aberta"; lápis do mestre em cada linha; rodapé do mestre sempre com "Abrir Sessão {n+1}" e, sem sessão aberta e valendo D-16, "Reabrir Sessão {n}" |
 | empty | Menu "⋯" para jogadores | ✅ covered | Nesta fase todos os itens são do mestre: o gatilho não aparece para jogadores (nenhum menu vazio) |
-| populated | Menu "⋯" do mestre | ✅ covered | "Convidar" (abre D1) sempre; separador e "Encerrar Sessão {n}" só com sessão aberta, com a confirmação "Encerrar a Sessão {n}?" |
+| populated | Menu "⋯" do mestre | ✅ covered | "Convidar" (abre D1) sempre; separador e "Encerrar Sessão {n}" em vermelho (`--destructive`) só com sessão aberta, com a confirmação "Encerrar a Sessão {n}?" e botão destrutivo |
 | partial | Abrir a próxima com sessão aberta (D-16 emendado) | ✅ covered | "Abrir Sessão {n+1}" no rodapé da lista abre D4 com o título "Abrir Sessão {n+1}?", o aviso de que a {n} vai ser encerrada e não pode ser reaberta, e os botões "Continuar na Sessão {n}" / "Encerrar e abrir a Sessão {n+1}"; sem sessão aberta, D4 abre direto |
 | loading | Abrir a mesa / trocar de sessão | ✅ covered | Skeleton do feed da Fase 1 (bloco de 96px + duas linhas de 56px) no lugar do feed |
 | loading | Mensagens anteriores (feed e Conversa) | ✅ covered | 2 Skeletons de 56px no topo e texto oculto "Carregando mensagens anteriores…"; a leitura não pula |
@@ -592,9 +643,15 @@ Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, 
 | error | Código de recuperação vencido, usado, cancelado, inexistente | ✅ covered | Copy própria no cartão de prévia, antes do envio |
 | error | Gerar ou cancelar código (D3) | ✅ covered | "Não foi possível atualizar o código. Tente de novo." dentro do D3; cópia falhando usa o padrão do D1 |
 | error | Aparelho antigo depois da recuperação | ✅ covered | S5 mostra "Seu lugar foi para outro aparelho" com "Voltar para minhas mesas"; na partida, S4 com aviso; sem faixa de conexão |
-| populated | Feed do capítulo com os três tipos, sussurros e edições | ✅ covered | Anatomia da Fase 1 + contorno tracejado com linha "Sussurro para…" + marca "editada" no cabeçalho |
+| populated | Feed do capítulo com os três tipos, sussurros e edições | ✅ covered | Anatomia da Fase 1 (ação agora em `#C7A3E0`) + contorno tracejado com a linha de quem para quem ("Seu sussurro para…", "Sussurro de Lucas para…") + marca "editada" no cabeçalho |
+| populated | Aba "História" do mestre com sussurros só entre jogadores | ✅ covered | Cada sussurro só entre jogadores vira a linha "{nomes} estão sussurrando · Ver" no ponto em que aconteceu, sem o texto; seguidos e entre as mesmas pessoas viram uma linha com "({n})"; sussurros que incluem o mestre ficam no lugar com contorno |
+| empty | Aba "Sussurros" do mestre | ✅ covered | "Nenhum sussurro nesta sessão." centralizado |
+| populated | Aba "Sussurros" do mestre | ✅ covered | Todos os sussurros da sessão lida, inclusive os com o mestre, em ordem, com contorno, "Responder em sussurro", paginação e "Novas mensagens"; compositor da história embaixo |
+| zero-one-many | Contador da aba "Sussurros" | ✅ covered | 0 = sem pílula; "1"…"9", "9+"; pílula neutra `bg-secondary`; nome acessível "Sussurros, 1 novo" / "Sussurros, {n} novos"; conta só sussurros entre jogadores ainda não vistos |
+| empty | Abas do mestre para jogadores | ✅ covered | Jogador não vê a barra "História \| Sussurros"; o feed dele começa no topo da coluna |
+| partial | "Pedir a próxima sessão" (jogador, sessão encerrada e nenhuma aberta) | ✅ covered | Envia "Estou disponível para jogar. Mestre, pode abrir a próxima sessão?" na Conversa; "Enviando…" durante, "Pedido enviado" desligado depois (só neste aparelho, até abrir uma sessão); falha mostra "Não foi possível enviar o pedido. Tente de novo." |
 | populated | Conversa com mensagens, sussurros e linhas de sistema | ✅ covered | Linhas compactas Label 14/20 sem avatar; sussurro com o mesmo contorno; sistema centralizado |
-| populated | D6 com várias versões | ✅ covered | Da mais nova à original, com cabeçalho e data, separadas por `Separator`, rolagem própria |
+| populated | D6 com várias versões | ✅ covered | Diálogo compacto (padding 16px, sem título visível, `X` "Fechar versões" no canto): da mais nova à original, com cabeçalho e data, separadas por `Separator`, rolagem própria |
 | partial | Formulário de S2 com código de recuperação | ✅ covered | O campo de nome não aparece; aparelho com nome mostra "Você vai voltar como…"; aparelho sem identidade usa o nome do assento |
 | partial | Sessão encerrada e reaberta | ✅ covered | A linha de fim anterior fica, a linha "{mestre} reabriu a sessão" entra no ponto em que aconteceu |
 | overflow | Feed de sessão longa / Conversa longa | ✅ covered | Paginação de 50 em 50 ao chegar a 200px do topo, com âncora de leitura |
@@ -602,10 +659,11 @@ Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, 
 | overflow | Sessão encerrada aberta no começo | ✅ covered | Carrega as 50 primeiras e busca as 50 seguintes ao chegar a 200px do fim, com Skeletons embaixo e "Não foi possível carregar as próximas mensagens." no erro |
 | overflow | Popover "Para:" | ✅ covered | No máximo 6 linhas de participante (mesa de 7 assentos); lista com altura máx. 320px e rolagem |
 | zero-one-many | Contador de não lidas | ✅ covered | 0 = sem pílula; "1"…"9"; "9+"; `aria-label` "Conversa (OOC), 1 mensagem nova" / "Conversa (OOC), {n} mensagens novas"; com a aba "Conversa (OOC)" ativa e a lista a até 80px do fim, a pílula não aparece |
-| zero-one-many | Destinatários do sussurro | ✅ covered | Botão: 1 ou 2 nomes, 3+ vira "{n} pessoas"; linha da mensagem lista todos com `Intl.ListFormat` ("Ana", "Ana e Bia", "Ana, Bia e Caio") |
+| zero-one-many | Destinatários do sussurro | ✅ covered | Botão: "Para: Marina", "Para: Marina e Bia", 3+ vira "Para: Marina +2"; Tooltip e `aria-label` listam todos; linha da mensagem lista todos com `Intl.ListFormat` ("Marina", "Marina e Bia", "Marina, Bia e Caio") |
 | long-text | Título de sessão de 60 caracteres | 🧪 backstop | Teste visual: na linha da lista de 280px, até 2 linhas e depois reticências, nome completo no `title`, sem empurrar o lápis do mestre para fora; badge "aberta" quebra para baixo em vez de estourar |
 | unclassified | Trilho de sessões (hover, clique, toque, teclado) | 🧪 backstop | Teste de componente com timers falsos: cursor de mouse que só atravessa o trilho (< 300 ms) não abre; parado 300 ms abre sem tirar o foco do compositor; sair por < 500 ms e voltar não fecha; clique e toque abrem na hora; Enter/Espaço abre e põe o foco na linha lida; Esc fecha e devolve o foco ao botão; a lista aberta não muda o `scrollTop` nem a largura do feed e fica abaixo de diálogos e popovers (`z-30` < `z-50`); com a lista aberta pelo hover e o foco no compositor da história, levar o mouse de volta para o compositor fecha a lista depois dos 500 ms, e o foco continua no compositor (ninguém digita embaixo da lista); com a lista aberta pelo hover, um clique na caixa do compositor (ou em "Enviar") fecha a lista na hora e é consumido (a caixa não ganha o foco por esse clique; "Enviar" não envia; o foco continua onde estava), e um segundo clique age normalmente. Decisão da autora; conferir no UAT se incomoda na prática |
-| long-text | Linha "Sussurro para…" com 6 nomes de 32 caracteres | 🧪 backstop | Teste visual: a linha quebra dentro do contorno, "Responder em sussurro" desce para a linha de baixo sem estourar a coluna de 720px nem a de 320px |
+| long-text | Linha "Sussurro de {autor} para…" e linha "{nomes} estão sussurrando" com 6 nomes de 32 caracteres | 🧪 backstop | Teste visual: a linha quebra dentro do contorno (ou centralizada, na linha do mestre), "Responder em sussurro" e "Ver" descem para a linha de baixo sem estourar a coluna de 720px nem a de 320px |
+| unclassified | Filtro das abas "História \| Sussurros" do mestre | 🧪 backstop | Teste de componente: com sussurros Lucas→Marina (×3 seguidos), Lucas→mestre e mestre→Bia na mesma sessão, a aba "História" do mestre mostra uma linha "Lucas e Marina estão sussurrando (3) · Ver" sem o texto e os outros dois inline com contorno; a aba "Sussurros" mostra os cinco; "Ver" troca de aba, rola até o primeiro e o destaca com o foco nele; a contagem da aba começa em 3 e zera depois de vistos; o jogador não tem a barra; nenhum evento novo vai ao servidor |
 | long-text | Mensagem de 8.000 caracteres na Conversa (320px) e em D6 | 🧪 backstop | Teste visual: palavra/URL de 300 caracteres sem espaço não cria rolagem horizontal na coluna de 320px nem no diálogo de 560px |
 | long-text | Edição de mensagem longa | 🧪 backstop | Teste de unidade: o contador da edição usa a mesma função do `core` que o servidor; colar 8.100 caracteres mostra "8.100 / 8.000 · 100 acima do limite" e desliga "Salvar edição" |
 | populated | Edição chegando ao vivo | 🧪 backstop | Teste de componente: um `message.edited` de outra pessoa troca o texto no lugar, não muda `scrollTop` e não mostra "Novas mensagens" |
@@ -614,8 +672,8 @@ Superfícies sondadas: feed do capítulo, trilho e lista de sessões, Conversa, 
 
 **Considerações abertas (tempo real, privacidade e acessibilidade):**
 - Tempo real: sessão aberta/encerrada ao vivo, edição ao vivo, recuperação por `headSeq` e lugar movido estão descritos em "Trilho e lista de sessões", "Edição" e "Reconexão".
-- Privacidade na tela: a pré-visualização do sussurro só existe para quem o servidor mandou; a contagem de não lidas usa só o que chegou; a lista de destinatários nunca é inferida no cliente.
-- Acessibilidade: tudo da Fase 1 (anel de foco de 2px, `Label` associado, `aria-describedby` nos erros, Radix prendendo o foco nos diálogos, contraste >= 4.5:1 em texto). Novos: abas com o padrão `tablist` do Radix (setas trocam de aba); popover "Para:" com `fieldset`/`legend` "Quem vê esta mensagem?"; trilho de sessões com botão de verdade (`aria-expanded`, `aria-controls`), lista em `nav` rotulada, sessão lida com `aria-current`, e tudo que o hover faz também possível por clique, toque e teclado; "(OOC)" faz parte do nome acessível da aba e do botão; sussurro e "editada" lidos por extenso pelo leitor de tela; a Conversa é um segundo `role="log"` com rótulo próprio; o contorno de sussurro não é a única pista (ícone + texto).
+- Privacidade na tela: a pré-visualização do sussurro só existe para quem o servidor mandou; a contagem de não lidas usa só o que chegou; a lista de destinatários nunca é inferida no cliente. As abas "História | Sussurros" do mestre só reorganizam o que o servidor já mandou para ele; nada muda no que cada assento recebe.
+- Acessibilidade: tudo da Fase 1 (anel de foco de 2px, `Label` associado, `aria-describedby` nos erros, Radix prendendo o foco nos diálogos, contraste >= 4.5:1 em texto). Novos: abas (coluna da mesa e "História | Sussurros" do mestre) com o padrão `tablist` do Radix (setas trocam de aba); "Ver" leva o foco ao sussurro destacado; D6 mantém o `DialogTitle` só para leitor de tela e o `X` tem nome acessível; popover "Para:" com `fieldset`/`legend` "Quem vê esta mensagem?"; trilho de sessões com botão de verdade (`aria-expanded`, `aria-controls`), lista em `nav` rotulada, sessão lida com `aria-current`, e tudo que o hover faz também possível por clique, toque e teclado; "(OOC)" faz parte do nome acessível da aba e do botão; sussurro e "editada" lidos por extenso pelo leitor de tela; a Conversa é um segundo `role="log"` com rótulo próprio; o contorno de sussurro não é a única pista (ícone + texto).
 - Movimento: nada novo além dos fades de 150ms da Fase 1 (diálogos, popover, menu); trocar de sessão e entrar mensagem antiga não anima.
 
 ---
@@ -651,4 +709,4 @@ Sem registros de terceiros (`components.json` → `"registries": {}`). Os quatro
 - [x] Dimension 5 Spacing: PASS
 - [x] Dimension 6 Registry Safety: PASS
 
-**Approval:** approved 2026-12-17 (gsd-ui-checker, 6/6 PASS na verificação depois da revisão 1). A revisão 2, feita depois da verificação, aplicou a emenda da autora ao D-16 (menu "⋯" com "Convidar" e "Encerrar sessão"; "Abrir Sessão {n+1}" com aviso na lista de sessões) e duas recomendações do checker (clique fora da lista de sessões; pílula escondida com a Conversa visível no fim). Depois disso, a autora decidiu que o clique fora só fecha a lista e é consumido, e pediu para conferir isso no UAT. Nenhuma dependência nova.
+**Approval:** approved 2026-12-17 (gsd-ui-checker, 6/6 PASS na verificação depois da revisão 1). A revisão 2, feita depois da verificação, aplicou a emenda da autora ao D-16 (menu "⋯" com "Convidar" e "Encerrar sessão"; "Abrir Sessão {n+1}" com aviso na lista de sessões) e duas recomendações do checker (clique fora da lista de sessões; pílula escondida com a Conversa visível no fim). Depois disso, a autora decidiu que o clique fora só fecha a lista e é consumido, e pediu para conferir isso no UAT. A revisão 3 aplicou as decisões da autora depois da prévia visual (ver nota no topo), também depois da verificação: "Encerrar sessão" passa do acento para o destrutivo (o orçamento do acento diminui), `--feed-action` muda de valor com contraste de 8,69:1, e a pílula nova da aba "Sussurros" é neutra. Nenhuma dependência nova.
