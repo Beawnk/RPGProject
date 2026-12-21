@@ -209,3 +209,50 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		expect(screen.getByRole("button", { name: strings.invite.open })).toBeInTheDocument();
 	});
 });
+
+describe("TableScreen story footer (Phase 2 D-15)", () => {
+	const noSession = makeSnapshot({
+		table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+		mySeatId: "gm",
+		seats: [makeSeat()],
+		events: [makeEvent({ seq: 1, type: "table.created", chapterNumber: null })],
+		chapters: makeChapterList([], 0),
+	});
+
+	it("shows the notice instead of the composer while no session is open", async () => {
+		answerSnapshot({ status: 200, body: noSession });
+		renderTable();
+		expect(
+			await screen.findByText("A história começa quando você abrir a Sessão 1."),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+	});
+
+	it("shows the composer when a session is open", async () => {
+		answerSnapshot({ status: 200, body: snapshot });
+		renderTable();
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		expect(screen.getByRole("textbox")).toBeInTheDocument();
+		expect(
+			screen.queryByText("A história começa quando você abrir a Sessão 1."),
+		).not.toBeInTheDocument();
+	});
+
+	it("GM, last session closed: 'Abrir Sessão 2' in the footer opens D4", async () => {
+		const closedTable = makeSnapshot({
+			...snapshot,
+			chapters: makeChapterList([makeChapter({ openedAt: 2, closedAt: 3 })], 2),
+		});
+		answerSnapshot({ status: 200, body: closedTable });
+		renderTable();
+		await userEvent.click(await screen.findByRole("button", { name: "Abrir Sessão 2" }));
+		expect(await screen.findByRole("dialog", { name: "Abrir a Sessão 2" })).toBeInTheDocument();
+	});
+
+	it("GM, empty table: 'Abrir Sessão 1' in the feed opens D4", async () => {
+		answerSnapshot({ status: 200, body: noSession });
+		renderTable();
+		await userEvent.click(await screen.findByRole("button", { name: "Abrir Sessão 1" }));
+		expect(await screen.findByRole("dialog", { name: "Abrir a Sessão 1" })).toBeInTheDocument();
+	});
+});
