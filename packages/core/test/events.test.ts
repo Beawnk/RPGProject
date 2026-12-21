@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeEvents, type TableEvent } from "../src/index";
+import { mergeEvents, snapshotSchema, tableEventSchema, type TableEvent } from "../src/index";
 
 const event = (seq: number, body = `e${seq}`): TableEvent => ({
 	seq,
@@ -7,6 +7,7 @@ const event = (seq: number, body = `e${seq}`): TableEvent => ({
 	seatId: "seat-1",
 	body,
 	createdAt: 1000 + seq,
+	chapterNumber: 1,
 });
 
 describe("mergeEvents", () => {
@@ -29,5 +30,38 @@ describe("mergeEvents", () => {
 		const current = [event(2), event(1)];
 		mergeEvents(current, [event(3)]);
 		expect(current.map((e) => e.seq)).toEqual([2, 1]);
+	});
+});
+
+describe("tableEventSchema (Phase 2 chapters)", () => {
+	it("accepts the chapter lifecycle types and a null chapterNumber for system events", () => {
+		for (const type of ["chapter.opened", "chapter.closed", "chapter.reopened"]) {
+			expect(tableEventSchema.safeParse({ ...event(1), type }).success).toBe(true);
+		}
+		expect(
+			tableEventSchema.safeParse({ ...event(1), type: "member.joined", chapterNumber: null })
+				.success,
+		).toBe(true);
+	});
+
+	it("refuses an event without chapterNumber or with a fractional one", () => {
+		const { chapterNumber: _omit, ...withoutChapter } = event(1);
+		expect(tableEventSchema.safeParse(withoutChapter).success).toBe(false);
+		expect(tableEventSchema.safeParse({ ...event(1), chapterNumber: 1.5 }).success).toBe(false);
+	});
+});
+
+describe("snapshotSchema (Phase 2 chapters)", () => {
+	it("carries the chapter list with its revision", () => {
+		const snapshot = {
+			table: { id: "t", name: "Mesa", createdAt: 1 },
+			mySeatId: "s1",
+			seats: [],
+			events: [event(1)],
+			chapters: { revision: 1, items: [{ number: 1, title: null, openedAt: 1, closedAt: null }] },
+		};
+		expect(snapshotSchema.safeParse(snapshot).success).toBe(true);
+		const { chapters: _omit, ...withoutChapters } = snapshot;
+		expect(snapshotSchema.safeParse(withoutChapters).success).toBe(false);
 	});
 });
