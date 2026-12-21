@@ -114,7 +114,73 @@ Plans:
   4. Depois de derrubar a rede, suspender o notebook ou reiniciar o servidor no meio da conversa, o app recupera tudo o que perdeu, sem mensagem duplicada nem pulada.
   5. Teste em dois computadores: um participante iniciante recupera, sem ajuda, o próprio assento no segundo computador com o convite de recuperação gerado pelo mestre.
 
-**Plans**: TBD
+**Plans**: 16 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 02-01-PLAN.md — Sessões de ponta a ponta no feed atual: regras no core, lista de sessões com revisão, migração v4 (congelada depois deste plano), abrir a Sessão 1, D4 e a história travada sem sessão aberta
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 02-02-PLAN.md — Um chat por sessão e `visibleTo` em toda saída: protocolo v2, os dois pontos de saída, janelas por sessão e respostas atrasadas que não mudam a tela
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 02-03-PLAN.md — Conversa (OOC): tipo `ooc`, coluna com abas, lista e compositor próprios, rascunho guardado, IN-01
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 02-04-PLAN.md — Sussurros nos dois compositores ("Para:"), com o teste de vazamento nascendo junto
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 02-05-PLAN.md — Recuperação ao reconectar por `headSeq`, regra para recuperação que falha, recarga em ausência longa (D-33) e IN-03
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 02-06-PLAN.md — Encerrar e reabrir sessão: menu ⋯, confirmação, avisos, linhas no feed e "Pedir a próxima sessão"
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 02-07-PLAN.md — Navegar entre sessões: trilho e lista, ler uma sessão antiga, D4 com sessão aberta e D5 (título)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 02-08-PLAN.md — Paginação por cursor no feed da sessão e na Conversa, com âncora de leitura
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 02-09-PLAN.md — Abas "História | Sussurros" do mestre
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [ ] 02-10-PLAN.md — Edição no lugar com a marca "editada"
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
+- [ ] 02-11-PLAN.md — Versões anteriores (D6), edição ao vivo e teste completo de recuperação da fase
+
+**Wave 12** *(blocked on Wave 11 completion)*
+
+- [ ] 02-12-PLAN.md — Cursor de leitura no servidor e contador de não lidas da Conversa
+
+**Wave 13** *(blocked on Wave 12 completion)*
+
+- [ ] 02-13-PLAN.md — Recuperar o lugar: servidor completo (código, mudança de aparelho, assento duplicado, tickets e sockets) e o caminho principal de D3 e S2
+
+**Wave 14** *(blocked on Wave 13 completion)*
+
+- [ ] 02-14-PLAN.md — Todos os estados de D3 e S2
+
+**Wave 15** *(blocked on Wave 14 completion)*
+
+- [ ] 02-15-PLAN.md — O que o aparelho antigo mostra quando o lugar mudou e o aviso do mestre no README (D-32)
+
+**Wave 16** *(blocked on Wave 15 completion)*
+
+- [ ] 02-16-PLAN.md — Smoke completo, aprovação da autora para publicar e teste em dois computadores com um iniciante
+
 **UI hint**: yes
 **Foundations**: single `visibleTo(record, seat)` chokepoint on every outbound path (fan-out, catch-up, reads), automated player-payload leak test in CI, catch-up by `headSeq` (never by seq gaps), server-side read cursor per seat.
 
@@ -235,7 +301,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 3.1 → 4 → 5 → 6 → 7
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
-| 2. Feed completo e segredos por assento | 0/TBD | Not started | - |
+| 2. Feed completo e segredos por assento | 0/16 | Planned | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
 | 4. Fichas de personagem | 0/TBD | Not started | - |
