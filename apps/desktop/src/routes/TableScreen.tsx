@@ -1,4 +1,4 @@
-import { can, nextChapterNumber } from "@rpg/core";
+import { can, nextChapterNumber, openChapterOf } from "@rpg/core";
 import { ArrowLeft, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { OpenChapterDialog } from "@/features/chapters/OpenChapterDialog";
+import { StoryNotice } from "@/features/chapters/StoryNotice";
 import { Composer } from "@/features/composer/Composer";
 import { ConnectionBanner } from "@/features/connection/ConnectionBanner";
 import { FeedList } from "@/features/feed/FeedList";
@@ -105,15 +106,18 @@ export function TableScreen() {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const fromStart = cameFromStart(location.state);
-	const { table, seats, events, status, loadError, mySeatId, online, chapters } = useAppSelector(
-		(state) => state.table,
-	);
+	const { table, seats, events, status, loadError, mySeatId, online, chapters, chaptersRevision } =
+		useAppSelector((state) => state.table);
 	const [inviteOpen, setInviteOpen] = useState(false);
 	const [chapterDialogOpen, setChapterDialogOpen] = useState(false);
 	const [participantsOpen, setParticipantsOpen] = useState(false);
 	const mySeat = seats.find((seat) => seat.id === mySeatId);
 	const canInvite = mySeat !== undefined && can(mySeat, "invite:manage");
 	const canManageChapters = mySeat !== undefined && can(mySeat, "chapter:manage");
+	// Phase 2 D-15: the story takes messages only inside an open session. Until the seat and the
+	// chapter list are known the composer shows its "Conectando…" state (no notice flash).
+	const storyClosed =
+		mySeat !== undefined && chaptersRevision !== null && openChapterOf(chapters) === null;
 	const onlineCount = countOnline(seats, online);
 
 	useEffect(() => {
@@ -238,7 +242,15 @@ export function TableScreen() {
 					{tableShown && (
 						<footer className="shrink-0 border-t bg-card p-4">
 							<div className="mx-auto w-full max-w-[720px]">
-								<Composer tableId={tableId} />
+								{storyClosed ? (
+									<StoryNotice
+										role={canManageChapters ? "gm" : "player"}
+										chapters={chapters}
+										onOpenChapter={() => setChapterDialogOpen(true)}
+									/>
+								) : (
+									<Composer tableId={tableId} />
+								)}
 							</div>
 						</footer>
 					)}

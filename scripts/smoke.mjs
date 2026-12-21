@@ -216,7 +216,36 @@ await gmSocket.waitFor("presença dos dois (mestre)", isPresence([gmSeat, player
 await playerSocket.waitFor("presença dos dois (jogador)", isPresence([gmSeat, playerSeat]));
 ok("a lista de quem está na mesa mostra os dois");
 
-// 5. GM narration reaches the player; player action reaches the GM (FEED-01, FEED-02).
+// 5. Story messages need an open session (Phase 2 D-15): the GM opens "Sessão 1" and the
+// player's socket gets the new chapter list (FEED-06).
+const refused = await call("POST", `/api/tables/${tableId}/messages`, {
+	token: gm.token,
+	body: { type: "narration", text: "Cedo demais.", clientCmdId: newCmdId() },
+});
+if (refused.status !== 409 || refused.data?.error !== "no_open_chapter") {
+	fail(`narrar sem sessão aberta: esperava 409 no_open_chapter, veio ${refused.status}`);
+}
+ok("sem sessão aberta, a história ainda não aceita mensagem");
+
+const opened = await expectStatus(
+	"o mestre abrir a Sessão 1",
+	201,
+	"POST",
+	`/api/tables/${tableId}/chapters`,
+	{
+		token: gm.token,
+		body: { title: "Fumaça", clientCmdId: newCmdId() },
+	},
+);
+if (opened.number !== 1) fail(`a primeira sessão deveria ser a 1, veio ${opened.number}`);
+await playerSocket.waitFor(
+	"a lista de sessões chegar ao jogador",
+	(m) =>
+		m?.type === "chapters" && m.chapters?.items?.some((c) => c.number === 1 && c.closedAt === null),
+);
+ok("o mestre abriu a Sessão 1 e o jogador recebeu a lista de sessões ao vivo");
+
+// 6. GM narration reaches the player; player action reaches the GM (FEED-01, FEED-02).
 const narration = `Narração de fumaça ${Date.now()}`;
 await expectStatus("o mestre narrar", 201, "POST", `/api/tables/${tableId}/messages`, {
 	token: gm.token,
@@ -233,7 +262,7 @@ await expectStatus("o jogador agir", 201, "POST", `/api/tables/${tableId}/messag
 await gmSocket.waitFor("a ação chegar ao mestre", hasEvent("action", action));
 ok("a ação do jogador chegou ao mestre ao vivo");
 
-// 6. The player leaves; the GM sees the list without them. Only presence sent after the close
+// 7. The player leaves; the GM sees the list without them. Only presence sent after the close
 // counts: the GM's first presence (before the player connected) also lacks the player.
 const left = gmSocket.waitFor(
 	"o jogador sair da lista",

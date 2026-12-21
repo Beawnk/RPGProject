@@ -175,6 +175,16 @@ export const strings = {
 		chapterClosed: (n: number, when: string) => `Sessão ${n} encerrada · ${when}`,
 		chapterReopened: (gm: string, when: string) => `${gm} reabriu a sessão · ${when}`,
 	},
+	/** Phase 2 D-15: the story footer while no session is open (UI-SPEC, first four rows). */
+	storyNotice: {
+		noChapterGm: "A história começa quando você abrir a Sessão 1.",
+		noChapterPlayer:
+			"A história começa quando o mestre abrir a Sessão 1. Enquanto isso, use a Conversa.",
+		closedGm: (n: number) =>
+			`A Sessão ${n} foi encerrada. Abra a próxima para o grupo voltar a escrever.`,
+		closedPlayer: (n: number) =>
+			`A Sessão ${n} foi encerrada. A história continua quando o mestre abrir a próxima. Enquanto isso, use a Conversa.`,
+	},
 	chapters: {
 		/** "Sessão 3" */
 		name: (n: number) => `Sessão ${n}`,
