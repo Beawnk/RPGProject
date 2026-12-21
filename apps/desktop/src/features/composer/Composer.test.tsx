@@ -8,6 +8,7 @@ import { connectionChanged, type ConnectionStatus } from "@/store/connectionSlic
 import { makeStore, type AppStore } from "@/store/store";
 import { snapshotLoaded } from "@/store/tableSlice";
 import { Composer } from "./Composer";
+import { makeEvent, makeSnapshot } from "@/test/fixtures";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -34,12 +35,11 @@ function setup(
 	tableId = TABLE_ID,
 ): { store: AppStore; user: ReturnType<typeof userEvent.setup> } {
 	const store = makeStore();
-	const snapshot: Snapshot = {
+	const snapshot: Snapshot = makeSnapshot({
 		table: { id: tableId, name: "A Sala Escura", createdAt: 1 },
 		mySeatId: role === "gm" ? "gm" : "p1",
 		seats,
-		events: [],
-	};
+	});
 	store.dispatch(snapshotLoaded(snapshot));
 	store.dispatch(connectionChanged(status));
 	render(
@@ -51,7 +51,7 @@ function setup(
 }
 
 function eventFor(type: TableEvent["type"], body: string, seq = 10): TableEvent {
-	return { seq, type, seatId: "p1", body, createdAt: 1 };
+	return makeEvent({ seq, type, seatId: "p1", body });
 }
 
 const sendButton = () => screen.getByRole("button", { name: "Enviar mensagem" });

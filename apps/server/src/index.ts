@@ -1,5 +1,6 @@
 import { createApp } from "./http/app";
 import { requireDevice } from "./http/auth";
+import { chapters } from "./http/routes/chapters";
 import { devices } from "./http/routes/devices";
 import { invites } from "./http/routes/invites";
 import { me } from "./http/routes/me";
@@ -24,6 +25,7 @@ app.use("/api/*", async (c, next) => {
 app.get("/api/health", (c) => c.json({ ok: true }, 200));
 app.route("/api/devices", devices);
 app.route("/api/tables", tables);
+app.route("/api/tables", chapters);
 app.route("/api/invites", invites);
 app.route("/api/me", me);
 

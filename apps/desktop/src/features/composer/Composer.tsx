@@ -8,6 +8,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatNumber } from "@/lib/format";
 import { useConnectionView } from "@/features/connection/useConnectionView";
 import { postMessage } from "@/services/api";
+import { STORY_COMPOSER_ID } from "./ids";
 import { modeChosen, type PlayerMode } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { eventsReceived } from "@/store/tableSlice";
@@ -144,6 +145,7 @@ export function Composer({ tableId }: { tableId: string }) {
 			<div className="flex items-end gap-2">
 				<Textarea
 					ref={box}
+					id={STORY_COMPOSER_ID}
 					rows={1}
 					value={text}
 					onChange={(event) => {

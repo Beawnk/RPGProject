@@ -158,12 +158,38 @@ export const strings = {
 		/** Author of an event whose seat is no longer in the seat list. */
 		unknownAuthor: "Alguém",
 		newMessages: "Novas mensagens",
-		emptyGmTitle: "A mesa está pronta",
-		emptyGmBody: "Convide o grupo e escreva a primeira narração quando quiser começar.",
-		emptyGmInvite: "Convidar jogadores",
-		emptyPlayerTitle: "A história ainda não começou",
-		emptyPlayerBody:
-			"Quando o mestre narrar, a história aparece aqui. Você já pode escrever a apresentação da sua personagem.",
+		/** Phase 2 UI-SPEC "Estados vazios do feed do capítulo": a table with no session yet. */
+		noChapterGmTitle: "A mesa está pronta",
+		noChapterGmBody: "Convide o grupo e abra a Sessão 1 quando quiser começar a história.",
+		inviteShortcut: "Convidar jogadores",
+		noChapterPlayerTitle: "A história ainda não começou",
+		noChapterPlayerBody:
+			"Quando o mestre abrir a Sessão 1, a história aparece aqui. Enquanto isso, dá para conversar com o grupo na Conversa.",
+		/** An open session with no message yet. */
+		chapterOpenTitle: (n: number) => `A Sessão ${n} começou`,
+		chapterOpenGmBody: "Escreva a primeira narração quando quiser.",
+		chapterOpenPlayerBody:
+			"Quando o mestre narrar, a história aparece aqui. Você já pode escrever o que sua personagem faz.",
+		/** Session lines (UI-SPEC "Início e fim no feed"); `when` is "12 de dezembro, 20:00". */
+		chapterStarted: (n: number, when: string) => `Sessão ${n} começou · ${when}`,
+		chapterClosed: (n: number, when: string) => `Sessão ${n} encerrada · ${when}`,
+		chapterReopened: (gm: string, when: string) => `${gm} reabriu a sessão · ${when}`,
+	},
+	chapters: {
+		/** "Sessão 3" */
+		name: (n: number) => `Sessão ${n}`,
+		/** "Sessão 3: O porão" */
+		nameWithTitle: (n: number, title: string) => `Sessão ${n}: ${title}`,
+		/** "Abrir Sessão 1" (primary CTA of the phase). */
+		open: (n: number) => `Abrir Sessão ${n}`,
+		/** D4 Abrir a Sessão {n}, variant without an open session. */
+		dialogTitle: (n: number) => `Abrir a Sessão ${n}`,
+		titleLabel: "Título da sessão (opcional)",
+		titlePlaceholder: "Ex.: O porão",
+		titleHelper: (n: number) => `Aparece como “Sessão ${n}: O porão”. Dá para trocar depois.`,
+		cancel: "Voltar sem abrir",
+		opening: "Abrindo…",
+		openError: "Não foi possível abrir a sessão. Tente de novo.",
 	},
 	composer: {
 		typeLabel: "Tipo de mensagem",
@@ -231,6 +257,9 @@ export const errorText: Record<ErrorCode, (ctx?: ErrorContext) => string> = {
 	forbidden: () => "Você não pode fazer isso nesta mesa.",
 	rate_limited: () => "Muitas tentativas seguidas. Espere um minuto e tente de novo.",
 	ticket_invalid: () => networkError,
+	no_open_chapter: () =>
+		"Nenhuma sessão está aberta agora. A história continua quando o mestre abrir a próxima.",
+	not_found: () => networkError,
 	internal: () => networkError,
 };
 

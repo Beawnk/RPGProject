@@ -10,6 +10,7 @@ import { getSnapshot } from "@/services/api";
 import { store } from "@/store/store";
 import { openTable } from "@/store/tableSlice";
 import { connectTable, reconnectNow } from "./socket";
+import { makeChapter, makeChapterList, makeEvent, makeSeat, makeSnapshot } from "@/test/fixtures";
 
 /** Stands in for partysocket: records listeners so a test can fire open/message/close by hand. */
 const fake = vi.hoisted(() => {
@@ -65,17 +66,17 @@ const A = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const B = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
 function event(seq: number, seatId: string): TableEvent {
-	return { seq, type: "narration", seatId, body: `#${seq}`, createdAt: seq };
+	return makeEvent({ seq, seatId, body: `#${seq}`, createdAt: seq });
 }
 
 function snapshotOf(tableId: string, seqs: number[]): Snapshot {
 	const seatId = `gm-${tableId.slice(0, 4)}`;
-	return {
+	return makeSnapshot({
 		table: { id: tableId, name: `Mesa ${tableId.slice(0, 4)}`, createdAt: 1 },
 		mySeatId: seatId,
-		seats: [{ id: seatId, role: "gm", kind: "human", displayName: "Bea", joinedAt: 1 }],
+		seats: [makeSeat({ id: seatId })],
 		events: seqs.map((seq) => event(seq, seatId)),
-	};
+	});
 }
 
 /** A snapshot request the test answers later, in the order it chooses. */
@@ -110,6 +111,28 @@ afterEach(() => {
 });
 
 describe("connectTable and the table state", () => {
+	it("hands a `chapters` push to the slice as its own case, never as presence (FEED-06)", async () => {
+		const snapshots = deferredSnapshots();
+		const opening = store.dispatch(openTable(A));
+		stops.push(connectTable(A));
+		lastSocket().emit("open");
+		snapshots.answerAll(A, snapshotOf(A, [1]));
+		await opening;
+		await flush();
+
+		const chapters = makeChapterList(
+			[makeChapter({ number: 1, closedAt: 5 }), makeChapter({ number: 2 })],
+			7,
+		);
+		lastSocket().emit("message", { data: JSON.stringify({ v: 1, type: "chapters", chapters }) });
+		await flush();
+
+		const table = store.getState().table;
+		expect(table.chapters).toEqual(chapters.items);
+		expect(table.chaptersRevision).toBe(7);
+		expect(table.online).toEqual([]);
+	});
+
 	it("keeps events pushed before the first snapshot of the table (CR-52)", async () => {
 		const snapshots = deferredSnapshots();
 		const opening = store.dispatch(openTable(A));

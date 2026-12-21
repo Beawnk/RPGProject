@@ -24,6 +24,11 @@ export function formatDayMonth(ts: number): string {
 	return dayMonth.format(ts);
 }
 
+/** "12 de dezembro, 20:00": session lines (built from parts, like formatFullDateTime). */
+export function formatDayMonthTime(ts: number): string {
+	return `${dayMonth.format(ts)}, ${time.format(ts)}`;
+}
+
 /** "15 de dezembro de 2026, 14:32" (built from parts: ICU versions differ on the joiner). */
 export function formatFullDateTime(ts: number): string {
 	return `${dayMonthYear.format(ts)}, ${time.format(ts)}`;

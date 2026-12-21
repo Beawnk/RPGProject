@@ -1,4 +1,4 @@
-import { can } from "@rpg/core";
+import { can, currentChapter } from "@rpg/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -6,7 +6,9 @@ import { DayDivider } from "./DayDivider";
 import { EmptyFeed } from "./EmptyFeed";
 import { FeedItem } from "./FeedItem";
 import { NewMessagesButton } from "./NewMessagesButton";
-import { buildFeedRows, hasStoryMessages } from "./rows";
+import { buildFeedRows, hasStoryMessages, rowAuthor } from "./rows";
+import { SystemLine } from "./SystemLine";
+import { formatDayMonthTime } from "@/lib/format";
 import { isNearBottom, scrollBehaviorFor } from "./scroll";
 
 /**
@@ -31,27 +33,34 @@ function useNow(): number {
  * stays and "Novas mensagens" appears. Messages appear without animation. The button glides to
  * the end (instant under reduced motion) and in-between positions of that glide never count as
  * "scrolled up".
+ *
+ * FEED-06: until plan 02-02 every session is in this one list, each starting with its start line
+ * and ending with its end line. The follow decision tracks the last visible row (a
+ * chapter.opened event is not a row; the start line it anchors is).
  */
-export function FeedList() {
-	const { tableId, table, seats, events, mySeatId } = useAppSelector((state) => state.table);
+export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
+	const { tableId, table, seats, events, mySeatId, chapters } = useAppSelector(
+		(state) => state.table,
+	);
 	const now = useNow();
 	const scrollerRef = useRef<HTMLDivElement>(null);
 
-	const last = events[events.length - 1];
-	const lastSeq = last?.seq ?? null;
+	const rows = buildFeedRows(events, seats, chapters, now);
+	const last = rows[rows.length - 1];
+	const lastSeq = last?.key ?? null;
 	const [trackedSeq, setTrackedSeq] = useState(lastSeq);
 	/** Whether the reader was within 80px of the end at the last scroll (before new rows). */
 	const [atBottom, setAtBottom] = useState(true);
 	const [showNew, setShowNew] = useState(false);
 	/** The last seq the view already followed to the end (undefined until the first follow). */
-	const followedSeqRef = useRef<number | null | undefined>(undefined);
+	const followedSeqRef = useRef<string | null | undefined>(undefined);
 	/** A smooth glide from the button is in flight: its in-between frames are not the reader's. */
 	const glidingRef = useRef(false);
 
 	// New rows arrived: decide here, during render, from the position before they were added.
 	if (lastSeq !== trackedSeq) {
 		setTrackedSeq(lastSeq);
-		const own = last !== undefined && last.seatId === mySeatId;
+		const own = last !== undefined && rowAuthor(last) === mySeatId;
 		setShowNew(trackedSeq !== null && !atBottom && !own);
 	}
 
@@ -103,8 +112,9 @@ export function FeedList() {
 		setShowNew(false);
 	}
 
-	const rows = buildFeedRows(events, seats, now);
 	const mySeat = seats.find((seat) => seat.id === mySeatId);
+	const current = currentChapter(chapters);
+	const role = mySeat && can(mySeat, "chapter:manage") ? "gm" : "player";
 
 	return (
 		<div className="relative min-h-0 flex-1">
@@ -123,16 +133,34 @@ export function FeedList() {
 					{rows.map((row) =>
 						row.kind === "day" ? (
 							<DayDivider key={row.key} label={row.label} />
+						) : row.kind === "chapterStart" ? (
+							<SystemLine
+								key={row.key}
+								kind="chapterStart"
+								text={strings.feed.chapterStarted(row.number, formatDayMonthTime(row.openedAt))}
+							/>
 						) : (
 							<FeedItem key={row.key} event={row.event} authorName={row.authorName} />
 						),
 					)}
 					{mySeat &&
-						!hasStoryMessages(events) &&
-						(can(mySeat, "invite:manage") ? (
-							<EmptyFeed variant="gm" tableId={tableId ?? ""} tableName={table?.name ?? ""} />
+						(current === null ? (
+							role === "gm" ? (
+								<EmptyFeed
+									variant="noChapter"
+									role="gm"
+									tableId={tableId ?? ""}
+									tableName={table?.name ?? ""}
+									onOpenChapter={onOpenChapter}
+								/>
+							) : (
+								<EmptyFeed variant="noChapter" role="player" />
+							)
 						) : (
-							<EmptyFeed variant="player" />
+							current.closedAt === null &&
+							!hasStoryMessages(events, current.number) && (
+								<EmptyFeed variant="chapterOpen" role={role} number={current.number} />
+							)
 						))}
 				</div>
 			</div>

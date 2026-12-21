@@ -9,6 +9,7 @@ import { getLastTableId, setLastTableId } from "@/services/prefs";
 import { makeStore } from "@/store/store";
 import { strings } from "@/strings";
 import { TableScreen } from "./TableScreen";
+import { makeChapter, makeChapterList, makeEvent, makeSeat, makeSnapshot } from "@/test/fixtures";
 
 // The live connection is plan 01-06's; these cases exercise the HTTP open path only.
 vi.mock("@/services/socket", () => ({ connectTable: () => () => {}, reconnectNow: () => {} }));
@@ -17,15 +18,17 @@ const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const SNAPSHOT_PATH = `/api/tables/${TABLE_ID}/snapshot`;
 const NARRATION = "A porta range e uma luz fraca aparece no corredor.";
 
-const snapshot: Snapshot = {
+const snapshot: Snapshot = makeSnapshot({
 	table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
 	mySeatId: "gm",
-	seats: [{ id: "gm", role: "gm", kind: "human", displayName: "Bea", joinedAt: 1 }],
+	seats: [makeSeat()],
 	events: [
-		{ seq: 1, type: "table.created", seatId: "gm", body: "", createdAt: 1 },
-		{ seq: 2, type: "narration", seatId: "gm", body: NARRATION, createdAt: 2 },
+		makeEvent({ seq: 1, type: "table.created", createdAt: 1, chapterNumber: null }),
+		makeEvent({ seq: 2, type: "chapter.opened", createdAt: 2 }),
+		makeEvent({ seq: 3, type: "narration", body: NARRATION, createdAt: 2 }),
 	],
-};
+	chapters: makeChapterList([makeChapter({ openedAt: 2 })]),
+});
 
 type Answer = { status: number; body: unknown } | "offline";
 

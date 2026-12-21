@@ -16,10 +16,13 @@ export type Role = z.infer<typeof roleSchema>;
 export type SeatKind = z.infer<typeof seatKindSchema>;
 export type Seat = z.infer<typeof seatSchema>;
 
-export type SeatAction = "post:narration" | "post:action" | "post:speech" | "invite:manage";
+export type SeatAction =
+	"post:narration" | "post:action" | "post:speech" | "invite:manage" | "chapter:manage";
 
 const ALLOWED: Record<Role, readonly SeatAction[]> = {
-	gm: ["post:narration", "invite:manage"],
+	// Phase 2 D-19: opening, closing, reopening and titling chapters is a command of the gm role,
+	// not of a screen, so a seat with kind "ai" can call it too.
+	gm: ["post:narration", "invite:manage", "chapter:manage"],
 	player: ["post:action", "post:speech"],
 };
 

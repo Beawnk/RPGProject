@@ -12,6 +12,8 @@ export * from "./errors";
 export * from "./result";
 export * from "./commands";
 export * from "./seats";
+export * from "./revision";
+export * from "./chapters";
 export * from "./events";
 export * from "./responses";
 export * from "./invite";

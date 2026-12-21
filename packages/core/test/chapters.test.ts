@@ -88,7 +88,7 @@ describe("chapter lifecycle (FEED-06, Phase 2 D-15, D-16)", () => {
 
 	it("never mutates its input", () => {
 		const items = [chapter(2), chapter(1)];
-		const copy = structuredClone(items);
+		const copy = items.map((item) => ({ ...item }));
 		nextChapterNumber(items);
 		currentChapter(items);
 		openChapterOf(items);

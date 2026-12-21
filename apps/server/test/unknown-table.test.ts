@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import type { TableRoom } from "../src/rooms/TableRoom";
-import { authed, call, createDevice, createGmTable, nextIp, upgrade } from "./helpers";
+import { authed, call, cmdId, createDevice, createGmTable, json, nextIp, upgrade } from "./helpers";
 
 /** Names of every table in the object's SQLite (empty for an object that never stored anything). */
 async function schemaOf(name: string): Promise<string[]> {
@@ -32,6 +32,8 @@ describe("an id that was never a table (CR-01)", () => {
 			[`/api/tables/${tableId}/invite`, { method: "POST" }],
 			[`/api/tables/${tableId}/invite`, { method: "DELETE" }],
 			[`/api/tables/${tableId}/ws-ticket`, { method: "POST" }],
+			// A valid body, so the request reaches the room (the edge would refuse an invalid one).
+			[`/api/tables/${tableId}/chapters`, json({ title: "O porão", clientCmdId: cmdId() })],
 		];
 		for (const [path, init] of requests) {
 			const response = await call(path, authed(device.token, init));
@@ -39,6 +41,13 @@ describe("an id that was never a table (CR-01)", () => {
 			expect(await response.json()).toEqual({ error: "table_not_found" });
 		}
 		expect(await schemaOf(tableId)).toEqual([]);
+	});
+
+	it("answers 404 not_found to an /api path that matches no route (IN-04)", async () => {
+		const device = await createDevice("Curiosa");
+		const response = await call("/api/nao-existe", authed(device.token));
+		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ error: "not_found" });
 	});
 
 	it("treats an upper-case table id as the same table (no empty alias object)", async () => {

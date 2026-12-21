@@ -1,6 +1,14 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import { mergeEvents, type Seat, type Snapshot, type TableEvent } from "@rpg/core";
-import { ApiError, getSnapshot } from "@/services/api";
+import {
+	isNewerRevision,
+	mergeEvents,
+	type Chapter,
+	type ChapterList,
+	type Seat,
+	type Snapshot,
+	type TableEvent,
+} from "@rpg/core";
+import { ApiError, getSnapshot, openChapter } from "@/services/api";
 import { markOpened } from "@/services/prefs";
 
 export type TableStatus = "idle" | "loading" | "ready" | "error";
@@ -16,6 +24,10 @@ export interface TableState {
 	loadError: ApiError["code"] | null;
 	/** D-14: seat ids with the table open right now (pushed by the room, never stored). */
 	online: string[];
+	/** FEED-06: every chapter of the table, as of `chaptersRevision`. */
+	chapters: Chapter[];
+	/** The room's revision of `chapters` (null until a list arrived). */
+	chaptersRevision: number | null;
 }
 
 const initialState: TableState = {
@@ -27,6 +39,8 @@ const initialState: TableState = {
 	status: "idle",
 	loadError: null,
 	online: [],
+	chapters: [],
+	chaptersRevision: null,
 };
 
 /**
@@ -60,6 +74,34 @@ export const openTable = createAsyncThunk<
 	}
 });
 
+/**
+ * Phase 2 D-35 groundwork: keeps an incoming chapter list only when its revision is higher than
+ * the one held, so a late snapshot or answer never brings back an older list.
+ */
+function takeChapters(state: TableState, incoming: ChapterList): void {
+	if (!isNewerRevision(state.chaptersRevision, incoming.revision)) return;
+	state.chapters = incoming.items;
+	state.chaptersRevision = incoming.revision;
+}
+
+/**
+ * D4 (FEED-06): the GM opens the next session. The answer's list goes through the same revision
+ * rule as the pushes. Rejects with the ApiError code; resolves with the session number.
+ */
+export const openNextChapter = createAsyncThunk<
+	number,
+	{ tableId: string; title: string; clientCmdId: string },
+	{ rejectValue: ApiError["code"] }
+>("table/openChapter", async ({ tableId, title, clientCmdId }, { dispatch, rejectWithValue }) => {
+	try {
+		const opened = await openChapter(tableId, { title, clientCmdId });
+		dispatch(chaptersUpdated({ tableId, chapters: opened.chapters }));
+		return opened.number;
+	} catch (error) {
+		return rejectWithValue(error instanceof ApiError ? error.code : "internal");
+	}
+});
+
 const tableSlice = createSlice({
 	name: "table",
 	initialState,
@@ -69,19 +111,25 @@ const tableSlice = createSlice({
 		 * screen, events pushed by the socket before it arrived are kept (merged by seq).
 		 */
 		snapshotLoaded: (state, action: PayloadAction<Snapshot>) => {
-			const { table, mySeatId, seats, events } = action.payload;
+			const { table, mySeatId, seats, events, chapters } = action.payload;
 			if (state.tableId === null) state.tableId = table.id;
 			else if (!isCurrent(state, table.id)) return;
 			state.table = table;
 			state.mySeatId = mySeatId;
 			state.seats = seats;
 			state.events = mergeEvents(state.events, events);
+			takeChapters(state, chapters);
 			state.status = "ready";
 			state.loadError = null;
 		},
 		eventsReceived: (state, action: PayloadAction<{ tableId: string; events: TableEvent[] }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
 			state.events = mergeEvents(state.events, action.payload.events);
+		},
+		/** FEED-06: a `chapters` push or a command answer; ordered by revision (takeChapters). */
+		chaptersUpdated: (state, action: PayloadAction<{ tableId: string; chapters: ChapterList }>) => {
+			if (!isCurrent(state, action.payload.tableId)) return;
+			takeChapters(state, action.payload.chapters);
 		},
 		seatsUpdated: (state, action: PayloadAction<{ tableId: string; seats: Seat[] }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
@@ -115,5 +163,6 @@ const tableSlice = createSlice({
 	},
 });
 
-export const { snapshotLoaded, eventsReceived, seatsUpdated, presenceChanged } = tableSlice.actions;
+export const { snapshotLoaded, eventsReceived, chaptersUpdated, seatsUpdated, presenceChanged } =
+	tableSlice.actions;
 export const tableReducer = tableSlice.reducer;

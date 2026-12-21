@@ -13,6 +13,8 @@ export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_DISPLAY_NAME_CHARS = 32;
 /** Maximum characters (code points) of a table name. */
 export const MAX_TABLE_NAME_CHARS = 60;
+/** Maximum characters (code points) of a chapter's optional title (Phase 2 D-14, UI-SPEC D4). */
+export const MAX_CHAPTER_TITLE_CHARS = 60;
 /** Lifetime of a one-time WebSocket ticket, in milliseconds. */
 export const WS_TICKET_TTL_MS = 60000;
 /** The client pings the table's socket this often (answered by the room's auto-response). */

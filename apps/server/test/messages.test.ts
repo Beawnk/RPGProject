@@ -1,44 +1,31 @@
 import { describe, expect, it } from "vitest";
-import type { Snapshot, TableEvent } from "@rpg/core";
+import type { TableEvent } from "@rpg/core";
 import {
 	authed,
 	call,
 	cmdId,
 	createDevice,
 	createGmTable,
-	createInvite,
-	joinWith,
-	json,
+	postStory as post,
+	snapshotOf as snapshot,
+	tableWith,
 	type CreatedDevice,
 } from "./helpers";
 
-function post(
-	token: string,
-	tableId: string,
-	body: { type: string; text: string; clientCmdId?: string },
-): Promise<Response> {
-	return call(
-		`/api/tables/${tableId}/messages`,
-		authed(token, json({ clientCmdId: cmdId(), ...body })),
-	);
-}
-
-async function snapshot(token: string, tableId: string): Promise<Snapshot> {
-	const response = await call(`/api/tables/${tableId}/snapshot`, authed(token));
-	expect(response.status).toBe(200);
-	return response.json<Snapshot>();
-}
-
+/** GM plus the player "Ana", with Sessão 1 open (story messages need an open chapter). */
 async function tableWithPlayer(): Promise<{
 	gm: CreatedDevice;
 	player: CreatedDevice;
 	tableId: string;
 }> {
-	const { gm, tableId } = await createGmTable();
-	const { code } = await createInvite(gm.token, tableId);
-	const player = await createDevice("Ana");
-	expect((await joinWith(player.token, code)).status).toBe(200);
-	return { gm, player, tableId };
+	const { gm, players, tableId } = await tableWith(["Ana"], { chapter: true });
+	return { gm, player: players[0]!, tableId };
+}
+
+/** A GM alone at a table with Sessão 1 open. */
+async function gmTable(): Promise<{ gm: CreatedDevice; tableId: string }> {
+	const { gm, tableId } = await tableWith([], { chapter: true });
+	return { gm, tableId };
 }
 
 async function expectError(response: Response, status: number, error: string) {
@@ -94,7 +81,7 @@ describe("POST /api/tables/:tableId/messages — roles (FEED-01, FEED-02, D-09)"
 
 describe("POST /api/tables/:tableId/messages — text (D-12)", () => {
 	it("accepts 8,000 code points and refuses 8,001 with invalid_input", async () => {
-		const { gm, tableId } = await createGmTable();
+		const { gm, tableId } = await gmTable();
 		expect(
 			(await post(gm.token, tableId, { type: "narration", text: "a".repeat(8000) })).status,
 		).toBe(201);
@@ -106,7 +93,7 @@ describe("POST /api/tables/:tableId/messages — text (D-12)", () => {
 	});
 
 	it("refuses a whitespace-only message", async () => {
-		const { gm, tableId } = await createGmTable();
+		const { gm, tableId } = await gmTable();
 		await expectError(
 			await post(gm.token, tableId, { type: "narration", text: "   \n  " }),
 			400,
@@ -115,7 +102,7 @@ describe("POST /api/tables/:tableId/messages — text (D-12)", () => {
 	});
 
 	it("stores CRLF as LF", async () => {
-		const { gm, tableId } = await createGmTable();
+		const { gm, tableId } = await gmTable();
 		const response = await post(gm.token, tableId, { type: "narration", text: "um\r\ndois" });
 		expect(response.status).toBe(201);
 		const { event } = await response.json<{ event: TableEvent }>();
@@ -127,7 +114,7 @@ describe("POST /api/tables/:tableId/messages — text (D-12)", () => {
 
 describe("POST /api/tables/:tableId/messages — idempotency (T-06-07)", () => {
 	it("returns the same event for a repeated clientCmdId and stores one row", async () => {
-		const { gm, tableId } = await createGmTable();
+		const { gm, tableId } = await gmTable();
 		const clientCmdId = cmdId();
 		const first = await post(gm.token, tableId, {
 			type: "narration",
@@ -152,7 +139,7 @@ describe("POST /api/tables/:tableId/messages — idempotency (T-06-07)", () => {
 
 describe("POST /api/tables/:tableId/messages — rate limit (T-06-06)", () => {
 	it("answers 429 rate_limited to the 61st message within 60 s from one device", async () => {
-		const { gm, tableId } = await createGmTable();
+		const { gm, tableId } = await gmTable();
 		for (let i = 1; i <= 60; i++) {
 			const response = await post(gm.token, tableId, { type: "narration", text: `Mensagem ${i}` });
 			expect(response.status).toBe(201);
@@ -170,7 +157,7 @@ describe("request body size (WR-03)", () => {
 	const padded = (body: object) => JSON.stringify(body).replace(/}$/, `${" ".repeat(70_000)}}`);
 
 	it("refuses a message body over 64 KiB with 400 invalid_input, before the room sees it", async () => {
-		const { gm, tableId } = await createGmTable();
+		const { gm, tableId } = await gmTable();
 		const body = padded({ type: "narration", text: "Olá", clientCmdId: cmdId() });
 		const response = await call(
 			`/api/tables/${tableId}/messages`,
@@ -178,7 +165,8 @@ describe("request body size (WR-03)", () => {
 		);
 		expect(response.status).toBe(400);
 		expect(await response.json()).toEqual({ error: "invalid_input" });
-		expect((await snapshot(gm.token, tableId)).events).toHaveLength(1);
+		// table.created and chapter.opened only: the oversized message never reached the room.
+		expect((await snapshot(gm.token, tableId)).events).toHaveLength(2);
 	});
 
 	it("refuses an oversized body on the public device route too", async () => {
@@ -192,8 +180,32 @@ describe("request body size (WR-03)", () => {
 	});
 
 	it("still accepts a full 8,000-character message", async () => {
-		const { gm, tableId } = await createGmTable();
+		const { gm, tableId } = await gmTable();
 		const response = await post(gm.token, tableId, { type: "narration", text: "é".repeat(8000) });
 		expect(response.status).toBe(201);
+	});
+});
+
+describe("POST /api/tables/:tableId/messages — open chapter (Phase 2 D-15)", () => {
+	it("refuses a story message with 409 no_open_chapter while no chapter is open", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana"]);
+		await expectError(
+			await post(gm.token, tableId, { type: "narration", text: "Cedo demais." }),
+			409,
+			"no_open_chapter",
+		);
+		await expectError(
+			await post(players[0]!.token, tableId, { type: "speech", text: "Oi?" }),
+			409,
+			"no_open_chapter",
+		);
+	});
+
+	it("stores the open chapter's number on the message", async () => {
+		const { gm, tableId } = await gmTable();
+		const response = await post(gm.token, tableId, { type: "narration", text: "Na sessão." });
+		expect(response.status).toBe(201);
+		const { event } = await response.json<{ event: TableEvent }>();
+		expect(event.chapterNumber).toBe(1);
 	});
 });

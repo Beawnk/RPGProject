@@ -49,7 +49,8 @@ export function createApp() {
 		console.error(JSON.stringify(errorFingerprint(err, c.req.method, matchedPattern(c))));
 		return c.json({ error: "internal" }, 500);
 	});
-	app.notFound((c) => c.json({ error: "table_not_found" }, 404));
+	// IN-04: an unknown /api path is not a missing table.
+	app.notFound((c) => c.json({ error: "not_found" }, 404));
 
 	return app;
 }

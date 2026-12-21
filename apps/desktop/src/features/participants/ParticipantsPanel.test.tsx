@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { makeStore } from "@/store/store";
 import { presenceChanged, snapshotLoaded } from "@/store/tableSlice";
 import { ParticipantsPanel } from "./ParticipantsPanel";
+import { makeSnapshot } from "@/test/fixtures";
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const seat = (id: string, displayName: string, role: Seat["role"] = "player"): Seat => ({
@@ -18,12 +19,11 @@ const seat = (id: string, displayName: string, role: Seat["role"] = "player"): S
 function setup(seats: Seat[], online: string[], mySeatId: string, loaded = true) {
 	const store = makeStore();
 	if (loaded) {
-		const snapshot: Snapshot = {
+		const snapshot: Snapshot = makeSnapshot({
 			table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
 			mySeatId,
 			seats,
-			events: [],
-		};
+		});
 		store.dispatch(snapshotLoaded(snapshot));
 		store.dispatch(presenceChanged({ tableId: TABLE_ID, online }));
 	}

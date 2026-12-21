@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { TableEvent } from "@rpg/core";
 import { describe, expect, it } from "vitest";
 import { formatFullDateTime, formatTime } from "@/lib/format";
+import { makeEvent } from "@/test/fixtures";
 import { MessageItem } from "./MessageItem";
 
 type MessageType = "narration" | "action" | "speech";
@@ -11,7 +12,7 @@ type MessageType = "narration" | "action" | "speech";
 const CREATED_AT = new Date(2026, 11, 15, 14, 32).getTime();
 
 function message(type: MessageType, body: string): TableEvent & { type: MessageType } {
-	return { seq: 3, type, seatId: "s1", body, createdAt: CREATED_AT };
+	return { ...makeEvent({ seq: 3, seatId: "s1", body, createdAt: CREATED_AT }), type };
 }
 
 function renderMessage(type: MessageType, body = "Texto da mensagem.", authorName = "Ana") {

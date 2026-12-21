@@ -45,7 +45,8 @@ describe("tableEventSchema (Phase 2 chapters)", () => {
 	});
 
 	it("refuses an event without chapterNumber or with a fractional one", () => {
-		const { chapterNumber: _omit, ...withoutChapter } = event(1);
+		const withoutChapter: Partial<TableEvent> = { ...event(1) };
+		delete withoutChapter.chapterNumber;
 		expect(tableEventSchema.safeParse(withoutChapter).success).toBe(false);
 		expect(tableEventSchema.safeParse({ ...event(1), chapterNumber: 1.5 }).success).toBe(false);
 	});
@@ -61,7 +62,8 @@ describe("snapshotSchema (Phase 2 chapters)", () => {
 			chapters: { revision: 1, items: [{ number: 1, title: null, openedAt: 1, closedAt: null }] },
 		};
 		expect(snapshotSchema.safeParse(snapshot).success).toBe(true);
-		const { chapters: _omit, ...withoutChapters } = snapshot;
+		const withoutChapters: Partial<typeof snapshot> = { ...snapshot };
+		delete withoutChapters.chapters;
 		expect(snapshotSchema.safeParse(withoutChapters).success).toBe(false);
 	});
 });

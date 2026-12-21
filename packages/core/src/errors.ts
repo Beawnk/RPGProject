@@ -13,6 +13,8 @@ export const ERROR_CODES = [
 	"table_full",
 	"rate_limited",
 	"ticket_invalid",
+	"no_open_chapter",
+	"not_found",
 	"internal",
 ] as const;
 
@@ -22,6 +24,10 @@ const HTTP_STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 410 | 429 | 5
 	invalid_input: 400,
 	unauthorized: 401,
 	ticket_invalid: 401,
+	/** Phase 2 D-15: story messages only while a chapter is open. */
+	no_open_chapter: 409,
+	/** IN-04: an /api path that matches no route (never table_not_found). */
+	not_found: 404,
 	forbidden: 403,
 	not_member: 404,
 	table_not_found: 404,

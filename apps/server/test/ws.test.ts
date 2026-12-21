@@ -15,23 +15,23 @@ import {
 	getTicket,
 	joinWith,
 	json,
+	openChapter,
 	sleep,
+	tableWith,
 	ticketFor,
 	upgrade,
 	waitFor,
 	type CreatedDevice,
 } from "./helpers";
 
+/** GM plus the player "Ana", with Sessão 1 open (story messages need an open chapter). */
 async function tableWithPlayer(): Promise<{
 	gm: CreatedDevice;
 	player: CreatedDevice;
 	tableId: string;
 }> {
-	const { gm, tableId } = await createGmTable();
-	const { code } = await createInvite(gm.token, tableId);
-	const player = await createDevice("Ana");
-	expect((await joinWith(player.token, code)).status).toBe(200);
-	return { gm, player, tableId };
+	const { gm, players, tableId } = await tableWith(["Ana"], { chapter: true });
+	return { gm, player: players[0]!, tableId };
 }
 
 function postNarration(token: string, tableId: string, text: string): Promise<Response> {
@@ -171,8 +171,10 @@ describe("WebSocket tickets (T-06-02, T-06-03)", () => {
 describe("authenticated writes — rate limit (WR-01)", () => {
 	it("answers 429 to the 61st write in 60 s from one device, without touching the message budget", async () => {
 		const { gm, tableId } = await createGmTable();
-		// createGmTable already spent one write (POST /api/tables).
-		for (let i = 1; i <= 59; i++) {
+		// Opening Sessão 1 (so the narration below is accepted) is a write too.
+		expect((await openChapter(gm.token, tableId)).status).toBe(201);
+		// createGmTable and openChapter already spent two writes.
+		for (let i = 1; i <= 58; i++) {
 			expect((await ticketFor(gm.token, tableId)).status).toBe(200);
 		}
 		const blocked = await ticketFor(gm.token, tableId);

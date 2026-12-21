@@ -1,4 +1,4 @@
-import type { Seat, Snapshot, TableEvent } from "@rpg/core";
+import type { ChapterList, Seat, Snapshot, TableEvent } from "@rpg/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getSnapshot } from "@/services/api";
 import { getLastTableId } from "@/services/prefs";
@@ -9,9 +9,11 @@ import {
 	presenceChanged,
 	seatsUpdated,
 	snapshotLoaded,
+	chaptersUpdated,
 	tableReducer,
 	type TableState,
 } from "./tableSlice";
+import { makeChapter, makeChapterList, makeEvent, makeSnapshot } from "@/test/fixtures";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -27,16 +29,22 @@ const seatA: Seat = { id: "gm-a", role: "gm", kind: "human", displayName: "Bea",
 const seatB: Seat = { id: "gm-b", role: "gm", kind: "human", displayName: "Ana", joinedAt: 1 };
 
 function event(seq: number, seatId = "gm-a"): TableEvent {
-	return { seq, type: "narration", seatId, body: `#${seq}`, createdAt: seq };
+	return makeEvent({ seq, seatId, body: `#${seq}`, createdAt: seq });
 }
 
-function snapshotOf(tableId: string, seqs: number[], seat = seatA): Snapshot {
-	return {
+function snapshotOf(
+	tableId: string,
+	seqs: number[],
+	seat = seatA,
+	chapters: ChapterList = makeChapterList(),
+): Snapshot {
+	return makeSnapshot({
 		table: { id: tableId, name: `Mesa ${tableId.slice(0, 4)}`, createdAt: 1 },
 		mySeatId: seat.id,
 		seats: [seat],
 		events: seqs.map((seq) => event(seq, seat.id)),
-	};
+		chapters,
+	});
 }
 
 const pending = (tableId: string) => openTable.pending("request", tableId);
@@ -152,5 +160,60 @@ describe("openTable thunk (CR-51, D-13)", () => {
 
 		expect(result.meta.requestStatus).toBe("fulfilled");
 		expect(store.getState().table.status).toBe("ready");
+	});
+});
+
+describe("tableSlice: chapter lists ordered by revision (Phase 2 D-35)", () => {
+	const open1 = makeChapter({ number: 1, closedAt: null });
+	const closed1 = makeChapter({ number: 1, closedAt: 5 });
+	const open2 = makeChapter({ number: 2, openedAt: 5, closedAt: null });
+
+	it("keeps the list a snapshot carries", () => {
+		const state = reduce(
+			pending(A),
+			snapshotLoaded(snapshotOf(A, [1], seatA, makeChapterList([open1], 1))),
+		);
+		expect(state.chapters).toEqual([open1]);
+		expect(state.chaptersRevision).toBe(1);
+	});
+
+	it("keeps a revision 2 push when a snapshot with revision 1 arrives after it", () => {
+		const state = reduce(
+			pending(A),
+			chaptersUpdated({ tableId: A, chapters: makeChapterList([closed1, open2], 2) }),
+			snapshotLoaded(snapshotOf(A, [1], seatA, makeChapterList([open1], 1))),
+		);
+		expect(state.chapters).toEqual([closed1, open2]);
+		expect(state.chaptersRevision).toBe(2);
+	});
+
+	it("changes nothing for an equal revision", () => {
+		const state = reduce(
+			pending(A),
+			chaptersUpdated({ tableId: A, chapters: makeChapterList([open1], 1) }),
+			chaptersUpdated({ tableId: A, chapters: makeChapterList([closed1], 1) }),
+		);
+		expect(state.chapters).toEqual([open1]);
+	});
+
+	it("takes a higher revision and drops a list of another table", () => {
+		const state = reduce(
+			pending(A),
+			chaptersUpdated({ tableId: A, chapters: makeChapterList([open1], 1) }),
+			chaptersUpdated({ tableId: B, chapters: makeChapterList([closed1, open2], 9) }),
+			chaptersUpdated({ tableId: A, chapters: makeChapterList([closed1, open2], 2) }),
+		);
+		expect(state.chapters).toEqual([closed1, open2]);
+		expect(state.chaptersRevision).toBe(2);
+	});
+
+	it("starts empty with no revision for a new table", () => {
+		const state = reduce(
+			pending(A),
+			chaptersUpdated({ tableId: A, chapters: makeChapterList([open1], 3) }),
+			pending(B),
+		);
+		expect(state.chapters).toEqual([]);
+		expect(state.chaptersRevision).toBeNull();
 	});
 });

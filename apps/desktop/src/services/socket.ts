@@ -15,7 +15,13 @@ import {
 	retryRequested,
 } from "@/store/connectionSlice";
 import { store } from "@/store/store";
-import { eventsReceived, presenceChanged, seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
+import {
+	chaptersUpdated,
+	eventsReceived,
+	presenceChanged,
+	seatsUpdated,
+	snapshotLoaded,
+} from "@/store/tableSlice";
 
 /** What "Tentar agora" needs from the open table's connection (one table at a time). */
 type Connection = { restart: () => void };
@@ -124,7 +130,9 @@ export function connectTable(tableId: string): () => void {
 			// CR-51: every push names its table, so the slice drops it if another table is on screen.
 			if (message.type === "events") dispatch(eventsReceived({ tableId, events: message.events }));
 			else if (message.type === "seats") dispatch(seatsUpdated({ tableId, seats: message.seats }));
-			else dispatch(presenceChanged({ tableId, online: message.online }));
+			else if (message.type === "chapters") {
+				dispatch(chaptersUpdated({ tableId, chapters: message.chapters }));
+			} else dispatch(presenceChanged({ tableId, online: message.online }));
 		});
 
 		socket.addEventListener("close", () => {

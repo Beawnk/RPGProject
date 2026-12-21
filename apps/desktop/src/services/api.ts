@@ -8,6 +8,7 @@ import {
 	inviteStateSchema,
 	joinResultSchema,
 	myTablesSchema,
+	openedChapterSchema,
 	postedMessageSchema,
 	revokeResultSchema,
 	snapshotSchema,
@@ -21,6 +22,7 @@ import {
 	type JoinResult,
 	type MyTables,
 	type MessageType,
+	type OpenedChapter,
 	type PostedMessage,
 	type RevokeResult,
 	type Schema,
@@ -185,6 +187,22 @@ export function postMessage(
 		"POST",
 		`/api/tables/${encodeURIComponent(tableId)}/messages`,
 		postedMessageSchema,
+		body,
+	);
+}
+
+/**
+ * FEED-06 (Phase 2 D-14 to D-16): the GM opens the next session, closing the open one. A retry
+ * with the same clientCmdId returns the same session (never two).
+ */
+export function openChapter(
+	tableId: string,
+	body: { title: string; clientCmdId: string },
+): Promise<OpenedChapter> {
+	return apiFetch(
+		"POST",
+		`/api/tables/${encodeURIComponent(tableId)}/chapters`,
+		openedChapterSchema,
 		body,
 	);
 }

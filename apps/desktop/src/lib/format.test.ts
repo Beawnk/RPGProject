@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { dayLabel, formatDayMonth, formatFullDateTime, formatNumber, formatTime } from "./format";
+import {
+	dayLabel,
+	formatDayMonth,
+	formatDayMonthTime,
+	formatFullDateTime,
+	formatNumber,
+	formatTime,
+} from "./format";
 
 // Timestamps built from local date parts, so the expectations hold in any device time zone.
 const at = (y: number, m: number, d: number, h = 0, min = 0) =>
@@ -14,6 +21,11 @@ describe("format (pt-BR, device time zone)", () => {
 	it("formats day and month as '22 de dezembro'", () => {
 		expect(formatDayMonth(at(2026, 12, 22, 14, 30))).toBe("22 de dezembro");
 		expect(formatDayMonth(at(2027, 1, 1))).toBe("1 de janeiro");
+	});
+
+	it("formats a session line date as '12 de dezembro, 20:00'", () => {
+		expect(formatDayMonthTime(at(2026, 12, 12, 20, 0))).toBe("12 de dezembro, 20:00");
+		expect(formatDayMonthTime(at(2027, 1, 3, 9, 5))).toBe("3 de janeiro, 09:05");
 	});
 
 	it("formats the full date and time as '15 de dezembro de 2026, 14:32'", () => {

@@ -108,4 +108,76 @@ export const TABLE_ROOM_MIGRATIONS: readonly Migration[] = [
 			expires_at INTEGER NOT NULL
 		)`,
 	],
+	// v4 (plan 02-01, Phase 2): chapters, per-seat visibility, edits, read cursors and seat
+	// recovery. It ships as one version, so it also creates what plans 02-02 and 02-12 to 02-15
+	// use. FROZEN after plan 02-01: a later need goes in v5, never here.
+	[
+		// events: the chapter a row belongs to (NULL = table level, the Conversa), the seats a
+		// whisper goes to (JSON array, NULL = audience decides) and the message an edit targets.
+		"ALTER TABLE events ADD COLUMN chapter_number INTEGER",
+		"ALTER TABLE events ADD COLUMN recipients TEXT",
+		"ALTER TABLE events ADD COLUMN target_seq INTEGER",
+		"CREATE INDEX events_by_chapter ON events (chapter_number, seq)",
+		"CREATE INDEX events_by_target ON events (target_seq) WHERE target_seq IS NOT NULL",
+		// Phase 2 D-35: one counter per list, bumped in the same transaction as every change, so
+		// clients order lists that differ only by a title (no event, no seq).
+		"ALTER TABLE table_meta ADD COLUMN chapters_revision INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE table_meta ADD COLUMN seats_revision INTEGER NOT NULL DEFAULT 0",
+		// FEED-06, Phase 2 D-30: keyed by number inside the table; closed_at NULL = open (at most
+		// one, enforced in the transaction that opens the next).
+		`CREATE TABLE chapters (
+			number INTEGER PRIMARY KEY,
+			title TEXT,
+			opened_at INTEGER NOT NULL,
+			closed_at INTEGER
+		)`,
+		`CREATE TABLE read_cursors (
+			seat_id TEXT NOT NULL,
+			channel TEXT NOT NULL,
+			seq INTEGER NOT NULL,
+			PRIMARY KEY (seat_id, channel)
+		)`,
+		`CREATE TABLE recovery_codes (
+			code TEXT PRIMARY KEY,
+			seat_id TEXT NOT NULL,
+			created_at INTEGER NOT NULL,
+			expires_at INTEGER NOT NULL,
+			revoked_at INTEGER,
+			used_at INTEGER,
+			used_by_device_id TEXT,
+			moved_from_device_id TEXT
+		)`,
+		`CREATE TABLE seat_moves (
+			device_id TEXT PRIMARY KEY,
+			seat_id TEXT NOT NULL,
+			moved_at INTEGER NOT NULL
+		)`,
+		// seats rebuilt: SQLite cannot drop NOT NULL with ALTER. device_id becomes nullable (an
+		// inactive seat has no device, Phase 2 D-23), kind gets its CHECK (IN-09) and status is new.
+		`CREATE TABLE seats_v4 (
+			id TEXT PRIMARY KEY,
+			device_id TEXT UNIQUE,
+			role TEXT NOT NULL CHECK (role IN ('gm', 'player')),
+			kind TEXT NOT NULL DEFAULT 'human' CHECK (kind IN ('human', 'ai')),
+			status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+			display_name TEXT NOT NULL,
+			joined_at INTEGER NOT NULL
+		)`,
+		`INSERT INTO seats_v4 (id, device_id, role, kind, display_name, joined_at)
+			SELECT id, device_id, role, kind, display_name, joined_at FROM seats`,
+		"DROP TABLE seats",
+		"ALTER TABLE seats_v4 RENAME TO seats",
+		// Phase 2 D-18 / D-31: the story messages of a Phase 1 table become a closed "Sessão 1"
+		// (opened at the first, closed at the last). A table with only system events gets no
+		// chapter at all (D-36): the HAVING drops the single aggregate row when nothing matched.
+		`INSERT INTO chapters (number, title, opened_at, closed_at)
+			SELECT 1, NULL, MIN(created_at), MAX(created_at) FROM events
+			WHERE type IN ('narration', 'action', 'speech') HAVING COUNT(*) > 0`,
+		"UPDATE events SET chapter_number = 1 WHERE type IN ('narration', 'action', 'speech')",
+		`INSERT INTO events (type, seat_id, body, audience, chapter_number, created_at)
+			SELECT 'chapter.closed',
+				(SELECT id FROM seats WHERE role = 'gm' ORDER BY joined_at LIMIT 1),
+				'', 'table', 1, closed_at
+			FROM chapters WHERE number = 1`,
+	],
 ];

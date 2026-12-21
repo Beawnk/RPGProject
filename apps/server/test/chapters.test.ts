@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import { runInDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import type { ChapterList, OpenedChapter, ServerMessage } from "@rpg/core";
+import type { TableRoom } from "../src/rooms/TableRoom";
+import { cmdId, connect, openChapter, postStory, snapshotOf, tableWith, waitFor } from "./helpers";
+
+async function expectError(response: Response, status: number, error: string) {
+	expect(response.status).toBe(status);
+	expect(await response.json()).toEqual({ error });
+}
+
+async function opened(response: Response): Promise<OpenedChapter> {
+	expect(response.status).toBe(201);
+	return response.json<OpenedChapter>();
+}
+
+/** Raw rows of the room's chapters table (what the transaction left behind). */
+function chapterRows(tableId: string) {
+	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) =>
+		state.storage.sql
+			.exec<{ number: number; title: string | null; closed_at: number | null }>(
+				"SELECT number, title, closed_at FROM chapters ORDER BY number",
+			)
+			.toArray(),
+	);
+}
+
+describe("POST /api/tables/:tableId/chapters (FEED-06, Phase 2 D-14 to D-16)", () => {
+	it("lets the GM open Sessão 1 with an optional title", async () => {
+		const { gm, tableId } = await tableWith(["Ana"]);
+		const body = await opened(await openChapter(gm.token, tableId, { title: "  O porão " }));
+		expect(body.number).toBe(1);
+		expect(body.chapters.items).toEqual([
+			{ number: 1, title: "O porão", openedAt: expect.any(Number), closedAt: null },
+		]);
+	});
+
+	it("stores an empty title as no title, accepts 60 characters and refuses 61", async () => {
+		const { gm, tableId } = await tableWith([]);
+		const first = await opened(await openChapter(gm.token, tableId, { title: "" }));
+		expect(first.chapters.items[0]!.title).toBeNull();
+		const second = await opened(await openChapter(gm.token, tableId, { title: "a".repeat(60) }));
+		expect(second.chapters.items[1]!.title).toBe("a".repeat(60));
+		await expectError(
+			await openChapter(gm.token, tableId, { title: "a".repeat(61) }),
+			400,
+			"invalid_input",
+		);
+	});
+
+	it("opening 2 closes 1 and leaves exactly one chapter open", async () => {
+		const { gm, tableId } = await tableWith([]);
+		await opened(await openChapter(gm.token, tableId));
+		const body = await opened(await openChapter(gm.token, tableId));
+		expect(body.number).toBe(2);
+		const rows = await chapterRows(tableId);
+		expect(rows.map((row) => row.number)).toEqual([1, 2]);
+		expect(rows.filter((row) => row.closed_at === null)).toEqual([
+			expect.objectContaining({ number: 2 }),
+		]);
+
+		const events = (await snapshotOf(gm.token, tableId)).events.map((e) => [
+			e.type,
+			e.chapterNumber,
+		]);
+		expect(events).toEqual([
+			["table.created", null],
+			["chapter.opened", 1],
+			["chapter.closed", 1],
+			["chapter.opened", 2],
+		]);
+	});
+
+	it("raises the revision by exactly 1 per opening; a repeated clientCmdId raises nothing", async () => {
+		const { gm, tableId } = await tableWith([]);
+		expect((await snapshotOf(gm.token, tableId)).chapters).toEqual({ revision: 0, items: [] });
+
+		const clientCmdId = cmdId();
+		const first = await opened(await openChapter(gm.token, tableId, { clientCmdId }));
+		expect(first.chapters.revision).toBe(1);
+		const retry = await opened(await openChapter(gm.token, tableId, { clientCmdId }));
+		expect(retry.number).toBe(1);
+		expect(retry.chapters.revision).toBe(1);
+		expect(await chapterRows(tableId)).toHaveLength(1);
+
+		const second = await opened(await openChapter(gm.token, tableId));
+		expect(second.chapters.revision).toBe(2);
+		expect((await snapshotOf(gm.token, tableId)).chapters.revision).toBe(2);
+	});
+
+	it("answers 403 forbidden to a player (Phase 2 D-19) and writes nothing", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana"]);
+		await expectError(await openChapter(players[0]!.token, tableId), 403, "forbidden");
+		expect((await snapshotOf(gm.token, tableId)).chapters).toEqual({ revision: 0, items: [] });
+	});
+
+	it("refuses a story post without an open chapter with 409 no_open_chapter", async () => {
+		const { gm, tableId } = await tableWith([]);
+		await expectError(
+			await postStory(gm.token, tableId, { type: "narration", text: "Ainda não." }),
+			409,
+			"no_open_chapter",
+		);
+	});
+
+	it("pushes `chapters` to the sockets before the `events` frame of the opening", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana"], { chapter: true });
+		const playerSocket = await connect(players[0]!.token, tableId);
+
+		await opened(await openChapter(gm.token, tableId, { title: "A cripta" }));
+
+		const isOpening = (m: ServerMessage) =>
+			m.type === "events" && m.events.some((e) => e.type === "chapter.opened");
+		await waitFor(() => playerSocket.messages.some(isOpening));
+		const relevant = playerSocket.messages.filter((m) => m.type !== "presence");
+		expect(relevant.map((m) => m.type)).toEqual(["chapters", "events"]);
+
+		const chapters = relevant[0] as { chapters: ChapterList };
+		expect(chapters.chapters.revision).toBe(2);
+		expect(chapters.chapters.items.map((c) => [c.number, c.closedAt === null])).toEqual([
+			[1, false],
+			[2, true],
+		]);
+		const events = relevant[1] as Extract<ServerMessage, { type: "events" }>;
+		expect(events.events.map((e) => [e.type, e.chapterNumber])).toEqual([
+			["chapter.closed", 1],
+			["chapter.opened", 2],
+		]);
+		playerSocket.ws.close(1000, "done");
+	});
+
+	it("never closes a chapter on its own: a story message keeps it open", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		expect(
+			(await postStory(gm.token, tableId, { type: "narration", text: "Ainda aberta." })).status,
+		).toBe(201);
+		const rows = await chapterRows(tableId);
+		expect(rows).toEqual([expect.objectContaining({ number: 1, closed_at: null })]);
+	});
+});

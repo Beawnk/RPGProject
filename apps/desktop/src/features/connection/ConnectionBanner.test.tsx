@@ -20,18 +20,18 @@ import {
 import { makeStore, type AppStore } from "@/store/store";
 import { snapshotLoaded } from "@/store/tableSlice";
 import { ConnectionBanner } from "./ConnectionBanner";
+import { makeSnapshot } from "@/test/fixtures";
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const seats: Seat[] = [
 	{ id: "gm", role: "gm", kind: "human", displayName: "Bea", joinedAt: 1 },
 	{ id: "p1", role: "player", kind: "human", displayName: "Ana", joinedAt: 2 },
 ];
-const snapshot: Snapshot = {
+const snapshot: Snapshot = makeSnapshot({
 	table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
 	mySeatId: "p1",
 	seats,
-	events: [],
-};
+});
 
 const RECONNECTING = "Conexão perdida. Tentando reconectar…";
 const FAILED = "Não foi possível reconectar. Verifique sua internet.";

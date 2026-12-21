@@ -4,6 +4,9 @@ import {
 	WS_TICKET_TTL_MS,
 	actionForMessageType,
 	can,
+	nextChapterNumber,
+	openChapterOf,
+	openChapterSchema,
 	computePresence,
 	fail,
 	nextSweepAt,
@@ -12,6 +15,8 @@ import {
 	inviteStatus,
 	ok,
 	type ActiveInvite,
+	type Chapter,
+	type ChapterList,
 	type ErrorCode,
 	type EventType,
 	type InviteRecord,
@@ -22,6 +27,7 @@ import {
 	type Role,
 	type Seat,
 	type SeatKind,
+	type SeatAction,
 	type ServerMessage,
 	type SocketInfo,
 	type Snapshot,
@@ -45,7 +51,20 @@ type SeatRow = {
 	display_name: string;
 	joined_at: number;
 };
-type EventRow = { seq: number; type: string; seat_id: string; body: string; created_at: number };
+type EventRow = {
+	seq: number;
+	type: string;
+	seat_id: string;
+	body: string;
+	created_at: number;
+	chapter_number: number | null;
+};
+type ChapterRow = {
+	number: number;
+	title: string | null;
+	opened_at: number;
+	closed_at: number | null;
+};
 type TableMetaRow = { id: string; name: string; created_at: number };
 type InviteRow = {
 	code: string;
@@ -59,7 +78,7 @@ export type JoinOutcome = { alreadyMember: boolean; tableName: string; role: Rol
 /** What a hibernatable socket carries (survives hibernation; max 16 KiB). */
 export type SocketAttachment = { seatId: string; connectedAt: number };
 
-const EVENT_COLUMNS = "seq, type, seat_id, body, created_at";
+const EVENT_COLUMNS = "seq, type, seat_id, body, created_at, chapter_number";
 
 /** Why a join is refused, per invite status (the "ok" entry is never used). */
 const JOIN_ERROR: Record<InviteStatus, ErrorCode> = {
@@ -90,7 +109,18 @@ const toEvent = (row: EventRow): TableEvent => ({
 	seatId: row.seat_id,
 	body: row.body,
 	createdAt: row.created_at,
+	chapterNumber: row.chapter_number,
 });
+
+const toChapter = (row: ChapterRow): Chapter => ({
+	number: row.number,
+	title: row.title,
+	openedAt: row.opened_at,
+	closedAt: row.closed_at,
+});
+
+/** What openChapter answers: the chapter opened (the same one on a retry) and the whole list. */
+export type OpenedChapterOutcome = { number: number; chapters: ChapterList };
 
 /**
  * One object per table (getByName(tableId)). All table rules run here, single-threaded,
@@ -162,7 +192,7 @@ export class TableRoom extends DurableObject<Env> {
 
 	/** D1: the active invite (if any), when the last one expired and how many players sit here. */
 	getInvite(deviceId: string, now: number): Result<InviteState> {
-		const allowed = this.checkInviteManager(deviceId);
+		const allowed = this.checkSeatAction(deviceId, "invite:manage");
 		if (!allowed.ok) return allowed;
 
 		const latest = this.sql
@@ -185,7 +215,7 @@ export class TableRoom extends DurableObject<Env> {
 
 	/** WR-02: read-only check that the device may manage invites (the route asks before allocating). */
 	canManageInvites(deviceId: string): Result<{ role: Role }> {
-		return this.checkInviteManager(deviceId);
+		return this.checkSeatAction(deviceId, "invite:manage");
 	}
 
 	/**
@@ -195,7 +225,7 @@ export class TableRoom extends DurableObject<Env> {
 	setInvite(deviceId: string, code: string, now: number): Result<ActiveInvite> {
 		if (!this.hasSchema) return fail("table_not_found");
 		return this.ctx.storage.transactionSync(() => {
-			const allowed = this.checkInviteManager(deviceId);
+			const allowed = this.checkSeatAction(deviceId, "invite:manage");
 			if (!allowed.ok) return allowed;
 
 			const expiresAt = now + INVITE_TTL_MS;
@@ -221,7 +251,7 @@ export class TableRoom extends DurableObject<Env> {
 	revokeInvite(deviceId: string, now: number): Result<{ revoked: boolean }> {
 		if (!this.hasSchema) return fail("table_not_found");
 		return this.ctx.storage.transactionSync((): Result<{ revoked: boolean }> => {
-			const allowed = this.checkInviteManager(deviceId);
+			const allowed = this.checkSeatAction(deviceId, "invite:manage");
 			if (!allowed.ok) return allowed;
 
 			const cursor = this.sql.exec(
@@ -302,32 +332,111 @@ export class TableRoom extends DurableObject<Env> {
 		const { type, text, clientCmdId } = parsed.data;
 
 		if (!this.meta()) return fail("table_not_found");
-		const seat = this.seatOf(deviceId);
-		if (!seat) return fail("not_member");
-		if (!can(seat, actionForMessageType(type))) return fail("forbidden");
+		const seat = this.memberOf(deviceId);
+		if (!seat.ok) return seat;
+		if (!can(seat.value, actionForMessageType(type))) return fail("forbidden");
 
-		const existing = this.sql
-			.exec<EventRow>(
-				`SELECT ${EVENT_COLUMNS} FROM events WHERE seat_id = ? AND client_cmd_id = ?`,
-				seat.id,
-				clientCmdId,
-			)
-			.toArray()[0];
-		if (existing) return ok(toEvent(existing));
+		// Idempotency comes before the chapter check, so a retry that arrives after the session
+		// closed still gets the stored event back.
+		const existing = this.eventByCommand(seat.value.id, clientCmdId);
+		if (existing) return existing.type === type ? ok(toEvent(existing)) : fail("invalid_input");
+
+		// Phase 2 D-15: story messages only while a chapter is open.
+		const open = openChapterOf(this.chapterRows());
+		if (!open) return fail("no_open_chapter");
 
 		const row = this.sql
 			.exec<EventRow>(
-				`INSERT INTO events (type, seat_id, body, audience, client_cmd_id, created_at) VALUES (?, ?, ?, 'table', ?, ?) RETURNING ${EVENT_COLUMNS}`,
+				`INSERT INTO events (type, seat_id, body, audience, client_cmd_id, created_at, chapter_number) VALUES (?, ?, ?, 'table', ?, ?, ?) RETURNING ${EVENT_COLUMNS}`,
 				type,
-				seat.id,
+				seat.value.id,
 				text,
 				clientCmdId,
 				now,
+				open.number,
 			)
 			.one();
 		const event = toEvent(row);
 		this.broadcast({ v: 1, type: "events", events: [event] });
 		return ok(event);
+	}
+
+	/**
+	 * FEED-06, Phase 2 D-14 to D-16, D-19: the GM opens the next chapter. Authorized by core
+	 * `can(seat, "chapter:manage")` inside the transaction (any gm seat, human or AI, no screen
+	 * involved). In one transaction: close the open chapter (chapter.closed), insert number max+1
+	 * (chapter.opened, carrying the clientCmdId) and bump the chapter revision. A repeated
+	 * clientCmdId returns the chapter it opened and writes nothing. After the commit the room
+	 * pushes `chapters` first and the events second (a client learns a chapter exists before its
+	 * first event). Nothing here runs on a timer: only this command changes a chapter.
+	 */
+	openChapter(deviceId: string, raw: unknown, now: number): Result<OpenedChapterOutcome> {
+		const parsed = openChapterSchema.safeParse(raw);
+		if (!parsed.success) return fail("invalid_input");
+		const { title, clientCmdId } = parsed.data;
+		// CR-01: an id that was never a table writes nothing.
+		if (!this.hasSchema) return fail("table_not_found");
+
+		const written: TableEvent[] = [];
+		const result = this.ctx.storage.transactionSync((): Result<OpenedChapterOutcome> => {
+			const seat = this.checkSeatAction(deviceId, "chapter:manage");
+			if (!seat.ok) return seat;
+
+			const existing = this.eventByCommand(seat.value.id, clientCmdId);
+			if (existing) {
+				if (existing.type !== "chapter.opened" || existing.chapter_number === null) {
+					return fail("invalid_input");
+				}
+				return ok({ number: existing.chapter_number, chapters: this.chapterList() });
+			}
+
+			const items = this.chapterRows();
+			const open = openChapterOf(items);
+			if (open) {
+				this.sql.exec("UPDATE chapters SET closed_at = ? WHERE number = ?", now, open.number);
+				written.push(
+					toEvent(
+						this.sql
+							.exec<EventRow>(
+								`INSERT INTO events (type, seat_id, body, audience, created_at, chapter_number) VALUES ('chapter.closed', ?, '', 'table', ?, ?) RETURNING ${EVENT_COLUMNS}`,
+								seat.value.id,
+								now,
+								open.number,
+							)
+							.one(),
+					),
+				);
+			}
+
+			const number = nextChapterNumber(items);
+			this.sql.exec(
+				"INSERT INTO chapters (number, title, opened_at, closed_at) VALUES (?, ?, ?, NULL)",
+				number,
+				title,
+				now,
+			);
+			written.push(
+				toEvent(
+					this.sql
+						.exec<EventRow>(
+							`INSERT INTO events (type, seat_id, body, audience, client_cmd_id, created_at, chapter_number) VALUES ('chapter.opened', ?, '', 'table', ?, ?, ?) RETURNING ${EVENT_COLUMNS}`,
+							seat.value.id,
+							clientCmdId,
+							now,
+							number,
+						)
+						.one(),
+				),
+			);
+			this.bumpChaptersRevision();
+			return ok({ number, chapters: this.chapterList() });
+		});
+
+		if (result.ok && written.length > 0) {
+			this.broadcast({ v: 1, type: "chapters", chapters: result.value.chapters });
+			this.broadcast({ v: 1, type: "events", events: written });
+		}
+		return result;
 	}
 
 	/**
@@ -354,8 +463,8 @@ export class TableRoom extends DurableObject<Env> {
 	 */
 	issueTicket(deviceId: string, now: number): Result<{ ticket: string }> {
 		if (!this.meta()) return fail("table_not_found");
-		const seat = this.seatOf(deviceId);
-		if (!seat) return fail("not_member");
+		const seat = this.memberOf(deviceId);
+		if (!seat.ok) return seat;
 
 		const ticket = randomBase64Url(32, (bytes) => crypto.getRandomValues(bytes));
 		this.ctx.storage.transactionSync(() => {
@@ -363,7 +472,7 @@ export class TableRoom extends DurableObject<Env> {
 			this.sql.exec(
 				"INSERT INTO ws_tickets (ticket, seat_id, expires_at) VALUES (?, ?, ?)",
 				ticket,
-				seat.id,
+				seat.value.id,
 				now + WS_TICKET_TTL_MS,
 			);
 		});
@@ -471,15 +580,16 @@ export class TableRoom extends DurableObject<Env> {
 		});
 	}
 
-	/** D-11: the whole feed, ordered by seq, for a device that has a seat at this table. */
+	/**
+	 * D-11: the whole feed, ordered by seq, for a device that has a seat at this table, plus the
+	 * chapter list (FEED-06). Until plan 02-02 the story is still one list.
+	 */
 	snapshot(deviceId: string): Result<Snapshot> {
 		const meta = this.meta();
 		if (!meta) return fail("table_not_found");
 
-		const mySeat = this.sql
-			.exec<{ id: string }>("SELECT id FROM seats WHERE device_id = ?", deviceId)
-			.toArray()[0];
-		if (!mySeat) return fail("not_member");
+		const mySeat = this.memberOf(deviceId);
+		if (!mySeat.ok) return mySeat;
 
 		const seats = this.seats();
 		const events = this.sql
@@ -489,9 +599,10 @@ export class TableRoom extends DurableObject<Env> {
 
 		return ok({
 			table: { id: meta.id, name: meta.name, createdAt: meta.created_at },
-			mySeatId: mySeat.id,
+			mySeatId: mySeat.value.id,
 			seats,
 			events,
+			chapters: this.chapterList(),
 		});
 	}
 
@@ -554,14 +665,52 @@ export class TableRoom extends DurableObject<Env> {
 			.map(toSeat);
 	}
 
-	private seatOf(deviceId: string): { id: string; role: Role } | undefined {
+	/**
+	 * The one place that finds the seat of a device (not_member when there is none). Plan 02-13
+	 * extends only this helper (seat moved to another device).
+	 */
+	private memberOf(deviceId: string): Result<{ id: string; role: Role }> {
 		const row = this.sql
 			.exec<{ id: string; role: string }>(
 				"SELECT id, role FROM seats WHERE device_id = ?",
 				deviceId,
 			)
 			.toArray()[0];
-		return row ? { id: row.id, role: row.role as Role } : undefined;
+		return row ? ok({ id: row.id, role: row.role as Role }) : fail("not_member");
+	}
+
+	/** The event this seat already wrote with this clientCmdId, if any (idempotent commands). */
+	private eventByCommand(seatId: string, clientCmdId: string): EventRow | undefined {
+		return this.sql
+			.exec<EventRow>(
+				`SELECT ${EVENT_COLUMNS} FROM events WHERE seat_id = ? AND client_cmd_id = ?`,
+				seatId,
+				clientCmdId,
+			)
+			.toArray()[0];
+	}
+
+	private chapterRows(): Chapter[] {
+		return this.sql
+			.exec<ChapterRow>("SELECT number, title, opened_at, closed_at FROM chapters ORDER BY number")
+			.toArray()
+			.map(toChapter);
+	}
+
+	/**
+	 * Phase 2 D-35 groundwork: the rows and the revision read in the same synchronous call, so a
+	 * list always travels with the revision it belongs to.
+	 */
+	private chapterList(): ChapterList {
+		const row = this.sql
+			.exec<{ chapters_revision: number }>("SELECT chapters_revision FROM table_meta LIMIT 1")
+			.toArray()[0];
+		return { revision: row?.chapters_revision ?? 0, items: this.chapterRows() };
+	}
+
+	/** Called inside the transaction of every write that changes the chapter list (never a no-op). */
+	private bumpChaptersRevision(): void {
+		this.sql.exec("UPDATE table_meta SET chapters_revision = chapters_revision + 1");
 	}
 
 	/** The table row, or undefined for an object that is not a table (CR-01: no SQL then). */
@@ -579,15 +728,18 @@ export class TableRoom extends DurableObject<Env> {
 		return row?.n ?? 0;
 	}
 
-	/** T-04-02: only a seat allowed to manage invites (the GM) gets past this. */
-	private checkInviteManager(deviceId: string): Result<{ role: Role }> {
+	/**
+	 * T-04-02, Phase 2 D-19: only a seat that core `can` allows for this action gets past this
+	 * (invites and chapters are the GM's).
+	 */
+	private checkSeatAction(
+		deviceId: string,
+		action: SeatAction,
+	): Result<{ id: string; role: Role }> {
 		if (!this.meta()) return fail("table_not_found");
-		const seat = this.sql
-			.exec<{ role: string }>("SELECT role FROM seats WHERE device_id = ?", deviceId)
-			.toArray()[0];
-		if (!seat) return fail("not_member");
-		const role = seat.role as Role;
-		if (!can({ role }, "invite:manage")) return fail("forbidden");
-		return ok({ role });
+		const seat = this.memberOf(deviceId);
+		if (!seat.ok) return seat;
+		if (!can(seat.value, action)) return fail("forbidden");
+		return seat;
 	}
 }

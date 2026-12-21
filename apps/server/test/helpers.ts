@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import type { ServerMessage } from "@rpg/core";
+import type { ServerMessage, Snapshot } from "@rpg/core";
 
 let ipCounter = 0;
 /** A distinct client IP per call, so normal tests never share a rate-limit bucket. */
@@ -142,3 +142,64 @@ export async function waitFor(check: () => boolean, ms = 2000): Promise<void> {
 }
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** POST /chapters for this table (title optional), as the app sends it. */
+export function openChapter(
+	token: string,
+	tableId: string,
+	body: { title?: string | null; clientCmdId?: string } = {},
+): Promise<Response> {
+	return call(
+		`/api/tables/${tableId}/chapters`,
+		authed(token, json({ clientCmdId: cmdId(), ...body })),
+	);
+}
+
+/** POST /messages with a story message (narration, action or speech). */
+export function postStory(
+	token: string,
+	tableId: string,
+	body: { type: string; text: string; clientCmdId?: string },
+): Promise<Response> {
+	return call(
+		`/api/tables/${tableId}/messages`,
+		authed(token, json({ clientCmdId: cmdId(), ...body })),
+	);
+}
+
+export async function snapshotOf(token: string, tableId: string): Promise<Snapshot> {
+	const response = await call(`/api/tables/${tableId}/snapshot`, authed(token));
+	expect(response.status).toBe(200);
+	return response.json<Snapshot>();
+}
+
+/** The seat id of the device in this table (read from its own snapshot). */
+export async function seatIdOf(token: string, tableId: string): Promise<string> {
+	return (await snapshotOf(token, tableId)).mySeatId;
+}
+
+/**
+ * A GM (named "Bea") plus the named players already seated through one invite. With
+ * `chapter: true` the GM has opened "Sessão 1", so story messages are accepted.
+ */
+export async function tableWith(
+	playerNames: string[],
+	options: { chapter?: boolean } = {},
+): Promise<{ gm: CreatedDevice; players: CreatedDevice[]; tableId: string }> {
+	const { gm, tableId } = await createGmTable();
+	const players: CreatedDevice[] = [];
+	if (playerNames.length > 0) {
+		const { code } = await createInvite(gm.token, tableId);
+		for (const name of playerNames) {
+			const player = await createDevice(name);
+			const joined = await joinWith(player.token, code);
+			if (joined.status !== 200) throw new Error(`join failed: ${joined.status}`);
+			players.push(player);
+		}
+	}
+	if (options.chapter) {
+		const opened = await openChapter(gm.token, tableId);
+		if (opened.status !== 201) throw new Error(`openChapter failed: ${opened.status}`);
+	}
+	return { gm, players, tableId };
+}

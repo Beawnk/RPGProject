@@ -2,9 +2,10 @@ import { render, screen } from "@testing-library/react";
 import type { TableEvent } from "@rpg/core";
 import { describe, expect, it } from "vitest";
 import { FeedItem } from "./FeedItem";
+import { makeEvent } from "@/test/fixtures";
 
 function event(type: TableEvent["type"], body: string, seatId = "p1"): TableEvent {
-	return { seq: 7, type, seatId, body, createdAt: 1 };
+	return makeEvent({ seq: 7, type, seatId, body });
 }
 
 describe("FeedItem (D-10)", () => {
