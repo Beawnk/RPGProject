@@ -220,7 +220,7 @@ ok("a lista de quem está na mesa mostra os dois");
 // player's socket gets the new chapter list (FEED-06).
 const refused = await call("POST", `/api/tables/${tableId}/messages`, {
 	token: gm.token,
-	body: { type: "narration", text: "Cedo demais.", clientCmdId: newCmdId() },
+	body: { channel: "story", type: "narration", text: "Cedo demais.", clientCmdId: newCmdId() },
 });
 if (refused.status !== 409 || refused.data?.error !== "no_open_chapter") {
 	fail(`narrar sem sessão aberta: esperava 409 no_open_chapter, veio ${refused.status}`);
@@ -249,7 +249,7 @@ ok("o mestre abriu a Sessão 1 e o jogador recebeu a lista de sessões ao vivo")
 const narration = `Narração de fumaça ${Date.now()}`;
 await expectStatus("o mestre narrar", 201, "POST", `/api/tables/${tableId}/messages`, {
 	token: gm.token,
-	body: { type: "narration", text: narration, clientCmdId: newCmdId() },
+	body: { channel: "story", type: "narration", text: narration, clientCmdId: newCmdId() },
 });
 await playerSocket.waitFor("a narração chegar ao jogador", hasEvent("narration", narration));
 ok("a narração do mestre chegou ao jogador ao vivo");
@@ -257,7 +257,7 @@ ok("a narração do mestre chegou ao jogador ao vivo");
 const action = `Ação de fumaça ${Date.now()}`;
 await expectStatus("o jogador agir", 201, "POST", `/api/tables/${tableId}/messages`, {
 	token: player.token,
-	body: { type: "action", text: action, clientCmdId: newCmdId() },
+	body: { channel: "story", type: "action", text: action, clientCmdId: newCmdId() },
 });
 await gmSocket.waitFor("a ação chegar ao mestre", hasEvent("action", action));
 ok("a ação do jogador chegou ao mestre ao vivo");

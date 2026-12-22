@@ -12,6 +12,7 @@ import {
 	createInvite,
 	joinWith,
 	sleep,
+	visibleEvents,
 	waitFor,
 	type Client,
 	type CreatedDevice,
@@ -83,7 +84,7 @@ describe("presence (D-14, ACCS-07)", () => {
 
 	it("never writes presence to the event log (D-16, T-10-02)", async () => {
 		const { gm, player, tableId } = await tableWithPlayer();
-		const before = (await snapshotOf(gm.token, tableId)).events.length;
+		const before = visibleEvents(await snapshotOf(gm.token, tableId)).length;
 
 		const gmSocket = await connect(gm.token, tableId);
 		const playerSocket = await connect(player.token, tableId);
@@ -93,7 +94,7 @@ describe("presence (D-14, ACCS-07)", () => {
 		await waitFor(() => presences(gmSocket).length >= 5);
 
 		const after = await snapshotOf(gm.token, tableId);
-		expect(after.events.length).toBe(before);
+		expect(visibleEvents(after).length).toBe(before);
 		expect(gmSocket.messages.some((m) => m.type === "events")).toBe(false);
 
 		// No table in the room's storage holds a presence trace either.

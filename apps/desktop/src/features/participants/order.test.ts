@@ -1,14 +1,10 @@
 import type { Seat } from "@rpg/core";
 import { describe, expect, it } from "vitest";
+import { makeSeat } from "@/test/fixtures";
 import { countOnline, groupSeats } from "./order";
 
-const seat = (id: string, displayName: string, role: Seat["role"] = "player"): Seat => ({
-	id,
-	role,
-	kind: "human",
-	displayName,
-	joinedAt: 1,
-});
+const seat = (id: string, displayName: string, role: Seat["role"] = "player"): Seat =>
+	makeSeat({ id, role, displayName });
 
 const seats: Seat[] = [
 	seat("gm", "Bea", "gm"),

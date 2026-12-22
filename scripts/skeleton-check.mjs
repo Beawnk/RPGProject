@@ -53,8 +53,9 @@ ok(`mesa criada (${created.tableId})`);
 const snapshotResponse = await request(`/api/tables/${created.tableId}/snapshot`, {
 	headers: auth,
 });
-const snapshot = await snapshotResponse.text();
-if (!snapshotResponse.ok || !snapshot.includes('"table.created"')) {
-	fail(`o feed da mesa não trouxe table.created (status ${snapshotResponse.status})`);
+const snapshot = await snapshotResponse.json().catch(() => ({}));
+// Table-level lines belong to the Conversa window (Phase 2 D-34).
+if (!snapshotResponse.ok || snapshot.conversation?.events?.[0]?.type !== "table.created") {
+	fail(`a conversa da mesa não trouxe table.created (status ${snapshotResponse.status})`);
 }
-ok("o feed da mesa tem o evento table.created");
+ok("a conversa da mesa tem o evento table.created");

@@ -21,9 +21,9 @@ type EmptyFeedProps =
 	| { variant: "chapterOpen"; role: "gm" | "player"; number: number };
 
 /**
- * Phase 2 UI-SPEC "Estados vazios do feed do capítulo", shown below the system lines. With no
- * session the GM gets "Abrir Sessão 1" (D4) and the shortcut to D1 Convidar; the player learns
- * that the story starts when the GM opens it.
+ * Phase 2 UI-SPEC "Estados vazios do feed do capítulo", shown below the session's start
+ * line. With no session the GM gets "Abrir Sessão 1" (D4) and the shortcut to D1 Convidar; the
+ * player learns that the story starts when the GM opens it.
  */
 export function EmptyFeed(props: EmptyFeedProps) {
 	const title =

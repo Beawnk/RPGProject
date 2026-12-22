@@ -1,4 +1,4 @@
-import { can, nextChapterNumber, openChapterOf } from "@rpg/core";
+import { can, nextChapterNumber, openChapterOf, storyMissing } from "@rpg/core";
 import { ArrowLeft, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -106,8 +106,10 @@ export function TableScreen() {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const fromStart = cameFromStart(location.state);
-	const { table, seats, events, status, loadError, mySeatId, online, chapters, chaptersRevision } =
-		useAppSelector((state) => state.table);
+	const { table, seats, feed, status, loadError, mySeatId, online } = useAppSelector(
+		(state) => state.table,
+	);
+	const { chapters, chaptersRevision } = feed;
 	const [inviteOpen, setInviteOpen] = useState(false);
 	const [chapterDialogOpen, setChapterDialogOpen] = useState(false);
 	const [participantsOpen, setParticipantsOpen] = useState(false);
@@ -118,6 +120,8 @@ export function TableScreen() {
 	// chapter list are known the composer shows its "Conectando…" state (no notice flash).
 	const storyClosed =
 		mySeat !== undefined && chaptersRevision !== null && openChapterOf(chapters) === null;
+	/** Nothing to draw yet: no snapshot arrived, or the session on screen is still loading. */
+	const feedLoading = feed.syncedThrough === null || storyMissing(feed);
 	const onlineCount = countOnline(seats, online);
 
 	useEffect(() => {
@@ -232,10 +236,13 @@ export function TableScreen() {
 									</div>
 								</div>
 							</div>
-						) : status !== "ready" && events.length === 0 ? (
+						) : feedLoading ? (
 							<FeedSkeleton />
 						) : (
-							<FeedList key={tableId} onOpenChapter={() => setChapterDialogOpen(true)} />
+							<FeedList
+								key={`${tableId}-${feed.viewedChapter ?? "none"}`}
+								onOpenChapter={() => setChapterDialogOpen(true)}
+							/>
 						)}
 					</main>
 

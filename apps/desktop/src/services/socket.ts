@@ -97,9 +97,9 @@ export function connectTable(tableId: string): () => void {
 			stopHeartbeat();
 			pingTimer = setInterval(ping, PING_INTERVAL_MS);
 			dispatch(connectionOpened(Date.now()));
-			// Socket first, snapshot second (D-11), on the first open and after every reconnection:
-			// events pushed while the snapshot loads are merged by seq, so whatever happened during
-			// a drop shows up, and nothing is lost or shown twice.
+			// Socket first, snapshot second, on the first open and after every reconnection: events
+			// pushed while the snapshot loads are placed by core applySnapshot, so whatever happened
+			// during a drop shows up, and nothing is lost or shown twice.
 			getSnapshot(tableId)
 				.then((snapshot) => {
 					if (!stopped) dispatch(snapshotLoaded(snapshot));

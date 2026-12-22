@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import type { ServerMessage } from "@rpg/core";
+import type { ServerMessage, TableEvent } from "@rpg/core";
 import type { TableRoom } from "../src/rooms/TableRoom";
 import {
 	authed,
@@ -16,11 +16,13 @@ import {
 	joinWith,
 	json,
 	openChapter,
+	seatIdOf,
 	sleep,
 	tableWith,
 	ticketFor,
 	upgrade,
 	waitFor,
+	type Client,
 	type CreatedDevice,
 } from "./helpers";
 
@@ -37,7 +39,7 @@ async function tableWithPlayer(): Promise<{
 function postNarration(token: string, tableId: string, text: string): Promise<Response> {
 	return call(
 		`/api/tables/${tableId}/messages`,
-		authed(token, json({ type: "narration", text, clientCmdId: cmdId() })),
+		authed(token, json({ channel: "story", type: "narration", text, clientCmdId: cmdId() })),
 	);
 }
 
@@ -59,7 +61,7 @@ describe("WebSocket fan-out (FEED-07)", () => {
 		await waitFor(() => gmSocket.messages.some(isNarration));
 		await waitFor(() => playerSocket.messages.some(isNarration));
 		const received = playerSocket.messages.find(isNarration);
-		expect(received).toMatchObject({ v: 1, type: "events" });
+		expect(received).toMatchObject({ v: 2, type: "events" });
 
 		await sleep(500);
 		// The other table's socket only ever hears about its own table (its own presence).
@@ -82,10 +84,63 @@ describe("WebSocket fan-out (FEED-07)", () => {
 		);
 		await waitFor(() =>
 			gmSocket.messages.some(
-				(m) => m.type === "seats" && m.seats.some((s) => s.displayName === "Ana"),
+				(m) => m.type === "seats" && m.seats.items.some((s) => s.displayName === "Ana"),
 			),
 		);
 		gmSocket.ws.close(1000, "done");
+	});
+});
+
+/** Hands the room an event to send (no command sends a whisper before plan 02-04). */
+function fanOut(tableId: string, event: TableEvent): Promise<void> {
+	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (room: TableRoom) => {
+		(room as unknown as { fanOutEvents(events: TableEvent[]): void }).fanOutEvents([event]);
+	});
+}
+
+describe("WebSocket fan-out per seat (ACCS-06, Phase 2 D-25)", () => {
+	const secret = (seatId: string, to: string[]): TableEvent => ({
+		seq: 999,
+		type: "speech",
+		seatId,
+		body: "segredo",
+		createdAt: 1,
+		chapterNumber: 1,
+		audience: { kind: "whisper", to },
+		targetSeq: null,
+	});
+	const gotEvents = (client: Client) => client.messages.some((m) => m.type === "events");
+
+	it("sends a whisper to the author, the recipient and the GM, and no frame to a third player", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia", "Caio"], { chapter: true });
+		const [ana, bia, caio] = players;
+		const sockets = {
+			gm: await connect(gm.token, tableId),
+			ana: await connect(ana!.token, tableId),
+			bia: await connect(bia!.token, tableId),
+			caio: await connect(caio!.token, tableId),
+		};
+		const anaSeat = await seatIdOf(ana!.token, tableId);
+		await fanOut(tableId, secret(anaSeat, [await seatIdOf(bia!.token, tableId)]));
+
+		await waitFor(() => [sockets.gm, sockets.ana, sockets.bia].every(gotEvents));
+		await sleep(200);
+		expect(gotEvents(sockets.caio)).toBe(false);
+		for (const client of Object.values(sockets)) client.ws.close(1000, "done");
+	});
+
+	it("sends nothing to a seat that became inactive (T-02-02-04)", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana"], { chapter: true });
+		const gmSocket = await connect(gm.token, tableId);
+		const anaSocket = await connect(players[0]!.token, tableId);
+		await runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) => {
+			state.storage.sql.exec("UPDATE seats SET status = 'inactive' WHERE role = 'player'");
+		});
+		expect((await postNarration(gm.token, tableId, "Só para quem está.")).status).toBe(201);
+		await waitFor(() => gotEvents(gmSocket));
+		await sleep(200);
+		expect(gotEvents(anaSocket)).toBe(false);
+		for (const client of [gmSocket, anaSocket]) client.ws.close(1000, "done");
 	});
 });
 
@@ -185,7 +240,12 @@ describe("authenticated writes — rate limit (WR-01)", () => {
 			`/api/tables/${tableId}/messages`,
 			authed(
 				gm.token,
-				json({ type: "narration", text: "Ainda posso narrar", clientCmdId: cmdId() }),
+				json({
+					channel: "story",
+					type: "narration",
+					text: "Ainda posso narrar",
+					clientCmdId: cmdId(),
+				}),
 			),
 		);
 		expect(message.status).toBe(201);

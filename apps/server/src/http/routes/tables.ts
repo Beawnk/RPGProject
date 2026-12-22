@@ -8,7 +8,12 @@ import {
 } from "@rpg/core";
 import type { AppEnv } from "../app";
 import { errorResponse, readJson, respond } from "../errors";
-import { limitByDevice, limitSocketsByIp, limitWritesByDevice } from "../ratelimit";
+import {
+	limitByDevice,
+	limitReadsByDevice,
+	limitSocketsByIp,
+	limitWritesByDevice,
+} from "../ratelimit";
 
 export const tables = new Hono<AppEnv>();
 
@@ -51,8 +56,11 @@ tables.post("/", limitWritesByDevice, async (c) => {
 	return c.json({ tableId }, 201);
 });
 
-/** D-11: whole feed, no paging. T-01-05: non-UUID ids never reach getByName. */
-tables.get("/:tableId/snapshot", async (c) => {
+/**
+ * Phase 2 D-13: the end of the current chapter and of the Conversa, filtered for the caller's
+ * seat. T-01-05: non-UUID ids never reach getByName.
+ */
+tables.get("/:tableId/snapshot", limitReadsByDevice, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
 	if (!tableId.success) return errorResponse(c, "table_not_found");
 

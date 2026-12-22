@@ -1,6 +1,7 @@
 import { z } from "./zod";
 import { chapterListSchema } from "./chapters";
-import { seatSchema } from "./seats";
+import { seatListSchema } from "./seats";
+import { audienceSchema } from "./visibility";
 
 export const eventTypeSchema = z.enum([
 	"table.created",
@@ -24,10 +25,20 @@ export const tableEventSchema = z.object({
 	createdAt: z.number().int(),
 	/** The chapter the event belongs to; null for table-level (system) events. */
 	chapterNumber: z.number().int().positive().nullable(),
+	/** Who it was sent to; visibleTo turns this into who receives it. */
+	audience: audienceSchema,
+	/** The event this one changes (an edit), else null. */
+	targetSeq: z.number().int().positive().nullable(),
 });
 
 export type EventType = z.infer<typeof eventTypeSchema>;
 export type TableEvent = z.infer<typeof tableEventSchema>;
+
+/**
+ * Types that stay in the log but that no page read returns: they are not rows of the feed. Live
+ * frames still carry them.
+ */
+export const NOT_IN_PAGES: readonly EventType[] = ["chapter.opened"];
 
 /**
  * Merges two lists of events: one entry per seq (the incoming copy wins), sorted by seq.
@@ -43,14 +54,34 @@ export function mergeEvents(
 	return [...bySeq.values()].sort((a, b) => a.seq - b.seq);
 }
 
-/** D-11: the whole feed of a table, read when a table opens or a connection comes back. */
+/**
+ * Phase 2 D-13: a window of the feed, oldest first, holding only what the reader may see. The
+ * `hasMore` flags count visible rows only. The cursors are the seq of the first and last row the
+ * page read returned (null for an empty page).
+ */
+export const feedPageSchema = z.object({
+	events: tableEventSchema.array(),
+	hasMoreBefore: z.boolean(),
+	hasMoreAfter: z.boolean(),
+	beforeCursor: z.number().int().positive().nullable(),
+	afterCursor: z.number().int().positive().nullable(),
+});
+
+/**
+ * Phase 2 D-13, D-33: what a seat needs to open a table: the end of the current chapter (`story`,
+ * null when the table has no chapter), the end of the Conversa, both lists with their revisions,
+ * and `headSeq`, the newest seq of the table at the instant of the read (visible or not).
+ */
 export const snapshotSchema = z.object({
 	table: z.object({ id: z.string(), name: z.string(), createdAt: z.number().int() }),
 	mySeatId: z.string(),
-	seats: seatSchema.array(),
-	events: tableEventSchema.array(),
+	seats: seatListSchema,
 	/** FEED-06: every chapter of the table with the room's chapter revision. */
 	chapters: chapterListSchema,
+	headSeq: z.number().int().nonnegative(),
+	story: z.object({ chapterNumber: z.number().int().positive(), page: feedPageSchema }).nullable(),
+	conversation: feedPageSchema,
 });
 
+export type FeedPage = z.infer<typeof feedPageSchema>;
 export type Snapshot = z.infer<typeof snapshotSchema>;

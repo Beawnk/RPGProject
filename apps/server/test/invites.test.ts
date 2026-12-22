@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { MAX_PLAYERS } from "@rpg/core";
+import { MAX_PLAYERS, type Snapshot } from "@rpg/core";
 import type { TableRoom } from "../src/rooms/TableRoom";
 import {
 	authed,
@@ -164,8 +164,8 @@ describe("DELETE /api/tables/:tableId/invite (D-18)", () => {
 
 		const snapshot = await call(`/api/tables/${tableId}/snapshot`, authed(ana.token));
 		expect(snapshot.status).toBe(200);
-		const { seats } = await snapshot.json<{ seats: { displayName: string }[] }>();
-		expect(seats.map((seat) => seat.displayName)).toContain("Ana");
+		const { seats } = await snapshot.json<Snapshot>();
+		expect(seats.items.map((seat) => seat.displayName)).toContain("Ana");
 
 		const state = await call(`/api/tables/${tableId}/invite`, authed(gm.token));
 		expect(await state.json()).toMatchObject({ invite: null, lastExpiredAt: null, playerCount: 1 });

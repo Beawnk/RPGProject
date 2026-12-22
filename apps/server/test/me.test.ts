@@ -9,6 +9,7 @@ import {
 	createInvite,
 	createTable,
 	joinWith,
+	visibleEvents,
 	waitFor,
 	type CreatedDevice,
 } from "./helpers";
@@ -77,7 +78,7 @@ async function snapshotOf(token: string, tableId: string): Promise<Snapshot> {
 /** The seat of `device` at the table, as the table's snapshot shows it. */
 async function seatNameOf(viewer: CreatedDevice, tableId: string): Promise<string | undefined> {
 	const snapshot = await snapshotOf(viewer.token, tableId);
-	return snapshot.seats.find((seat) => seat.id === snapshot.mySeatId)?.displayName;
+	return snapshot.seats.items.find((seat) => seat.id === snapshot.mySeatId)?.displayName;
 }
 
 describe("PATCH /api/devices/me (D-04)", () => {
@@ -96,12 +97,12 @@ describe("PATCH /api/devices/me (D-04)", () => {
 
 		// Events keep the seat id: the "criou a mesa" line now resolves to the new name.
 		const own = await snapshotOf(bea.token, ownTableId);
-		const created = own.events.find((event) => event.type === "table.created");
-		expect(own.seats.find((seat) => seat.id === created?.seatId)?.displayName).toBe("Bia");
+		const created = visibleEvents(own).find((event) => event.type === "table.created");
+		expect(own.seats.items.find((seat) => seat.id === created?.seatId)?.displayName).toBe("Bia");
 
 		// The other participant sees it too, and the next auth reads the new name.
 		const caioView = await snapshotOf(caio.token, joinedTableId);
-		expect(caioView.seats.map((seat) => seat.displayName)).toContain("Bia");
+		expect(caioView.seats.items.map((seat) => seat.displayName)).toContain("Bia");
 		const me = await call("/api/devices/me", authed(bea.token));
 		expect(await me.json()).toEqual({ deviceId: bea.deviceId, displayName: "Bia" });
 	});
@@ -118,7 +119,8 @@ describe("PATCH /api/devices/me (D-04)", () => {
 		await waitFor(() =>
 			gmSocket.messages.some(
 				(message) =>
-					message.type === "seats" && message.seats.some((seat) => seat.displayName === "Aninha"),
+					message.type === "seats" &&
+					message.seats.items.some((seat) => seat.displayName === "Aninha"),
 			),
 		);
 		gmSocket.ws.close();

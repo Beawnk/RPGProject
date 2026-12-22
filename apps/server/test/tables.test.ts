@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
+import { runInDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
 import { errorBodySchema, snapshotSchema } from "@rpg/core";
-import { authed, call, cmdId, createDevice, createTable, json } from "./helpers";
+import type { TableRoom } from "../src/rooms/TableRoom";
+import {
+	authed,
+	call,
+	cmdId,
+	createDevice,
+	createTable,
+	json,
+	postStory,
+	seatIdOf,
+	snapshotOf,
+	tableWith,
+	visibleEvents,
+} from "./helpers";
 
 describe("GET /api/health", () => {
 	it("answers without a token", async () => {
@@ -82,12 +97,16 @@ describe("tables", () => {
 		const snapshot = snapshotSchema.parse(await response.json());
 
 		expect(snapshot.table).toMatchObject({ id: tableId, name: "A Torre" });
-		expect(snapshot.seats).toHaveLength(1);
-		const [seat] = snapshot.seats;
+		expect(snapshot.seats.items).toHaveLength(1);
+		const [seat] = snapshot.seats.items;
 		expect(seat).toMatchObject({ role: "gm", kind: "human", displayName: "Mestra" });
 		expect(snapshot.mySeatId).toBe(seat!.id);
-		expect(snapshot.events).toHaveLength(1);
-		expect(snapshot.events[0]).toMatchObject({ seq: 1, type: "table.created", seatId: seat!.id });
+		expect(visibleEvents(snapshot)).toHaveLength(1);
+		expect(visibleEvents(snapshot)[0]).toMatchObject({
+			seq: 1,
+			type: "table.created",
+			seatId: seat!.id,
+		});
 	});
 
 	it("repeating the same clientCmdId returns the same table with one table.created", async () => {
@@ -103,8 +122,8 @@ describe("tables", () => {
 		const snapshot = snapshotSchema.parse(
 			await (await call(`/api/tables/${tableId}/snapshot`, authed(gm.token))).json(),
 		);
-		expect(snapshot.events.filter((e) => e.type === "table.created")).toHaveLength(1);
-		expect(snapshot.seats.filter((s) => s.role === "gm")).toHaveLength(1);
+		expect(visibleEvents(snapshot).filter((e) => e.type === "table.created")).toHaveLength(1);
+		expect(snapshot.seats.items.filter((s) => s.role === "gm")).toHaveLength(1);
 	});
 
 	it("a retry with an edited name keeps the first name in the table and in my tables (WR-04)", async () => {
@@ -154,5 +173,117 @@ describe("tables", () => {
 		expect(response.status).toBe(404);
 		const body = errorBodySchema.parse(await response.json());
 		expect(body.error).toBe("table_not_found");
+	});
+});
+
+type RawEvent = { seatId: string; body: string; to?: string[]; chapter?: number | null };
+
+/** Writes rows straight into the log (no command sends a whisper before plan 02-04). */
+function insertEvents(tableId: string, rows: RawEvent[]): Promise<void> {
+	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) => {
+		for (const { seatId, body, to, chapter = 1 } of rows) {
+			state.storage.sql.exec(
+				"INSERT INTO events (type, seat_id, body, audience, recipients, chapter_number, created_at) VALUES ('narration', ?, ?, ?, ?, ?, 1)",
+				seatId,
+				body,
+				to ? "whisper" : "table",
+				to ? JSON.stringify(to) : null,
+				chapter,
+			);
+		}
+	});
+}
+
+const numbered = (seatId: string, count: number, chapter: number | null = 1): RawEvent[] =>
+	Array.from({ length: count }, (_, i) => ({ seatId, body: `#${i + 1}`, chapter }));
+
+describe("GET /api/tables/:tableId/snapshot: windows (Phase 2 D-13)", () => {
+	it("returns the last 50 rows of the chapter and of the Conversa, with their cursors", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		const gmSeat = await seatIdOf(gm.token, tableId);
+		await insertEvents(tableId, [...numbered(gmSeat, 51), ...numbered(gmSeat, 60, null)]);
+
+		const snapshot = snapshotSchema.parse(await snapshotOf(gm.token, tableId));
+		const story = snapshot.story!.page;
+		expect(story.events.map((e) => e.body)).toEqual(
+			Array.from({ length: 50 }, (_, i) => `#${i + 2}`),
+		);
+		expect(story).toMatchObject({
+			hasMoreBefore: true,
+			hasMoreAfter: false,
+			beforeCursor: story.events[0]!.seq,
+			afterCursor: story.events[49]!.seq,
+		});
+		expect(snapshot.conversation.events).toHaveLength(50);
+		expect(snapshot.conversation.hasMoreBefore).toBe(true);
+		expect(snapshot.headSeq).toBe(snapshot.conversation.events[49]!.seq);
+	});
+
+	it("says there is nothing before at exactly 50 rows", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		await insertEvents(tableId, numbered(await seatIdOf(gm.token, tableId), 50));
+		const { story } = await snapshotOf(gm.token, tableId);
+		expect(story!.page.events).toHaveLength(50);
+		expect(story!.page.hasMoreBefore).toBe(false);
+	});
+
+	it("limits snapshot reads per device without touching the message budget (T-02-02-02)", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		for (let i = 1; i <= 60; i++) await snapshotOf(gm.token, tableId);
+		const blocked = await call(`/api/tables/${tableId}/snapshot`, authed(gm.token));
+		expect(blocked.status).toBe(429);
+		expect(await blocked.json()).toEqual({ error: "rate_limited" });
+		const post = await postStory(gm.token, tableId, { type: "narration", text: "Ainda posso." });
+		expect(post.status).toBe(201);
+	});
+});
+
+describe("GET /api/tables/:tableId/snapshot: what each seat gets (ACCS-06, Phase 2 D-25)", () => {
+	it("gives a whisper to its author, its recipient and the GM, and hides it from a third player", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia", "Caio"], { chapter: true });
+		const [ana, bia, caio] = players;
+		const anaSeat = await seatIdOf(ana!.token, tableId);
+		const biaSeat = await seatIdOf(bia!.token, tableId);
+		await insertEvents(tableId, [
+			{ seatId: anaSeat, body: "segredo-historia", to: [biaSeat] },
+			{ seatId: anaSeat, body: "segredo-conversa", to: [biaSeat], chapter: null },
+		]);
+
+		for (const device of [gm, ana!, bia!]) {
+			const snapshot = snapshotSchema.parse(await snapshotOf(device.token, tableId));
+			const secrets = visibleEvents(snapshot).filter((e) => e.body.startsWith("segredo"));
+			expect(secrets.map((e) => e.body)).toEqual(["segredo-historia", "segredo-conversa"]);
+			expect(secrets[0]!.audience).toEqual({ kind: "whisper", to: [biaSeat] });
+		}
+		const raw = await (await call(`/api/tables/${tableId}/snapshot`, authed(caio!.token))).text();
+		expect(raw).not.toContain("segredo");
+	});
+
+	it("looks past a long run of hidden rows, and hasMoreBefore never counts them", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Caio"], { chapter: true });
+		const gmSeat = await seatIdOf(gm.token, tableId);
+		const anaSeat = await seatIdOf(players[0]!.token, tableId);
+		// More than one batch of readVisible (200) hidden from Caio after the row he can see.
+		await insertEvents(tableId, [
+			{ seatId: gmSeat, body: "para todos" },
+			...numbered(gmSeat, 250).map((row) => ({ ...row, to: [anaSeat] })),
+		]);
+
+		const caio = (await snapshotOf(players[1]!.token, tableId)).story!.page;
+		expect(caio.events.map((e) => e.body)).toEqual(["para todos"]);
+		expect(caio.hasMoreBefore).toBe(false);
+		const ana = (await snapshotOf(players[0]!.token, tableId)).story!.page;
+		expect(ana.events).toHaveLength(50);
+		expect(ana.hasMoreBefore).toBe(true);
+	});
+
+	it("does not serve an inactive seat (T-02-02-04)", async () => {
+		const { players, tableId } = await tableWith(["Ana"]);
+		await runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) => {
+			state.storage.sql.exec("UPDATE seats SET status = 'inactive' WHERE role = 'player'");
+		});
+		const response = await call(`/api/tables/${tableId}/snapshot`, authed(players[0]!.token));
+		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ error: "not_member" });
 	});
 });

@@ -4,7 +4,14 @@ import { env } from "cloudflare:workers";
 import type { OpenedChapter } from "@rpg/core";
 import { TABLE_ROOM_MIGRATIONS, runMigrations } from "../src/rooms/migrations";
 import type { TableRoom } from "../src/rooms/TableRoom";
-import { createDevice, openChapter, postStory, snapshotOf, type CreatedDevice } from "./helpers";
+import {
+	createDevice,
+	openChapter,
+	postStory,
+	snapshotOf,
+	visibleEvents,
+	type CreatedDevice,
+} from "./helpers";
 
 /** Times of the rows a Phase 1 table had (ms, increasing). */
 const T = { created: 1_000, joined: 2_000, narration: 3_000, action: 4_000, speech: 5_000 };
@@ -135,7 +142,7 @@ describe("TableRoom migration v3 → v4 (Phase 2 D-18, D-31)", () => {
 				revision: 0,
 				items: [{ number: 1, title: null, openedAt: T.narration, closedAt: T.speech }],
 			});
-			const story = snapshot.events.filter((e) =>
+			const story = visibleEvents(snapshot).filter((e) =>
 				["narration", "action", "speech"].includes(e.type),
 			);
 			expect(story.map((e) => e.chapterNumber)).toEqual([1, 1, 1]);

@@ -5,16 +5,11 @@ import { describe, expect, it } from "vitest";
 import { makeStore } from "@/store/store";
 import { presenceChanged, snapshotLoaded } from "@/store/tableSlice";
 import { ParticipantsPanel } from "./ParticipantsPanel";
-import { makeSnapshot } from "@/test/fixtures";
+import { makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
-const seat = (id: string, displayName: string, role: Seat["role"] = "player"): Seat => ({
-	id,
-	role,
-	kind: "human",
-	displayName,
-	joinedAt: 1,
-});
+const seat = (id: string, displayName: string, role: Seat["role"] = "player"): Seat =>
+	makeSeat({ id, role, displayName });
 
 function setup(seats: Seat[], online: string[], mySeatId: string, loaded = true) {
 	const store = makeStore();
@@ -22,7 +17,7 @@ function setup(seats: Seat[], online: string[], mySeatId: string, loaded = true)
 		const snapshot: Snapshot = makeSnapshot({
 			table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
 			mySeatId,
-			seats,
+			seats: makeSeatList(seats),
 		});
 		store.dispatch(snapshotLoaded(snapshot));
 		store.dispatch(presenceChanged({ tableId: TABLE_ID, online }));

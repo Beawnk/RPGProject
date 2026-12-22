@@ -11,6 +11,7 @@ import {
 	createInvite,
 	joinWith,
 	postInvite,
+	visibleEvents,
 } from "./helpers";
 
 async function snapshot(token: string, tableId: string) {
@@ -51,10 +52,10 @@ describe("POST /api/invites/:code/join (ACCS-03, D-16)", () => {
 		expect(await response.json()).toEqual({ tableId, alreadyMember: false });
 
 		const view = await snapshot(ana.token, tableId);
-		expect(view.seats).toHaveLength(2);
-		const anaSeat = view.seats.find((seat) => seat.id === view.mySeatId);
+		expect(view.seats.items).toHaveLength(2);
+		const anaSeat = view.seats.items.find((seat) => seat.id === view.mySeatId);
 		expect(anaSeat).toMatchObject({ role: "player", kind: "human", displayName: "Ana" });
-		const joined = view.events.filter((event) => event.type === "member.joined");
+		const joined = visibleEvents(view).filter((event) => event.type === "member.joined");
 		expect(joined).toHaveLength(1);
 		expect(joined[0]!.seatId).toBe(view.mySeatId);
 	});
@@ -78,8 +79,8 @@ describe("POST /api/invites/:code/join (ACCS-03, D-16)", () => {
 		expect(await again.json()).toEqual({ tableId, alreadyMember: true });
 
 		const view = await snapshot(ana.token, tableId);
-		expect(view.seats).toHaveLength(2);
-		expect(view.events.filter((event) => event.type === "member.joined")).toHaveLength(1);
+		expect(view.seats.items).toHaveLength(2);
+		expect(visibleEvents(view).filter((event) => event.type === "member.joined")).toHaveLength(1);
 	});
 
 	it("tells the GM using their own code that they are already a member", async () => {
@@ -90,8 +91,8 @@ describe("POST /api/invites/:code/join (ACCS-03, D-16)", () => {
 		expect(await response.json()).toEqual({ tableId, alreadyMember: true });
 
 		const view = await snapshot(gm.token, tableId);
-		expect(view.seats).toHaveLength(1);
-		expect(view.events.filter((event) => event.type === "member.joined")).toHaveLength(0);
+		expect(view.seats.items).toHaveLength(1);
+		expect(visibleEvents(view).filter((event) => event.type === "member.joined")).toHaveLength(0);
 	});
 
 	it("answers 404 invite_not_found for a well-formed unknown code and for a malformed one", async () => {
@@ -182,7 +183,7 @@ describe("capacity under concurrency (D-22, T-04-04)", () => {
 		expect(await loser.json()).toEqual({ error: "table_full" });
 
 		const view = await snapshot(gm.token, tableId);
-		expect(view.seats.filter((seat) => seat.role === "player")).toHaveLength(6);
-		expect(view.events.filter((event) => event.type === "member.joined")).toHaveLength(6);
+		expect(view.seats.items.filter((seat) => seat.role === "player")).toHaveLength(6);
+		expect(visibleEvents(view).filter((event) => event.type === "member.joined")).toHaveLength(6);
 	});
 });

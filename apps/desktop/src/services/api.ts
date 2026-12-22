@@ -178,7 +178,7 @@ export function joinInvite(code: string): Promise<JoinResult> {
 	return apiFetch("POST", `/api/invites/${encodeURIComponent(code)}/join`, joinResultSchema);
 }
 
-/** FEED-01, FEED-02: posts a feed message; a retry with the same clientCmdId returns the same event. */
+/** FEED-01, FEED-02: posts a story message; a retry with the same clientCmdId returns the same event. */
 export function postMessage(
 	tableId: string,
 	body: { type: MessageType; text: string; clientCmdId: string },
@@ -187,7 +187,7 @@ export function postMessage(
 		"POST",
 		`/api/tables/${encodeURIComponent(tableId)}/messages`,
 		postedMessageSchema,
-		body,
+		{ channel: "story", ...body },
 	);
 }
 

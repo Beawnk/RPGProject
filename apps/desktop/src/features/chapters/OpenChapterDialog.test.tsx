@@ -71,8 +71,8 @@ describe("OpenChapterDialog (D4, no session open)", () => {
 			clientCmdId: expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/),
 		});
 		expect(onOpenChange).toHaveBeenCalledWith(false);
-		expect(store.getState().table.chapters.map((c) => c.number)).toEqual([1]);
-		expect(store.getState().table.chaptersRevision).toBe(1);
+		expect(store.getState().table.feed.chapters.map((c) => c.number)).toEqual([1]);
+		expect(store.getState().table.feed.chaptersRevision).toBe(1);
 	});
 
 	it("turns the button off with 'Abrindo…' while the request is in flight", async () => {

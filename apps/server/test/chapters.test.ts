@@ -26,6 +26,18 @@ function chapterRows(tableId: string) {
 	);
 }
 
+/** The whole log of the room as [type, chapter], including what no page returns. */
+function eventLog(tableId: string) {
+	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) =>
+		state.storage.sql
+			.exec<{ type: string; chapter_number: number | null }>(
+				"SELECT type, chapter_number FROM events ORDER BY seq",
+			)
+			.toArray()
+			.map((row) => [row.type, row.chapter_number]),
+	);
+}
+
 describe("POST /api/tables/:tableId/chapters (FEED-06, Phase 2 D-14 to D-16)", () => {
 	it("lets the GM open Sessão 1 with an optional title", async () => {
 		const { gm, tableId } = await tableWith(["Ana"]);
@@ -60,16 +72,44 @@ describe("POST /api/tables/:tableId/chapters (FEED-06, Phase 2 D-14 to D-16)", (
 			expect.objectContaining({ number: 2 }),
 		]);
 
-		const events = (await snapshotOf(gm.token, tableId)).events.map((e) => [
-			e.type,
-			e.chapterNumber,
-		]);
-		expect(events).toEqual([
+		expect(await eventLog(tableId)).toEqual([
 			["table.created", null],
 			["chapter.opened", 1],
 			["chapter.closed", 1],
 			["chapter.opened", 2],
 		]);
+	});
+
+	it("starts a clean chat: the Sessão 2 window has only its own rows, never chapter.opened (D-13)", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana"], { chapter: true });
+		const post = async (text: string) =>
+			expect((await postStory(gm.token, tableId, { type: "narration", text })).status).toBe(201);
+		await post("Na sessão 1.");
+		await opened(await openChapter(gm.token, tableId));
+
+		for (const device of [gm, players[0]!]) {
+			expect((await snapshotOf(device.token, tableId)).story).toEqual({
+				chapterNumber: 2,
+				page: {
+					events: [],
+					hasMoreBefore: false,
+					hasMoreAfter: false,
+					beforeCursor: null,
+					afterCursor: null,
+				},
+			});
+		}
+
+		await post("Na sessão 2.");
+		const snapshot = await snapshotOf(players[0]!.token, tableId);
+		expect(snapshot.story?.page.events.map((e) => [e.body, e.chapterNumber])).toEqual([
+			["Na sessão 2.", 2],
+		]);
+		expect(snapshot.conversation.events.map((e) => e.type)).toEqual([
+			"table.created",
+			"member.joined",
+		]);
+		expect(snapshot.headSeq).toBe((await eventLog(tableId)).length);
 	});
 
 	it("raises the revision by exactly 1 per opening; a repeated clientCmdId raises nothing", async () => {

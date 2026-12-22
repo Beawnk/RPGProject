@@ -1,9 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import {
+	FEED_PAGE_SIZE,
 	INVITE_TTL_MS,
+	NOT_IN_PAGES,
 	WS_TICKET_TTL_MS,
 	actionForMessageType,
 	can,
+	currentChapter,
 	nextChapterNumber,
 	openChapterOf,
 	openChapterSchema,
@@ -14,11 +17,14 @@ import {
 	randomBase64Url,
 	inviteStatus,
 	ok,
+	visibleTo,
 	type ActiveInvite,
+	type Audience,
 	type Chapter,
 	type ChapterList,
 	type ErrorCode,
 	type EventType,
+	type FeedPage,
 	type InviteRecord,
 	type InvitePreview,
 	type InviteState,
@@ -28,10 +34,13 @@ import {
 	type Seat,
 	type SeatKind,
 	type SeatAction,
+	type SeatList,
+	type SeatStatus,
 	type ServerMessage,
 	type SocketInfo,
 	type Snapshot,
 	type TableEvent,
+	type Viewer,
 } from "@rpg/core";
 import { TABLE_ROOM_MIGRATIONS, runMigrations } from "./migrations";
 
@@ -50,6 +59,7 @@ type SeatRow = {
 	kind: string;
 	display_name: string;
 	joined_at: number;
+	status: string;
 };
 type EventRow = {
 	seq: number;
@@ -58,6 +68,9 @@ type EventRow = {
 	body: string;
 	created_at: number;
 	chapter_number: number | null;
+	audience: string;
+	recipients: string | null;
+	target_seq: number | null;
 };
 type ChapterRow = {
 	number: number;
@@ -78,7 +91,19 @@ export type JoinOutcome = { alreadyMember: boolean; tableName: string; role: Rol
 /** What a hibernatable socket carries (survives hibernation; max 16 KiB). */
 export type SocketAttachment = { seatId: string; connectedAt: number };
 
-const EVENT_COLUMNS = "seq, type, seat_id, body, created_at, chapter_number";
+const EVENT_COLUMNS =
+	"seq, type, seat_id, body, created_at, chapter_number, audience, recipients, target_seq";
+
+/** Rows readVisible scans per statement while it looks for visible ones. */
+const READ_BATCH = 200;
+
+/** A read of the event log. `where` is SQL written here, never client text; values go in `params`. */
+type EventQuery = {
+	where: string;
+	params: (string | number)[];
+	order: "ASC" | "DESC";
+	limit: number;
+};
 
 /** Why a join is refused, per invite status (the "ok" entry is never used). */
 const JOIN_ERROR: Record<InviteStatus, ErrorCode> = {
@@ -101,7 +126,14 @@ const toSeat = (row: SeatRow): Seat => ({
 	kind: row.kind as SeatKind,
 	displayName: row.display_name,
 	joinedAt: row.joined_at,
+	status: row.status as SeatStatus,
 });
+
+/** Anything but 'table' is a whisper, so an unexpected value hides the row instead of showing it. */
+const toAudience = (row: EventRow): Audience =>
+	row.audience === "table"
+		? { kind: "table" }
+		: { kind: "whisper", to: JSON.parse(row.recipients ?? "[]") as string[] };
 
 const toEvent = (row: EventRow): TableEvent => ({
 	seq: row.seq,
@@ -110,6 +142,8 @@ const toEvent = (row: EventRow): TableEvent => ({
 	body: row.body,
 	createdAt: row.created_at,
 	chapterNumber: row.chapter_number,
+	audience: toAudience(row),
+	targetSeq: row.target_seq,
 });
 
 const toChapter = (row: ChapterRow): Chapter => ({
@@ -309,13 +343,14 @@ export class TableRoom extends DurableObject<Env> {
 				)
 				.one();
 			joinedEvent = toEvent(eventRow);
+			this.bumpSeatsRevision();
 			return ok({ alreadyMember: false, tableName: meta.name, role: "player" });
 		});
 
 		// After the commit: everyone already at the table sees the new seat and the system line.
 		if (joinedEvent) {
-			this.broadcast({ v: 1, type: "events", events: [joinedEvent] });
-			this.broadcast({ v: 1, type: "seats", seats: this.seats() });
+			this.fanOutEvents([joinedEvent]);
+			this.broadcast({ v: 2, type: "seats", seats: this.seatList() });
 		}
 		return result;
 	}
@@ -339,7 +374,11 @@ export class TableRoom extends DurableObject<Env> {
 		// Idempotency comes before the chapter check, so a retry that arrives after the session
 		// closed still gets the stored event back.
 		const existing = this.eventByCommand(seat.value.id, clientCmdId);
-		if (existing) return existing.type === type ? ok(toEvent(existing)) : fail("invalid_input");
+		if (existing) {
+			return existing.type === type
+				? this.readEvent(seat.value, existing.seq)
+				: fail("invalid_input");
+		}
 
 		// Phase 2 D-15: story messages only while a chapter is open.
 		const open = openChapterOf(this.chapterRows());
@@ -356,9 +395,8 @@ export class TableRoom extends DurableObject<Env> {
 				open.number,
 			)
 			.one();
-		const event = toEvent(row);
-		this.broadcast({ v: 1, type: "events", events: [event] });
-		return ok(event);
+		this.fanOutEvents([toEvent(row)]);
+		return this.readEvent(seat.value, row.seq);
 	}
 
 	/**
@@ -433,26 +471,31 @@ export class TableRoom extends DurableObject<Env> {
 		});
 
 		if (result.ok && written.length > 0) {
-			this.broadcast({ v: 1, type: "chapters", chapters: result.value.chapters });
-			this.broadcast({ v: 1, type: "events", events: written });
+			this.broadcast({ v: 2, type: "chapters", chapters: result.value.chapters });
+			this.fanOutEvents(written);
 		}
 		return result;
 	}
 
 	/**
 	 * D-04: the device's seat takes its new name. Events store the seat id, so every message
-	 * already sent shows the new name too; connected sockets get the updated seat list. A device
-	 * without a seat here is not an error (renamed: false).
+	 * already sent shows the new name too; connected sockets get the updated seat list, whose
+	 * revision goes up in the same transaction. A device without a seat here is not an error
+	 * (renamed: false).
 	 */
 	renameSeat(deviceId: string, displayName: string): Result<{ renamed: boolean }> {
 		if (!this.hasSchema) return ok({ renamed: false });
-		const cursor = this.sql.exec(
-			"UPDATE seats SET display_name = ? WHERE device_id = ?",
-			displayName,
-			deviceId,
-		);
-		const renamed = cursor.rowsWritten > 0;
-		if (renamed) this.broadcast({ v: 1, type: "seats", seats: this.seats() });
+		const renamed = this.ctx.storage.transactionSync((): boolean => {
+			const cursor = this.sql.exec(
+				"UPDATE seats SET display_name = ? WHERE device_id = ?",
+				displayName,
+				deviceId,
+			);
+			if (cursor.rowsWritten === 0) return false;
+			this.bumpSeatsRevision();
+			return true;
+		});
+		if (renamed) this.broadcast({ v: 2, type: "seats", seats: this.seatList() });
 		return ok({ renamed });
 	}
 
@@ -581,8 +624,10 @@ export class TableRoom extends DurableObject<Env> {
 	}
 
 	/**
-	 * D-11: the whole feed, ordered by seq, for a device that has a seat at this table, plus the
-	 * chapter list (FEED-06). Until plan 02-02 the story is still one list.
+	 * Phase 2 D-13, D-33: what a seat needs to open the table. The end of the current chapter and
+	 * the end of the Conversa (FEED_PAGE_SIZE visible rows each, both through readVisible), the
+	 * seat and chapter lists with their revisions, and headSeq. All read in this one synchronous
+	 * call, so rows, lists and headSeq belong to the same instant.
 	 */
 	snapshot(deviceId: string): Result<Snapshot> {
 		const meta = this.meta();
@@ -591,19 +636,43 @@ export class TableRoom extends DurableObject<Env> {
 		const mySeat = this.memberOf(deviceId);
 		if (!mySeat.ok) return mySeat;
 
-		const seats = this.seats();
-		const events = this.sql
-			.exec<EventRow>(`SELECT ${EVENT_COLUMNS} FROM events ORDER BY seq`)
-			.toArray()
-			.map(toEvent);
-
+		const viewer: Viewer = mySeat.value;
+		const chapters = this.chapterList();
+		const chapter = currentChapter(chapters.items);
 		return ok({
 			table: { id: meta.id, name: meta.name, createdAt: meta.created_at },
-			mySeatId: mySeat.value.id,
-			seats,
-			events,
-			chapters: this.chapterList(),
+			mySeatId: viewer.id,
+			seats: this.seatList(),
+			chapters,
+			headSeq: this.sql
+				.exec<{ head: number }>("SELECT IFNULL(MAX(seq), 0) AS head FROM events")
+				.one().head,
+			story:
+				chapter === null
+					? null
+					: {
+							chapterNumber: chapter.number,
+							page: this.lastPage(viewer, "chapter_number = ?", [chapter.number]),
+						},
+			conversation: this.lastPage(viewer, "chapter_number IS NULL", []),
 		});
+	}
+
+	/** The last FEED_PAGE_SIZE rows of one chapter, or of the Conversa, that the viewer may see. */
+	private lastPage(viewer: Viewer, where: string, params: (string | number)[]): FeedPage {
+		const { events, hasMore } = this.readVisible(viewer, {
+			where: `${where} AND type NOT IN (${NOT_IN_PAGES.map(() => "?").join(", ")})`,
+			params: [...params, ...NOT_IN_PAGES],
+			order: "DESC",
+			limit: FEED_PAGE_SIZE,
+		});
+		return {
+			events,
+			hasMoreBefore: hasMore,
+			hasMoreAfter: false,
+			beforeCursor: events[0]?.seq ?? null,
+			afterCursor: events.at(-1)?.seq ?? null,
+		};
 	}
 
 	/**
@@ -635,16 +704,91 @@ export class TableRoom extends DurableObject<Env> {
 		}
 		if (always || stale.length > 0) {
 			// Closed sockets are no longer OPEN, so broadcast skips them.
-			this.broadcast({ v: 1, type: "presence", online });
+			this.broadcast({ v: 2, type: "presence", online });
 		}
 		return nextSweepAt(infos, now);
 	}
 
+	/** Phase 2 D-23, D-25: the seats that may receive events. An inactive seat is not one of them. */
+	private viewers(): Map<string, Viewer> {
+		const rows = this.sql
+			.exec<{ id: string; role: string }>("SELECT id, role FROM seats WHERE status = 'active'")
+			.toArray();
+		return new Map(rows.map((row) => [row.id, { id: row.id, role: row.role as Role }]));
+	}
+
 	/**
-	 * Sends a message to every open socket of this table (T-06-05: a room only holds its own
-	 * sockets). One failing socket never stops the others.
+	 * ACCS-06, Phase 2 D-25: the only code that puts events in a socket frame. Each socket gets
+	 * what its own seat may see (core visibleTo), and no frame at all when that is nothing, so
+	 * not even the existence of a hidden event shows. One failing socket never stops the others.
 	 */
-	private broadcast(message: ServerMessage): void {
+	private fanOutEvents(events: readonly TableEvent[]): void {
+		const viewers = this.viewers();
+		for (const ws of this.ctx.getWebSockets()) {
+			if (ws.readyState !== WebSocket.OPEN) continue;
+			try {
+				const attachment = ws.deserializeAttachment() as SocketAttachment | null;
+				const viewer = attachment ? viewers.get(attachment.seatId) : undefined;
+				if (!viewer) continue;
+				const visible = events.filter((event) => visibleTo(event, viewer));
+				if (visible.length === 0) continue;
+				ws.send(JSON.stringify({ v: 2, type: "events", events: visible } satisfies ServerMessage));
+			} catch {
+				// The socket died between the check and the send; its close handler cleans up.
+			}
+		}
+	}
+
+	/**
+	 * ACCS-06, Phase 2 D-25: the only code that reads events for an HTTP answer. Scans the log by
+	 * seq in batches and keeps the rows the viewer may see until it has one more than `limit`, so
+	 * `hasMore` speaks of visible rows only and never hints at a hidden one. Events come back
+	 * oldest first, whatever the scan order.
+	 */
+	private readVisible(
+		viewer: Viewer,
+		{ where, params, order, limit }: EventQuery,
+	): { events: TableEvent[]; hasMore: boolean } {
+		const visible: TableEvent[] = [];
+		let scanned: number | null = null;
+		while (visible.length <= limit) {
+			const from: string = scanned === null ? "" : ` AND seq ${order === "ASC" ? ">" : "<"} ?`;
+			const rows: EventRow[] = this.sql
+				.exec<EventRow>(
+					`SELECT ${EVENT_COLUMNS} FROM events WHERE (${where})${from} ORDER BY seq ${order} LIMIT ${READ_BATCH}`,
+					...params,
+					...(scanned === null ? [] : [scanned]),
+				)
+				.toArray();
+			for (const row of rows) {
+				const event = toEvent(row);
+				if (visibleTo(event, viewer)) visible.push(event);
+			}
+			const last = rows.at(-1);
+			if (!last || rows.length < READ_BATCH) break;
+			scanned = last.seq;
+		}
+		const events = visible.slice(0, limit);
+		if (order === "DESC") events.reverse();
+		return { events, hasMore: visible.length > limit };
+	}
+
+	/** One stored event as a command answers it to its author, through the same filter as any read. */
+	private readEvent(viewer: Viewer, seq: number): Result<TableEvent> {
+		const [event] = this.readVisible(viewer, {
+			where: "seq = ?",
+			params: [seq],
+			order: "ASC",
+			limit: 1,
+		}).events;
+		return event ? ok(event) : fail("internal");
+	}
+
+	/**
+	 * Sends the same message to every open socket of this table (T-06-05: a room only holds its
+	 * own sockets). Events are excluded by type: they differ per seat and go through fanOutEvents.
+	 */
+	private broadcast(message: Exclude<ServerMessage, { type: "events" }>): void {
 		const data = JSON.stringify(message);
 		for (const ws of this.ctx.getWebSockets()) {
 			if (ws.readyState !== WebSocket.OPEN) continue;
@@ -659,20 +803,33 @@ export class TableRoom extends DurableObject<Env> {
 	private seats(): Seat[] {
 		return this.sql
 			.exec<SeatRow>(
-				"SELECT id, device_id, role, kind, display_name, joined_at FROM seats ORDER BY joined_at, id",
+				"SELECT id, device_id, role, kind, display_name, joined_at, status FROM seats ORDER BY joined_at, id",
 			)
 			.toArray()
 			.map(toSeat);
 	}
 
+	/** Every seat (inactive ones too: old messages keep their author's name) with its revision. */
+	private seatList(): SeatList {
+		const row = this.sql
+			.exec<{ seats_revision: number }>("SELECT seats_revision FROM table_meta LIMIT 1")
+			.toArray()[0];
+		return { revision: row?.seats_revision ?? 0, items: this.seats() };
+	}
+
+	/** Called inside the transaction of every write that changes the seat list. */
+	private bumpSeatsRevision(): void {
+		this.sql.exec("UPDATE table_meta SET seats_revision = seats_revision + 1");
+	}
+
 	/**
-	 * The one place that finds the seat of a device (not_member when there is none). Plan 02-13
-	 * extends only this helper (seat moved to another device).
+	 * The one place that finds the active seat of a device (not_member when there is none).
+	 * Plan 02-13 extends only this helper (seat moved to another device).
 	 */
 	private memberOf(deviceId: string): Result<{ id: string; role: Role }> {
 		const row = this.sql
 			.exec<{ id: string; role: string }>(
-				"SELECT id, role FROM seats WHERE device_id = ?",
+				"SELECT id, role FROM seats WHERE device_id = ? AND status = 'active'",
 				deviceId,
 			)
 			.toArray()[0];
@@ -721,9 +878,12 @@ export class TableRoom extends DurableObject<Env> {
 			.toArray()[0];
 	}
 
+	/** Players taking up a place at the table (an inactive seat frees its own). */
 	private playerCount(): number {
 		const row = this.sql
-			.exec<{ n: number }>("SELECT COUNT(*) AS n FROM seats WHERE role = 'player'")
+			.exec<{ n: number }>(
+				"SELECT COUNT(*) AS n FROM seats WHERE role = 'player' AND status = 'active'",
+			)
 			.toArray()[0];
 		return row?.n ?? 0;
 	}

@@ -22,7 +22,12 @@ export const messageTextSchema = z
 
 /** Body of POST /api/tables/:tableId/messages. Any other field is rejected. */
 export const postMessageSchema = z
-	.object({ type: messageTypeSchema, text: messageTextSchema, clientCmdId: clientCmdIdSchema })
+	.object({
+		channel: z.literal("story"),
+		type: messageTypeSchema,
+		text: messageTextSchema,
+		clientCmdId: clientCmdIdSchema,
+	})
 	.strict();
 
 /** 201 answer of POST /messages: the stored event (the same one on an idempotent retry). */

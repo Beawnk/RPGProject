@@ -13,7 +13,14 @@ import {
 	tableReducer,
 	type TableState,
 } from "./tableSlice";
-import { makeChapter, makeChapterList, makeEvent, makeSnapshot } from "@/test/fixtures";
+import {
+	makeChapter,
+	makeChapterList,
+	makeEvent,
+	makeSeat,
+	makeSeatList,
+	makeSnapshot,
+} from "@/test/fixtures";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -25,8 +32,8 @@ const getSnapshotMock = vi.mocked(getSnapshot);
 const A = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const B = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
-const seatA: Seat = { id: "gm-a", role: "gm", kind: "human", displayName: "Bea", joinedAt: 1 };
-const seatB: Seat = { id: "gm-b", role: "gm", kind: "human", displayName: "Ana", joinedAt: 1 };
+const seatA: Seat = makeSeat({ id: "gm-a" });
+const seatB: Seat = makeSeat({ id: "gm-b", displayName: "Ana" });
 
 function event(seq: number, seatId = "gm-a"): TableEvent {
 	return makeEvent({ seq, seatId, body: `#${seq}`, createdAt: seq });
@@ -41,14 +48,14 @@ function snapshotOf(
 	return makeSnapshot({
 		table: { id: tableId, name: `Mesa ${tableId.slice(0, 4)}`, createdAt: 1 },
 		mySeatId: seat.id,
-		seats: [seat],
+		seats: makeSeatList([seat]),
 		events: seqs.map((seq) => event(seq, seat.id)),
 		chapters,
 	});
 }
 
 const pending = (tableId: string) => openTable.pending("request", tableId);
-const seqsOf = (state: TableState) => state.events.map((e) => e.seq);
+const seqsOf = (state: TableState) => state.feed.story?.events.map((e) => e.seq);
 
 function reduce(...actions: Parameters<typeof tableReducer>[1][]): TableState {
 	return actions.reduce(tableReducer, tableReducer(undefined, { type: "init" }));
@@ -78,7 +85,7 @@ describe("tableSlice: answers for another table (CR-51)", () => {
 		expect(state.tableId).toBe(B);
 		expect(state.table?.id).toBe(B);
 		expect(state.mySeatId).toBe("gm-b");
-		expect(state.events.every((e) => e.seatId === "gm-b")).toBe(true);
+		expect(state.feed.story?.events).toEqual([event(1, "gm-b"), event(2, "gm-b")]);
 	});
 
 	it("drops events, seats and presence pushed for another table", () => {
@@ -86,10 +93,10 @@ describe("tableSlice: answers for another table (CR-51)", () => {
 			pending(B),
 			snapshotLoaded(snapshotOf(B, [1], seatB)),
 			eventsReceived({ tableId: A, events: [event(1), event(2)] }),
-			seatsUpdated({ tableId: A, seats: [seatA] }),
+			seatsUpdated({ tableId: A, seats: makeSeatList([seatA], 9) }),
 			presenceChanged({ tableId: A, online: ["gm-a"] }),
 		);
-		expect(state.events).toEqual([event(1, "gm-b")]);
+		expect(state.feed.story?.events).toEqual([event(1, "gm-b")]);
 		expect(state.seats).toEqual([seatB]);
 		expect(state.online).toEqual([]);
 	});
@@ -173,8 +180,8 @@ describe("tableSlice: chapter lists ordered by revision (Phase 2 D-35)", () => {
 			pending(A),
 			snapshotLoaded(snapshotOf(A, [1], seatA, makeChapterList([open1], 1))),
 		);
-		expect(state.chapters).toEqual([open1]);
-		expect(state.chaptersRevision).toBe(1);
+		expect(state.feed.chapters).toEqual([open1]);
+		expect(state.feed.chaptersRevision).toBe(1);
 	});
 
 	it("keeps a revision 2 push when a snapshot with revision 1 arrives after it", () => {
@@ -183,8 +190,8 @@ describe("tableSlice: chapter lists ordered by revision (Phase 2 D-35)", () => {
 			chaptersUpdated({ tableId: A, chapters: makeChapterList([closed1, open2], 2) }),
 			snapshotLoaded(snapshotOf(A, [1], seatA, makeChapterList([open1], 1))),
 		);
-		expect(state.chapters).toEqual([closed1, open2]);
-		expect(state.chaptersRevision).toBe(2);
+		expect(state.feed.chapters).toEqual([closed1, open2]);
+		expect(state.feed.chaptersRevision).toBe(2);
 	});
 
 	it("changes nothing for an equal revision", () => {
@@ -193,7 +200,7 @@ describe("tableSlice: chapter lists ordered by revision (Phase 2 D-35)", () => {
 			chaptersUpdated({ tableId: A, chapters: makeChapterList([open1], 1) }),
 			chaptersUpdated({ tableId: A, chapters: makeChapterList([closed1], 1) }),
 		);
-		expect(state.chapters).toEqual([open1]);
+		expect(state.feed.chapters).toEqual([open1]);
 	});
 
 	it("takes a higher revision and drops a list of another table", () => {
@@ -203,8 +210,8 @@ describe("tableSlice: chapter lists ordered by revision (Phase 2 D-35)", () => {
 			chaptersUpdated({ tableId: B, chapters: makeChapterList([closed1, open2], 9) }),
 			chaptersUpdated({ tableId: A, chapters: makeChapterList([closed1, open2], 2) }),
 		);
-		expect(state.chapters).toEqual([closed1, open2]);
-		expect(state.chaptersRevision).toBe(2);
+		expect(state.feed.chapters).toEqual([closed1, open2]);
+		expect(state.feed.chaptersRevision).toBe(2);
 	});
 
 	it("starts empty with no revision for a new table", () => {
@@ -213,7 +220,29 @@ describe("tableSlice: chapter lists ordered by revision (Phase 2 D-35)", () => {
 			chaptersUpdated({ tableId: A, chapters: makeChapterList([open1], 3) }),
 			pending(B),
 		);
-		expect(state.chapters).toEqual([]);
-		expect(state.chaptersRevision).toBeNull();
+		expect(state.feed.chapters).toEqual([]);
+		expect(state.feed.chaptersRevision).toBeNull();
+	});
+});
+
+describe("tableSlice: seat lists ordered by revision (Phase 2 D-35)", () => {
+	const named = (displayName: string) => [{ ...seatA, displayName }];
+
+	it("takes a higher revision and ignores an equal or lower one", () => {
+		const state = reduce(
+			pending(A),
+			snapshotLoaded(snapshotOf(A, [1])),
+			seatsUpdated({ tableId: A, seats: makeSeatList(named("Bea Mestra"), 2) }),
+			seatsUpdated({ tableId: A, seats: makeSeatList(named("Outra"), 2) }),
+			seatsUpdated({ tableId: A, seats: makeSeatList(named("Velha"), 1) }),
+		);
+		expect(state.seats.map((seat) => seat.displayName)).toEqual(["Bea Mestra"]);
+		expect(state.seatsRevision).toBe(2);
+	});
+
+	it("starts with no revision for a new table", () => {
+		const state = reduce(pending(A), snapshotLoaded(snapshotOf(A, [1])), pending(B));
+		expect(state.seats).toEqual([]);
+		expect(state.seatsRevision).toBeNull();
 	});
 });

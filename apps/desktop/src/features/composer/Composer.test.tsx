@@ -8,7 +8,7 @@ import { connectionChanged, type ConnectionStatus } from "@/store/connectionSlic
 import { makeStore, type AppStore } from "@/store/store";
 import { snapshotLoaded } from "@/store/tableSlice";
 import { Composer } from "./Composer";
-import { makeEvent, makeSnapshot } from "@/test/fixtures";
+import { makeEvent, makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -20,8 +20,8 @@ const postMessageMock = vi.mocked(postMessage);
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const OTHER_TABLE_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const seats: Seat[] = [
-	{ id: "gm", role: "gm", kind: "human", displayName: "Bea", joinedAt: 1 },
-	{ id: "p1", role: "player", kind: "human", displayName: "Ana", joinedAt: 2 },
+	makeSeat(),
+	makeSeat({ id: "p1", role: "player", displayName: "Ana", joinedAt: 2 }),
 ];
 
 const ACTION_PLACEHOLDER = "O que sua personagem faz?";
@@ -38,7 +38,7 @@ function setup(
 	const snapshot: Snapshot = makeSnapshot({
 		table: { id: tableId, name: "A Sala Escura", createdAt: 1 },
 		mySeatId: role === "gm" ? "gm" : "p1",
-		seats,
+		seats: makeSeatList(seats),
 	});
 	store.dispatch(snapshotLoaded(snapshot));
 	store.dispatch(connectionChanged(status));
@@ -130,7 +130,7 @@ describe("Composer for the GM (D-09)", () => {
 			TABLE_ID,
 			expect.objectContaining({ type: "narration", text: "A porta range." }),
 		);
-		expect(store.getState().table.events).toContainEqual(event);
+		expect(store.getState().table.feed.story?.events).toContainEqual(event);
 		expect(box).toHaveValue("");
 		expect(box).toHaveFocus();
 	});

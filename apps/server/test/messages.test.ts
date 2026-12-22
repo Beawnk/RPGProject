@@ -9,6 +9,7 @@ import {
 	postStory as post,
 	snapshotOf as snapshot,
 	tableWith,
+	visibleEvents,
 	type CreatedDevice,
 } from "./helpers";
 
@@ -107,7 +108,9 @@ describe("POST /api/tables/:tableId/messages — text (D-12)", () => {
 		expect(response.status).toBe(201);
 		const { event } = await response.json<{ event: TableEvent }>();
 		expect(event.body).toBe("um\ndois");
-		const stored = (await snapshot(gm.token, tableId)).events.find((e) => e.seq === event.seq);
+		const stored = visibleEvents(await snapshot(gm.token, tableId)).find(
+			(e) => e.seq === event.seq,
+		);
 		expect(stored?.body).toBe("um\ndois");
 	});
 });
@@ -132,7 +135,9 @@ describe("POST /api/tables/:tableId/messages — idempotency (T-06-07)", () => {
 		const b = (await second.json<{ event: TableEvent }>()).event;
 		expect(b.seq).toBe(a.seq);
 
-		const copies = (await snapshot(gm.token, tableId)).events.filter((e) => e.body === "Uma vez.");
+		const copies = visibleEvents(await snapshot(gm.token, tableId)).filter(
+			(e) => e.body === "Uma vez.",
+		);
 		expect(copies).toHaveLength(1);
 	});
 });
@@ -158,15 +163,15 @@ describe("request body size (WR-03)", () => {
 
 	it("refuses a message body over 64 KiB with 400 invalid_input, before the room sees it", async () => {
 		const { gm, tableId } = await gmTable();
-		const body = padded({ type: "narration", text: "Olá", clientCmdId: cmdId() });
+		const body = padded({ channel: "story", type: "narration", text: "Olá", clientCmdId: cmdId() });
 		const response = await call(
 			`/api/tables/${tableId}/messages`,
 			authed(gm.token, { method: "POST", headers: { "Content-Type": "application/json" }, body }),
 		);
 		expect(response.status).toBe(400);
 		expect(await response.json()).toEqual({ error: "invalid_input" });
-		// table.created and chapter.opened only: the oversized message never reached the room.
-		expect((await snapshot(gm.token, tableId)).events).toHaveLength(2);
+		// table.created only (chapter.opened is never in a page): the message never reached the room.
+		expect(visibleEvents(await snapshot(gm.token, tableId))).toHaveLength(1);
 	});
 
 	it("refuses an oversized body on the public device route too", async () => {

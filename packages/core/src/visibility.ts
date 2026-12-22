@@ -1,0 +1,27 @@
+import { z } from "./zod";
+import { MAX_PLAYERS } from "./limits";
+import type { Role } from "./seats";
+
+/**
+ * Phase 2 D-01 to D-03: who an event was sent to, as the author chose it. `to` holds the chosen
+ * seats and never the author. The GM is there only when chosen: that the GM reads every whisper
+ * is a rule of visibleTo, not data, so changing it needs no migration.
+ */
+export const audienceSchema = z.discriminatedUnion("kind", [
+	z.object({ kind: z.literal("table") }),
+	z.object({ kind: z.literal("whisper"), to: z.string().array().min(1).max(MAX_PLAYERS) }),
+]);
+
+export type Audience = z.infer<typeof audienceSchema>;
+/** The seat a record would be sent to. */
+export type Viewer = { id: string; role: Role };
+
+/**
+ * ACCS-06, Phase 2 D-01 and D-25: the only place that decides whether a seat may receive a
+ * record. The room calls it on every outbound event, live and read.
+ */
+export function visibleTo(record: { seatId: string; audience: Audience }, viewer: Viewer): boolean {
+	if (record.audience.kind === "table") return true;
+	if (viewer.role === "gm") return true;
+	return record.seatId === viewer.id || record.audience.to.includes(viewer.id);
+}

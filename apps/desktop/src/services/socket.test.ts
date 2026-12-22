@@ -10,7 +10,14 @@ import { getSnapshot } from "@/services/api";
 import { store } from "@/store/store";
 import { openTable } from "@/store/tableSlice";
 import { connectTable, reconnectNow } from "./socket";
-import { makeChapter, makeChapterList, makeEvent, makeSeat, makeSnapshot } from "@/test/fixtures";
+import {
+	makeChapter,
+	makeChapterList,
+	makeEvent,
+	makeSeat,
+	makeSeatList,
+	makeSnapshot,
+} from "@/test/fixtures";
 
 /** Stands in for partysocket: records listeners so a test can fire open/message/close by hand. */
 const fake = vi.hoisted(() => {
@@ -74,7 +81,7 @@ function snapshotOf(tableId: string, seqs: number[]): Snapshot {
 	return makeSnapshot({
 		table: { id: tableId, name: `Mesa ${tableId.slice(0, 4)}`, createdAt: 1 },
 		mySeatId: seatId,
-		seats: [makeSeat({ id: seatId })],
+		seats: makeSeatList([makeSeat({ id: seatId })]),
 		events: seqs.map((seq) => event(seq, seatId)),
 	});
 }
@@ -96,13 +103,15 @@ function deferredSnapshots() {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const lastSocket = () => fake.FakeSocket.instances.at(-1)!;
-const seqs = () => store.getState().table.events.map((e) => e.seq);
+const seqs = () => store.getState().table.feed.story?.events.map((e) => e.seq);
 
 let stops: (() => void)[] = [];
 
 beforeEach(() => {
 	getSnapshotMock.mockReset();
 	fake.FakeSocket.instances = [];
+	// The app store is shared by every test here: opening another table drops what the last left.
+	store.dispatch(openTable.pending("reset", crypto.randomUUID()));
 });
 
 afterEach(() => {
@@ -124,12 +133,12 @@ describe("connectTable and the table state", () => {
 			[makeChapter({ number: 1, closedAt: 5 }), makeChapter({ number: 2 })],
 			7,
 		);
-		lastSocket().emit("message", { data: JSON.stringify({ v: 1, type: "chapters", chapters }) });
+		lastSocket().emit("message", { data: JSON.stringify({ v: 2, type: "chapters", chapters }) });
 		await flush();
 
 		const table = store.getState().table;
-		expect(table.chapters).toEqual(chapters.items);
-		expect(table.chaptersRevision).toBe(7);
+		expect(table.feed.chapters).toEqual(chapters.items);
+		expect(table.feed.chaptersRevision).toBe(7);
 		expect(table.online).toEqual([]);
 	});
 
@@ -139,7 +148,7 @@ describe("connectTable and the table state", () => {
 		stops.push(connectTable(A));
 		lastSocket().emit("open");
 		lastSocket().emit("message", {
-			data: JSON.stringify({ v: 1, type: "events", events: [event(5, "gm-6f1c")] }),
+			data: JSON.stringify({ v: 2, type: "events", events: [event(5, "gm-6f1c")] }),
 		});
 
 		snapshots.answerAll(A, snapshotOf(A, [1, 2, 3, 4]));
@@ -167,13 +176,13 @@ describe("connectTable and the table state", () => {
 		snapshots.answerAll(A, snapshotOf(A, [1, 2, 3]));
 		await openingA;
 		socketA.emit("message", {
-			data: JSON.stringify({ v: 1, type: "events", events: [event(9, "gm-6f1c")] }),
+			data: JSON.stringify({ v: 2, type: "events", events: [event(9, "gm-6f1c")] }),
 		});
 		await flush();
 
 		const table = store.getState().table;
 		expect(table.table?.id).toBe(B);
-		expect(table.events.every((e) => e.seatId === "gm-0a1b")).toBe(true);
+		expect(table.feed.story?.events.every((e) => e.seatId === "gm-0a1b")).toBe(true);
 		expect(seqs()).toEqual([1, 2]);
 	});
 });

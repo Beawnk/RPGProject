@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import type { ServerMessage, Snapshot } from "@rpg/core";
+import type { ServerMessage, Snapshot, TableEvent } from "@rpg/core";
 
 let ipCounter = 0;
 /** A distinct client IP per call, so normal tests never share a rate-limit bucket. */
@@ -155,7 +155,7 @@ export function openChapter(
 	);
 }
 
-/** POST /messages with a story message (narration, action or speech). */
+/** POST /messages with a story message (narration, action or speech), wire version 2. */
 export function postStory(
 	token: string,
 	tableId: string,
@@ -163,7 +163,7 @@ export function postStory(
 ): Promise<Response> {
 	return call(
 		`/api/tables/${tableId}/messages`,
-		authed(token, json({ clientCmdId: cmdId(), ...body })),
+		authed(token, json({ channel: "story", clientCmdId: cmdId(), ...body })),
 	);
 }
 
@@ -171,6 +171,13 @@ export async function snapshotOf(token: string, tableId: string): Promise<Snapsh
 	const response = await call(`/api/tables/${tableId}/snapshot`, authed(token));
 	expect(response.status).toBe(200);
 	return response.json<Snapshot>();
+}
+
+/** Every event a snapshot carries (story window plus Conversa window), by seq. */
+export function visibleEvents(snapshot: Snapshot): TableEvent[] {
+	return [...(snapshot.story?.page.events ?? []), ...snapshot.conversation.events].sort(
+		(a, b) => a.seq - b.seq,
+	);
 }
 
 /** The seat id of the device in this table (read from its own snapshot). */

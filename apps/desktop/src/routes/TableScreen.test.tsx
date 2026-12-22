@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Snapshot } from "@rpg/core";
 import { Provider } from "react-redux";
@@ -7,9 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tokenKey } from "@/platform/browser";
 import { getLastTableId, setLastTableId } from "@/services/prefs";
 import { makeStore } from "@/store/store";
+import { chaptersUpdated } from "@/store/tableSlice";
 import { strings } from "@/strings";
 import { TableScreen } from "./TableScreen";
-import { makeChapter, makeChapterList, makeEvent, makeSeat, makeSnapshot } from "@/test/fixtures";
+import {
+	makeChapter,
+	makeChapterList,
+	makeEvent,
+	makeSeatList,
+	makeSnapshot,
+} from "@/test/fixtures";
 
 // The live connection is plan 01-06's; these cases exercise the HTTP open path only.
 vi.mock("@/services/socket", () => ({ connectTable: () => () => {}, reconnectNow: () => {} }));
@@ -21,7 +28,7 @@ const NARRATION = "A porta range e uma luz fraca aparece no corredor.";
 const snapshot: Snapshot = makeSnapshot({
 	table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
 	mySeatId: "gm",
-	seats: [makeSeat()],
+	seats: makeSeatList(),
 	events: [
 		makeEvent({ seq: 1, type: "table.created", createdAt: 1, chapterNumber: null }),
 		makeEvent({ seq: 2, type: "chapter.opened", createdAt: 2 }),
@@ -47,7 +54,7 @@ function answerSnapshot(...answers: Answer[]) {
 	});
 }
 
-function renderTable(state?: unknown) {
+function renderTable(state?: unknown, store = makeStore()) {
 	const router = createMemoryRouter(
 		[
 			{ path: "/mesa/:tableId", element: <TableScreen /> },
@@ -56,7 +63,7 @@ function renderTable(state?: unknown) {
 		{ initialEntries: [{ pathname: `/mesa/${TABLE_ID}`, state }] },
 	);
 	render(
-		<Provider store={makeStore()}>
+		<Provider store={store}>
 			<RouterProvider router={router} />
 		</Provider>,
 	);
@@ -214,7 +221,7 @@ describe("TableScreen story footer (Phase 2 D-15)", () => {
 	const noSession = makeSnapshot({
 		table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
 		mySeatId: "gm",
-		seats: [makeSeat()],
+		seats: makeSeatList(),
 		events: [makeEvent({ seq: 1, type: "table.created", chapterNumber: null })],
 		chapters: makeChapterList([], 0),
 	});
@@ -254,5 +261,50 @@ describe("TableScreen story footer (Phase 2 D-15)", () => {
 		renderTable();
 		await userEvent.click(await screen.findByRole("button", { name: "Abrir Sessão 1" }));
 		expect(await screen.findByRole("dialog", { name: "Abrir a Sessão 1" })).toBeInTheDocument();
+	});
+});
+
+describe("TableScreen when the GM opens the next session (Phase 2 D-13)", () => {
+	const next = makeChapterList(
+		[makeChapter({ openedAt: 2, closedAt: 9 }), makeChapter({ number: 2, openedAt: 9 })],
+		2,
+	);
+
+	it("takes the person to Sessão 2 with a clean feed", async () => {
+		const store = makeStore();
+		answerSnapshot({ status: 200, body: snapshot });
+		renderTable(undefined, store);
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+
+		act(() => {
+			store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters: next }));
+		});
+		expect(screen.queryByText(NARRATION)).not.toBeInTheDocument();
+		expect(screen.getByRole("heading", { name: "A Sessão 2 começou" })).toBeInTheDocument();
+		expect(screen.queryByTestId("feed-skeleton")).not.toBeInTheDocument();
+	});
+
+	it("shows the feed skeleton while the session on screen still has to load", async () => {
+		const store = makeStore();
+		answerSnapshot({
+			status: 200,
+			body: makeSnapshot({ table: snapshot.table, chapters: next }),
+		});
+		renderTable(undefined, store);
+		expect(await screen.findByRole("heading", { name: "A Sessão 2 começou" })).toBeInTheDocument();
+
+		// Sessão 1 is current again and was already known: its messages have to be read first.
+		act(() => {
+			store.dispatch(
+				chaptersUpdated({
+					tableId: TABLE_ID,
+					chapters: makeChapterList(
+						[makeChapter({ openedAt: 2 }), makeChapter({ number: 2, openedAt: 9, closedAt: 10 })],
+						3,
+					),
+				}),
+			);
+		});
+		expect(screen.getByTestId("feed-skeleton")).toBeInTheDocument();
 	});
 });

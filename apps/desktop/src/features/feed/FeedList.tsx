@@ -1,4 +1,4 @@
-import { can, currentChapter } from "@rpg/core";
+import { can } from "@rpg/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -27,25 +27,24 @@ function useNow(): number {
 }
 
 /**
- * The feed column (UI-SPEC "Anatomia do feed" and "Rolagem"): its own scroll, whole feed
- * oldest first with day dividers (D-11). Opens at the end; a new message keeps following while
- * the reader is within 80px of the end or when it is the reader's own; otherwise the position
- * stays and "Novas mensagens" appears. Messages appear without animation. The button glides to
+ * The feed column (UI-SPEC "Anatomia do feed" and "Rolagem"): its own scroll, the session on
+ * screen oldest first with day dividers (Phase 2 D-13). Opens at the end; a new message keeps
+ * following while the reader is within 80px of the end or when it is the reader's own; otherwise
+ * the position stays and "Novas mensagens" appears. Messages appear without animation. The button glides to
  * the end (instant under reduced motion) and in-between positions of that glide never count as
  * "scrolled up".
  *
- * FEED-06: until plan 02-02 every session is in this one list, each starting with its start line
- * and ending with its end line. The follow decision tracks the last visible row (a
- * chapter.opened event is not a row; the start line it anchors is).
+ * The follow decision tracks the last visible row. The table screen gives each session its own
+ * instance (key), so changing session never carries over a scroll position.
  */
 export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
-	const { tableId, table, seats, events, mySeatId, chapters } = useAppSelector(
-		(state) => state.table,
-	);
+	const { tableId, table, seats, mySeatId, feed } = useAppSelector((state) => state.table);
+	const { story } = feed;
+	const chapter = feed.chapters.find((item) => item.number === feed.viewedChapter);
 	const now = useNow();
 	const scrollerRef = useRef<HTMLDivElement>(null);
 
-	const rows = buildFeedRows(events, seats, chapters, now);
+	const rows = story && chapter ? buildFeedRows(story, chapter, seats, now) : [];
 	const last = rows[rows.length - 1];
 	const lastSeq = last?.key ?? null;
 	const [trackedSeq, setTrackedSeq] = useState(lastSeq);
@@ -113,7 +112,6 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 	}
 
 	const mySeat = seats.find((seat) => seat.id === mySeatId);
-	const current = currentChapter(chapters);
 	const role = mySeat && can(mySeat, "chapter:manage") ? "gm" : "player";
 
 	return (
@@ -144,7 +142,7 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 						),
 					)}
 					{mySeat &&
-						(current === null ? (
+						(chapter === undefined ? (
 							role === "gm" ? (
 								<EmptyFeed
 									variant="noChapter"
@@ -157,9 +155,10 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 								<EmptyFeed variant="noChapter" role="player" />
 							)
 						) : (
-							current.closedAt === null &&
-							!hasStoryMessages(events, current.number) && (
-								<EmptyFeed variant="chapterOpen" role={role} number={current.number} />
+							story !== null &&
+							chapter.closedAt === null &&
+							!hasStoryMessages(story) && (
+								<EmptyFeed variant="chapterOpen" role={role} number={chapter.number} />
 							)
 						))}
 				</div>

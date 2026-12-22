@@ -7,7 +7,14 @@ import { getInvite } from "@/services/api";
 import { makeStore, type AppStore } from "@/store/store";
 import { eventsReceived, snapshotLoaded } from "@/store/tableSlice";
 import { FeedList } from "./FeedList";
-import { makeChapter, makeChapterList, makeEvent, makeSnapshot } from "@/test/fixtures";
+import {
+	makeChapter,
+	makeChapterList,
+	makeEvent,
+	makeSeat,
+	makeSeatList,
+	makeSnapshot,
+} from "@/test/fixtures";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -19,8 +26,8 @@ const getInviteMock = vi.mocked(getInvite);
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const NEW_MESSAGES = "Novas mensagens";
 const seats: Seat[] = [
-	{ id: "gm", role: "gm", kind: "human", displayName: "Bea", joinedAt: 1 },
-	{ id: "p1", role: "player", kind: "human", displayName: "Ana", joinedAt: 2 },
+	makeSeat(),
+	makeSeat({ id: "p1", role: "player", displayName: "Ana", joinedAt: 2 }),
 ];
 // Start of the current local day, so the "Hoje" divider holds on whatever day the suite runs
 // (a fixed date broke this test once the clock passed midnight).
@@ -117,7 +124,7 @@ function setup(
 	const snapshot: Snapshot = makeSnapshot({
 		table: { id: TABLE_ID, name: "A Sala Escura", createdAt: T0 },
 		mySeatId,
-		seats,
+		seats: makeSeatList(seats),
 		events,
 		chapters,
 	});
@@ -288,17 +295,18 @@ describe("FeedList empty states (Phase 2 UI-SPEC)", () => {
 		expect(getInviteMock).toHaveBeenCalledWith(TABLE_ID);
 	});
 
-	it("player, no session: 'A história ainda não começou' below the joined line, no buttons", () => {
+	it("player, no session: 'A história ainda não começou', no buttons and no table-level line (D-34)", () => {
 		setup("p1", systemOnly, noChapters);
-		const joined = screen.getByText("Ana entrou na mesa.");
-		const heading = screen.getByRole("heading", { name: "A história ainda não começou" });
+		expect(
+			screen.getByRole("heading", { name: "A história ainda não começou" }),
+		).toBeInTheDocument();
+		expect(screen.queryByText("Ana entrou na mesa.")).toBeNull();
 		expect(
 			screen.getByText(
 				"Quando o mestre abrir a Sessão 1, a história aparece aqui. Enquanto isso, dá para conversar com o grupo na Conversa.",
 			),
 		).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Abrir Sessão 1" })).toBeNull();
-		expect(joined.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "Convidar jogadores" })).toBeNull();
 	});
 
@@ -327,13 +335,17 @@ describe("FeedList empty states (Phase 2 UI-SPEC)", () => {
 	});
 });
 
-describe("FeedList session lines (FEED-06)", () => {
-	it("draws 'Sessão {n} começou' before the first event of each session and the end line where it closed", () => {
+describe("FeedList session lines (FEED-06, Phase 2 D-13)", () => {
+	const lines = () =>
+		screen
+			.getAllByText(/^Sessão \d (começou|encerrada) · /)
+			.map((node) => node.textContent?.split(" · ")[0]);
+
+	it("shows only the current session, starting with its start line", () => {
 		const events = [
-			event(1, "table.created", "gm"),
 			event(2, "chapter.opened", "gm"),
 			event(3, "narration", "gm"),
-			{ ...event(4, "chapter.closed", "gm"), chapterNumber: 1 },
+			event(4, "chapter.closed", "gm"),
 			{ ...event(5, "chapter.opened", "gm"), chapterNumber: 2 },
 			{ ...event(6, "narration", "gm"), chapterNumber: 2 },
 		];
@@ -342,9 +354,14 @@ describe("FeedList session lines (FEED-06)", () => {
 			makeChapter({ number: 2, openedAt: T0 + 5000 }),
 		]);
 		setup("p1", events, chapters);
-		const lines = screen
-			.getAllByText(/^Sessão \d (começou|encerrada) · /)
-			.map((node) => node.textContent?.split(" · ")[0]);
-		expect(lines).toEqual(["Sessão 1 começou", "Sessão 1 encerrada", "Sessão 2 começou"]);
+		expect(lines()).toEqual(["Sessão 2 começou"]);
+		expect(screen.getByText("mensagem 6")).toBeInTheDocument();
+		expect(screen.queryByText("mensagem 3")).toBeNull();
+	});
+
+	it("ends a closed session with its end line", () => {
+		const chapters = makeChapterList([makeChapter({ openedAt: T0, closedAt: T0 + 4000 })]);
+		setup("p1", [event(3, "narration", "gm"), event(4, "chapter.closed", "gm")], chapters);
+		expect(lines()).toEqual(["Sessão 1 começou", "Sessão 1 encerrada"]);
 	});
 });

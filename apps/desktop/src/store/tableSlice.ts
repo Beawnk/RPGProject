@@ -1,10 +1,14 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import {
+	applyChapters,
+	applySnapshot,
+	emptyFeedState,
 	isNewerRevision,
-	mergeEvents,
-	type Chapter,
+	receiveEvents,
 	type ChapterList,
+	type FeedState,
 	type Seat,
+	type SeatList,
 	type Snapshot,
 	type TableEvent,
 } from "@rpg/core";
@@ -17,17 +21,17 @@ export interface TableState {
 	tableId: string | null;
 	table: Snapshot["table"] | null;
 	mySeatId: string | null;
+	/** Every seat of the table (inactive ones too), as of `seatsRevision`. */
 	seats: Seat[];
-	events: TableEvent[];
+	/** The room's revision of `seats` (null until a list arrived). */
+	seatsRevision: number | null;
+	/** Phase 2 D-13: chapters, the two windows and what still waits. Core sync.ts owns its rules. */
+	feed: FeedState;
 	status: TableStatus;
 	/** The ApiError code of the last rejected openTable (cleared on pending and on success). */
 	loadError: ApiError["code"] | null;
 	/** D-14: seat ids with the table open right now (pushed by the room, never stored). */
 	online: string[];
-	/** FEED-06: every chapter of the table, as of `chaptersRevision`. */
-	chapters: Chapter[];
-	/** The room's revision of `chapters` (null until a list arrived). */
-	chaptersRevision: number | null;
 }
 
 const initialState: TableState = {
@@ -35,12 +39,11 @@ const initialState: TableState = {
 	table: null,
 	mySeatId: null,
 	seats: [],
-	events: [],
+	seatsRevision: null,
+	feed: emptyFeedState,
 	status: "idle",
 	loadError: null,
 	online: [],
-	chapters: [],
-	chaptersRevision: null,
 };
 
 /**
@@ -51,7 +54,7 @@ function isCurrent(state: TableState, tableId: string): boolean {
 	return state.tableId !== null && state.tableId.toLowerCase() === tableId.toLowerCase();
 }
 
-/** D-11/D-13: reads the whole feed, then remembers this table as the last one opened. */
+/** D-13: reads the table's snapshot, then remembers this table as the last one opened. */
 export const openTable = createAsyncThunk<
 	void,
 	string,
@@ -75,13 +78,13 @@ export const openTable = createAsyncThunk<
 });
 
 /**
- * Phase 2 D-35 groundwork: keeps an incoming chapter list only when its revision is higher than
- * the one held, so a late snapshot or answer never brings back an older list.
+ * Phase 2 D-35: keeps an incoming seat list only when its revision is higher than the one held,
+ * so a late snapshot never brings back an old name.
  */
-function takeChapters(state: TableState, incoming: ChapterList): void {
-	if (!isNewerRevision(state.chaptersRevision, incoming.revision)) return;
-	state.chapters = incoming.items;
-	state.chaptersRevision = incoming.revision;
+function takeSeats(state: TableState, incoming: SeatList): void {
+	if (!isNewerRevision(state.seatsRevision, incoming.revision)) return;
+	state.seats = incoming.items;
+	state.seatsRevision = incoming.revision;
 }
 
 /**
@@ -108,32 +111,32 @@ const tableSlice = createSlice({
 	reducers: {
 		/**
 		 * CR-51, CR-52: a snapshot of another table (a late answer) is dropped. For the table on
-		 * screen, events pushed by the socket before it arrived are kept (merged by seq).
+		 * screen, core applySnapshot places the events the socket pushed before it arrived.
 		 */
 		snapshotLoaded: (state, action: PayloadAction<Snapshot>) => {
-			const { table, mySeatId, seats, events, chapters } = action.payload;
+			const { table, mySeatId, seats } = action.payload;
 			if (state.tableId === null) state.tableId = table.id;
 			else if (!isCurrent(state, table.id)) return;
 			state.table = table;
 			state.mySeatId = mySeatId;
-			state.seats = seats;
-			state.events = mergeEvents(state.events, events);
-			takeChapters(state, chapters);
+			takeSeats(state, seats);
+			state.feed = applySnapshot(state.feed, action.payload);
 			state.status = "ready";
 			state.loadError = null;
 		},
 		eventsReceived: (state, action: PayloadAction<{ tableId: string; events: TableEvent[] }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
-			state.events = mergeEvents(state.events, action.payload.events);
+			state.feed = receiveEvents(state.feed, action.payload.events);
 		},
-		/** FEED-06: a `chapters` push or a command answer; ordered by revision (takeChapters). */
+		/** FEED-06: a `chapters` push or a command answer; ordered by revision (core applyChapters). */
 		chaptersUpdated: (state, action: PayloadAction<{ tableId: string; chapters: ChapterList }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
-			takeChapters(state, action.payload.chapters);
+			state.feed = applyChapters(state.feed, action.payload.chapters);
 		},
-		seatsUpdated: (state, action: PayloadAction<{ tableId: string; seats: Seat[] }>) => {
+		/** A `seats` push (join, rename); ordered by revision (takeSeats). */
+		seatsUpdated: (state, action: PayloadAction<{ tableId: string; seats: SeatList }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
-			state.seats = action.payload.seats;
+			takeSeats(state, action.payload.seats);
 		},
 		presenceChanged: (state, action: PayloadAction<{ tableId: string; online: string[] }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
