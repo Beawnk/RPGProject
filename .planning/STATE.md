@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-03-PLAN.md
-last_updated: "2026-12-22T12:56:18.313Z"
+stopped_at: Completed 02-04-PLAN.md
+last_updated: "2026-12-22T13:19:03.900Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 02 execution started
-state_head: 601ef073586dfc388eda9984293475d7ed81bdd0
+state_head: e00ac4e932309f9e0625f093a85f573c800282b2
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 14
+  completed_plans: 15
   percent: 13
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 4 of 16
+Plan: 5 of 16
 Status: Ready to execute
 Last activity: 2026-12-21 — Phase 02 execution started
 
@@ -72,6 +72,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P01 | 19min | 2 tasks | 55 files |
 | Phase 02 P02 | 14min | 2 tasks | 48 files |
 | Phase 02 P03 | 12min | 2 tasks | 48 files |
+| Phase 02 P04 | 16min | 2 tasks | 42 files |
 
 ## Accumulated Context
 
@@ -123,6 +124,9 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-03: each composer's draft and send state live in the store, per table and channel, so a tab switch or a closed Sheet loses neither the text nor the failure notice
 - [Phase 02]: 02-03: the Conversa/Participantes column is mounted only where it shows (aside from 1024px, Sheet below), through useMediaQuery
 - [Phase 02]: 02-03: normalizeText drops control and bidi characters; normalizeName also drops invisible ones (except U+200D) and a name with nothing visible is refused (IN-01)
+- [Phase 02]: 02-04: `to` is a required field of postMessage ([] = whole table); without it the server answers 400, so a client bug never publishes a secret
+- [Phase 02]: 02-04: a whisper stores only whom the author chose; the GM reads it through visibleTo and is never added to the recipients
+- [Phase 02]: 02-04: every new HTTP read that answers with events gets an entry in READ_PATHS (apps/server/test/helpers.ts), so the leak matrix covers it
 
 ### Pending Todos
 
@@ -162,6 +166,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T12:56:18.073Z
-Stopped at: Completed 02-03-PLAN.md
+Last session: 2026-12-22T13:19:03.646Z
+Stopped at: Completed 02-04-PLAN.md
 Resume file: None
