@@ -158,8 +158,8 @@ export function ChapterRail({
 						// session on screen, Radix focuses the first control.
 						if (hover.openedBy === "hover" || focusRow(listRef.current)) event.preventDefault();
 					}}
-					// The layer closes the list with the click, after taking it: closing on the press would
-					// let the rest of that click reach what is below.
+					// The layer closes the list, with the click it took. Radix would close it at the press
+					// of any button but the main one, and the rest of it would reach what is below.
 					onPointerDownOutside={(event) => {
 						if (event.target === layerRef.current) event.preventDefault();
 					}}
