@@ -776,15 +776,16 @@ export class TableRoom extends DurableObject<Env> {
 
 	/**
 	 * FEED-06, Phase 2 D-13: one window of any chapter, open or closed, for whoever sits at the
-	 * table: its end, or its beginning with `from: "start"`. A closed chapter is as readable as it
-	 * was when open, and its whispers go through the same filter.
+	 * table: its end, its beginning with `from: "start"`, or the page next to a row it already has
+	 * (`before` or `after`). A closed chapter is as readable as it was when open, and its whispers
+	 * go through the same filter.
 	 */
-	chapterPage(deviceId: string, number: number, { from }: PageQuery): Result<FeedPage> {
+	chapterPage(deviceId: string, number: number, query: PageQuery): Result<FeedPage> {
 		if (!this.meta()) return fail("table_not_found");
 		const seat = this.memberOf(deviceId);
 		if (!seat.ok) return seat;
 		if (!this.chapterRows().some((chapter) => chapter.number === number)) return fail("not_found");
-		return ok(this.feedPage(seat.value, "chapter_number = ?", [number], from));
+		return ok(this.feedPage(seat.value, "chapter_number = ?", [number], query));
 	}
 
 	/**
@@ -823,25 +824,30 @@ export class TableRoom extends DurableObject<Env> {
 	}
 
 	/**
-	 * The last FEED_PAGE_SIZE rows of one chapter, or of the Conversa, that the viewer may see; the
-	 * first ones with `from` "start".
+	 * FEED_PAGE_SIZE rows of one chapter, or of the Conversa, that the viewer may see: the last
+	 * ones, the first ones with `from` "start", or the ones right before or after a seq. On the side
+	 * the page grows to, `hasMore` comes from finding one more visible row (T-02-08-01). On the
+	 * cursor's own side it is always true: that is where the reader came from, so it tells nothing.
 	 */
 	private feedPage(
 		viewer: Viewer,
 		where: string,
 		params: (string | number)[],
-		from?: "start",
+		{ before, after, from }: PageQuery = {},
 	): FeedPage {
+		const upwards = from === "start" || after !== undefined;
+		const cursor = before ?? after;
+		const next = cursor === undefined ? "" : ` AND seq ${upwards ? ">" : "<"} ?`;
 		const { events, hasMore } = this.readVisible(viewer, {
-			where: `${where} AND type NOT IN (${NOT_IN_PAGES.map(() => "?").join(", ")})`,
-			params: [...params, ...NOT_IN_PAGES],
-			order: from === "start" ? "ASC" : "DESC",
+			where: `${where} AND type NOT IN (${NOT_IN_PAGES.map(() => "?").join(", ")})${next}`,
+			params: [...params, ...NOT_IN_PAGES, ...(cursor === undefined ? [] : [cursor])],
+			order: upwards ? "ASC" : "DESC",
 			limit: FEED_PAGE_SIZE,
 		});
 		return {
 			events,
-			hasMoreBefore: from !== "start" && hasMore,
-			hasMoreAfter: from === "start" && hasMore,
+			hasMoreBefore: upwards ? after !== undefined : hasMore,
+			hasMoreAfter: upwards ? hasMore : before !== undefined,
 			beforeCursor: events[0]?.seq ?? null,
 			afterCursor: events.at(-1)?.seq ?? null,
 		};

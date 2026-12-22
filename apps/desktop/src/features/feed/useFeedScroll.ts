@@ -105,11 +105,19 @@ export function useFeedScroll({
 		setShowNew(false);
 	}
 
+	/** Older messages entered above during the glide and moved the end: it goes on to the new one. */
+	function resumeGlide() {
+		const scroller = scrollerRef.current;
+		if (!scroller || !glidingRef.current) return;
+		scroller.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
+	}
+
 	return {
 		scrollerRef,
 		showNew,
 		jumpToEnd,
 		atBottom,
+		resumeGlide,
 		scrollerProps: {
 			onScroll: handleScroll,
 			onScrollEnd: handleScrollEnd,

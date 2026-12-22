@@ -21,3 +21,20 @@ export function isNearBottom(
 export function scrollBehaviorFor(prefersReducedMotion: boolean): ScrollBehavior {
 	return prefersReducedMotion ? "auto" : "smooth";
 }
+
+/** UI-SPEC "Paginação": how close to an edge of the list the next page is asked for, in px. */
+export const PAGE_EDGE_PX = 200;
+
+/** `distance` is how much is left to scroll until that edge. */
+export function isNearEdge(distance: number): boolean {
+	return distance <= PAGE_EDGE_PX;
+}
+
+/**
+ * The scrollTop that keeps a message where the reader sees it, whatever was added or taken away
+ * above it. `anchorTop` is where the message is now inside the content, `offset` how far below the
+ * top of the visible area it was.
+ */
+export function anchoredScrollTop(anchorTop: number, offset: number): number {
+	return anchorTop - offset;
+}

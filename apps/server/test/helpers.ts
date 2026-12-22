@@ -199,7 +199,7 @@ export function renameChapter(
 	);
 }
 
-/** GET /chapters/:number/events (FEED-06): the end of the chapter, or `query` ("?from=start"). */
+/** GET /chapters/:number/events (FEED-06): the end of the chapter, or `query` ("?before=12"). */
 export function getChapterPage(
 	token: string,
 	tableId: string,
@@ -435,6 +435,18 @@ export const READ_PATHS: ReadPath[] = [
 		name: `GET /chapters/:number/events${query}`,
 		read: (token, tableId, { chapterNumber }) =>
 			getChapterPage(token, tableId, chapterNumber ?? 1, query),
+		covers: ({ channel }) => channel === "story",
+		expectedStatus: memberStatus,
+	})),
+	// The pages next to a row: everything before the end of the log, and everything from the
+	// whisper on (it is the first row after `seq - 1`, and the marker comes after it).
+	...[
+		{ name: "before", query: () => `?before=${Number.MAX_SAFE_INTEGER}` },
+		{ name: "after", query: ({ seq }: WhisperScenario) => `?after=${seq - 1}` },
+	].map(({ name, query }): ReadPath => ({
+		name: `GET /chapters/:number/events?${name}=`,
+		read: (token, tableId, scenario) =>
+			getChapterPage(token, tableId, scenario.chapterNumber ?? 1, query(scenario)),
 		covers: ({ channel }) => channel === "story",
 		expectedStatus: memberStatus,
 	})),

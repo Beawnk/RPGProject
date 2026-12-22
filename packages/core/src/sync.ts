@@ -8,6 +8,7 @@ import {
 	type TableEvent,
 } from "./events";
 import { CATCH_UP_MAX_EVENTS } from "./limits";
+import type { Channel } from "./messages";
 import { isNewerRevision } from "./revision";
 import { seatListSchema } from "./seats";
 
@@ -169,6 +170,56 @@ export function chapterLoaded(state: FeedState, number: number, page: FeedPage):
 	return receiveEvents({ ...state, story: page, pending: [] }, state.pending);
 }
 
+/** The two sides a window grows on. */
+export type PageDirection = "older" | "newer";
+
+/** The window of a channel, or null when it is not loaded or belongs to another chapter. */
+function windowOf(
+	state: FeedState,
+	channel: Channel,
+	chapterNumber: number | null,
+): FeedPage | null {
+	if (channel === "conversation") return state.conversation;
+	return chapterNumber === state.viewedChapter ? state.story : null;
+}
+
+/**
+ * The seq to ask the next page of a window with, or null when there is nothing to ask: the window
+ * is not on screen, or it already reaches that side.
+ */
+export function pageCursor(
+	state: FeedState,
+	channel: Channel,
+	chapterNumber: number | null,
+	direction: PageDirection,
+): number | null {
+	const window = windowOf(state, channel, chapterNumber);
+	if (window === null) return null;
+	if (direction === "older") return window.hasMoreBefore ? window.beforeCursor : null;
+	return window.hasMoreAfter ? window.afterCursor : null;
+}
+
+/**
+ * Phase 2 D-13: the page right before a window (asked with its pageCursor). Changes nothing when
+ * that window is no longer on screen. The sync cursor stays: old rows say nothing about new ones.
+ */
+export function applyOlderPage(
+	state: FeedState,
+	channel: Channel,
+	chapterNumber: number | null,
+	page: FeedPage,
+): FeedState {
+	const window = windowOf(state, channel, chapterNumber);
+	if (window === null || !window.hasMoreBefore) return state;
+	const grown: FeedPage = {
+		...window,
+		events: mergeEvents(window.events, page.events),
+		hasMoreBefore: page.hasMoreBefore,
+		beforeCursor: page.beforeCursor ?? window.beforeCursor,
+	};
+	return channel === "story" ? { ...state, story: grown } : { ...state, conversation: grown };
+}
+
 /**
  * True for a snapshot read before the one already applied (its answer took longer). Whatever it
  * says about the feed or the reader's own seat is older than what is on screen.
@@ -241,19 +292,27 @@ export function applySnapshot(state: FeedState, snapshot: Snapshot): FeedState {
 	);
 }
 
-/**
- * Query of GET /chapters/:number/events: nothing for the end of the chapter, `from=start` for its
- * beginning. Strict, so a misspelled query is refused instead of answered with another page.
- */
-export const pageQuerySchema = z.object({ from: z.literal("start").optional() }).strict();
-export type PageQuery = z.infer<typeof pageQuerySchema>;
-
-/** The `after` of GET /events: digits only, from 0 to a safe integer (T-02-05-05). */
+/** A seq written in a query: digits only, from 0 to a safe integer (T-02-05-05, T-02-08-03). */
 export const seqQuerySchema = z
 	.string()
 	.regex(/^\d+$/)
 	.transform(Number)
 	.refine((seq) => Number.isSafeInteger(seq));
+
+/**
+ * Query of GET /chapters/:number/events: nothing for the end of the chapter, `from=start` for its
+ * beginning, `before` or `after` a seq for the page next to it. One of them at most. Strict, so a
+ * misspelled query is refused instead of answered with another page.
+ */
+export const pageQuerySchema = z
+	.object({
+		before: seqQuerySchema.optional(),
+		after: seqQuerySchema.optional(),
+		from: z.literal("start").optional(),
+	})
+	.strict()
+	.refine((query) => Object.values(query).filter((value) => value !== undefined).length <= 1);
+export type PageQuery = z.infer<typeof pageQuerySchema>;
 
 /**
  * Phase 2 D-27: one catch-up answer. `events` are the visible ones among the rows the server

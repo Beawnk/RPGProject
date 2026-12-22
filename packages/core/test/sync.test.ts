@@ -3,6 +3,7 @@ import {
 	advanceCursor,
 	applyCatchUp,
 	applyChapters,
+	applyOlderPage,
 	applySnapshot,
 	beginReload,
 	CATCH_UP_MAX_EVENTS,
@@ -10,6 +11,7 @@ import {
 	chapterLoaded,
 	emptyFeedState,
 	isLateSnapshot,
+	pageCursor,
 	pageQuerySchema,
 	receiveEvents,
 	requestChapter,
@@ -675,13 +677,83 @@ describe("reading any chapter (FEED-06, Phase 2 D-13)", () => {
 	});
 });
 
-describe("pageQuerySchema", () => {
-	it("takes nothing, or from=start", () => {
-		expect(pageQuerySchema.parse({})).toEqual({});
-		expect(pageQuerySchema.parse({ from: "start" })).toEqual({ from: "start" });
+describe("older pages (Phase 2 D-13)", () => {
+	/** The end of Sessão 1: rows 51 to 53 on screen, older ones not loaded. */
+	const window = page([event(51), event(52), event(53)], { hasMoreBefore: true });
+	const start = () => opened({ story: { chapterNumber: 1, page: window } });
+
+	it("go before the window, which now starts at their first row", () => {
+		const state = applyOlderPage(
+			start(),
+			"story",
+			1,
+			page([event(3), event(50)], { hasMoreBefore: true, hasMoreAfter: true }),
+		);
+		expect(seqs(state.story)).toEqual([3, 50, 51, 52, 53]);
+		expect(state.story).toMatchObject({
+			hasMoreBefore: true,
+			hasMoreAfter: false,
+			beforeCursor: 3,
+			afterCursor: 53,
+		});
+		expect(state.conversation).toEqual(start().conversation);
 	});
 
-	it.each([{ from: "end" }, { from: "" }, { form: "start" }])("refuses %j", (query) => {
+	it("never move the sync cursor", () => {
+		expect(applyOlderPage(start(), "story", 1, page([event(3)])).syncedThrough).toBe(100);
+	});
+
+	it("the last one ends the search, even if it comes empty", () => {
+		const last = applyOlderPage(start(), "story", 1, page([event(3)]));
+		expect(last.story).toMatchObject({ hasMoreBefore: false, beforeCursor: 3 });
+		expect(pageCursor(last, "story", 1, "older")).toBeNull();
+		const empty = applyOlderPage(start(), "story", 1, page([]));
+		expect(empty.story).toMatchObject({ hasMoreBefore: false, beforeCursor: 51 });
+	});
+
+	it("of another chapter, or for a window that already starts at the beginning, change nothing", () => {
+		const state = start();
+		expect(applyOlderPage(state, "story", 2, page([event(3, 2)]))).toBe(state);
+		const missing = requestChapter(state, 1);
+		expect(applyOlderPage(missing, "story", 1, page([event(3)]))).toBe(missing);
+		const whole = opened();
+		expect(applyOlderPage(whole, "story", 1, page([event(3)]))).toBe(whole);
+	});
+
+	it("a live event goes on being added after them", () => {
+		const older = applyOlderPage(start(), "story", 1, page([event(3)]));
+		expect(seqs(receiveEvents(older, [event(101)]).story)).toEqual([3, 51, 52, 53, 101]);
+	});
+
+	it("pageCursor asks before the first row, only while there is more", () => {
+		expect(pageCursor(start(), "story", 1, "older")).toBe(51);
+		expect(pageCursor(start(), "story", 1, "newer")).toBeNull();
+		expect(pageCursor(start(), "story", 2, "older")).toBeNull();
+		expect(pageCursor(opened(), "story", 1, "older")).toBeNull();
+		expect(pageCursor(emptyFeedState, "story", null, "older")).toBeNull();
+	});
+});
+
+describe("pageQuerySchema", () => {
+	it("takes nothing, from=start, or one seq to go on from", () => {
+		expect(pageQuerySchema.parse({})).toEqual({});
+		expect(pageQuerySchema.parse({ from: "start" })).toEqual({ from: "start" });
+		expect(pageQuerySchema.parse({ before: "12" })).toEqual({ before: 12 });
+		expect(pageQuerySchema.parse({ after: "0" })).toEqual({ after: 0 });
+	});
+
+	it.each([
+		{ from: "end" },
+		{ from: "" },
+		{ form: "start" },
+		{ before: "" },
+		{ before: "1.5" },
+		{ after: "-1" },
+		{ after: "9007199254740993" },
+		{ before: "9", after: "1" },
+		{ before: "9", from: "start" },
+		{ after: "9", from: "start" },
+	])("refuses %j", (query) => {
 		expect(pageQuerySchema.safeParse(query).success).toBe(false);
 	});
 });
@@ -700,6 +772,9 @@ describe("the pure functions never change their input", () => {
 			advanceCursor(start, 200);
 			beginReload(start);
 			chapterLoaded(requestChapter(start, 1), 1, deepFreeze(page([event(99)])));
+			const window = page([event(99)], { hasMoreBefore: true });
+			const cut = deepFreeze(opened({ story: { chapterNumber: 1, page: window } }));
+			applyOlderPage(cut, "story", 1, deepFreeze(page([event(98)])));
 		}).not.toThrow();
 	});
 });

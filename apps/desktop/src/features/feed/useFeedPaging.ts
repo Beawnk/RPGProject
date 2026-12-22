@@ -1,0 +1,92 @@
+import type { Channel, PageDirection } from "@rpg/core";
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { loadPage } from "@/store/tableSlice";
+import { anchoredScrollTop, isNearEdge } from "./scroll";
+
+/** Goes on the element of each message, with its row key: the marks the reading position uses. */
+export const ROW_ATTRIBUTE = "data-feed-row";
+
+/** The message the reader is on, and how far its top is from the top of the scroller. */
+type Anchor = { key: string; offset: number };
+
+/** The first message with a part in sight. Day dividers move between pages, so they never count. */
+function readAnchor(scroller: HTMLElement): Anchor | null {
+	const top = scroller.getBoundingClientRect().top;
+	for (const row of scroller.querySelectorAll(`[${ROW_ATTRIBUTE}]`)) {
+		const box = row.getBoundingClientRect();
+		if (box.bottom > top) {
+			return { key: row.getAttribute(ROW_ATTRIBUTE) ?? "", offset: box.top - top };
+		}
+	}
+	return null;
+}
+
+/** Puts that message back where it was. */
+function restoreAnchor(scroller: HTMLElement, { key, offset }: Anchor): void {
+	const row = scroller.querySelector(`[${ROW_ATTRIBUTE}="${key}"]`);
+	if (!row) return;
+	const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+	scroller.scrollTop = anchoredScrollTop(top + scroller.scrollTop, offset);
+}
+
+/**
+ * UI-SPEC "Paginação": asks for the messages before the window when the reader gets near its top,
+ * one request at a time, and keeps the line being read in place when something appears or goes away
+ * above it. Call it after useFeedScroll, whose decisions about the end come first; `resumeGlide`
+ * comes from there.
+ */
+export function useFeedPaging({
+	scrollerRef,
+	channel,
+	resumeGlide,
+}: {
+	scrollerRef: RefObject<HTMLElement | null>;
+	channel: Channel;
+	resumeGlide: () => void;
+}) {
+	const dispatch = useAppDispatch();
+	const { tableId, feed, feedOpening, paging } = useAppSelector((state) => state.table);
+	const window = channel === "story" ? feed.story : feed.conversation;
+	const older = paging[channel].older;
+	const anchorRef = useRef<Anchor | null>(null);
+	/** What sits above the messages, as of the last commit. */
+	const above = `${window?.beforeCursor ?? ""}:${older}`;
+	const drawnRef = useRef({ above, opening: feedOpening });
+
+	// A list loaded again (`feedOpening`) went to its end: there is no position to keep.
+	useLayoutEffect(() => {
+		const scroller = scrollerRef.current;
+		if (!scroller) return;
+		const drawn = drawnRef.current;
+		drawnRef.current = { above, opening: feedOpening };
+		if (drawn.above !== above && drawn.opening === feedOpening && anchorRef.current) {
+			restoreAnchor(scroller, anchorRef.current);
+			resumeGlide();
+		}
+		anchorRef.current = readAnchor(scroller);
+	});
+
+	function load(direction: PageDirection) {
+		if (tableId === null) return;
+		const chapterNumber = channel === "story" ? feed.viewedChapter : null;
+		void dispatch(loadPage({ tableId, channel, chapterNumber, direction }));
+	}
+
+	function handleScroll() {
+		const scroller = scrollerRef.current;
+		if (!scroller) return;
+		anchorRef.current = readAnchor(scroller);
+		if (older === "idle" && window?.hasMoreBefore && isNearEdge(scroller.scrollTop)) {
+			load("older");
+		}
+	}
+
+	/** "Tentar de novo" goes away with the click, so the focus stays on the list. */
+	function retry(direction: PageDirection) {
+		scrollerRef.current?.focus({ preventScroll: true });
+		load(direction);
+	}
+
+	return { older, handleScroll, retryOlder: () => retry("older") };
+}

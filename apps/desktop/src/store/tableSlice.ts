@@ -3,19 +3,23 @@ import {
 	advanceCursor,
 	applyCatchUp,
 	applyChapters,
+	applyOlderPage,
 	applySnapshot,
 	beginReload,
 	chapterLoaded,
 	emptyFeedState,
 	isLateSnapshot,
 	isNewerRevision,
+	pageCursor,
 	receiveEvents,
 	requestChapter,
 	storyMissing,
 	type CatchUpPage,
+	type Channel,
 	type ChapterList,
 	type FeedPage,
 	type FeedState,
+	type PageDirection,
 	type Seat,
 	type SeatList,
 	type Snapshot,
@@ -25,6 +29,9 @@ import { ApiError, getChapterPage, getSnapshot, openChapter } from "@/services/a
 import { markOpened } from "@/services/prefs";
 
 export type TableStatus = "idle" | "loading" | "ready" | "error";
+
+/** One side of a window: nothing going on, its page on the way, or waiting for "Tentar de novo". */
+export type PageStatus = "idle" | "loading" | "failed";
 
 export interface TableState {
 	tableId: string | null;
@@ -45,12 +52,21 @@ export interface TableState {
 	storyRequest: string | null;
 	/** "story": the session on screen could not be loaded. */
 	feedError: "story" | null;
+	/** UI-SPEC "Paginação": the pages next to each window. The Conversa always reaches its end. */
+	paging: {
+		story: { older: PageStatus; newer: PageStatus };
+		conversation: { older: PageStatus };
+	};
+	/** The loadPage in flight for each side; the answer of any other is dropped. */
+	pageRequests: Partial<Record<PageSide, string>>;
 	status: TableStatus;
 	/** Why the table cannot be shown: a rejected openTable or tableRefused (cleared on success). */
 	loadError: ApiError["code"] | null;
 	/** D-14: seat ids with the table open right now (pushed by the room, never stored). */
 	online: string[];
 }
+
+type PageSide = `${Channel}.${PageDirection}`;
 
 const initialState: TableState = {
 	tableId: null,
@@ -62,6 +78,8 @@ const initialState: TableState = {
 	feedOpening: 0,
 	storyRequest: null,
 	feedError: null,
+	paging: { story: { older: "idle", newer: "idle" }, conversation: { older: "idle" } },
+	pageRequests: {},
 	status: "idle",
 	loadError: null,
 	online: [],
@@ -75,14 +93,38 @@ function isCurrent(state: TableState, tableId: string): boolean {
 	return state.tableId !== null && state.tableId.toLowerCase() === tableId.toLowerCase();
 }
 
+/** Where one side of a window stands; without a `request`, nothing is awaited for it any more. */
+function setPage(
+	state: TableState,
+	channel: Channel,
+	direction: PageDirection,
+	status: PageStatus,
+	request?: string,
+): void {
+	const sides: { older: PageStatus; newer?: PageStatus } = state.paging[channel];
+	sides[direction] = status;
+	if (request === undefined) delete state.pageRequests[`${channel}.${direction}`];
+	else state.pageRequests[`${channel}.${direction}`] = request;
+}
+
 /**
  * Every change of the feed goes through here: a request (or its failure) is about the session on
- * screen while its messages are missing, and means nothing after that.
+ * screen while its messages are missing, and means nothing after that. In the same way, a page (or
+ * its failure) is about the window it was asked for: once that window starts or ends somewhere
+ * else, the page would leave a gap, so it is dropped.
  */
 function takeFeed(state: TableState, feed: FeedState): void {
-	if (feed.viewedChapter !== state.feed.viewedChapter || !storyMissing(feed)) {
+	const sameChapter = feed.viewedChapter === state.feed.viewedChapter;
+	if (!sameChapter || !storyMissing(feed)) {
 		state.storyRequest = null;
 		state.feedError = null;
+	}
+	const { story, conversation } = state.feed;
+	if (!sameChapter || feed.story?.beforeCursor !== story?.beforeCursor) {
+		setPage(state, "story", "older", "idle");
+	}
+	if (feed.conversation?.beforeCursor !== conversation?.beforeCursor) {
+		setPage(state, "conversation", "older", "idle");
 	}
 	state.feed = feed;
 }
@@ -150,6 +192,46 @@ export const showChapter = createAsyncThunk<
 			const { table } = getState();
 			return (
 				isCurrent(table, tableId) && table.feed.chapters.some((item) => item.number === number)
+			);
+		},
+	},
+);
+
+type PageArg = {
+	tableId: string;
+	channel: Channel;
+	/** The session of the window; null for the Conversa. */
+	chapterNumber: number | null;
+	direction: PageDirection;
+};
+
+/**
+ * Phase 2 D-13, UI-SPEC "Paginação": the messages right before the window on screen. Asks
+ * nothing when there is nothing to ask (core pageCursor) or while that side already waits for an
+ * answer. Like showChapter, a failure is not repeated by itself.
+ */
+export const loadPage = createAsyncThunk<
+	FeedPage,
+	PageArg,
+	{ rejectValue: ApiError["code"]; state: { table: TableState } }
+>(
+	"table/loadPage",
+	async ({ tableId, channel, chapterNumber, direction }, { getState, rejectWithValue }) => {
+		const cursor = pageCursor(getState().table.feed, channel, chapterNumber, direction);
+		if (cursor === null || chapterNumber === null) return rejectWithValue("internal");
+		try {
+			return await getChapterPage(tableId, chapterNumber, { before: cursor });
+		} catch (error) {
+			return rejectWithValue(error instanceof ApiError ? error.code : "internal");
+		}
+	},
+	{
+		condition: ({ tableId, channel, chapterNumber, direction }, { getState }) => {
+			const { table } = getState();
+			return (
+				isCurrent(table, tableId) &&
+				table.pageRequests[`${channel}.${direction}`] === undefined &&
+				pageCursor(table.feed, channel, chapterNumber, direction) !== null
 			);
 		},
 	},
@@ -288,6 +370,21 @@ const tableSlice = createSlice({
 				if (state.storyRequest !== action.meta.requestId) return;
 				state.storyRequest = null;
 				state.feedError = "story";
+			})
+			.addCase(loadPage.pending, (state, action) => {
+				const { channel, direction } = action.meta.arg;
+				setPage(state, channel, direction, "loading", action.meta.requestId);
+			})
+			.addCase(loadPage.fulfilled, (state, action) => {
+				const { channel, chapterNumber, direction } = action.meta.arg;
+				if (state.pageRequests[`${channel}.${direction}`] !== action.meta.requestId) return;
+				setPage(state, channel, direction, "idle");
+				takeFeed(state, applyOlderPage(state.feed, channel, chapterNumber, action.payload));
+			})
+			.addCase(loadPage.rejected, (state, action) => {
+				const { channel, direction } = action.meta.arg;
+				if (state.pageRequests[`${channel}.${direction}`] !== action.meta.requestId) return;
+				setPage(state, channel, direction, "failed");
 			});
 	},
 });

@@ -8,6 +8,7 @@ import {
 	chaptersUpdated,
 	eventsReceived,
 	feedReloadStarted,
+	loadPage,
 	openTable,
 	presenceChanged,
 	seatsUpdated,
@@ -495,5 +496,133 @@ describe("showChapter thunk (FEED-06, Phase 2 D-13)", () => {
 		);
 		expect(state().feed.viewedChapter).toBe(2);
 		expect(seqsOf(state())).toEqual([20]);
+	});
+});
+
+describe("loadPage thunk (Phase 2 D-13, UI-SPEC Paginação)", () => {
+	const one = makeChapter({ number: 1, closedAt: 5 });
+	const two = makeChapter({ number: 2, openedAt: 5 });
+	const in2 = (seq: number) => ({ ...event(seq), chapterNumber: 2 });
+
+	/** Page requests the test answers by hand, in the order they were made. */
+	let waiting: { resolve: (page: FeedPage) => void; reject: (error: unknown) => void }[];
+	beforeEach(() => {
+		waiting = [];
+		getChapterPageMock.mockReset();
+		getChapterPageMock.mockImplementation(
+			() => new Promise((resolve, reject) => waiting.push({ resolve, reject })),
+		);
+	});
+
+	/** Table A at the end of Sessão 2, a long one, with Sessão 1 closed. */
+	function openLong(tableId = A) {
+		const store = makeStore();
+		store.dispatch(pending(tableId));
+		store.dispatch(snapshotLoaded(longSnapshot(tableId, [60, 61])));
+		return { store, state: () => store.getState().table };
+	}
+	const longSnapshot = (tableId: string, seqs: number[], headSeq = seqs.at(-1)!) =>
+		makeSnapshot({
+			...snapshotOf(tableId, []),
+			chapters: makeChapterList([one, two], 2),
+			headSeq,
+			story: { chapterNumber: 2, page: makePage(seqs.map(in2), { hasMoreBefore: true }) },
+		});
+	const older = (tableId = A, chapterNumber = 2) =>
+		loadPage({ tableId, channel: "story", chapterNumber, direction: "older" });
+
+	it("asks for what is before the window, one request at a time, and puts it there", async () => {
+		const { store, state } = openLong();
+		const first = store.dispatch(older());
+		void store.dispatch(older());
+		expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(A, 2, { before: 60 });
+		expect(state().paging.story.older).toBe("loading");
+
+		waiting[0]!.resolve(makePage([in2(20), in2(21)], { hasMoreBefore: true, hasMoreAfter: true }));
+		await first;
+		expect(seqsOf(state())).toEqual([20, 21, 60, 61]);
+		expect(state().paging.story.older).toBe("idle");
+		expect(state().feed.syncedThrough).toBe(61);
+
+		void store.dispatch(older());
+		expect(getChapterPageMock).toHaveBeenLastCalledWith(A, 2, { before: 20 });
+	});
+
+	it("asks nothing when the window starts at the beginning, or for what is not on screen", async () => {
+		const { store, state } = openLong();
+		const before = state();
+		await store.dispatch(older(B));
+		await store.dispatch(older(A, 1));
+		expect(state()).toBe(before);
+		const last = store.dispatch(older());
+		waiting[0]!.resolve(makePage([in2(20)], { hasMoreAfter: true }));
+		await last;
+		await store.dispatch(older());
+		expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("a failure keeps what was loaded and is cleared by asking again", async () => {
+		const { store, state } = openLong();
+		const first = store.dispatch(older());
+		waiting[0]!.reject(new ApiError("network"));
+		await first;
+		expect(state().paging.story.older).toBe("failed");
+		expect(seqsOf(state())).toEqual([60, 61]);
+		expect(state()).toMatchObject({ status: "ready", feedError: null });
+		const again = store.dispatch(older());
+		expect(state().paging.story.older).toBe("loading");
+		waiting[1]!.resolve(makePage([in2(20)], { hasMoreAfter: true }));
+		await again;
+		expect(seqsOf(state())).toEqual([20, 60, 61]);
+	});
+
+	it("drops the answer, or the failure, for a session the person left, even if they came back", async () => {
+		const { store, state } = openLong();
+		const old = store.dispatch(older());
+		void store.dispatch(showChapter({ tableId: A, number: 1 }));
+		expect(state().paging.story.older).toBe("idle");
+		const back = store.dispatch(showChapter({ tableId: A, number: 2 }));
+		waiting[2]!.resolve(makePage([in2(60), in2(61)], { hasMoreBefore: true }));
+		await back;
+		const current = store.dispatch(older());
+		waiting[0]!.reject(new ApiError("network"));
+		await old;
+		expect(state().paging.story.older).toBe("loading");
+		waiting[3]!.resolve(makePage([in2(20)], { hasMoreAfter: true }));
+		await current;
+		expect(seqsOf(state())).toEqual([20, 60, 61]);
+	});
+
+	it("drops the answer for a table the person left", async () => {
+		const { store, state } = openLong();
+		const old = store.dispatch(older());
+		store.dispatch(pending(B));
+		store.dispatch(snapshotLoaded(longSnapshot(B, [60, 61])));
+		waiting[0]!.resolve(makePage([in2(20)], { hasMoreAfter: true }));
+		await old;
+		expect(seqsOf(state())).toEqual([60, 61]);
+		expect(state().paging.story.older).toBe("idle");
+	});
+
+	it("drops the answer when a new window took the old one's place: it would hide a gap", async () => {
+		const { store, state } = openLong();
+		const old = store.dispatch(older());
+		store.dispatch(feedReloadStarted({ tableId: A }));
+		store.dispatch(snapshotLoaded(longSnapshot(A, [2000, 2001])));
+		expect(state().paging.story.older).toBe("idle");
+		waiting[0]!.resolve(makePage([in2(20), in2(21)], { hasMoreBefore: true, hasMoreAfter: true }));
+		await old;
+		expect(seqsOf(state())).toEqual([2000, 2001]);
+		expect(state().feed.story?.hasMoreBefore).toBe(true);
+	});
+
+	it("live messages that arrive meanwhile change nothing about the request", async () => {
+		const { store, state } = openLong();
+		const first = store.dispatch(older());
+		store.dispatch(eventsReceived({ tableId: A, events: [in2(62)] }));
+		expect(state().paging.story.older).toBe("loading");
+		waiting[0]!.resolve(makePage([in2(20)], { hasMoreAfter: true }));
+		await first;
+		expect(seqsOf(state())).toEqual([20, 60, 61, 62]);
 	});
 });

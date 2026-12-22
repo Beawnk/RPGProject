@@ -32,8 +32,9 @@ chapters.post("/:tableId/chapters", limitWritesByDevice, async (c) => {
 
 /**
  * FEED-06, Phase 2 D-13: one window of any chapter, for every member, filtered for the caller's
- * seat like every read. Without a query its last rows, with `?from=start` its first ones. 404
- * not_found for a number the table does not have.
+ * seat like every read. Without a query its last rows, with `?from=start` its first ones, with
+ * `?before=` or `?after=` a seq the ones next to it. 404 not_found for a number the table does not
+ * have; 400 for two of them together or a value that is not a seq (T-02-08-03).
  */
 chapters.get("/:tableId/chapters/:number/events", limitReadsByDevice, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));

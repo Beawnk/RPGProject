@@ -165,13 +165,23 @@ export function catchUp(tableId: string, after: number): Promise<CatchUpPage> {
 	);
 }
 
-/** FEED-06, Phase 2 D-13: the end of any session, or its beginning with `from: "start"`. */
+/**
+ * FEED-06, Phase 2 D-13: the end of any session, its beginning with `from: "start"`, or the
+ * messages right before or after a seq.
+ */
 export function getChapterPage(
 	tableId: string,
 	number: number,
-	{ from }: PageQuery = {},
+	{ before, after, from }: PageQuery = {},
 ): Promise<FeedPage> {
-	const query = from ? `?from=${from}` : "";
+	const query =
+		before !== undefined
+			? `?before=${before}`
+			: after !== undefined
+				? `?after=${after}`
+				: from
+					? `?from=${from}`
+					: "";
 	return apiFetch(
 		"GET",
 		`/api/tables/${encodeURIComponent(tableId)}/chapters/${number}/events${query}`,

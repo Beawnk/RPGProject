@@ -387,6 +387,106 @@ describe("GET /chapters/:number/events (FEED-06, Phase 2 D-13)", () => {
 		expect(start).toMatchObject({ hasMoreBefore: false, hasMoreAfter: true });
 	});
 
+	it("the page before the last 50: none at 50 rows, one row at 51 (Phase 2 D-13)", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		const seatId = await seatIdOf(gm.token, tableId);
+		await insertEvents(tableId, numbered(seatId, 50));
+		const whole = await pageOf(getChapterPage(gm.token, tableId, 1));
+		expect(whole.hasMoreBefore).toBe(false);
+		const nothing = await pageOf(
+			getChapterPage(gm.token, tableId, 1, `?before=${whole.beforeCursor}`),
+		);
+		expect(nothing).toMatchObject({ events: [], hasMoreBefore: false, beforeCursor: null });
+
+		await insertEvents(tableId, numbered(seatId, 1));
+		const end = await pageOf(getChapterPage(gm.token, tableId, 1));
+		expect(end).toMatchObject({ hasMoreBefore: true, hasMoreAfter: false });
+		expect(bodies(end)[0]).toBe("#2");
+		const older = await pageOf(getChapterPage(gm.token, tableId, 1, `?before=${end.beforeCursor}`));
+		expect(bodies(older)).toEqual(["#1"]);
+		expect(older).toMatchObject({ hasMoreBefore: false, hasMoreAfter: true });
+	});
+
+	it("the page after the first 50 follows the same rule", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		const seatId = await seatIdOf(gm.token, tableId);
+		await insertEvents(tableId, numbered(seatId, 100));
+		const start = await pageOf(getChapterPage(gm.token, tableId, 1, "?from=start"));
+		const after = () => getChapterPage(gm.token, tableId, 1, `?after=${start.afterCursor}`);
+		const last = await pageOf(after());
+		expect(bodies(last)).toEqual(Array.from({ length: 50 }, (_, i) => `#${i + 51}`));
+		expect(last).toMatchObject({ hasMoreBefore: true, hasMoreAfter: false });
+		await insertEvents(tableId, numbered(seatId, 1));
+		expect((await pageOf(after())).hasMoreAfter).toBe(true);
+	});
+
+	it("60 rows, 15 hidden from Bia: she gets one page and no hint of another (T-02-08-01)", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia"], { chapter: true });
+		const [ana, bia] = [players[0]!.token, players[1]!.token];
+		const gmSeat = await seatIdOf(gm.token, tableId);
+		const to = [await seatIdOf(ana, tableId)];
+		const hidden = (count: number) =>
+			numbered(gmSeat, count).map((row) => ({ ...row, body: "segredo", to }));
+		// Hidden rows at both ends and in the middle.
+		await insertEvents(tableId, [
+			...hidden(5),
+			...numbered(gmSeat, 20),
+			...hidden(5),
+			...numbered(gmSeat, 25),
+			...hidden(5),
+		]);
+		for (const query of ["", "?from=start"]) {
+			const page = await pageOf(getChapterPage(bia, tableId, 1, query));
+			expect(page.events).toHaveLength(45);
+			expect(bodies(page)).not.toContain("segredo");
+			expect(page).toMatchObject({ hasMoreBefore: false, hasMoreAfter: false });
+		}
+		const forAna = await pageOf(getChapterPage(ana, tableId, 1));
+		expect(forAna.events).toHaveLength(50);
+		expect(forAna.hasMoreBefore).toBe(true);
+	});
+
+	it("a page next to a row never counts what is hidden past it", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia"], { chapter: true });
+		const bia = players[1]!.token;
+		const gmSeat = await seatIdOf(gm.token, tableId);
+		const to = [await seatIdOf(players[0]!.token, tableId)];
+		const secret = { seatId: gmSeat, body: "segredo", to };
+		await insertEvents(tableId, [secret, ...numbered(gmSeat, 100), secret]);
+
+		const end = await pageOf(getChapterPage(bia, tableId, 1));
+		const older = await pageOf(getChapterPage(bia, tableId, 1, `?before=${end.beforeCursor}`));
+		expect(older.events).toHaveLength(50);
+		expect(older.hasMoreBefore).toBe(false);
+		const start = await pageOf(getChapterPage(bia, tableId, 1, "?from=start"));
+		const newer = await pageOf(getChapterPage(bia, tableId, 1, `?after=${start.afterCursor}`));
+		expect(newer.events).toHaveLength(50);
+		expect(newer.hasMoreAfter).toBe(false);
+	});
+
+	it("walking the pages up and down gives every visible row once, in order", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia"], { chapter: true });
+		const bia = players[1]!.token;
+		const gmSeat = await seatIdOf(gm.token, tableId);
+		const to = [await seatIdOf(players[0]!.token, tableId)];
+		// Every third row is hidden from Bia, so the pages never line up with the log.
+		const rows = numbered(gmSeat, 180).map((row, i) => (i % 3 === 0 ? { ...row, to } : row));
+		await insertEvents(tableId, rows);
+		const visible = rows.filter((row) => !("to" in row)).map((row) => row.body);
+		expect(visible).toHaveLength(120);
+
+		const read = (query: string) => pageOf(getChapterPage(bia, tableId, 1, query));
+		const up: FeedPage[] = [await read("")];
+		while (up[0]!.hasMoreBefore) up.unshift(await read(`?before=${up[0]!.beforeCursor}`));
+		expect(up.map((page) => page.events.length)).toEqual([20, 50, 50]);
+		expect(up.flatMap(bodies)).toEqual(visible);
+
+		const down: FeedPage[] = [await read("?from=start")];
+		while (down.at(-1)!.hasMoreAfter) down.push(await read(`?after=${down.at(-1)!.afterCursor}`));
+		expect(down.map((page) => page.events.length)).toEqual([50, 50, 20]);
+		expect(down.flatMap(bodies)).toEqual(visible);
+	});
+
 	it("a whisper of an old session reaches who could read it then, and nobody else", async () => {
 		const { gm, players, tableId } = await tableWith(["Ana", "Bia"], { chapter: true });
 		const [ana, bia] = [players[0]!.token, players[1]!.token];
@@ -428,7 +528,18 @@ describe("GET /chapters/:number/events (FEED-06, Phase 2 D-13)", () => {
 		}
 	});
 
-	it.each(["?from=end", "?from=", "?form=start"])("refuses %s with 400", async (query) => {
+	it.each([
+		"?from=end",
+		"?from=",
+		"?form=start",
+		"?before=abc",
+		"?before=",
+		"?before=-1",
+		"?after=1.5",
+		"?after=9007199254740993",
+		"?before=9&after=1",
+		"?before=9&from=start",
+	])("refuses %s with 400", async (query) => {
 		const { gm, tableId } = await tableWith([], { chapter: true });
 		await expectError(await getChapterPage(gm.token, tableId, 1, query), 400, "invalid_input");
 	});
