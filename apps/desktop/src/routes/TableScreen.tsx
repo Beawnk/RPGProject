@@ -1,5 +1,5 @@
 import { can, nextChapterNumber, openChapterOf, storyMissing } from "@rpg/core";
-import { ArrowLeft, MessagesSquare, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, MessagesSquare, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { FeedList } from "@/features/feed/FeedList";
 import { InviteDialog } from "@/features/invite/InviteDialog";
 import { countOnline } from "@/features/participants/order";
 import { TableColumn } from "@/features/table/TableColumn";
+import { TableMenu } from "@/features/table/TableMenu";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { clearLastTableId } from "@/services/prefs";
 import { connectTable, reconnectNow } from "@/services/socket";
@@ -200,14 +201,7 @@ export function TableScreen() {
 							</HeaderButton>
 						</>
 					)}
-					{canInvite && (
-						<HeaderButton
-							icon={UserPlus}
-							label={strings.invite.open}
-							variant="outline"
-							onClick={() => setInviteOpen(true)}
-						/>
-					)}
+					<TableMenu tableId={tableId} onInvite={() => setInviteOpen(true)} />
 				</header>
 				{canInvite && (
 					<InviteDialog
@@ -283,6 +277,7 @@ export function TableScreen() {
 								<div className="mx-auto w-full max-w-[720px]">
 									{storyClosed ? (
 										<StoryNotice
+											tableId={tableId}
 											role={canManageChapters ? "gm" : "player"}
 											chapters={chapters}
 											onOpenChapter={() => setChapterDialogOpen(true)}

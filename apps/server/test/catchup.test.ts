@@ -6,6 +6,7 @@ import {
 	authed,
 	call,
 	catchUpAll,
+	changeChapter,
 	connect,
 	createDevice,
 	getEvents,
@@ -112,6 +113,23 @@ describe("GET /api/tables/:tableId/events (FEED-08, Phase 2 D-27)", () => {
 		const expected = await playWithoutAna(table);
 		await evictDurableObject(table.room, { webSockets: "close" });
 		await expectAnaGetsAll(table, headSeq, expected);
+	});
+
+	it("brings a session closed and reopened meanwhile (FEED-06)", async () => {
+		const { gm, ana, tableId } = await setUp();
+		const before = await snapshotOf(ana, tableId);
+		expect((await changeChapter(gm, tableId, 1, "close")).status).toBe(200);
+		const closed = await catchUpAll(ana, tableId, before.headSeq);
+		expect(closed.events.map((e) => [e.type, e.chapterNumber])).toEqual([["chapter.closed", 1]]);
+		expect(closed.pages[0]!.chapters.items[0]!.closedAt).toEqual(expect.any(Number));
+
+		expect((await changeChapter(gm, tableId, 1, "reopen")).status).toBe(200);
+		const both = await catchUpAll(ana, tableId, before.headSeq);
+		expect(bodies(both.events)).toEqual(["chapter.closed", "chapter.reopened"]);
+		expect(both.pages[0]!.chapters).toEqual({
+			revision: before.chapters.revision + 2,
+			items: before.chapters.items,
+		});
 	});
 
 	it("passes over 250 events hidden from the reader in two requests", async () => {

@@ -112,6 +112,18 @@ describe("buildFeedRows (session lines, FEED-06)", () => {
 		expect(view(buildFeedRows(page, chapter, seats, day))).toEqual(["start 2", "Hoje", 5, 6]);
 	});
 
+	it("keeps the earlier end line when the session is reopened, both by the GM (criterion 3)", () => {
+		const page = makePage([
+			event(5, "speech", "p1", day, 2),
+			event(6, "chapter.closed", "gm", day + 1, 2),
+			event(7, "chapter.reopened", "gm", day + 2, 2),
+			event(8, "speech", "p1", day + 3, 2),
+		]);
+		const rows = buildFeedRows(page, chapter, seats, day);
+		expect(view(rows)).toEqual(["start 2", "Hoje", 5, 6, 7, 8]);
+		expect(rows[4]).toMatchObject({ event: { type: "chapter.reopened" }, authorName: "Bea" });
+	});
+
 	it("leaves the start line out while there are older messages to load", () => {
 		const page = makePage([event(5, "speech", "p1", day, 2)], { hasMoreBefore: true });
 		expect(view(buildFeedRows(page, chapter, seats, day))).toEqual(["Hoje", 5]);

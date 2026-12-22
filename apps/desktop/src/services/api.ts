@@ -1,6 +1,7 @@
 import {
 	activeInviteSchema,
 	catchUpPageSchema,
+	chaptersResultSchema,
 	createdDeviceSchema,
 	createdTableSchema,
 	deviceIdentitySchema,
@@ -15,6 +16,7 @@ import {
 	snapshotSchema,
 	type ActiveInvite,
 	type CatchUpPage,
+	type ChapterList,
 	type CreatedDevice,
 	type CreatedTable,
 	type DeviceIdentity,
@@ -216,6 +218,31 @@ export function openChapter(
 		openedChapterSchema,
 		body,
 	);
+}
+
+/**
+ * FEED-06 (Phase 2 D-15, D-16): the GM closes a session, or reopens the last closed one. Both
+ * answer the whole list. Asking again changes nothing, so a retry needs no clientCmdId.
+ */
+async function changeChapter(
+	tableId: string,
+	number: number,
+	command: "close" | "reopen",
+): Promise<ChapterList> {
+	const { chapters } = await apiFetch(
+		"POST",
+		`/api/tables/${encodeURIComponent(tableId)}/chapters/${number}/${command}`,
+		chaptersResultSchema,
+	);
+	return chapters;
+}
+
+export function closeChapter(tableId: string, number: number): Promise<ChapterList> {
+	return changeChapter(tableId, number, "close");
+}
+
+export function reopenChapter(tableId: string, number: number): Promise<ChapterList> {
+	return changeChapter(tableId, number, "reopen");
 }
 
 /** A one-time, 60-second ticket for opening the table's WebSocket (the token never goes in a URL). */

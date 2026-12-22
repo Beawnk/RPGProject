@@ -7,6 +7,7 @@ import {
 	WS_TICKET_TTL_MS,
 	actionForMessageType,
 	can,
+	canReopen,
 	currentChapter,
 	nextChapterNumber,
 	openChapterOf,
@@ -161,6 +162,8 @@ const toChapter = (row: ChapterRow): Chapter => ({
 
 /** What openChapter answers: the chapter opened (the same one on a retry) and the whole list. */
 export type OpenedChapterOutcome = { number: number; chapters: ChapterList };
+/** What closeChapter and reopenChapter answer: the whole list, as it is now. */
+export type ChaptersOutcome = { chapters: ChapterList };
 
 /**
  * One object per table (getByName(tableId)). All table rules run here, single-threaded,
@@ -452,18 +455,7 @@ export class TableRoom extends DurableObject<Env> {
 			const open = openChapterOf(items);
 			if (open) {
 				this.sql.exec("UPDATE chapters SET closed_at = ? WHERE number = ?", now, open.number);
-				written.push(
-					toEvent(
-						this.sql
-							.exec<EventRow>(
-								`INSERT INTO events (type, seat_id, body, audience, created_at, chapter_number) VALUES ('chapter.closed', ?, '', 'table', ?, ?) RETURNING ${EVENT_COLUMNS}`,
-								seat.value.id,
-								now,
-								open.number,
-							)
-							.one(),
-					),
-				);
+				written.push(this.appendChapterEvent("chapter.closed", seat.value.id, open.number, now));
 			}
 
 			const number = nextChapterNumber(items);
@@ -474,17 +466,7 @@ export class TableRoom extends DurableObject<Env> {
 				now,
 			);
 			written.push(
-				toEvent(
-					this.sql
-						.exec<EventRow>(
-							`INSERT INTO events (type, seat_id, body, audience, client_cmd_id, created_at, chapter_number) VALUES ('chapter.opened', ?, '', 'table', ?, ?, ?) RETURNING ${EVENT_COLUMNS}`,
-							seat.value.id,
-							clientCmdId,
-							now,
-							number,
-						)
-						.one(),
-				),
+				this.appendChapterEvent("chapter.opened", seat.value.id, number, now, clientCmdId),
 			);
 			this.bumpChaptersRevision();
 			return ok({ number, chapters: this.chapterList() });
@@ -495,6 +477,90 @@ export class TableRoom extends DurableObject<Env> {
 			this.fanOutEvents(written);
 		}
 		return result;
+	}
+
+	/**
+	 * FEED-06, Phase 2 D-15, D-19: the GM closes a chapter; from here on postMessage refuses the
+	 * story. Closing a closed one is a no-op.
+	 */
+	closeChapter(deviceId: string, number: number, now: number): Result<ChaptersOutcome> {
+		return this.changeChapter(deviceId, number, (chapter, seatId) => {
+			if (chapter.closedAt !== null) return ok(null);
+			this.sql.exec("UPDATE chapters SET closed_at = ? WHERE number = ?", now, number);
+			return ok(this.appendChapterEvent("chapter.closed", seatId, number, now));
+		});
+	}
+
+	/**
+	 * FEED-06, Phase 2 D-16, D-19: the GM reopens the last closed chapter while no other was opened
+	 * after it (core canReopen). Its earlier chapter.closed stays in the log. Reopening the open one
+	 * is a no-op.
+	 */
+	reopenChapter(deviceId: string, number: number, now: number): Result<ChaptersOutcome> {
+		return this.changeChapter(deviceId, number, (chapter, seatId, items) => {
+			if (chapter.closedAt === null) return ok(null);
+			if (!canReopen(items, number)) return fail("chapter_not_reopenable");
+			this.sql.exec("UPDATE chapters SET closed_at = NULL WHERE number = ?", number);
+			return ok(this.appendChapterEvent("chapter.reopened", seatId, number, now));
+		});
+	}
+
+	/**
+	 * What closing and reopening share. In one transaction: member, permission, existence, then
+	 * `change`, which runs its own checks before it writes and answers the event it wrote, or null
+	 * when there was nothing to do (no event, no new revision). The pushes go out after the commit,
+	 * `chapters` first, like in openChapter. No clientCmdId: asking twice leaves the same state.
+	 */
+	private changeChapter(
+		deviceId: string,
+		number: number,
+		change: (chapter: Chapter, seatId: string, items: Chapter[]) => Result<TableEvent | null>,
+	): Result<ChaptersOutcome> {
+		// CR-01: an id that was never a table writes nothing.
+		if (!this.hasSchema) return fail("table_not_found");
+
+		let written: TableEvent | null = null;
+		const result = this.ctx.storage.transactionSync((): Result<ChaptersOutcome> => {
+			const seat = this.checkSeatAction(deviceId, "chapter:manage");
+			if (!seat.ok) return seat;
+			const items = this.chapterRows();
+			const chapter = items.find((item) => item.number === number);
+			if (!chapter) return fail("not_found");
+
+			const changed = change(chapter, seat.value.id, items);
+			if (!changed.ok) return changed;
+			written = changed.value;
+			if (written) this.bumpChaptersRevision();
+			return ok({ chapters: this.chapterList() });
+		});
+
+		if (result.ok && written) {
+			this.broadcast({ v: 2, type: "chapters", chapters: result.value.chapters });
+			this.fanOutEvents([written]);
+		}
+		return result;
+	}
+
+	/** Writes one line of a chapter's life (no text, for the whole table) and returns it. */
+	private appendChapterEvent(
+		type: "chapter.opened" | "chapter.closed" | "chapter.reopened",
+		seatId: string,
+		number: number,
+		now: number,
+		clientCmdId: string | null = null,
+	): TableEvent {
+		return toEvent(
+			this.sql
+				.exec<EventRow>(
+					`INSERT INTO events (type, seat_id, body, audience, client_cmd_id, created_at, chapter_number) VALUES (?, ?, '', 'table', ?, ?, ?) RETURNING ${EVENT_COLUMNS}`,
+					type,
+					seatId,
+					clientCmdId,
+					now,
+					number,
+				)
+				.one(),
+		);
 	}
 
 	/**

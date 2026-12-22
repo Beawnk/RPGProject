@@ -1,7 +1,7 @@
-import { Hono } from "hono";
-import { openChapterSchema, uuidSchema } from "@rpg/core";
+import { Hono, type Context } from "hono";
+import { chapterNumberSchema, openChapterSchema, uuidSchema } from "@rpg/core";
 import type { AppEnv } from "../app";
-import { errorResponse, readJson } from "../errors";
+import { errorResponse, readJson, respond } from "../errors";
 import { limitWritesByDevice } from "../ratelimit";
 
 /** FEED-06: chapter commands of a table. Behind the /api device gate (src/index.ts). */
@@ -23,3 +23,28 @@ chapters.post("/:tableId/chapters", limitWritesByDevice, async (c) => {
 	if (!opened.ok) return errorResponse(c, opened.error);
 	return c.json(opened.value, 201);
 });
+
+/**
+ * Phase 2 D-15, D-16, D-19: the GM closes a chapter, or reopens the last closed one. 200
+ * `{ chapters }`, also when there was nothing to change; 403 for a player, 404 not_found for a
+ * number the table does not have, 409 chapter_not_reopenable for an older chapter.
+ */
+chapters.post("/:tableId/chapters/:number/close", limitWritesByDevice, (c) =>
+	changeChapter(c, "closeChapter"),
+);
+chapters.post("/:tableId/chapters/:number/reopen", limitWritesByDevice, (c) =>
+	changeChapter(c, "reopenChapter"),
+);
+
+async function changeChapter(
+	c: Context<AppEnv>,
+	command: "closeChapter" | "reopenChapter",
+): Promise<Response> {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+	const number = chapterNumberSchema.safeParse(c.req.param("number"));
+	if (!number.success) return errorResponse(c, "not_found");
+
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	return respond(c, await room[command](c.var.device.deviceId, number.data, Date.now()));
+}

@@ -272,7 +272,28 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 			"href",
 			"/mesas",
 		);
-		expect(screen.getByRole("button", { name: strings.invite.open })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Mais opções da mesa" })).toBeInTheDocument();
+	});
+
+	it("'Convidar' moved to the '⋯' menu, the last control of the header, and opens D1", async () => {
+		const invite = `/api/tables/${TABLE_ID}/invite`;
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = input instanceof Request ? input.url : String(input);
+			return url.endsWith(invite)
+				? new Promise<Response>(() => {})
+				: new Response(JSON.stringify(snapshot), { status: 200 });
+		});
+		renderTable();
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		const header = screen.getByRole("heading", { name: "A Sala Escura" }).parentElement!;
+		expect(within(header).getAllByRole("button").at(-1)).toHaveAccessibleName(
+			"Mais opções da mesa",
+		);
+		expect(screen.queryByRole("button", { name: "Convidar" })).toBeNull();
+
+		await userEvent.click(within(header).getByRole("button", { name: "Mais opções da mesa" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Convidar" }));
+		expect(await screen.findByRole("dialog", { name: "Convidar para a mesa" })).toBeInTheDocument();
 	});
 });
 

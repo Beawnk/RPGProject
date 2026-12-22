@@ -173,6 +173,19 @@ export function openChapter(
 	);
 }
 
+/** POST /chapters/:number/close or /reopen (FEED-06), as the app sends it. */
+export function changeChapter(
+	token: string,
+	tableId: string,
+	number: number | string,
+	command: "close" | "reopen",
+): Promise<Response> {
+	return call(
+		`/api/tables/${tableId}/chapters/${number}/${command}`,
+		authed(token, { method: "POST" }),
+	);
+}
+
 /** POST /messages with a story message (narration, action or speech) for the table, or `to` some. */
 export function postStory(
 	token: string,

@@ -35,6 +35,13 @@ export const openChapterSchema = z
 	})
 	.strict();
 
+/** A chapter number written in a path (`/chapters/3/close`): plain digits, from 1 up. */
+export const chapterNumberSchema = z
+	.string()
+	.regex(/^[1-9]\d*$/)
+	.transform(Number)
+	.refine((number) => Number.isSafeInteger(number));
+
 /**
  * The chapter list as the room sends it everywhere (snapshot, `chapters` push, command answers).
  * `revision` is read together with the rows and bumped in the same transaction as every change,
@@ -78,6 +85,14 @@ export function nextChapterNumber(items: readonly Chapter[]): number {
 	let highest = 0;
 	for (const chapter of items) highest = Math.max(highest, chapter.number);
 	return highest + 1;
+}
+
+/**
+ * Phase 2 D-16: only the last chapter can be reopened, and only while no chapter is open. So a
+ * chapter is never written again once the story went on in another one.
+ */
+export function canReopen(items: readonly Chapter[], number: number): boolean {
+	return openChapterOf(items) === null && currentChapter(items)?.number === number;
 }
 
 /**

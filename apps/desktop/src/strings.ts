@@ -122,6 +122,9 @@ export const strings = {
 		notFoundTitle: "Mesa não encontrada",
 		notFoundBody: "Esta mesa não existe mais ou você não faz parte dela.",
 		backToTablesLong: "Voltar para minhas mesas",
+		/** M1, the "⋯" menu of the header: accessible name and Tooltip. */
+		menuLabel: "Mais opções da mesa",
+		menuTooltip: "Mais opções",
 	},
 	connection: {
 		reconnecting: "Conexão perdida. Tentando reconectar…",
@@ -192,7 +195,7 @@ export const strings = {
 		playersSection: (count: number) => `Jogadores (${count})`,
 		you: " (você)",
 		noPlayers: "Nenhum jogador ainda.",
-		noPlayersGmHint: "Use Convidar para chamar o grupo.",
+		noPlayersGmHint: "Use Convidar, no menu ⋯ do canto de cima, para chamar o grupo.",
 		/** Screen-reader text of a row: "Ana, jogador, offline". */
 		rowLabel: (name: string, role: "gm" | "player", online: boolean) =>
 			`${name}, ${role === "gm" ? "mestre" : "jogador"}, ${online ? "online" : "offline"}`,
@@ -252,6 +255,16 @@ export const strings = {
 		cancel: "Voltar sem abrir",
 		opening: "Abrindo…",
 		openError: "Não foi possível abrir a sessão. Tente de novo.",
+		/** Item of the "⋯" menu, and its confirmation. */
+		close: (n: number) => `Encerrar Sessão ${n}`,
+		closeTitle: (n: number) => `Encerrar a Sessão ${n}?`,
+		closeBody:
+			"Ninguém escreve mais na história até você abrir a próxima sessão ou reabrir esta. A Conversa continua aberta.",
+		keepOpen: "Continuar a sessão",
+		confirmClose: "Encerrar sessão",
+		reopen: (n: number) => `Reabrir Sessão ${n}`,
+		/** Closing or reopening failed. */
+		changeError: "Não foi possível mudar a sessão. Tente de novo.",
 	},
 	composer: {
 		typeLabel: "Tipo de mensagem",
@@ -321,6 +334,7 @@ export const errorText: Record<ErrorCode, (ctx?: ErrorContext) => string> = {
 	ticket_invalid: () => networkError,
 	no_open_chapter: () =>
 		"Nenhuma sessão está aberta agora. A história continua quando o mestre abrir a próxima.",
+	chapter_not_reopenable: () => strings.chapters.changeError,
 	not_found: () => networkError,
 	internal: () => networkError,
 };

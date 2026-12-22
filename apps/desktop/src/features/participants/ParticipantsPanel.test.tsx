@@ -99,14 +99,16 @@ describe("ParticipantsPanel (D-14, D-15)", () => {
 		expect(screen.getByText("1 de 1 online")).toBeInTheDocument();
 		expect(screen.getByRole("heading", { name: "Jogadores (0)" })).toBeInTheDocument();
 		expect(screen.getByText("Nenhum jogador ainda.")).toBeInTheDocument();
-		expect(screen.getByText("Use Convidar para chamar o grupo.")).toBeInTheDocument();
+		expect(
+			screen.getByText("Use Convidar, no menu ⋯ do canto de cima, para chamar o grupo."),
+		).toBeInTheDocument();
 	});
 
 	it("shows only 'Nenhum jogador ainda.' to someone who is not the GM", () => {
 		// A seat list where the viewer is not the GM and no player seat is listed (e.g. mid-update).
 		setup([seat("gm", "Bea", "gm")], [], "p9");
 		expect(screen.getByText("Nenhum jogador ainda.")).toBeInTheDocument();
-		expect(screen.queryByText("Use Convidar para chamar o grupo.")).not.toBeInTheDocument();
+		expect(screen.queryByText(/Use Convidar/)).not.toBeInTheDocument();
 	});
 
 	it("shows three row skeletons while the table opens", () => {

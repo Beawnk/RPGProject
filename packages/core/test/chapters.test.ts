@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	MAX_CHAPTER_TITLE_CHARS,
+	canReopen,
 	chapterListSchema,
+	chapterNumberSchema,
 	chapterTitleSchema,
 	chapterToShow,
 	currentChapter,
@@ -94,6 +96,43 @@ describe("chapter lifecycle (FEED-06, Phase 2 D-15, D-16)", () => {
 		openChapterOf(items);
 		expect(items).toEqual(copy);
 	});
+});
+
+describe("canReopen (Phase 2 D-16)", () => {
+	it("is false when the table has no chapter", () => {
+		expect(canReopen([], 1)).toBe(false);
+	});
+
+	it("is false for the open chapter, and for a closed one while another is open", () => {
+		const items = [chapter(1), chapter(2, null)];
+		expect(canReopen(items, 2)).toBe(false);
+		expect(canReopen(items, 1)).toBe(false);
+	});
+
+	it("is true for the last closed chapter, whatever the order of the list", () => {
+		expect(canReopen([chapter(1)], 1)).toBe(true);
+		expect(canReopen([chapter(2), chapter(1)], 2)).toBe(true);
+	});
+
+	it("is false for the one before the last and for a number that does not exist", () => {
+		const items = [chapter(1), chapter(2)];
+		expect(canReopen(items, 1)).toBe(false);
+		expect(canReopen(items, 3)).toBe(false);
+	});
+});
+
+describe("chapterNumberSchema (the :number of a chapter path)", () => {
+	it("reads the digits as a number", () => {
+		expect(chapterNumberSchema.parse("1")).toBe(1);
+		expect(chapterNumberSchema.parse("12")).toBe(12);
+	});
+
+	it.each(["0", "", "-1", "1.5", "1e3", "01", " 1", "abc", "9007199254740992"])(
+		"refuses %j",
+		(value) => {
+			expect(chapterNumberSchema.safeParse(value).success).toBe(false);
+		},
+	);
 });
 
 describe("chapterToShow (Phase 2 D-13: who follows a new session)", () => {
