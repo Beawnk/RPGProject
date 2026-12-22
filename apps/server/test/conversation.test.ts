@@ -7,6 +7,7 @@ import {
 	openChapter,
 	postConversation,
 	postStory,
+	seatIdOf,
 	snapshotOf,
 	tableWith,
 	waitFor,
@@ -72,6 +73,24 @@ describe("Conversa: POST /messages with channel conversation (FEED-03, D-05, D-0
 			"ooc",
 		]);
 		expect(conversation.events.every((event) => event.chapterNumber === null)).toBe(true);
+	});
+
+	it("takes a whisper with the same rules as the story, still without a chapter (D-07)", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia"]);
+		const [ana, bia] = players;
+		const biaSeat = await seatIdOf(bia!.token, tableId);
+		const event = await postedEvent(
+			await postConversation(ana!.token, tableId, { text: "Só nós", to: [biaSeat] }),
+		);
+		expect(event).toMatchObject({
+			type: "ooc",
+			chapterNumber: null,
+			audience: { kind: "whisper", to: [biaSeat] },
+		});
+		for (const token of [gm.token, ana!.token, bia!.token]) {
+			const { conversation } = await snapshotOf(token, tableId);
+			expect(bodies(conversation.events)).toContain("Só nós");
+		}
 	});
 
 	it("answers 404 not_member to a device outside the table", async () => {

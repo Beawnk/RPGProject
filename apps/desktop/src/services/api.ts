@@ -179,8 +179,8 @@ export function joinInvite(code: string): Promise<JoinResult> {
 }
 
 /**
- * FEED-01 to FEED-03: posts a message to the story or to the Conversa; a retry with the same
- * clientCmdId returns the same event.
+ * FEED-01 to FEED-04: posts a message to the story or to the Conversa, for the whole table
+ * (`to: []`) or whispered to some seats; a retry with the same clientCmdId returns the same event.
  */
 export function postMessage(tableId: string, body: PostMessageInput): Promise<PostedMessage> {
 	return apiFetch(

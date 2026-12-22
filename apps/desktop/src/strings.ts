@@ -129,6 +129,33 @@ export const strings = {
 		retryNow: "Tentar agora",
 		reconnected: "Conectado de novo.",
 	},
+	/** FEED-04: who receives a message, the same words in the story and in the Conversa. */
+	whisper: {
+		/** "Para: Marina e Bia" = prefix + names (each name is drawn in a bdi). */
+		toPrefix: "Para: ",
+		everyone: "Todos",
+		/** "Para: Marina" + " +2" */
+		more: (count: number) => ` +${count}`,
+		/** Tooltip and accessible name of the button, with everybody listed. */
+		buttonLabel: (names: string) => `Para quem vai a mensagem: ${names}`,
+		backToEveryone: "Voltar para Todos",
+		question: "Quem vê esta mensagem?",
+		onlyFor: "Só para:",
+		gmBadge: "Mestre",
+		gmSeesAll: "O mestre vê todos os sussurros da mesa.",
+		nobody: "Ainda não tem ninguém para receber um sussurro.",
+		/** Line above the box (D-01: a player always reads that the GM sees it). */
+		hintPlayer: "Sussurro: só os selecionados e o mestre veem.",
+		hintOnlyGm: "Sussurro: só o mestre vê.",
+		hintGm: "Sussurro: só os selecionados veem.",
+		sendLabel: "Enviar sussurro",
+		/** "Seu sussurro para " + names */
+		mine: "Seu sussurro para ",
+		/** "Sussurro de " + author + " para " + "você e Bia" */
+		from: "Sussurro de ",
+		fromTo: " para ",
+		you: "você",
+	},
 	/** FEED-03: the chat outside the story. "OOC" shows only as a hint beside the name. */
 	conversation: {
 		/** Tab and header button: label plus hint, two strings because the styles differ. */

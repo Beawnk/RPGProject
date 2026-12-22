@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { Seat, Snapshot, TableEvent } from "@rpg/core";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError, postMessage } from "@/services/api";
 import { connectionChanged, type ConnectionStatus } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
@@ -44,7 +45,9 @@ function setup(
 	store.dispatch(connectionChanged(status));
 	render(
 		<Provider store={store}>
-			<Composer tableId={tableId} />
+			<TooltipProvider>
+				<Composer tableId={tableId} />
+			</TooltipProvider>
 		</Provider>,
 	);
 	return { store, user: userEvent.setup() };
@@ -96,7 +99,9 @@ describe("Composer for a player (D-08)", () => {
 		// Leaving and reopening the table (same store) keeps 'Fala'.
 		const { unmount } = render(
 			<Provider store={store}>
-				<Composer tableId={TABLE_ID} />
+				<TooltipProvider>
+					<Composer tableId={TABLE_ID} />
+				</TooltipProvider>
 			</Provider>,
 		);
 		expect(screen.getAllByRole("radio", { name: "Fala" }).at(-1)).toHaveAttribute(
@@ -133,6 +138,54 @@ describe("Composer for the GM (D-09)", () => {
 		expect(store.getState().table.feed.story?.events).toContainEqual(event);
 		expect(box).toHaveValue("");
 		expect(box).toHaveFocus();
+	});
+});
+
+describe("Composer whispering (FEED-04, D-01, D-03)", () => {
+	const recipients = () => screen.getByRole("button", { name: /^Para quem vai a mensagem: / });
+	const whisperButton = () => screen.getByRole("button", { name: "Enviar sussurro" });
+
+	it("sends to the whole table until someone is chosen", async () => {
+		const { user } = setup("gm");
+		postMessageMock.mockResolvedValue({ event: eventFor("narration", "Oi") });
+		await user.type(screen.getByPlaceholderText(GM_PLACEHOLDER), "Oi{Enter}");
+		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({ channel: "story", to: [] });
+	});
+
+	it("GM: a narration to Ana, with the outline on the box and 'Enviar sussurro'", async () => {
+		const { user } = setup("gm");
+		postMessageMock.mockResolvedValue({ event: eventFor("narration", "Um passo.") });
+		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
+		expect(box).not.toHaveClass("border-dashed");
+
+		await user.click(recipients());
+		await user.click(screen.getByRole("checkbox", { name: "Ana" }));
+		await user.keyboard("{Escape}");
+		expect(box).toHaveClass("border-dashed", "border-whisper-border");
+		expect(box).toHaveAccessibleDescription("Sussurro: só os selecionados veem.");
+
+		await user.type(box, "Um passo.");
+		await user.click(whisperButton());
+		expect(postMessageMock).toHaveBeenCalledWith(TABLE_ID, {
+			channel: "story",
+			type: "narration",
+			text: "Um passo.",
+			to: ["p1"],
+			clientCmdId: expect.any(String),
+		});
+	});
+
+	it("player: a whisper to the GM says that only the GM sees it, and keeps 'Fala'", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockResolvedValue({ event: eventFor("speech", "Psiu") });
+		await user.click(screen.getByRole("radio", { name: "Fala" }));
+		await user.click(recipients());
+		await user.click(screen.getByRole("checkbox", { name: "Bea Mestre" }));
+		await user.keyboard("{Escape}");
+		const box = screen.getByPlaceholderText(SPEECH_PLACEHOLDER);
+		expect(box).toHaveAccessibleDescription("Sussurro: só o mestre vê.");
+		await user.type(box, "Psiu{Enter}");
+		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({ type: "speech", to: ["gm"] });
 	});
 });
 

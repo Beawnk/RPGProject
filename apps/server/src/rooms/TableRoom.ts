@@ -18,6 +18,7 @@ import {
 	randomBase64Url,
 	inviteStatus,
 	ok,
+	validateRecipients,
 	visibleTo,
 	type ActiveInvite,
 	type Audience,
@@ -357,8 +358,10 @@ export class TableRoom extends DurableObject<Env> {
 	}
 
 	/**
-	 * FEED-01 to FEED-03 (D-08, D-09, D-12): stores one message, of the story or of the Conversa
-	 * (type `ooc`, no chapter, accepted with or without an open one). The seat comes from the
+	 * FEED-01 to FEED-04 (D-08, D-09, D-12): stores one message, of the story or of the Conversa
+	 * (type `ooc`, no chapter, accepted with or without an open one), for the whole table or as a
+	 * whisper. A whisper stores the author and the chosen seats, never who can read it (Phase 2
+	 * D-25): that is computed by visibleTo on the way out. The seat comes from the
 	 * authenticated device, the role check uses core `can` (T-06-01), and a repeated clientCmdId
 	 * returns the stored event instead of writing a second row (T-06-07). The insert happens
 	 * before the broadcast, so nobody sees a message the table does not have.
@@ -366,7 +369,7 @@ export class TableRoom extends DurableObject<Env> {
 	postMessage(deviceId: string, raw: unknown, now: number): Result<TableEvent> {
 		const parsed = postMessageSchema.safeParse(raw);
 		if (!parsed.success) return fail("invalid_input");
-		const { channel, text, clientCmdId } = parsed.data;
+		const { channel, text, to, clientCmdId } = parsed.data;
 		const type = postedEventType(parsed.data);
 
 		if (!this.meta()) return fail("table_not_found");
@@ -383,6 +386,10 @@ export class TableRoom extends DurableObject<Env> {
 				: fail("invalid_input");
 		}
 
+		// T-02-04-03: the ids come from the client, so they count only if they are active seats here.
+		const audience = validateRecipients(this.seats(), seat.value.id, to);
+		if (!audience.ok) return audience;
+
 		// Phase 2 D-15: story messages only while a chapter is open. D-08: the Conversa has none.
 		let chapterNumber: number | null = null;
 		if (channel === "story") {
@@ -393,10 +400,12 @@ export class TableRoom extends DurableObject<Env> {
 
 		const row = this.sql
 			.exec<EventRow>(
-				`INSERT INTO events (type, seat_id, body, audience, client_cmd_id, created_at, chapter_number) VALUES (?, ?, ?, 'table', ?, ?, ?) RETURNING ${EVENT_COLUMNS}`,
+				`INSERT INTO events (type, seat_id, body, audience, recipients, client_cmd_id, created_at, chapter_number) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${EVENT_COLUMNS}`,
 				type,
 				seat.value.id,
 				text,
+				audience.value.kind,
+				audience.value.kind === "whisper" ? JSON.stringify(audience.value.to) : null,
 				clientCmdId,
 				now,
 				chapterNumber,

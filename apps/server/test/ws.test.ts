@@ -39,7 +39,10 @@ async function tableWithPlayer(): Promise<{
 function postNarration(token: string, tableId: string, text: string): Promise<Response> {
 	return call(
 		`/api/tables/${tableId}/messages`,
-		authed(token, json({ channel: "story", type: "narration", text, clientCmdId: cmdId() })),
+		authed(
+			token,
+			json({ channel: "story", type: "narration", text, to: [], clientCmdId: cmdId() }),
+		),
 	);
 }
 
@@ -91,7 +94,7 @@ describe("WebSocket fan-out (FEED-07)", () => {
 	});
 });
 
-/** Hands the room an event to send (no command sends a whisper before plan 02-04). */
+/** Hands the room an event to send (the whole command path is in leak.test.ts). */
 function fanOut(tableId: string, event: TableEvent): Promise<void> {
 	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (room: TableRoom) => {
 		(room as unknown as { fanOutEvents(events: TableEvent[]): void }).fanOutEvents([event]);
@@ -244,6 +247,7 @@ describe("authenticated writes — rate limit (WR-01)", () => {
 					channel: "story",
 					type: "narration",
 					text: "Ainda posso narrar",
+					to: [],
 					clientCmdId: cmdId(),
 				}),
 			),

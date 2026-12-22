@@ -178,7 +178,7 @@ describe("tables", () => {
 
 type RawEvent = { seatId: string; body: string; to?: string[]; chapter?: number | null };
 
-/** Writes rows straight into the log (no command sends a whisper before plan 02-04). */
+/** Writes rows straight into the log (the whole command path is in leak.test.ts). */
 function insertEvents(tableId: string, rows: RawEvent[]): Promise<void> {
 	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) => {
 		for (const { seatId, body, to, chapter = 1 } of rows) {

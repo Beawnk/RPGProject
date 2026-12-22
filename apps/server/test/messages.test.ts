@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { TableEvent } from "@rpg/core";
+import { runInDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { MAX_PLAYERS, type TableEvent } from "@rpg/core";
+import type { TableRoom } from "../src/rooms/TableRoom";
 import {
 	authed,
 	call,
 	cmdId,
 	createDevice,
 	createGmTable,
+	json,
+	postConversation,
 	postStory as post,
+	seatIdOf,
 	snapshotOf as snapshot,
 	tableWith,
 	visibleEvents,
@@ -163,7 +169,13 @@ describe("request body size (WR-03)", () => {
 
 	it("refuses a message body over 64 KiB with 400 invalid_input, before the room sees it", async () => {
 		const { gm, tableId } = await gmTable();
-		const body = padded({ channel: "story", type: "narration", text: "Olá", clientCmdId: cmdId() });
+		const body = padded({
+			channel: "story",
+			type: "narration",
+			text: "Olá",
+			to: [],
+			clientCmdId: cmdId(),
+		});
 		const response = await call(
 			`/api/tables/${tableId}/messages`,
 			authed(gm.token, { method: "POST", headers: { "Content-Type": "application/json" }, body }),
@@ -212,5 +224,96 @@ describe("POST /api/tables/:tableId/messages — open chapter (Phase 2 D-15)", (
 		expect(response.status).toBe(201);
 		const { event } = await response.json<{ event: TableEvent }>();
 		expect(event.chapterNumber).toBe(1);
+	});
+});
+
+describe("POST /api/tables/:tableId/messages — recipients (FEED-04, D-01, D-02, D-25)", () => {
+	/** GM Bea plus Ana, Bia and Caio, Sessão 1 open, with every seat id. */
+	async function whisperTable() {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia", "Caio"], { chapter: true });
+		const [ana, bia, caio] = players as [CreatedDevice, CreatedDevice, CreatedDevice];
+		return {
+			gm,
+			ana,
+			tableId,
+			gmSeat: await seatIdOf(gm.token, tableId),
+			anaSeat: await seatIdOf(ana.token, tableId),
+			biaSeat: await seatIdOf(bia.token, tableId),
+			caioSeat: await seatIdOf(caio.token, tableId),
+		};
+	}
+
+	const storedMessages = (tableId: string) =>
+		runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) =>
+			state.storage.sql
+				.exec<{ audience: string; recipients: string | null }>(
+					"SELECT audience, recipients FROM events WHERE client_cmd_id IS NOT NULL AND type != 'chapter.opened' ORDER BY seq",
+				)
+				.toArray(),
+		);
+
+	it("stores the chosen seats, sorted, and never adds the GM", async () => {
+		const { ana, tableId, biaSeat, caioSeat } = await whisperTable();
+		const to = [biaSeat, caioSeat].sort();
+		const reversed = [...to].reverse();
+		const response = await post(ana.token, tableId, { type: "speech", text: "Psiu", to: reversed });
+		expect(response.status).toBe(201);
+		const { event } = await response.json<{ event: TableEvent }>();
+		expect(event.audience).toEqual({ kind: "whisper", to });
+		expect(event.chapterNumber).toBe(1);
+		expect(await storedMessages(tableId)).toEqual([
+			{ audience: "whisper", recipients: JSON.stringify(to) },
+		]);
+	});
+
+	it("an empty list is the whole table, stored without recipients", async () => {
+		const { gm, tableId } = await whisperTable();
+		const response = await post(gm.token, tableId, { type: "narration", text: "Oi", to: [] });
+		expect((await response.json<{ event: TableEvent }>()).event.audience).toEqual({
+			kind: "table",
+		});
+		expect(await storedMessages(tableId)).toEqual([{ audience: "table", recipients: null }]);
+	});
+
+	it("refuses a post without the field `to`, in both channels (T-02-04-02)", async () => {
+		const { gm, tableId } = await whisperTable();
+		const send = (body: object) =>
+			call(
+				`/api/tables/${tableId}/messages`,
+				authed(gm.token, json({ text: "Segredo", clientCmdId: cmdId(), ...body })),
+			);
+		await expectError(await send({ channel: "story", type: "narration" }), 400, "invalid_input");
+		await expectError(await send({ channel: "conversation" }), 400, "invalid_input");
+		expect(await storedMessages(tableId)).toEqual([]);
+	});
+
+	it("refuses 7 ids, a repeated id, the author, a seat of another table and an inactive seat, and stores nothing", async () => {
+		const { gm, tableId, gmSeat, anaSeat, biaSeat, caioSeat } = await whisperTable();
+		const other = await createGmTable("Dora", "Outra Mesa");
+		const otherSeat = await seatIdOf(other.gm.token, other.tableId);
+		await runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) => {
+			state.storage.sql.exec("UPDATE seats SET status = 'inactive' WHERE id = ?", caioSeat);
+		});
+		const wrong = [
+			Array.from({ length: MAX_PLAYERS + 1 }, () => crypto.randomUUID()),
+			[anaSeat, anaSeat],
+			[anaSeat, anaSeat.toUpperCase()],
+			[gmSeat],
+			[biaSeat, otherSeat],
+			[caioSeat],
+		];
+		for (const to of wrong) {
+			await expectError(
+				await post(gm.token, tableId, { type: "narration", text: "Segredo", to }),
+				400,
+				"invalid_input",
+			);
+			await expectError(
+				await postConversation(gm.token, tableId, { text: "Segredo", to }),
+				400,
+				"invalid_input",
+			);
+		}
+		expect(await storedMessages(tableId)).toEqual([]);
 	});
 });

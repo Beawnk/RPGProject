@@ -1,0 +1,151 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { Seat } from "@rpg/core";
+import { Provider } from "react-redux";
+import { describe, expect, it } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { makeStore } from "@/store/store";
+import { snapshotLoaded } from "@/store/tableSlice";
+import { makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
+import { RecipientPicker } from "./RecipientPicker";
+
+const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
+const player = (id: string, displayName: string) =>
+	makeSeat({ id, role: "player", displayName, joinedAt: 2 });
+const gm = makeSeat();
+const marina = player("marina", "Marina");
+const bia = player("bia", "Bia");
+const caio = player("caio", "Caio");
+
+const QUESTION = "Quem vê esta mensagem?";
+const GM_SEES_ALL = "O mestre vê todos os sussurros da mesa.";
+
+function setup(mySeatId: string, seats: Seat[] = [gm, marina, bia, caio]) {
+	const store = makeStore();
+	store.dispatch(
+		snapshotLoaded(
+			makeSnapshot({
+				table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+				mySeatId,
+				seats: makeSeatList(seats),
+			}),
+		),
+	);
+	render(
+		<Provider store={store}>
+			<TooltipProvider>
+				<RecipientPicker tableId={TABLE_ID} channel="story" />
+			</TooltipProvider>
+		</Provider>,
+	);
+	const chosen = () => store.getState().composer.recipients[TABLE_ID]?.story ?? [];
+	return { store, chosen, user: userEvent.setup() };
+}
+
+const button = () => screen.getByRole("button", { name: /^Para quem vai a mensagem: / });
+const popover = () => screen.getByRole("dialog", { name: QUESTION });
+const box = (name: string) => within(popover()).getByRole("checkbox", { name });
+const everyone = () => within(popover()).getByRole("button", { name: "Todos" });
+
+describe("RecipientPicker (UI-SPEC Para:)", () => {
+	it("starts at 'Para: Todos', without the way back", () => {
+		setup("gm");
+		expect(button()).toHaveTextContent(/^Para: Todos$/);
+		expect(button()).toHaveAccessibleName("Para quem vai a mensagem: Todos");
+		expect(screen.queryByRole("button", { name: "Voltar para Todos" })).toBeNull();
+	});
+
+	it("lists everybody but me, the GM first with the badge, as a group with its question", async () => {
+		const { user } = setup("marina");
+		await user.click(button());
+		expect(within(popover()).getByRole("group", { name: QUESTION })).toBeInTheDocument();
+		expect(everyone()).toHaveAttribute("aria-pressed", "true");
+		const rows = within(popover()).getAllByRole("checkbox");
+		expect(rows.map((row) => row.closest("label")?.textContent.trim())).toEqual([
+			"Bea Mestre",
+			"Bia",
+			"Caio",
+		]);
+		expect(rows.every((row) => row.getAttribute("aria-checked") === "false")).toBe(true);
+	});
+
+	it("each choice counts at once: one, two and three people", async () => {
+		const { user, chosen } = setup("gm");
+		await user.click(button());
+		await user.click(box("Marina"));
+		expect(chosen()).toEqual(["marina"]);
+		expect(everyone()).toHaveAttribute("aria-pressed", "false");
+		expect(screen.getByText("Marina", { selector: "button bdi" })).toBeInTheDocument();
+		await user.click(box("Bia"));
+		await user.click(box("Caio"));
+		expect(chosen()).toEqual(["marina", "bia", "caio"]);
+
+		await user.keyboard("{Escape}");
+		expect(button()).toHaveTextContent(/^Para: Marina \+2$/);
+		// D-02: the Tooltip and the accessible name always list everybody.
+		expect(button()).toHaveAccessibleName("Para quem vai a mensagem: Marina, Bia e Caio");
+	});
+
+	it("shows both names for two people", async () => {
+		const { user } = setup("gm");
+		await user.click(button());
+		await user.click(box("Marina"));
+		await user.click(box("Bia"));
+		await user.keyboard("{Escape}");
+		expect(button()).toHaveTextContent(/^Para: Marina e Bia$/);
+	});
+
+	it("goes back to the table with 'Todos', by unticking the last one, or with the X", async () => {
+		const { user, chosen } = setup("gm");
+		await user.click(button());
+		await user.click(box("Marina"));
+		await user.click(everyone());
+		expect(chosen()).toEqual([]);
+		expect(box("Marina")).toHaveAttribute("aria-checked", "false");
+
+		await user.click(box("Bia"));
+		await user.click(box("Bia"));
+		expect(chosen()).toEqual([]);
+		expect(everyone()).toHaveAttribute("aria-pressed", "true");
+
+		await user.click(box("Caio"));
+		await user.keyboard("{Escape}");
+		await user.click(screen.getByRole("button", { name: "Voltar para Todos" }));
+		expect(chosen()).toEqual([]);
+		expect(button()).toHaveTextContent(/^Para: Todos$/);
+		expect(button()).toHaveFocus();
+	});
+
+	it("tells a player, and only a player, that the GM sees every whisper (D-01)", async () => {
+		const { user } = setup("marina");
+		await user.click(button());
+		expect(within(popover()).getByText(GM_SEES_ALL)).toBeInTheDocument();
+	});
+
+	it("does not tell the GM about themselves", async () => {
+		const { user } = setup("gm");
+		await user.click(button());
+		expect(screen.queryByText(GM_SEES_ALL)).toBeNull();
+	});
+
+	it("is off while nobody else is at the table, and the Tooltip says why", async () => {
+		const { user } = setup("gm", [gm, makeSeat({ ...marina, status: "inactive" })]);
+		expect(button()).toHaveAttribute("aria-disabled", "true");
+		await user.click(button());
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await user.unhover(button());
+		await user.hover(button());
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"Ainda não tem ninguém para receber um sussurro.",
+		);
+	});
+
+	it("scrolls inside 320px with a full table: 6 people", async () => {
+		const others = Array.from({ length: 6 }, (_, i) => player(`p${i}`, `Jogador ${i}`));
+		const { user } = setup("gm", [gm, ...others]);
+		await user.click(button());
+		const rows = within(popover()).getAllByRole("checkbox");
+		expect(rows).toHaveLength(6);
+		expect(rows[0]!.closest("div")).toHaveClass("max-h-80", "overflow-y-auto");
+	});
+});

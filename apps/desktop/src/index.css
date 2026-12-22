@@ -39,8 +39,10 @@
 	--warning-surface: #2a2112;
 	--presence-online: #4cc38a;
 	--feed-narration: #d9b26f;
-	--feed-action: #e29ed6;
+	--feed-action: #c7a3e0;
 	--feed-speech: #8fb3f0;
+	/* Neutral on purpose: a whisper is a destination, not a type (Phase 2 D-03). */
+	--whisper-border: #6b6b6b;
 }
 
 /* System font stacks, no downloaded font. --font-narration is reserved for Phase 5. */
@@ -89,6 +91,7 @@
 	--color-feed-narration: var(--feed-narration);
 	--color-feed-action: var(--feed-action);
 	--color-feed-speech: var(--feed-speech);
+	--color-whisper-border: var(--whisper-border);
 }
 
 @layer base {

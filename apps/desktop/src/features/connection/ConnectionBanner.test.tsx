@@ -9,6 +9,7 @@ import {
 } from "@rpg/core";
 import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { Composer } from "@/features/composer/Composer";
 import {
 	connectionChanged,
@@ -163,7 +164,9 @@ function renderComposer(status: ConnectionStatus | "loaded-open", withSnapshot =
 	else store.dispatch(connectionChanged(status));
 	render(
 		<Provider store={store}>
-			<Composer tableId={TABLE_ID} />
+			<TooltipProvider>
+				<Composer tableId={TABLE_ID} />
+			</TooltipProvider>
 		</Provider>,
 	);
 	return store;

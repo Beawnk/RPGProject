@@ -1,7 +1,12 @@
 import { z } from "./zod";
-import { clientCmdIdSchema } from "./commands";
+import { clientCmdIdSchema, uuidSchema } from "./commands";
 import { tableEventSchema } from "./events";
-import { MAX_MESSAGE_CHARS, MESSAGE_COUNTER_FROM, MESSAGE_COUNTER_LIVE_FROM } from "./limits";
+import {
+	MAX_MESSAGE_CHARS,
+	MAX_PLAYERS,
+	MESSAGE_COUNTER_FROM,
+	MESSAGE_COUNTER_LIVE_FROM,
+} from "./limits";
 import type { SeatAction } from "./seats";
 import { countChars, normalizeText } from "./text";
 
@@ -21,8 +26,15 @@ export const messageTextSchema = z
 	});
 
 /**
+ * FEED-04: the seats a message is whispered to; [] is the whole table. Shape only: the room
+ * checks the ids against its own seats (validateRecipients).
+ */
+export const recipientsSchema = uuidSchema.array().max(MAX_PLAYERS);
+
+/**
  * Body of POST /api/tables/:tableId/messages, one shape per channel (any other field is
- * rejected). FEED-03, Phase 2 D-05: a Conversa message has no type, it is always `ooc`.
+ * rejected). `to` is required on purpose (T-02-04-02): a client that forgets it is refused,
+ * instead of sending a secret to the whole table. FEED-03, Phase 2 D-05: a Conversa message has no type, it is always `ooc`.
  */
 export const postMessageSchema = z.discriminatedUnion("channel", [
 	z
@@ -30,6 +42,7 @@ export const postMessageSchema = z.discriminatedUnion("channel", [
 			channel: z.literal("story"),
 			type: messageTypeSchema,
 			text: messageTextSchema,
+			to: recipientsSchema,
 			clientCmdId: clientCmdIdSchema,
 		})
 		.strict(),
@@ -37,6 +50,7 @@ export const postMessageSchema = z.discriminatedUnion("channel", [
 		.object({
 			channel: z.literal("conversation"),
 			text: messageTextSchema,
+			to: recipientsSchema,
 			clientCmdId: clientCmdIdSchema,
 		})
 		.strict(),

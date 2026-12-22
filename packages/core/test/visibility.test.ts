@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PLAYERS, audienceSchema, visibleTo, type Audience, type Viewer } from "../src/index";
+import {
+	MAX_PLAYERS,
+	audienceSchema,
+	validateRecipients,
+	visibleTo,
+	type Audience,
+	type SeatStatus,
+	type Viewer,
+} from "../src/index";
 
 const gm: Viewer = { id: "gm", role: "gm" };
 const ana: Viewer = { id: "ana", role: "player" };
@@ -55,5 +63,57 @@ describe("audienceSchema", () => {
 		expect(audienceSchema.safeParse({ kind: "whisper", to: [] }).success).toBe(false);
 		expect(audienceSchema.safeParse({ kind: "whisper" }).success).toBe(false);
 		expect(audienceSchema.safeParse({ kind: "gm" }).success).toBe(false);
+	});
+});
+
+describe("validateRecipients (Phase 2 D-01, D-02, T-02-04-03)", () => {
+	const seat = (id: string, status: SeatStatus = "active") => ({ id, status });
+	const players = Array.from({ length: MAX_PLAYERS }, (_, i) => `p${i + 1}`);
+	/** A full table (GM plus MAX_PLAYERS players) and one seat that left. */
+	const seats = [seat("gm"), ...players.map((id) => seat(id)), seat("old", "inactive")];
+	const refused = { ok: false, error: "invalid_input" };
+
+	it("reads an empty list as the whole table", () => {
+		expect(validateRecipients(seats, "gm", [])).toEqual({ ok: true, value: { kind: "table" } });
+	});
+
+	it("accepts one recipient, and every other seat of a full table", () => {
+		expect(validateRecipients(seats, "gm", ["p1"])).toEqual({
+			ok: true,
+			value: { kind: "whisper", to: ["p1"] },
+		});
+		expect(validateRecipients(seats, "gm", players).ok).toBe(true);
+		expect(validateRecipients(seats, "p1", ["gm", ...players.slice(1)]).ok).toBe(true);
+	});
+
+	it("stores the list sorted, without touching the one it received", () => {
+		const to = ["p3", "p1", "p2"];
+		expect(validateRecipients(seats, "gm", to)).toEqual({
+			ok: true,
+			value: { kind: "whisper", to: ["p1", "p2", "p3"] },
+		});
+		expect(to).toEqual(["p3", "p1", "p2"]);
+	});
+
+	it("never adds the GM to a whisper between players (D-25)", () => {
+		expect(validateRecipients(seats, "p1", ["p2"])).toEqual({
+			ok: true,
+			value: { kind: "whisper", to: ["p2"] },
+		});
+	});
+
+	it("refuses more than MAX_PLAYERS ids", () => {
+		const crowded = [...seats, seat("p7")];
+		expect(validateRecipients(crowded, "gm", [...players, "p7"])).toEqual(refused);
+	});
+
+	it.each([
+		["a repeated id", ["p1", "p1"]],
+		["the author", ["gm"]],
+		["the author among others", ["p1", "gm"]],
+		["an id of another table", ["p1", "stranger"]],
+		["an inactive seat", ["old"]],
+	])("refuses %s", (_name, to) => {
+		expect(validateRecipients(seats, "gm", to)).toEqual(refused);
 	});
 });

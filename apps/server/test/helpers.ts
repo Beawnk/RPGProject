@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import type { ServerMessage, Snapshot, TableEvent } from "@rpg/core";
+import type { Channel, MessageType, ServerMessage, Snapshot, TableEvent } from "@rpg/core";
 
 let ipCounter = 0;
 /** A distinct client IP per call, so normal tests never share a rate-limit bucket. */
@@ -110,9 +110,15 @@ export function upgrade(tableId: string, ticket: string): Promise<Response> {
 
 /**
  * An accepted client socket plus every protocol message it has received so far. Plain-text
- * frames that are not JSON (the heartbeat's "pong") go to `texts`.
+ * frames that are not JSON (the heartbeat's "pong") go to `texts`. `rawFrames` holds every frame
+ * exactly as it arrived, for the leak test (Phase 2 D-26).
  */
-export type Client = { ws: WebSocket; messages: ServerMessage[]; texts: string[] };
+export type Client = {
+	ws: WebSocket;
+	messages: ServerMessage[];
+	texts: string[];
+	rawFrames: string[];
+};
 
 /** Opens the table's live socket the way the app does (ticket, then upgrade; A8 holds). */
 export async function connect(token: string, tableId: string): Promise<Client> {
@@ -122,15 +128,17 @@ export async function connect(token: string, tableId: string): Promise<Client> {
 	ws.accept();
 	const messages: ServerMessage[] = [];
 	const texts: string[] = [];
+	const rawFrames: string[] = [];
 	ws.addEventListener("message", (event) => {
 		const data = event.data as string;
+		rawFrames.push(data);
 		try {
 			messages.push(JSON.parse(data) as ServerMessage);
 		} catch {
 			texts.push(data);
 		}
 	});
-	return { ws, messages, texts };
+	return { ws, messages, texts, rawFrames };
 }
 
 export async function waitFor(check: () => boolean, ms = 2000): Promise<void> {
@@ -155,27 +163,27 @@ export function openChapter(
 	);
 }
 
-/** POST /messages with a story message (narration, action or speech), wire version 2. */
+/** POST /messages with a story message (narration, action or speech) for the table, or `to` some. */
 export function postStory(
 	token: string,
 	tableId: string,
-	body: { type: string; text: string; clientCmdId?: string },
+	body: { type: string; text: string; to?: string[]; clientCmdId?: string },
 ): Promise<Response> {
 	return call(
 		`/api/tables/${tableId}/messages`,
-		authed(token, json({ channel: "story", clientCmdId: cmdId(), ...body })),
+		authed(token, json({ channel: "story", to: [], clientCmdId: cmdId(), ...body })),
 	);
 }
 
-/** POST /messages with a Conversa message (FEED-03). */
+/** POST /messages with a Conversa message (FEED-03) for the table, or `to` some. */
 export function postConversation(
 	token: string,
 	tableId: string,
-	body: { text: string; clientCmdId?: string },
+	body: { text: string; to?: string[]; clientCmdId?: string },
 ): Promise<Response> {
 	return call(
 		`/api/tables/${tableId}/messages`,
-		authed(token, json({ channel: "conversation", clientCmdId: cmdId(), ...body })),
+		authed(token, json({ channel: "conversation", to: [], clientCmdId: cmdId(), ...body })),
 	);
 }
 
@@ -221,4 +229,138 @@ export async function tableWith(
 		if (opened.status !== 201) throw new Error(`openChapter failed: ${opened.status}`);
 	}
 	return { gm, players, tableId };
+}
+
+/** FEED-04: posts a whisper to the seats in `to`, in the story (`type`) or in the Conversa. */
+export function postWhisper(
+	token: string,
+	tableId: string,
+	{ channel, type, ...body }: { channel: Channel; type: MessageType; to: string[]; text: string },
+): Promise<Response> {
+	return channel === "story"
+		? postStory(token, tableId, { type, ...body })
+		: postConversation(token, tableId, body);
+}
+
+/**
+ * Phase 2 D-26: one device in the leak test, with every byte the server ever sent it: the raw
+ * frames of each socket it opened and the raw body of each answer it read.
+ */
+export class SeatRecorder {
+	readonly bodies: string[] = [];
+	/** Every socket this device opened. */
+	readonly sockets: Client[] = [];
+
+	constructor(
+		readonly name: string,
+		readonly token: string,
+		/** The table this device sits at: another one than the scenario's for an outsider. */
+		readonly tableId: string,
+	) {}
+
+	/** Every frame received so far, on every socket. */
+	get frames(): string[] {
+		return this.sockets.flatMap((socket) => socket.rawFrames);
+	}
+
+	async openSocket(): Promise<Client> {
+		const client = await connect(this.token, this.tableId);
+		this.sockets.push(client);
+		return client;
+	}
+
+	/** Checks the status first and only then keeps the body, so an error never reads as "clean". */
+	async record(what: string, answer: Promise<Response>, status: number): Promise<string> {
+		const response = await answer;
+		expect(response.status, `${what} (${this.name})`).toBe(status);
+		const body = await response.text();
+		this.bodies.push(body);
+		return body;
+	}
+
+	close(): void {
+		for (const { ws } of this.sockets) ws.close(1000, "done");
+	}
+}
+
+/** One whisper already sent and the public message posted after it. */
+export type WhisperScenario = {
+	tableId: string;
+	channel: Channel;
+	/** The chapter of a story whisper; null in the Conversa. */
+	chapterNumber: number | null;
+	/** The whisper's seq. */
+	seq: number;
+	/** Text only the whisper has. */
+	canary: string;
+	/** Text of the public message posted after it, in the story and in the Conversa. */
+	marker: string;
+	/** Names of the seats that may read the whisper: author, recipients and the GM. */
+	readers: string[];
+};
+
+export type ReadPath = {
+	name: string;
+	read(token: string, tableId: string, scenario: WhisperScenario): Promise<Response>;
+	/** Whether this read should contain the scenario's whisper (by channel, chapter and seq). */
+	covers(scenario: WhisperScenario): boolean;
+	/** The one status this read must answer to this seat. */
+	expectedStatus(seat: SeatRecorder, scenario: WhisperScenario): number;
+};
+
+/** 200 for a seat of the scenario's table, 404 not_member for a device of another table. */
+export const memberStatus = (seat: SeatRecorder, scenario: WhisperScenario): number =>
+	seat.tableId === scenario.tableId ? 200 : 404;
+
+/**
+ * Phase 2 D-26: every HTTP read that answers with events. A plan that adds a read path adds one
+ * entry here, and the whole matrix of leak.test.ts runs over it.
+ */
+export const READ_PATHS: ReadPath[] = [
+	{
+		name: "GET /snapshot",
+		read: (token, tableId) => call(`/api/tables/${tableId}/snapshot`, authed(token)),
+		// Both windows: the end of the open chapter and the end of the Conversa.
+		covers: () => true,
+		expectedStatus: memberStatus,
+	},
+];
+
+/**
+ * The rules of one cell of the matrix (path × seat), in one place so no path can skip them:
+ * 1. the answer has exactly the expected status, checked before its body is read;
+ * 2. every 200 holds the public marker, and holds the canary when the seat may read the whisper
+ *    and the path covers it (positive control: an empty or broken read fails);
+ * 3. for every other seat the body does not hold the canary.
+ */
+export async function checkReadPath(
+	path: ReadPath,
+	seat: SeatRecorder,
+	scenario: WhisperScenario,
+): Promise<void> {
+	const status = path.expectedStatus(seat, scenario);
+	const answer = path.read(seat.token, scenario.tableId, scenario);
+	const body = await seat.record(path.name, answer, status);
+	const where = `${path.name} read by ${seat.name}`;
+	const mayRead = scenario.readers.includes(seat.name);
+	if (status === 200) {
+		expect(body.includes(scenario.marker), `${where} holds the public marker`).toBe(true);
+		if (mayRead && path.covers(scenario)) {
+			expect(body.includes(scenario.canary), `${where} holds the whisper`).toBe(true);
+		}
+	}
+	if (!mayRead) {
+		expect(body.includes(scenario.canary), `${where} leaks the whisper`).toBe(false);
+	}
+}
+
+/** The whole matrix: every read path for every seat. */
+export async function checkReadPaths(
+	seats: readonly SeatRecorder[],
+	scenario: WhisperScenario,
+	paths: readonly ReadPath[] = READ_PATHS,
+): Promise<void> {
+	for (const path of paths) {
+		for (const seat of seats) await checkReadPath(path, seat, scenario);
+	}
 }

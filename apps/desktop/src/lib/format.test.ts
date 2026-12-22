@@ -4,8 +4,10 @@ import {
 	formatDayMonth,
 	formatDayMonthTime,
 	formatFullDateTime,
+	formatNameList,
 	formatNumber,
 	formatTime,
+	nameListParts,
 } from "./format";
 
 // Timestamps built from local date parts, so the expectations hold in any device time zone.
@@ -49,5 +51,28 @@ describe("format (pt-BR, device time zone)", () => {
 
 	it("says Ontem across a month and year boundary", () => {
 		expect(dayLabel(at(2026, 12, 31, 22), at(2027, 1, 1, 1))).toBe("Ontem");
+	});
+});
+
+describe("name lists (pt-BR)", () => {
+	it("joins one, two and more names", () => {
+		expect(formatNameList(["Marina"])).toBe("Marina");
+		expect(formatNameList(["Marina", "Bia"])).toBe("Marina e Bia");
+		expect(formatNameList(["Marina", "Bia", "Caio"])).toBe("Marina, Bia e Caio");
+	});
+
+	it("keeps each name apart from the text around it", () => {
+		expect(nameListParts(["Marina", "Bia", "Caio"])).toEqual([
+			{ name: "Marina" },
+			", ",
+			{ name: "Bia" },
+			" e ",
+			{ name: "Caio" },
+		]);
+	});
+
+	it("opens the list with a word that is not a name", () => {
+		expect(nameListParts(["Bia"], "você")).toEqual(["você", " e ", { name: "Bia" }]);
+		expect(nameListParts([], "você")).toEqual(["você"]);
 	});
 });

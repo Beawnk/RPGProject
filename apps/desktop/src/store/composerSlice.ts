@@ -26,10 +26,21 @@ export interface ComposerState {
 	modeByTable: Record<string, PlayerMode>;
 	/** The text lives here, not in the box, so closing a tab or the Sheet never loses it. */
 	drafts: Record<string, Partial<Record<Channel, Draft>>>;
+	/**
+	 * FEED-04, D-07: the seats each composer whispers to, in the order chosen; empty or missing is
+	 * "Todos". It stays after a send, and only the person changes it: forgetting to go back to
+	 * "Todos" keeps a message too private, while the opposite would leak a secret.
+	 */
+	recipients: Record<string, Partial<Record<Channel, string[]>>>;
 	tabByTable: Record<string, TableTab>;
 }
 
-const initialState: ComposerState = { modeByTable: {}, drafts: {}, tabByTable: {} };
+const initialState: ComposerState = {
+	modeByTable: {},
+	drafts: {},
+	recipients: {},
+	tabByTable: {},
+};
 
 export const emptyDraft: Draft = { text: "", pending: null, sendState: "idle" };
 
@@ -46,6 +57,10 @@ const composerSlice = createSlice({
 	reducers: {
 		modeChosen: (state, action: PayloadAction<{ tableId: string; mode: PlayerMode }>) => {
 			state.modeByTable[action.payload.tableId] = action.payload.mode;
+		},
+		recipientsChosen: (state, action: PayloadAction<DraftKey & { to: string[] }>) => {
+			const { tableId, channel, to } = action.payload;
+			(state.recipients[tableId] ??= {})[channel] = to;
 		},
 		tabChosen: (state, action: PayloadAction<{ tableId: string; tab: TableTab }>) => {
 			state.tabByTable[action.payload.tableId] = action.payload.tab;
@@ -77,6 +92,13 @@ const composerSlice = createSlice({
 	},
 });
 
-export const { modeChosen, tabChosen, draftChanged, sendStarted, sendSucceeded, sendFailed } =
-	composerSlice.actions;
+export const {
+	modeChosen,
+	recipientsChosen,
+	tabChosen,
+	draftChanged,
+	sendStarted,
+	sendSucceeded,
+	sendFailed,
+} = composerSlice.actions;
 export const composerReducer = composerSlice.reducer;

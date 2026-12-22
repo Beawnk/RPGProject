@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	composerReducer,
 	draftChanged,
+	recipientsChosen,
 	sendFailed,
 	sendStarted,
 	sendSucceeded,
@@ -72,5 +73,32 @@ describe("composerSlice tabs", () => {
 	it("remembers the last tab of each table", () => {
 		const { tabByTable } = run(tabChosen({ tableId: TABLE, tab: "participants" }));
 		expect(tabByTable).toEqual({ [TABLE]: "participants" });
+	});
+});
+
+describe("composerSlice recipients (FEED-04, D-07)", () => {
+	it("keeps one destination per table and per composer", () => {
+		const { recipients } = run(
+			recipientsChosen({ ...story, to: ["ana"] }),
+			recipientsChosen({ ...conversation, to: ["bia", "caio"] }),
+			recipientsChosen({ tableId: "t2", channel: "story", to: ["dora"] }),
+		);
+		expect(recipients).toEqual({
+			[TABLE]: { story: ["ana"], conversation: ["bia", "caio"] },
+			t2: { story: ["dora"] },
+		});
+	});
+
+	it("keeps the destination through a send, and only a choice changes it", () => {
+		const sent = run(
+			recipientsChosen({ ...story, to: ["ana"] }),
+			draftChanged({ ...story, text: "psiu" }),
+			sendStarted({ ...story, cmdId: "a", signature: "s" }),
+			sendSucceeded({ ...story, cmdId: "a" }),
+		);
+		expect(sent.recipients[TABLE]?.story).toEqual(["ana"]);
+		expect(
+			composerReducer(sent, recipientsChosen({ ...story, to: [] })).recipients[TABLE]?.story,
+		).toEqual([]);
 	});
 });

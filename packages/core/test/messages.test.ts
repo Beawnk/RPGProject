@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	MAX_MESSAGE_CHARS,
+	MAX_PLAYERS,
 	actionForMessageType,
 	messageCounter,
 	postMessageSchema,
@@ -9,7 +10,7 @@ import {
 
 const CMD = "cmd_0123456789abcdef";
 const post = (text: string, type = "narration") =>
-	postMessageSchema.safeParse({ channel: "story", type, text, clientCmdId: CMD });
+	postMessageSchema.safeParse({ channel: "story", type, text, to: [], clientCmdId: CMD });
 
 describe("postMessageSchema (D-12)", () => {
 	it("accepts exactly 8,000 code points and refuses 8,001", () => {
@@ -41,6 +42,7 @@ describe("postMessageSchema (D-12)", () => {
 				channel: "story",
 				type: "action",
 				text: "oi",
+				to: [],
 				clientCmdId: CMD,
 				seq: 1,
 			}).success,
@@ -50,6 +52,7 @@ describe("postMessageSchema (D-12)", () => {
 				channel: "story",
 				type: "action",
 				text: "oi",
+				to: [],
 				clientCmdId: "x",
 			}).success,
 		).toBe(false);
@@ -57,7 +60,7 @@ describe("postMessageSchema (D-12)", () => {
 });
 
 describe("postMessageSchema channel (Phase 2, wire version 2)", () => {
-	const body = { type: "action", text: "oi", clientCmdId: CMD };
+	const body = { type: "action", text: "oi", to: [], clientCmdId: CMD };
 
 	it("needs a known channel", () => {
 		expect(postMessageSchema.safeParse({ channel: "story", ...body }).success).toBe(true);
@@ -70,6 +73,7 @@ describe("postMessageSchema channel (Phase 2, wire version 2)", () => {
 			postMessageSchema.safeParse({
 				channel: "conversation",
 				text: "oi",
+				to: [],
 				clientCmdId: CMD,
 				...fields,
 			}).success;
@@ -81,10 +85,38 @@ describe("postMessageSchema channel (Phase 2, wire version 2)", () => {
 	});
 
 	it("stores a Conversa message as ooc and a story message as its own type", () => {
-		expect(postedEventType({ channel: "conversation", text: "oi", clientCmdId: CMD })).toBe("ooc");
+		expect(postedEventType({ channel: "conversation", text: "oi", to: [], clientCmdId: CMD })).toBe(
+			"ooc",
+		);
 		expect(
-			postedEventType({ channel: "story", type: "speech", text: "oi", clientCmdId: CMD }),
+			postedEventType({ channel: "story", type: "speech", text: "oi", to: [], clientCmdId: CMD }),
 		).toBe("speech");
+	});
+});
+
+describe("postMessageSchema recipients (FEED-04, T-02-04-02)", () => {
+	const uuid = (n: number) => `6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8${n}`;
+	const story = { channel: "story", type: "action", text: "oi", clientCmdId: CMD };
+	const conversation = { channel: "conversation", text: "oi", clientCmdId: CMD };
+
+	it.each([story, conversation])("needs the field `to` in $channel, even for the table", (body) => {
+		expect(postMessageSchema.safeParse(body).success).toBe(false);
+		expect(postMessageSchema.safeParse({ ...body, to: null }).success).toBe(false);
+		expect(postMessageSchema.safeParse({ ...body, to: [] }).success).toBe(true);
+	});
+
+	it("takes up to MAX_PLAYERS seat ids and nothing that is not an id", () => {
+		const ids = Array.from({ length: MAX_PLAYERS + 1 }, (_, i) => uuid(i));
+		expect(postMessageSchema.safeParse({ ...story, to: ids.slice(0, MAX_PLAYERS) }).success).toBe(
+			true,
+		);
+		expect(postMessageSchema.safeParse({ ...story, to: ids }).success).toBe(false);
+		expect(postMessageSchema.safeParse({ ...story, to: ["gm"] }).success).toBe(false);
+	});
+
+	it("reads ids in canonical lower case, so one seat cannot be spelled two ways (CR-01)", () => {
+		const parsed = postMessageSchema.safeParse({ ...story, to: [uuid(1).toUpperCase()] });
+		expect(parsed.data?.to).toEqual([uuid(1)]);
 	});
 });
 

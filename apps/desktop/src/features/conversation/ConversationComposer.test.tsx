@@ -67,6 +67,7 @@ describe("ConversationComposer (UI-SPEC Compositor da Conversa)", () => {
 		expect(postMessageMock).toHaveBeenCalledWith(TABLE_ID, {
 			channel: "conversation",
 			text: "Oi, gente",
+			to: [],
 			clientCmdId: expect.any(String),
 		});
 		expect(store.getState().table.feed.conversation?.events).toContainEqual(event);

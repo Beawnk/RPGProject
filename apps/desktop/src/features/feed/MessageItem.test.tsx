@@ -60,6 +60,15 @@ describe("MessageItem anatomy (UI-SPEC, D-08)", () => {
 		},
 	);
 
+	it("a message for the table has no whisper outline and needs no store (D-03)", () => {
+		for (const type of ["narration", "action", "speech"] as const) {
+			const { container, unmount } = renderMessage(type);
+			expect(container.querySelector("article")).not.toHaveClass("border-dashed");
+			expect(container).not.toHaveTextContent(/sussurro/i);
+			unmount();
+		}
+	});
+
 	it("icons are decorative: the written label carries the type", () => {
 		const { container } = renderMessage("action");
 		for (const svg of container.querySelectorAll("svg")) {

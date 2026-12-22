@@ -13,6 +13,7 @@ const dayMonthYear = new Intl.DateTimeFormat("pt-BR", {
 	year: "numeric",
 });
 const number = new Intl.NumberFormat("pt-BR");
+const names = new Intl.ListFormat("pt-BR", { type: "conjunction" });
 
 /** "14:30" */
 export function formatTime(ts: number): string {
@@ -37,6 +38,29 @@ export function formatFullDateTime(ts: number): string {
 /** "8.000" */
 export function formatNumber(n: number): string {
 	return number.format(n);
+}
+
+/** "Marina", "Marina e Bia", "Marina, Bia e Caio" */
+export function formatNameList(list: readonly string[]): string {
+	return names.format(list);
+}
+
+/**
+ * formatNameList in parts: each name apart from the commas and the "e", so the screen can isolate
+ * it. `first` opens the list with something that is not a name ("você").
+ */
+export function nameListParts(
+	list: readonly string[],
+	first?: string,
+): (string | { name: string })[] {
+	const items = first === undefined ? list : [first, ...list];
+	let index = 0;
+	return names.formatToParts(items).map(({ type, value }) => {
+		if (type === "literal") return value;
+		const isFirst = first !== undefined && index === 0;
+		index += 1;
+		return isFirst ? value : { name: value };
+	});
 }
 
 function startOfDay(ts: number): number {

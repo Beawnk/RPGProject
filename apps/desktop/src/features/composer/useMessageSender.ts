@@ -7,6 +7,8 @@ import {
 } from "@rpg/core";
 import { useRef, type KeyboardEvent, type RefObject } from "react";
 import { useConnectionView } from "@/features/connection/useConnectionView";
+import type { Destination } from "@/features/whisper/labels";
+import { useRecipients } from "@/features/whisper/useRecipients";
 import { postMessage } from "@/services/api";
 import {
 	draftChanged,
@@ -22,15 +24,17 @@ import { strings } from "@/strings";
 
 const fillRandom = (bytes: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(bytes);
 
-/** What a channel sends besides the channel itself, the text and the id. */
+/** What a channel sends besides the channel itself, the text, the recipients and the id. */
 export type MessageBody<C extends Channel> = Omit<
 	Extract<PostMessageInput, { channel: C }>,
-	"channel" | "text" | "clientCmdId"
+	"channel" | "text" | "to" | "clientCmdId"
 >;
 
 export interface MessageSender {
 	text: string;
 	setText: (text: string) => void;
+	/** FEED-04: the table, a whisper, or `blocked` (nothing can be sent). */
+	destination: Destination;
 	sendState: SendState;
 	/** pt-BR text of a failed send (null when there is none). */
 	error: string | null;
@@ -61,7 +65,8 @@ function refocus(box: HTMLTextAreaElement | null) {
  * Draft, send and retry shared by the story's composer and the Conversa's (D-12). The draft and
  * its pending id live in the store, per table and channel. A failed send keeps both, and sending
  * the same content again reuses the clientCmdId, so the server never stores it twice; any change
- * (text or `body`) changes the signature and gets a new id.
+ * (text, `body` or recipients) changes the signature and gets a new id, so a retry never answers
+ * with a message that went to other people (T-02-04-04).
  */
 export function useMessageSender<C extends Channel>({
 	tableId,
@@ -83,8 +88,12 @@ export function useMessageSender<C extends Channel>({
 	const draft = useAppSelector((state) => state.composer.drafts[tableId]?.[channel]) ?? emptyDraft;
 	const boxRef = useRef<HTMLTextAreaElement>(null);
 
+	const { destination } = useRecipients(tableId, channel);
+	// Sorted: the same people chosen in another order are the same message.
+	const to = destination.kind === "whisper" ? [...destination.to].sort() : [];
+
 	const { text, pending } = draft;
-	const content = { channel, ...body, text };
+	const content = { channel, ...body, text, to };
 	const signature = JSON.stringify(content);
 	// A failure belongs to the content that failed: another mode or text starts clean.
 	const sendState =
@@ -93,7 +102,13 @@ export function useMessageSender<C extends Channel>({
 	// disabled. A drop later never disables it.
 	const opening = status === "connecting" || !seated;
 	const counter = messageCounter(text);
-	const canSend = connected && !opening && counter.sendable && sendState !== "sending";
+	// A blocked whisper is refused here: `to` is empty then, and [] would mean the whole table.
+	const canSend =
+		destination.kind !== "blocked" &&
+		connected &&
+		!opening &&
+		counter.sendable &&
+		sendState !== "sending";
 
 	async function send() {
 		if (!canSend) return;
@@ -122,6 +137,7 @@ export function useMessageSender<C extends Channel>({
 
 	return {
 		text,
+		destination,
 		setText: (value) => dispatch(draftChanged({ tableId, channel, text: value })),
 		sendState,
 		error: sendState === "failed" ? strings.composer.sendError : null,

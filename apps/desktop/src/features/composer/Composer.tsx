@@ -1,8 +1,12 @@
 import type { MessageType } from "@rpg/core";
+import { cn } from "cn";
 import { Footprints, Loader2, MessageCircle, ScrollText, Send } from "lucide-react";
+import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { RecipientPicker } from "@/features/whisper/RecipientPicker";
+import { WhisperHint } from "@/features/whisper/WhisperHint";
 import { modeChosen, type PlayerMode } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -20,7 +24,7 @@ const PLAYER_COPY: Record<PlayerMode, { helper: string; placeholder: string }> =
 
 /**
  * The composer at the bottom of S5 (UI-SPEC "Compositor"). The GM narrates (D-09); a player
- * picks action or speech (D-08). Draft, counter, send and retry come from useMessageSender.
+ * picks action or speech (D-08), and both choose who receives it (FEED-04). Draft, counter, send and retry come from useMessageSender.
  */
 export function Composer({ tableId }: { tableId: string }) {
 	const dispatch = useAppDispatch();
@@ -34,7 +38,9 @@ export function Composer({ tableId }: { tableId: string }) {
 	const type: MessageType = isGm ? "narration" : mode;
 	const sender = useMessageSender({ tableId, channel: "story", body: { type } });
 	const { text, setText, sendState, error, canSend, send, counter, connected, opening } = sender;
-	const { boxRef, onKeyDown } = sender;
+	const { boxRef, onKeyDown, destination } = sender;
+	const whispering = destination.kind !== "table";
+	const hintId = useId();
 	const sending = sendState === "sending";
 	const placeholder = opening
 		? s.connecting
@@ -84,11 +90,14 @@ export function Composer({ tableId }: { tableId: string }) {
 							</ToggleGroupItem>
 						</ToggleGroup>
 					)}
+					<RecipientPicker tableId={tableId} channel="story" />
 					<p className="text-sm text-muted-foreground">
 						{isGm ? s.gmHelper : PLAYER_COPY[mode].helper}
 					</p>
 				</div>
 			)}
+
+			<WhisperHint id={hintId} destination={destination} />
 
 			<div className="flex items-end gap-2">
 				<Textarea
@@ -100,12 +109,21 @@ export function Composer({ tableId }: { tableId: string }) {
 					onKeyDown={onKeyDown}
 					placeholder={placeholder}
 					aria-label={placeholder}
+					aria-describedby={destination.kind === "whisper" ? hintId : undefined}
 					aria-invalid={counter.over || undefined}
 					readOnly={sending}
 					disabled={opening}
-					className="max-h-[calc(12*1.5rem+1rem+2px)] min-h-11 resize-none overflow-y-auto text-base leading-6 md:text-base"
+					className={cn(
+						"max-h-[calc(12*1.5rem+1rem+2px)] min-h-11 resize-none overflow-y-auto text-base leading-6 md:text-base",
+						whispering && "border-dashed border-whisper-border",
+					)}
 				/>
-				<Button type="submit" className="h-11" aria-label={s.sendLabel} disabled={!canSend}>
+				<Button
+					type="submit"
+					className="h-11"
+					aria-label={whispering ? strings.whisper.sendLabel : s.sendLabel}
+					disabled={!canSend}
+				>
 					{sending ? (
 						<Loader2 className="animate-spin" aria-hidden="true" />
 					) : (
