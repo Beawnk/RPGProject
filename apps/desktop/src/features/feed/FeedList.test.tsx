@@ -388,5 +388,16 @@ describe("FeedList session lines (FEED-06, Phase 2 D-13)", () => {
 		const chapters = makeChapterList([makeChapter({ openedAt: T0, closedAt: T0 + 4000 })]);
 		setup("p1", [event(3, "narration", "gm"), event(4, "chapter.closed", "gm")], chapters);
 		expect(lines()).toEqual(["Sessão 1 começou", "Sessão 1 encerrada"]);
+		expect(screen.queryByText("Nenhuma mensagem nesta sessão.")).toBeNull();
+	});
+
+	it.each(["gm", "p1"])("a closed session without messages says so below its lines (%s)", (id) => {
+		const chapters = makeChapterList([makeChapter({ openedAt: T0, closedAt: T0 + 4000 })]);
+		setup(id, [event(4, "chapter.closed", "gm")], chapters);
+		expect(lines()).toEqual(["Sessão 1 começou", "Sessão 1 encerrada"]);
+		const empty = screen.getByText("Nenhuma mensagem nesta sessão.");
+		const end = screen.getByText(/^Sessão 1 encerrada/);
+		expect(end.compareDocumentPosition(empty)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(screen.queryByRole("heading", { name: "A Sessão 1 começou" })).toBeNull();
 	});
 });

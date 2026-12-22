@@ -7,9 +7,16 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError, postMessage } from "@/services/api";
 import { connectionChanged, type ConnectionStatus } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
-import { seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
+import { chaptersUpdated, seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
 import { Composer } from "./Composer";
-import { makeEvent, makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
+import {
+	makeChapter,
+	makeChapterList,
+	makeEvent,
+	makeSeat,
+	makeSeatList,
+	makeSnapshot,
+} from "@/test/fixtures";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -464,4 +471,49 @@ describe("Composer sending (D-12, T-06-07)", () => {
 		const [first, second] = postMessageMock.mock.calls;
 		expect(second![1].clientCmdId).not.toBe(first![1].clientCmdId);
 	});
+});
+
+describe("Composer when the session closes under a send (409 no_open_chapter, Phase 2 D-15)", () => {
+	const NO_SESSION =
+		"Nenhuma sessão está aberta agora. A história continua quando o mestre abrir a próxima.";
+	const list = (revision: number, closedAt: number | null) =>
+		chaptersUpdated({
+			tableId: TABLE_ID,
+			chapters: makeChapterList([makeChapter({ closedAt })], revision),
+		});
+	const box = () => screen.getByPlaceholderText(ACTION_PLACEHOLDER);
+
+	it("keeps the text and says that no session is open", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockRejectedValueOnce(new ApiError("no_open_chapter"));
+		await user.type(box(), "Corro!{Enter}");
+		expect(await screen.findByRole("alert")).toHaveTextContent(NO_SESSION);
+		expect(screen.queryByText(SEND_ERROR)).toBeNull();
+		expect(box()).toHaveValue("Corro!");
+	});
+
+	it.each(["the refusal first", "the closed list first"])(
+		"after the session came back (%s) the sentence is gone, and the text goes with the same id",
+		async (order) => {
+			const { store, user } = setup("player");
+			let refuse: (error: ApiError) => void = () => {};
+			postMessageMock.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+			await user.type(box(), "Corro!{Enter}");
+			const steps = [
+				async () => refuse(new ApiError("no_open_chapter")),
+				async () => void store.dispatch(list(2, 9)),
+			];
+			if (order === "the closed list first") steps.reverse();
+			for (const step of steps) await act(step);
+			act(() => void store.dispatch(list(3, null)));
+
+			expect(screen.queryByRole("alert")).toBeNull();
+			expect(box()).toHaveValue("Corro!");
+			postMessageMock.mockResolvedValueOnce({ event: eventFor("action", "Corro!") });
+			await user.click(sendButton());
+			const [first, second] = postMessageMock.mock.calls;
+			expect(second![1]).toEqual(first![1]);
+			expect(box()).toHaveValue("");
+		},
+	);
 });

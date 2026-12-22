@@ -1,19 +1,22 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Chapter } from "@rpg/core";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, reopenChapter } from "@/services/api";
+import { ApiError, postMessage, reopenChapter } from "@/services/api";
 import { makeStore } from "@/store/store";
-import { snapshotLoaded } from "@/store/tableSlice";
-import { makeChapter, makeChapterList, makeSnapshot } from "@/test/fixtures";
+import { useAppSelector } from "@/store/hooks";
+import { chaptersUpdated, snapshotLoaded } from "@/store/tableSlice";
+import { makeChapter, makeChapterList, makeEvent, makeSnapshot } from "@/test/fixtures";
+import { storyNotice } from "./labels";
 import { StoryNotice } from "./StoryNotice";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
-	return { ...actual, reopenChapter: vi.fn() };
+	return { ...actual, postMessage: vi.fn(), reopenChapter: vi.fn() };
 });
 
+const postMessageMock = vi.mocked(postMessage);
 const reopenChapterMock = vi.mocked(reopenChapter);
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
@@ -23,17 +26,19 @@ const closed = [
 ];
 const reopened = [closed[0]!, { ...closed[1]!, closedAt: null }];
 
+/** The footer as the table screen draws it: the notice, or nothing while a session is open. */
+function Footer({ role, onOpenChapter }: { role: "gm" | "player"; onOpenChapter: () => void }) {
+	const { chapters, viewedChapter } = useAppSelector((state) => state.table.feed);
+	const notice = storyNotice({ chapters, viewedChapter, role });
+	return notice && <StoryNotice tableId={TABLE_ID} notice={notice} onOpenChapter={onOpenChapter} />;
+}
+
 function setup(role: "gm" | "player", chapters: Chapter[], onOpenChapter = vi.fn()) {
 	const store = makeStore();
 	store.dispatch(snapshotLoaded(makeSnapshot({ chapters: makeChapterList(chapters, 4) })));
 	render(
 		<Provider store={store}>
-			<StoryNotice
-				tableId={TABLE_ID}
-				role={role}
-				chapters={chapters}
-				onOpenChapter={onOpenChapter}
-			/>
+			<Footer role={role} onOpenChapter={onOpenChapter} />
 		</Provider>,
 	);
 	return { store, user: userEvent.setup(), onOpenChapter };
@@ -42,6 +47,7 @@ function setup(role: "gm" | "player", chapters: Chapter[], onOpenChapter = vi.fn
 const buttons = () => screen.queryAllByRole("button").map((button) => button.textContent);
 
 beforeEach(() => {
+	postMessageMock.mockReset();
 	reopenChapterMock.mockReset();
 });
 
@@ -106,5 +112,108 @@ describe("'Reabrir Sessão {n}' (Phase 2 D-16)", () => {
 		await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
 		await waitFor(() => expect(store.getState().table.feed.chapters).toEqual(reopened));
 		expect(screen.queryByRole("alert")).toBeNull();
+	});
+});
+
+describe("'Pedir a próxima sessão' (FEED-06, FEED-03)", () => {
+	const ASK = "Pedir a próxima sessão";
+	const ASK_ERROR = "Não foi possível enviar o pedido. Tente de novo.";
+	const sentence = "Estou disponível para jogar. Mestre, pode abrir a próxima sessão?";
+	const event = makeEvent({ seq: 9, type: "ooc", body: sentence, chapterNumber: null });
+	const ask = () => screen.getByRole("button", { name: ASK });
+	const push = (store: ReturnType<typeof setup>["store"], chapters: Chapter[], revision: number) =>
+		act(() => {
+			store.dispatch(
+				chaptersUpdated({ tableId: TABLE_ID, chapters: makeChapterList(chapters, revision) }),
+			);
+		});
+
+	it("is only for a player whose last session closed: never the GM, never without a session", () => {
+		setup("gm", closed);
+		expect(screen.queryByRole("button", { name: ASK })).toBeNull();
+	});
+
+	it("does not exist in a table with no session at all", () => {
+		setup("player", []);
+		expect(screen.queryByRole("button", { name: ASK })).toBeNull();
+	});
+
+	it("one click posts the sentence once to the Conversa, for everybody; without a click, nothing", async () => {
+		postMessageMock.mockResolvedValue({ event });
+		const { store, user } = setup("player", closed);
+		// Nothing goes out in the person's name by itself: not on screen, not on a new list.
+		push(store, closed, 5);
+		expect(postMessageMock).not.toHaveBeenCalled();
+
+		await user.click(ask());
+		const sent = await screen.findByRole("button", { name: "Pedido enviado" });
+		expect(sent).toBeDisabled();
+		await user.click(sent);
+		push(store, closed, 6);
+		expect(postMessageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, {
+			channel: "conversation",
+			text: sentence,
+			to: [],
+			clientCmdId: expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/),
+		});
+		expect(store.getState().table.feed.conversation?.events).toContainEqual(event);
+	});
+
+	it("is off with 'Enviando…' during the request, so a second click sends nothing", async () => {
+		postMessageMock.mockReturnValue(new Promise(() => {}));
+		const { user } = setup("player", closed);
+		await user.dblClick(ask());
+		const sending = screen.getByRole("button", { name: "Enviando…" });
+		expect(sending).toBeDisabled();
+		expect(postMessageMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("a failure shows its error and is never repeated alone; the next click uses the same id", async () => {
+		postMessageMock.mockRejectedValueOnce(new ApiError("network"));
+		postMessageMock.mockResolvedValueOnce({ event });
+		const { store, user } = setup("player", closed);
+		await user.click(ask());
+		expect(await screen.findByRole("alert")).toHaveTextContent(ASK_ERROR);
+		push(store, closed, 5);
+		expect(postMessageMock).toHaveBeenCalledTimes(1);
+
+		await user.click(ask());
+		expect(await screen.findByRole("button", { name: "Pedido enviado" })).toBeDisabled();
+		expect(screen.queryByRole("alert")).toBeNull();
+		const [first, second] = postMessageMock.mock.calls;
+		expect(second![1]).toEqual(first![1]);
+	});
+
+	it("leaving the table and coming back keeps 'Pedido enviado'", async () => {
+		postMessageMock.mockResolvedValue({ event });
+		const { store, user } = setup("player", closed);
+		await user.click(ask());
+		await screen.findByRole("button", { name: "Pedido enviado" });
+		render(
+			<Provider store={store}>
+				<Footer role="player" onOpenChapter={() => {}} />
+			</Provider>,
+		);
+		expect(screen.getAllByRole("button", { name: "Pedido enviado" })).toHaveLength(2);
+	});
+
+	const third = makeChapter({ number: 3, openedAt: 20, closedAt: 21 });
+	it.each([
+		[
+			"the same session was reopened and closed again",
+			[closed[0]!, { ...closed[1]!, closedAt: 9 }],
+		],
+		["another session opened and closed", [...closed, third]],
+	])("can be asked again after %s, as another message", async (_, chapters) => {
+		postMessageMock.mockResolvedValue({ event });
+		const { store, user } = setup("player", closed);
+		await user.click(ask());
+		await screen.findByRole("button", { name: "Pedido enviado" });
+		// One list with both changes, as the catch-up brings it.
+		push(store, chapters, 6);
+		await user.click(ask());
+		await screen.findByRole("button", { name: "Pedido enviado" });
+		const [first, second] = postMessageMock.mock.calls;
+		expect(second![1].clientCmdId).not.toBe(first![1].clientCmdId);
 	});
 });

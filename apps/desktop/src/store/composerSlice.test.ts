@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	composerReducer,
 	draftChanged,
+	nextSessionAsked,
 	recipientsChosen,
 	sendFailed,
 	sendStarted,
@@ -46,6 +47,28 @@ describe("composerSlice drafts", () => {
 		expect(edited.drafts[TABLE]?.conversation?.sendState).toBe("idle");
 	});
 
+	it("remembers the list a refused send was based on until the text or the send changes (D-15)", () => {
+		const refused = run(
+			draftChanged({ ...story, text: "oi" }),
+			sendStarted({ ...story, cmdId: "a", signature: "s" }),
+			sendFailed({ ...story, cmdId: "a", refusedRevision: 1 }),
+		);
+		expect(refused.drafts[TABLE]?.story).toEqual({
+			text: "oi",
+			pending: { cmdId: "a", signature: "s" },
+			sendState: "failed",
+			refusedRevision: 1,
+		});
+		for (const action of [
+			draftChanged({ ...story, text: "oi!" }),
+			sendStarted({ ...story, cmdId: "a", signature: "s" }),
+		]) {
+			expect(
+				composerReducer(refused, action).drafts[TABLE]?.story?.refusedRevision,
+			).toBeUndefined();
+		}
+	});
+
 	it("empties only the draft that was sent", () => {
 		const { drafts } = run(
 			draftChanged({ ...story, text: "dentro" }),
@@ -73,6 +96,20 @@ describe("composerSlice tabs", () => {
 	it("remembers the last tab of each table", () => {
 		const { tabByTable } = run(tabChosen({ tableId: TABLE, tab: "participants" }));
 		expect(tabByTable).toEqual({ [TABLE]: "participants" });
+	});
+});
+
+describe("composerSlice askedNext ('Pedir a próxima sessão')", () => {
+	it("keeps the session each table asked about, the last one only", () => {
+		const { askedNext } = run(
+			nextSessionAsked({ tableId: TABLE, number: 1, closedAt: 10 }),
+			nextSessionAsked({ tableId: "t2", number: 4, closedAt: 20 }),
+			nextSessionAsked({ tableId: TABLE, number: 1, closedAt: 30 }),
+		);
+		expect(askedNext).toEqual({
+			[TABLE]: { number: 1, closedAt: 30 },
+			t2: { number: 4, closedAt: 20 },
+		});
 	});
 });
 

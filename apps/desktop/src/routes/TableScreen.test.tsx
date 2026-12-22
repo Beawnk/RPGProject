@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Snapshot } from "@rpg/core";
+import type { Chapter, Snapshot } from "@rpg/core";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -346,6 +346,63 @@ describe("TableScreen story footer (Phase 2 D-15)", () => {
 		renderTable();
 		await userEvent.click(await screen.findByRole("button", { name: "Abrir Sessão 1" }));
 		expect(await screen.findByRole("dialog", { name: "Abrir a Sessão 1" })).toBeInTheDocument();
+	});
+});
+
+describe("TableScreen keeps the draft when the session closes (Phase 2 D-15)", () => {
+	const open = makeChapter({ openedAt: 2 });
+	const closed = { ...open, closedAt: 9 };
+	const second = makeChapter({ number: 2, openedAt: 10 });
+	const push = (store: ReturnType<typeof makeStore>, items: Chapter[], revision: number) =>
+		act(() => {
+			store.dispatch(
+				chaptersUpdated({ tableId: TABLE_ID, chapters: makeChapterList(items, revision) }),
+			);
+		});
+
+	it.each([
+		["reopens it", [open]],
+		["opens the next one", [closed, second]],
+	])("the text and the pending clientCmdId are back when the GM %s", async (_, after) => {
+		const posted: unknown[] = [];
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const url = input instanceof Request ? input.url : String(input);
+			if (url.endsWith("/messages")) {
+				posted.push(JSON.parse(String(init?.body)));
+				throw new TypeError("Failed to fetch");
+			}
+			return new Response(JSON.stringify(snapshot), { status: 200 });
+		});
+		const store = makeStore();
+		store.dispatch(connectionChanged("open"));
+		renderTable(undefined, store);
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		await userEvent.type(storyBox()!, "A luz apaga.{Enter}");
+		expect(await screen.findByText(strings.composer.sendError)).toBeInTheDocument();
+
+		push(store, [closed], 2);
+		expect(storyBox()).not.toBeInTheDocument();
+		expect(screen.getByText(/^A Sessão 1 foi encerrada\./)).toBeInTheDocument();
+		expect(screen.getByRole("textbox", { name: "Mensagem na Conversa" })).toBeEnabled();
+
+		push(store, after, 3);
+		expect(storyBox()).toHaveValue("A luz apaga.");
+		await userEvent.click(screen.getByRole("button", { name: strings.composer.retry }));
+		await waitFor(() => expect(posted).toHaveLength(2));
+		expect(posted[1]).toEqual(posted[0]);
+	});
+
+	it("a text typed and never sent comes back too", async () => {
+		const store = makeStore();
+		store.dispatch(connectionChanged("open"));
+		answerSnapshot({ status: 200, body: snapshot });
+		renderTable(undefined, store);
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		await userEvent.type(storyBox()!, "Ainda pens");
+		push(store, [closed], 2);
+		expect(storyBox()).not.toBeInTheDocument();
+		push(store, [closed, second], 3);
+		expect(storyBox()).toHaveValue("Ainda pens");
 	});
 });
 
