@@ -1,18 +1,18 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { OpenedChapter } from "@rpg/core";
+import type { Chapter, OpenedChapter } from "@rpg/core";
 import { useState } from "react";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, openChapter } from "@/services/api";
+import { ApiError, getChapterPage, openChapter } from "@/services/api";
 import { makeStore, type AppStore } from "@/store/store";
-import { snapshotLoaded } from "@/store/tableSlice";
-import { makeChapter, makeChapterList, makeSnapshot } from "@/test/fixtures";
+import { chaptersUpdated, showChapter, snapshotLoaded } from "@/store/tableSlice";
+import { makeChapter, makeChapterList, makePage, makeSnapshot } from "@/test/fixtures";
 import { OpenChapterDialog } from "./OpenChapterDialog";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
-	return { ...actual, openChapter: vi.fn() };
+	return { ...actual, openChapter: vi.fn(), getChapterPage: vi.fn() };
 });
 
 const openChapterMock = vi.mocked(openChapter);
@@ -25,17 +25,20 @@ function answer(number = 1, revision = 1): OpenedChapter {
 	return { number, chapters: makeChapterList([makeChapter({ number })], revision) };
 }
 
-function setup(onOpenChange = vi.fn()): {
+function setup(
+	chapters: Chapter[] = [],
+	onOpenChange = vi.fn(),
+): {
 	store: AppStore;
 	user: ReturnType<typeof userEvent.setup>;
 	onOpenChange: typeof onOpenChange;
 } {
 	const store = makeStore();
-	store.dispatch(snapshotLoaded(makeSnapshot({ chapters: makeChapterList([], 0) })));
+	store.dispatch(snapshotLoaded(makeSnapshot({ chapters: makeChapterList(chapters, 0) })));
 	render(
 		<Provider store={store}>
 			<textarea id="story-composer" aria-label={COMPOSER} />
-			<OpenChapterDialog tableId={TABLE_ID} number={1} open onOpenChange={onOpenChange} />
+			<OpenChapterDialog tableId={TABLE_ID} open onOpenChange={onOpenChange} />
 		</Provider>,
 	);
 	return { store, user: userEvent.setup(), onOpenChange };
@@ -109,13 +112,93 @@ describe("OpenChapterDialog (D4, no session open)", () => {
 	});
 });
 
+describe("OpenChapterDialog with a session open (D4, Phase 2 D-16)", () => {
+	const one = makeChapter({ number: 1, closedAt: 2 });
+	const two = makeChapter({ number: 2, title: "O porão", openedAt: 3 });
+	const answer3 = (): OpenedChapter => ({
+		number: 3,
+		chapters: makeChapterList(
+			[one, { ...two, closedAt: 9 }, makeChapter({ number: 3, openedAt: 9 })],
+			3,
+		),
+	});
+
+	it("warns, by its name, that the open one closes for good", () => {
+		setup([one, two]);
+		expect(screen.getByRole("dialog", { name: "Abrir Sessão 3?" })).toBeInTheDocument();
+		const warning =
+			"A Sessão 2: O porão vai ser encerrada. Depois disso, ela não pode ser reaberta.";
+		expect(screen.getByText(warning)).toBeInTheDocument();
+		const field = screen.getByLabelText("Título da sessão (opcional)");
+		expect(field).toHaveAccessibleDescription(
+			`${warning} Aparece como “Sessão 3: O porão”. Dá para trocar depois.`,
+		);
+		expect(screen.getByRole("button", { name: "Continuar na Sessão 2" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Encerrar e abrir a Sessão 3" })).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Voltar sem abrir" })).toBeNull();
+	});
+
+	it("names a session without a title by its number", () => {
+		setup([makeChapter()]);
+		expect(
+			screen.getByText("A Sessão 1 vai ser encerrada. Depois disso, ela não pode ser reaberta."),
+		).toBeInTheDocument();
+	});
+
+	it("closes the old one and opens the new one in one request", async () => {
+		openChapterMock.mockResolvedValue(answer3());
+		const { store, user, onOpenChange } = setup([one, two]);
+		await user.type(screen.getByLabelText("Título da sessão (opcional)"), "A cripta");
+		await user.click(screen.getByRole("button", { name: "Encerrar e abrir a Sessão 3" }));
+		expect(openChapterMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, {
+			title: "A cripta",
+			clientCmdId: expect.any(String),
+		});
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+		expect(store.getState().table.feed.viewedChapter).toBe(3);
+	});
+
+	it("'Continuar na Sessão {n}' changes nothing", async () => {
+		const { user, onOpenChange } = setup([one, two]);
+		await user.click(screen.getByRole("button", { name: "Continuar na Sessão 2" }));
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+		expect(openChapterMock).not.toHaveBeenCalled();
+	});
+
+	it("keeps the variant it opened with, whatever happens to the sessions meanwhile", () => {
+		const { store } = setup([one, two]);
+		act(() => {
+			store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters: answer3().chapters }));
+		});
+		expect(screen.getByRole("dialog", { name: "Abrir Sessão 3?" })).toBeInTheDocument();
+		expect(screen.getByText(/^A Sessão 2: O porão vai ser encerrada/)).toBeInTheDocument();
+	});
+
+	it("takes the GM to the new session even from an old one", async () => {
+		openChapterMock.mockResolvedValue(answer3());
+		vi.mocked(getChapterPage).mockResolvedValue(makePage());
+		const { store, user } = setup([one, two]);
+		await act(() => store.dispatch(showChapter({ tableId: TABLE_ID, number: 1 })));
+		expect(store.getState().table.feed.viewedChapter).toBe(1);
+		await user.click(screen.getByRole("button", { name: "Encerrar e abrir a Sessão 3" }));
+		await waitFor(() => expect(store.getState().table.feed.story).not.toBeNull());
+		expect(store.getState().table.feed.viewedChapter).toBe(3);
+	});
+});
+
 describe("OpenChapterDialog focus (D4 success)", () => {
+	const onCancelled = vi.fn();
 	function Controlled({ store }: { store: AppStore }) {
 		const [open, setOpen] = useState(true);
 		return (
 			<Provider store={store}>
 				<textarea id="story-composer" aria-label={COMPOSER} />
-				<OpenChapterDialog tableId={TABLE_ID} number={1} open={open} onOpenChange={setOpen} />
+				<OpenChapterDialog
+					tableId={TABLE_ID}
+					open={open}
+					onOpenChange={setOpen}
+					onCancelled={onCancelled}
+				/>
 			</Provider>
 		);
 	}
@@ -128,5 +211,14 @@ describe("OpenChapterDialog focus (D4 success)", () => {
 		await userEvent.setup().click(screen.getByRole("button", { name: "Abrir Sessão 1" }));
 		await waitFor(() => expect(screen.getByLabelText(COMPOSER)).toHaveFocus());
 		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(onCancelled).not.toHaveBeenCalled();
+	});
+
+	it("closed without opening, tells whoever opened it, who puts the focus back", async () => {
+		const store = makeStore();
+		store.dispatch(snapshotLoaded(makeSnapshot({ chapters: makeChapterList([], 0) })));
+		render(<Controlled store={store} />);
+		await userEvent.setup().click(screen.getByRole("button", { name: "Voltar sem abrir" }));
+		await waitFor(() => expect(onCancelled).toHaveBeenCalledTimes(1));
 	});
 });

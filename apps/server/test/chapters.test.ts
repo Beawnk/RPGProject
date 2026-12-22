@@ -20,6 +20,7 @@ import {
 	openChapter,
 	postStory,
 	postWhisper,
+	renameChapter,
 	seatIdOf,
 	snapshotOf,
 	tableWith,
@@ -430,5 +431,104 @@ describe("GET /chapters/:number/events (FEED-06, Phase 2 D-13)", () => {
 	it.each(["?from=end", "?from=", "?form=start"])("refuses %s with 400", async (query) => {
 		const { gm, tableId } = await tableWith([], { chapter: true });
 		await expectError(await getChapterPage(gm.token, tableId, 1, query), 400, "invalid_input");
+	});
+});
+
+describe("PATCH /chapters/:number (Phase 2 D-14, D-35)", () => {
+	async function renamed(response: Promise<Response>): Promise<ChapterList> {
+		const answer = await response;
+		expect(answer.status).toBe(200);
+		return (await answer.json<{ chapters: ChapterList }>()).chapters;
+	}
+	const titles = (list: ChapterList) => list.items.map((chapter) => chapter.title);
+
+	it("changes the title of an open and of a closed session, and nothing else", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		await opened(await openChapter(gm.token, tableId, { title: "A cripta" }));
+		const before = await snapshotOf(gm.token, tableId);
+		const log = await eventLog(tableId);
+
+		const first = await renamed(renameChapter(gm.token, tableId, 1, { title: "  O   porão " }));
+		expect(titles(first)).toEqual(["O porão", "A cripta"]);
+		expect(first.revision).toBe(before.chapters.revision + 1);
+		const second = await renamed(renameChapter(gm.token, tableId, 2, { title: "A cripta fria" }));
+		expect(titles(second)).toEqual(["O porão", "A cripta fria"]);
+		expect(second.revision).toBe(before.chapters.revision + 2);
+
+		// The title is only a label: no event, the same headSeq, the same dates.
+		expect(await eventLog(tableId)).toEqual(log);
+		const after = await snapshotOf(gm.token, tableId);
+		expect(after.headSeq).toBe(before.headSeq);
+		expect(after.chapters).toEqual({
+			revision: second.revision,
+			items: before.chapters.items.map((chapter, i) => ({
+				...chapter,
+				title: ["O porão", "A cripta fria"][i],
+			})),
+		});
+	});
+
+	it("an empty title goes back to none; 60 characters fit and 61 do not", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		const long = await renamed(renameChapter(gm.token, tableId, 1, { title: "a".repeat(60) }));
+		expect(titles(long)).toEqual(["a".repeat(60)]);
+		await expectError(
+			await renameChapter(gm.token, tableId, 1, { title: "a".repeat(61) }),
+			400,
+			"invalid_input",
+		);
+		await expectError(await renameChapter(gm.token, tableId, 1, {}), 400, "invalid_input");
+		expect((await snapshotOf(gm.token, tableId)).chapters).toEqual(long);
+		expect(titles(await renamed(renameChapter(gm.token, tableId, 1, { title: "" })))).toEqual([
+			null,
+		]);
+	});
+
+	it("the title it already has changes nothing", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		const { chapters } = await snapshotOf(gm.token, tableId);
+		expect(await renamed(renameChapter(gm.token, tableId, 1, { title: "" }))).toEqual(chapters);
+	});
+
+	it("answers 403 to a player and changes nothing (T-02-07-02)", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana"], { chapter: true });
+		const { chapters } = await snapshotOf(gm.token, tableId);
+		for (const number of [1, 9]) {
+			await expectError(
+				await renameChapter(players[0]!.token, tableId, number, { title: "Minha" }),
+				403,
+				"forbidden",
+			);
+		}
+		expect((await snapshotOf(gm.token, tableId)).chapters).toEqual(chapters);
+	});
+
+	it("answers 404 not_found to a number the table does not have, or that is not one", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		for (const number of [2, 0, "abc"]) {
+			await expectError(
+				await renameChapter(gm.token, tableId, number, { title: "x" }),
+				404,
+				"not_found",
+			);
+		}
+	});
+
+	it("pushes the list to every socket, and no event frame", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana"], { chapter: true });
+		const sockets = [await connect(gm.token, tableId), await connect(players[0]!.token, tableId)];
+		const list = await renamed(renameChapter(gm.token, tableId, 1, { title: "O porão" }));
+		// Something that comes after it, so "no event frame" is proven without waiting some time.
+		expect((await postStory(gm.token, tableId, { type: "narration", text: "Oi." })).status).toBe(
+			201,
+		);
+		for (const { ws, messages } of sockets) {
+			await waitFor(() => messages.some((m) => m.type === "events"));
+			expect(messages.filter((m) => m.type !== "presence")).toEqual([
+				{ v: 2, type: "chapters", chapters: list },
+				{ v: 2, type: "events", events: [expect.objectContaining({ body: "Oi." })] },
+			]);
+			ws.close(1000, "done");
+		}
 	});
 });

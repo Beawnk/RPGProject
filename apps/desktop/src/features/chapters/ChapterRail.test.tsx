@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -20,6 +21,7 @@ const COMPOSER = "compositor";
 const SEND = "Enviar";
 const onSend = vi.fn();
 const onShowChapter = vi.fn();
+const onOpenNext = vi.fn();
 
 function setup({ dialog = false } = {}) {
 	const store = makeStore();
@@ -27,7 +29,12 @@ function setup({ dialog = false } = {}) {
 	const view = render(
 		<Provider store={store}>
 			<TooltipProvider>
-				<ChapterRail tableId={TABLE_ID} onShowChapter={onShowChapter} />
+				<ChapterRail
+					tableId={TABLE_ID}
+					buttonRef={createRef()}
+					onShowChapter={onShowChapter}
+					onOpenNext={onOpenNext}
+				/>
 				<div data-testid="feed" />
 				<textarea aria-label={COMPOSER} />
 				<button onClick={onSend}>{SEND}</button>
@@ -60,6 +67,7 @@ const reached = (target: HTMLElement) => layer() ?? target;
 beforeEach(() => {
 	onSend.mockReset();
 	onShowChapter.mockReset();
+	onOpenNext.mockReset();
 	vi.useFakeTimers();
 	// Testing Library waits on a timer after each user event, and moves it by itself only under a
 	// global `jest`; without this every event would hang on the fake clock.
@@ -273,6 +281,29 @@ describe("ChapterRail: closing", () => {
 		expect(onShowChapter).toHaveBeenCalledExactlyOnceWith(1);
 		wait(2000);
 		expect(isOpen()).toBe(false);
+	});
+});
+
+describe("ChapterRail: dialogs opened from the list", () => {
+	it("the pencil closes the list and opens D5; closing it returns the focus to the button", async () => {
+		const { user } = setup();
+		await user.hover(rail());
+		wait(300);
+		await user.click(screen.getByRole("button", { name: "Trocar título da Sessão 1" }));
+		expect(isOpen()).toBe(false);
+		expect(screen.getByRole("textbox", { name: "Título" })).toHaveValue("O porão");
+		await user.click(screen.getByRole("button", { name: "Manter título" }));
+		wait(1);
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(button()).toHaveFocus();
+	});
+
+	it("'Abrir Sessão 3' closes the list and asks for D4", async () => {
+		const { user } = setup();
+		await user.click(button());
+		await user.click(screen.getByRole("button", { name: "Abrir Sessão 3" }));
+		expect(isOpen()).toBe(false);
+		expect(onOpenNext).toHaveBeenCalledTimes(1);
 	});
 });
 

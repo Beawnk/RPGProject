@@ -186,6 +186,19 @@ export function changeChapter(
 	);
 }
 
+/** PATCH /chapters/:number (Phase 2 D-35): the GM's new title. */
+export function renameChapter(
+	token: string,
+	tableId: string,
+	number: number | string,
+	body: unknown,
+): Promise<Response> {
+	return call(
+		`/api/tables/${tableId}/chapters/${number}`,
+		authed(token, { ...json(body), method: "PATCH" }),
+	);
+}
+
 /** GET /chapters/:number/events (FEED-06): the end of the chapter, or `query` ("?from=start"). */
 export function getChapterPage(
 	token: string,

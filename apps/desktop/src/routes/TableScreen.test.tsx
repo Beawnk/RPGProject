@@ -496,6 +496,24 @@ describe("TableScreen after a drop (FEED-08, Phase 2 D-33)", () => {
 	});
 });
 
+describe("TableScreen: the GM opens the next session from the list (Phase 2 D-16)", () => {
+	it("D4 warns about the open one; giving up returns the focus to the rail's button", async () => {
+		answerSnapshot({ status: 200, body: snapshot });
+		renderTable();
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		const railButton = screen.getByRole("button", { name: /^Sessões/ });
+		await userEvent.click(railButton);
+		await userEvent.click(screen.getByRole("button", { name: "Abrir Sessão 2" }));
+		const dialog = await screen.findByRole("dialog", { name: "Abrir Sessão 2?" });
+		expect(screen.queryByRole("navigation", { name: "Sessões da mesa" })).toBeNull();
+
+		await userEvent.click(within(dialog).getByRole("button", { name: "Continuar na Sessão 1" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(railButton).toHaveFocus());
+		expect(screen.getByText(NARRATION)).toBeInTheDocument();
+	});
+});
+
 describe("TableScreen reading any session (FEED-06, Phase 2 D-13)", () => {
 	const OLD = "O começo de tudo.";
 	const NOW = "Três sessões depois.";

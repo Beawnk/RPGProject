@@ -11,6 +11,7 @@ import {
 	nextChapterNumber,
 	openChapterOf,
 	openChapterSchema,
+	renameChapterSchema,
 	type Chapter,
 } from "../src/index";
 
@@ -58,6 +59,24 @@ describe("openChapterSchema", () => {
 			openChapterSchema.safeParse({ title: "x", clientCmdId: "abcdefghijklmnop", number: 3 })
 				.success,
 		).toBe(false);
+	});
+});
+
+describe("renameChapterSchema (Phase 2 D-35)", () => {
+	it("takes the same titles as an opening; empty means no title", () => {
+		expect(renameChapterSchema.parse({ title: "  O   porão " })).toEqual({ title: "O porão" });
+		expect(renameChapterSchema.parse({ title: "" })).toEqual({ title: null });
+		expect(renameChapterSchema.safeParse({ title: "a".repeat(60) }).success).toBe(true);
+		expect(renameChapterSchema.safeParse({ title: "a".repeat(61) }).success).toBe(false);
+	});
+
+	it("parses its own output again (the room re-checks what the route parsed)", () => {
+		expect(renameChapterSchema.parse({ title: null })).toEqual({ title: null });
+	});
+
+	it("needs the title and refuses any other field", () => {
+		expect(renameChapterSchema.safeParse({}).success).toBe(false);
+		expect(renameChapterSchema.safeParse({ title: "x", number: 2 }).success).toBe(false);
 	});
 });
 

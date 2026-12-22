@@ -222,6 +222,27 @@ describe("tableSlice: chapter lists ordered by revision (Phase 2 D-35)", () => {
 		expect(state.feed.chaptersRevision).toBe(2);
 	});
 
+	it("a new title is not undone by a late answer or by a late read (Phase 2 D-35)", () => {
+		const titled = { ...open1, title: "O porão" };
+		const state = reduce(
+			pending(A),
+			snapshotLoaded(snapshotOf(A, [1], seatA, makeChapterList([open1], 1))),
+			chaptersUpdated({ tableId: A, chapters: makeChapterList([titled], 2) }),
+			chaptersUpdated({ tableId: A, chapters: makeChapterList([open1], 1) }),
+			snapshotLoaded(snapshotOf(A, [1], seatA, makeChapterList([open1], 1))),
+			catchUpApplied({
+				tableId: A,
+				page: makeCatchUpPage({
+					headSeq: 1,
+					mySeatId: "gm-a",
+					chapters: makeChapterList([open1], 1),
+				}),
+			}),
+		);
+		expect(state.feed.chapters).toEqual([titled]);
+		expect(state.feed.chaptersRevision).toBe(2);
+	});
+
 	it("starts empty with no revision for a new table", () => {
 		const state = reduce(
 			pending(A),

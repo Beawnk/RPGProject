@@ -35,6 +35,7 @@ describe("an id that was never a table (CR-01)", () => {
 			[`/api/tables/${tableId}/ws-ticket`, { method: "POST" }],
 			// A valid body, so the request reaches the room (the edge would refuse an invalid one).
 			[`/api/tables/${tableId}/chapters`, json({ title: "O porão", clientCmdId: cmdId() })],
+			[`/api/tables/${tableId}/chapters/1`, { ...json({ title: "A cripta" }), method: "PATCH" }],
 			[`/api/tables/${tableId}/chapters/1/events`, {}],
 			[`/api/tables/${tableId}/chapters/1/events?from=start`, {}],
 			[`/api/tables/${tableId}/chapters/1/close`, { method: "POST" }],
