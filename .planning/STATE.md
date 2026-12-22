@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-08-PLAN.md
-last_updated: "2026-12-22T18:11:15.541Z"
+stopped_at: Completed 02-09-PLAN.md
+last_updated: "2026-12-22T23:19:42.206Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 02 execution started
-state_head: 8782d1a64ce873fed9c80d0842bf9bfd34c56517
+state_head: 3e1ca8b3cbbe52700b6223e4fbfad479f2997921
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 19
+  completed_plans: 20
   percent: 13
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 9 of 16
+Plan: 10 of 16
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 02 execution started
 
@@ -77,6 +77,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P06 | 15min | 2 tasks | 33 files |
 | Phase 02 P07 | 34min | 3 tasks | 38 files |
 | Phase 02 P08 | 45min | 2 tasks | 23 files |
+| Phase 02 P09 | 13min | 2 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -147,6 +148,8 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-08: while a window does not reach its end (reachesEnd false) a new last row is a page, not news: no follow and no 'Novas mensagens'; live messages, the reader's own too, wait for the last page
 - [Phase 02]: 02-08: hasMore is information only on the side a page grows to (visible rows only); on the cursor's side the server always answers true
 - [Phase 02]: 02-08: browser checks run Edge with --inprivate --disable-extensions --disable-sync: a fresh profile signs in with the Windows account, and the synced extensions' tabs hide the test page, which then draws no frames
+- [Phase 02]: 02-09: the GM's 'História | Sussurros' tabs are a view of buildFeedRows over what the server already sends (core isOverheard); visibleTo, server and wire unchanged
+- [Phase 02]: 02-09: seen whispers = a mark set at the end of the list plus the seqs reached by 'Ver', per table and session in localStorage; older never-loaded whispers fall under the mark (known limit, see 02-09-SUMMARY)
 
 ### Pending Todos
 
@@ -186,6 +189,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T18:11:15.281Z
-Stopped at: Completed 02-08-PLAN.md
+Last session: 2026-12-22T23:19:41.949Z
+Stopped at: Completed 02-09-PLAN.md
 Resume file: None
