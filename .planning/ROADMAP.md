@@ -114,7 +114,7 @@ Plans:
   4. Depois de derrubar a rede, suspender o notebook ou reiniciar o servidor no meio da conversa, o app recupera tudo o que perdeu, sem mensagem duplicada nem pulada.
   5. Teste em dois computadores: um participante iniciante recupera, sem ajuda, o próprio assento no segundo computador com o convite de recuperação gerado pelo mestre.
 
-**Plans**: 6/16 plans executed
+**Plans**: 7/16 plans executed
 
 Plans:
 **Wave 1**
@@ -143,7 +143,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 02-07-PLAN.md — Navegar entre sessões: trilho e lista, ler uma sessão antiga, D4 com sessão aberta e D5 (título)
+- [x] 02-07-PLAN.md — Navegar entre sessões: trilho e lista, ler uma sessão antiga, D4 com sessão aberta e D5 (título)
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
@@ -301,7 +301,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 3.1 → 4 → 5 → 6 → 7
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
-| 2. Feed completo e segredos por assento | 6/16 | In Progress|  |
+| 2. Feed completo e segredos por assento | 7/16 | In Progress|  |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
 | 4. Fichas de personagem | 0/TBD | Not started | - |

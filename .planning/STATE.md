@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-06-PLAN.md
-last_updated: "2026-12-22T14:55:43.309Z"
+stopped_at: Completed 02-07-PLAN.md
+last_updated: "2026-12-22T15:34:48.794Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 02 execution started
-state_head: 9d78438b851ecab51803351457c04399b22fe5c7
+state_head: 23377b0d6ab506953382d92c3ab4a361d988713b
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 17
+  completed_plans: 18
   percent: 13
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 7 of 16
+Plan: 8 of 16
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 02 execution started
 
@@ -75,6 +75,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P04 | 16min | 2 tasks | 42 files |
 | Phase 02 P05 | 15min | 2 tasks | 26 files |
 | Phase 02 P06 | 15min | 2 tasks | 33 files |
+| Phase 02 P07 | 34min | 3 tasks | 38 files |
 
 ## Accumulated Context
 
@@ -136,6 +137,10 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-06: storyNotice (features/chapters/labels.ts) alone picks the story footer's text and buttons; null means the composer shows
 - [Phase 02]: 02-06: 'Pedir a próxima sessão' is one Conversa message per click, tied to one closing (number and closedAt), in memory only
 - [Phase 02]: 02-06: AlertDialogAction/Cancel pass className to Button (merged, not joined); a test that only looks for the wanted class does not prove the color
+- [Phase 02]: 02-07: showChapter (tableSlice) is the only way to put a session on screen or to load its missing messages; only its last request counts, and a failure waits for the person or the next connection
+- [Phase 02]: 02-07: FeedState.openedFrom ('start' only for a closed session somebody chose) decides the page asked for and where the feed opens; a second snapshot keeps that session, reopening the table does not
+- [Phase 02]: 02-07: the list of sessions opens by hover (useHoverOpen) or by command, drawn in place for the Tab order; a layer over the whole window swallows the first click outside (author observes it in the UAT)
+- [Phase 02]: 02-07: a title change writes no event, only the row and chapters.revision; changeChapter takes [] for 'changed without an event' and null for a no-op
 
 ### Pending Todos
 
@@ -175,6 +180,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T14:55:43.062Z
-Stopped at: Completed 02-06-PLAN.md
+Last session: 2026-12-22T15:34:48.550Z
+Stopped at: Completed 02-07-PLAN.md
 Resume file: None
