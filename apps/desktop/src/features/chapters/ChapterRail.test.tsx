@@ -263,6 +263,18 @@ describe("ChapterRail: closing", () => {
 		expect(onSend).toHaveBeenCalledTimes(1);
 	});
 
+	it("closes with the click the layer took, not with the press, so nothing reaches what is below", async () => {
+		const { user } = setup();
+		await user.hover(rail());
+		wait(300);
+		// Radix starts listening to presses outside a moment after the opening.
+		wait(1);
+		fireEvent.pointerDown(layer()!, { pointerType: "mouse" });
+		expect(layer()).toBeInTheDocument();
+		fireEvent.click(layer()!);
+		expect(isOpen()).toBe(false);
+	});
+
 	it("a click outside a list opened by click gives the focus back to the button", async () => {
 		const { user } = setup();
 		await user.click(button());
