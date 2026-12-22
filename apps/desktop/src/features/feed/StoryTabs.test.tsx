@@ -1,9 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FeedPage, Seat, TableEvent } from "@rpg/core";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { platform } from "@/platform";
 import { getChapterPage } from "@/services/api";
+import { markWhispersSeen } from "@/services/prefs";
 import { makeStore } from "@/store/store";
 import { eventsReceived, snapshotLoaded } from "@/store/tableSlice";
 import { FeedList } from "./FeedList";
@@ -74,13 +76,17 @@ afterEach(() => {
 
 function setup(
 	events: TableEvent[] = session,
-	{ mySeatId = "gm", page }: { mySeatId?: string; page?: Partial<FeedPage> } = {},
+	{
+		mySeatId = "gm",
+		tableId = TABLE_ID,
+		page,
+	}: { mySeatId?: string; tableId?: string; page?: Partial<FeedPage> } = {},
 ) {
 	const store = makeStore();
 	store.dispatch(
 		snapshotLoaded(
 			makeSnapshot({
-				table: { id: TABLE_ID, name: "A Sala Escura", createdAt: T0 },
+				table: { id: tableId, name: "A Sala Escura", createdAt: T0 },
 				mySeatId,
 				seats: makeSeatList(seats),
 				chapters: makeChapterList([makeChapter({ openedAt: T0 })]),
@@ -91,7 +97,7 @@ function setup(
 	);
 	render(
 		<Provider store={store}>
-			<StoryTabs tableId={TABLE_ID}>
+			<StoryTabs tableId={tableId}>
 				{(feed) => <FeedList key={feed.view} onOpenChapter={vi.fn()} {...feed} />}
 			</StoryTabs>
 		</Provider>,
@@ -271,5 +277,127 @@ describe("StoryTabs for a player", () => {
 		expect(screen.queryByRole("tablist")).toBeNull();
 		expect(within(log()).getByText("segredo 1")).toBeInTheDocument();
 		expect(within(log()).queryByText(/estão sussurrando/)).toBeNull();
+	});
+});
+
+describe("StoryTabs, the counter of unseen whispers (UI-SPEC Contador na aba)", () => {
+	const pill = () => whispersTab().querySelector("span");
+	const between = (count: number, from = 1) =>
+		Array.from({ length: count }, (_, i) => whisper(from + i, "lucas", ["marina"]));
+	const scrollTo = (top: number) => {
+		log().scrollTop = top;
+		fireEvent.scroll(log());
+	};
+
+	it("shows no pill when there is nothing between players to see", () => {
+		setup([said(1), whisper(2, "lucas", ["gm"]), whisper(3, "gm", ["bia"])]);
+		expect(whispersTab()).toHaveAccessibleName("Sussurros");
+		expect(pill()).toBeNull();
+	});
+
+	it.each([
+		[1, "1", "Sussurros, 1 novo"],
+		[2, "2", "Sussurros, 2 novos"],
+		[9, "9", "Sussurros, 9 novos"],
+		[10, "9+", "Sussurros, 10 novos"],
+	])("with %i unseen shows '%s' in a neutral pill", (count, text, name) => {
+		setup(between(count));
+		expect(pill()?.textContent).toBe(text);
+		expect(whispersTab()).toHaveAccessibleName(name);
+		expect(pill()).toHaveClass("bg-secondary", "text-foreground", "h-5");
+		expect(pill()).not.toHaveClass("bg-primary");
+	});
+
+	it("the whole flow: 3 unseen, 'Ver' opens and marks the first, the end of the list marks the rest", () => {
+		setup();
+		expect(whispersTab()).toHaveAccessibleName("Sussurros, 3 novos");
+		expect(line()).toHaveTextContent("Lucas e Marina estão sussurrando (3) ·Ver");
+		expect(document.body).not.toHaveTextContent("segredo 1");
+		expect(screen.getByText("segredo 4")).toBeInTheDocument();
+		expect(screen.getByText("segredo 5")).toBeInTheDocument();
+
+		fireEvent.click(viewButton());
+		for (const seq of [1, 2, 3, 4, 5]) {
+			expect(screen.getByText(`segredo ${seq}`)).toBeInTheDocument();
+		}
+		expect(rowOf("segredo 1")).toHaveFocus();
+		// 100px short of the end: only the whisper "Ver" reached counts as seen.
+		expect(log().scrollTop).toBe(2 * ROW);
+		expect(whispersTab()).toHaveAccessibleName("Sussurros, 2 novos");
+
+		scrollTo(7 * ROW - 400);
+		expect(whispersTab()).toHaveAccessibleName("Sussurros");
+		expect(pill()).toBeNull();
+		expect(fetchSpy).not.toHaveBeenCalled();
+		expect(getChapterPageMock).not.toHaveBeenCalled();
+	});
+
+	it("opening the tab at the end sees everything loaded", async () => {
+		setup();
+		await userEvent.setup().click(whispersTab());
+		expect(pill()).toBeNull();
+	});
+
+	it("sees everything at 80px from the end, and nothing new at 81px", () => {
+		const store = setup([...between(3), whisper(4, "lucas", ["gm"]), whisper(5, "lucas", ["gm"])]);
+		fireEvent.click(viewButton());
+		expect(whispersTab()).toHaveAccessibleName("Sussurros, 2 novos");
+		const end = 7 * ROW - 400;
+		scrollTo(end - 81);
+		expect(whispersTab()).toHaveAccessibleName("Sussurros, 2 novos");
+		scrollTo(end - 80);
+		expect(pill()).toBeNull();
+		expect(store.getState().composer.storyTabByTable[TABLE_ID]).toBe("whispers");
+	});
+
+	it("counts what arrives in 'História'; in 'Sussurros', only what the reader is away from", async () => {
+		const store = setup();
+		const user = userEvent.setup();
+		await user.click(whispersTab());
+		await user.click(storyTab());
+		receive(store, whisper(6, "lucas", ["bia"]), whisper(7, "gm", ["bia"]));
+		expect(whispersTab()).toHaveAccessibleName("Sussurros, 1 novo");
+
+		await user.click(whispersTab());
+		expect(pill()).toBeNull();
+		receive(store, whisper(8, "lucas", ["bia"]));
+		expect(pill()).toBeNull();
+		scrollTo(0);
+		receive(store, whisper(9, "lucas", ["bia"]));
+		expect(whispersTab()).toHaveAccessibleName("Sussurros, 1 novo");
+	});
+
+	it("keeps what was seen after the app reloads; another table starts from its own record", async () => {
+		setup();
+		await userEvent.setup().click(whispersTab());
+		cleanup();
+
+		setup([...session, whisper(6, "lucas", ["marina"])]);
+		expect(whispersTab()).toHaveAccessibleName("Sussurros, 1 novo");
+		cleanup();
+
+		setup(session, { tableId: "another-table" });
+		expect(whispersTab()).toHaveAccessibleName("Sussurros, 3 novos");
+	});
+
+	it("keeps one record per session", () => {
+		markWhispersSeen(TABLE_ID, 2, { through: 100 });
+		setup();
+		expect(whispersTab()).toHaveAccessibleName("Sussurros, 3 novos");
+	});
+
+	it("reads damaged storage as nothing seen", () => {
+		localStorage.setItem(`rpg.seenWhispers@${platform.serverHost()}`, "{oops");
+		setup();
+		expect(whispersTab()).toHaveAccessibleName("Sussurros, 3 novos");
+	});
+
+	it("still clears the counter on screen when the storage is blocked", async () => {
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new DOMException("full", "QuotaExceededError");
+		});
+		setup();
+		await userEvent.setup().click(whispersTab());
+		expect(pill()).toBeNull();
 	});
 });

@@ -2,6 +2,7 @@ import type { Seat, TableEvent } from "@rpg/core";
 import { describe, expect, it } from "vitest";
 import {
 	buildFeedRows,
+	countUnseenWhispers,
 	hasConversationMessages,
 	hasStoryMessages,
 	rowAuthor,
@@ -234,6 +235,37 @@ describe("buildFeedRows for the GM's tabs (UI-SPEC Abas História | Sussurros)",
 			4,
 			5,
 		]);
+	});
+});
+
+describe("countUnseenWhispers (UI-SPEC Contador na aba)", () => {
+	const gm = { id: "gm", role: "gm" as const };
+	const whisper = (seq: number, seatId: string, to: string[]) => ({
+		...event(seq, "speech", seatId, seq),
+		audience: { kind: "whisper" as const, to },
+	});
+	const events = [
+		event(1, "narration", "gm", 1),
+		whisper(2, "p1", ["p2"]),
+		whisper(3, "p1", ["gm"]),
+		whisper(4, "gm", ["p1"]),
+		whisper(5, "p2", ["p1"]),
+		whisper(6, "p1", ["p2"]),
+	];
+
+	it("counts only the whispers between players, never the GM's own nor to the GM", () => {
+		expect(countUnseenWhispers(events, gm, { through: 0, seqs: [] })).toBe(3);
+	});
+
+	it("leaves out everything up to 'through' and the seqs seen above it", () => {
+		expect(countUnseenWhispers(events, gm, { through: 2, seqs: [6] })).toBe(1);
+		expect(countUnseenWhispers(events, gm, { through: 6, seqs: [] })).toBe(0);
+	});
+
+	it("is zero for a player", () => {
+		expect(
+			countUnseenWhispers(events, { id: "p3", role: "player" }, { through: 0, seqs: [] }),
+		).toBe(0);
 	});
 });
 
