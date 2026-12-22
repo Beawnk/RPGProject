@@ -126,6 +126,18 @@ describe("PATCH /api/devices/me (D-04)", () => {
 		gmSocket.ws.close();
 	});
 
+	it("raises the seat list revision by exactly 1 for a rename (Phase 2 D-35)", async () => {
+		const { gm, tableId } = await createGmTable("Bea", "A Sala Escura");
+		const { code } = await createInvite(gm.token, tableId);
+		const revision = async () => (await snapshotOf(gm.token, tableId)).seats.revision;
+		const ana = await createDevice("Ana");
+		expect((await joinWith(ana.token, code)).status).toBe(200);
+
+		const before = await revision();
+		expect((await rename(ana.token, { displayName: "Aninha" })).status).toBe(200);
+		expect(await revision()).toBe(before + 1);
+	});
+
 	it("rejects an empty name and extra keys with invalid_input (T-08-03)", async () => {
 		const device = await createDevice("Bea");
 

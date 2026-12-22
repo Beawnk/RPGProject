@@ -60,6 +60,17 @@ describe("POST /api/invites/:code/join (ACCS-03, D-16)", () => {
 		expect(joined[0]!.seatId).toBe(view.mySeatId);
 	});
 
+	it("raises the seat list revision by exactly 1, and not at all when repeated (Phase 2 D-35)", async () => {
+		const { gm, tableId } = await createGmTable();
+		const { code } = await createInvite(gm.token, tableId);
+		const before = (await snapshot(gm.token, tableId)).seats.revision;
+		const ana = await createDevice("Ana");
+		await joinWith(ana.token, code);
+		expect((await snapshot(gm.token, tableId)).seats.revision).toBe(before + 1);
+		await joinWith(ana.token, code);
+		expect((await snapshot(gm.token, tableId)).seats.revision).toBe(before + 1);
+	});
+
 	it("accepts the code typed with lowercase and a hyphen", async () => {
 		const { gm, tableId } = await createGmTable();
 		const { code } = await createInvite(gm.token, tableId);

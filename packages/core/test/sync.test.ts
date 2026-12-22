@@ -3,6 +3,7 @@ import {
 	applyChapters,
 	applySnapshot,
 	emptyFeedState,
+	isLateSnapshot,
 	receiveEvents,
 	storyMissing,
 	type Chapter,
@@ -232,6 +233,59 @@ describe("applySnapshot (Phase 2 D-13, D-33)", () => {
 		const reset: FeedState = { ...live, syncedThrough: null };
 		const state = applySnapshot(reset, snapshot());
 		expect(seqs(state.story)).toEqual([99, 100]);
+	});
+});
+
+describe("late answers never undo newer state (Phase 2 D-35)", () => {
+	it("first snapshot older than a chapters push: the new session stays, complete, with its events", () => {
+		const pushed = applyChapters(emptyFeedState, list(2, closed(1), open(2)));
+		const live = receiveEvents(pushed, [
+			event(106, 1, "chapter.closed"),
+			event(107, 2, "chapter.opened"),
+			event(108, 2),
+		]);
+		const state = applySnapshot(live, snapshot({ headSeq: 105, chapters: list(1, open(1)) }));
+
+		expect(state.viewedChapter).toBe(2);
+		expect(state.chapters).toEqual([closed(1), open(2)]);
+		expect(state.chaptersRevision).toBe(2);
+		expect(storyMissing(state)).toBe(false);
+		expect(state.story).toMatchObject({ hasMoreBefore: false, hasMoreAfter: false });
+		expect(seqs(state.story)).toContain(108);
+		expect(seqs(state.story)).not.toContain(100);
+		expect(state.pending.filter((e) => e.chapterNumber === 2)).toEqual([]);
+	});
+
+	it("keeps a newer title when a snapshot with the same headSeq and a lower revision arrives", () => {
+		const renamed = applyChapters(opened(), list(4, open(1, "O porão")));
+		const state = applySnapshot(renamed, snapshot({ chapters: list(3, open(1, "Antigo")) }));
+		expect(state.chapters[0]!.title).toBe("O porão");
+		expect(state.chaptersRevision).toBe(4);
+		expect(seqs(state.story)).toEqual([99, 100]);
+	});
+
+	it("asks for the window again when the snapshot is older than a push that reopened a known session", () => {
+		const start = opened({
+			chapters: list(2, closed(1), open(2)),
+			story: { chapterNumber: 2, page: page([event(100, 2)]) },
+		});
+		const reopened = applyChapters(start, list(3, open(1), closed(2)));
+		const state = applySnapshot(
+			reopened,
+			snapshot({
+				headSeq: 100,
+				chapters: list(2, closed(1), open(2)),
+				story: { chapterNumber: 2, page: page([event(100, 2)]) },
+			}),
+		);
+		expect(state.viewedChapter).toBe(1);
+		expect(storyMissing(state)).toBe(true);
+	});
+
+	it("knows a late snapshot by its headSeq", () => {
+		expect(isLateSnapshot(emptyFeedState, snapshot())).toBe(false);
+		expect(isLateSnapshot(opened(), snapshot({ headSeq: 99 }))).toBe(true);
+		expect(isLateSnapshot(opened(), snapshot({ headSeq: 100 }))).toBe(false);
 	});
 });
 

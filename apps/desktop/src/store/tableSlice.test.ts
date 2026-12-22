@@ -240,6 +240,25 @@ describe("tableSlice: seat lists ordered by revision (Phase 2 D-35)", () => {
 		expect(state.seatsRevision).toBe(2);
 	});
 
+	it("keeps the names of a revision 3 push when a snapshot with revision 2 arrives after it", () => {
+		const state = reduce(
+			pending(A),
+			seatsUpdated({ tableId: A, seats: makeSeatList(named("Bea Mestra"), 3) }),
+			snapshotLoaded({ ...snapshotOf(A, [1]), seats: makeSeatList(named("Bea"), 2) }),
+		);
+		expect(state.seats.map((seat) => seat.displayName)).toEqual(["Bea Mestra"]);
+		expect(state.seatsRevision).toBe(3);
+	});
+
+	it("leaves feed, seats and mySeatId as they were for a late snapshot (headSeq below the cursor)", () => {
+		const before = reduce(pending(A), snapshotLoaded(snapshotOf(A, [1, 2, 3])));
+		const late = { ...snapshotOf(A, [1, 2]), mySeatId: "old-seat" };
+		const after = tableReducer(before, snapshotLoaded(late));
+		expect(after.feed).toEqual(before.feed);
+		expect(after.seats).toEqual(before.seats);
+		expect(after.mySeatId).toBe("gm-a");
+	});
+
 	it("starts with no revision for a new table", () => {
 		const state = reduce(pending(A), snapshotLoaded(snapshotOf(A, [1])), pending(B));
 		expect(state.seats).toEqual([]);

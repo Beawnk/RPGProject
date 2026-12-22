@@ -4,14 +4,7 @@ import { env } from "cloudflare:workers";
 import type { OpenedChapter } from "@rpg/core";
 import { TABLE_ROOM_MIGRATIONS, runMigrations } from "../src/rooms/migrations";
 import type { TableRoom } from "../src/rooms/TableRoom";
-import {
-	createDevice,
-	openChapter,
-	postStory,
-	snapshotOf,
-	visibleEvents,
-	type CreatedDevice,
-} from "./helpers";
+import { createDevice, openChapter, postStory, snapshotOf, type CreatedDevice } from "./helpers";
 
 /** Times of the rows a Phase 1 table had (ms, increasing). */
 const T = { created: 1_000, joined: 2_000, narration: 3_000, action: 4_000, speech: 5_000 };
@@ -142,10 +135,17 @@ describe("TableRoom migration v3 → v4 (Phase 2 D-18, D-31)", () => {
 				revision: 0,
 				items: [{ number: 1, title: null, openedAt: T.narration, closedAt: T.speech }],
 			});
-			const story = visibleEvents(snapshot).filter((e) =>
-				["narration", "action", "speech"].includes(e.type),
-			);
-			expect(story.map((e) => e.chapterNumber)).toEqual([1, 1, 1]);
+			expect(snapshot.story?.chapterNumber).toBe(1);
+			expect(snapshot.story?.page.events.map((e) => [e.type, e.body])).toEqual([
+				["narration", "A porta range."],
+				["action", "Abro a porta."],
+				["speech", "Quem está aí?"],
+				["chapter.closed", ""],
+			]);
+			expect(snapshot.conversation.events.map((e) => e.type)).toEqual([
+				"table.created",
+				"member.joined",
+			]);
 		}
 
 		const refused = await postStory(gm.token, tableId, { type: "narration", text: "Ainda não." });
@@ -171,6 +171,7 @@ describe("TableRoom migration v3 → v4 (Phase 2 D-18, D-31)", () => {
 			["table.created", null],
 			["member.joined", null],
 		]);
+		expect((await snapshotOf(gm.token, tableId)).story).toBeNull();
 
 		const opened = await openChapter(gm.token, tableId);
 		expect(opened.status).toBe(201);

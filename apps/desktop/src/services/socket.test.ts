@@ -14,6 +14,7 @@ import {
 	makeChapter,
 	makeChapterList,
 	makeEvent,
+	makePage,
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
@@ -184,6 +185,81 @@ describe("connectTable and the table state", () => {
 		expect(table.table?.id).toBe(B);
 		expect(table.feed.story?.events.every((e) => e.seatId === "gm-0a1b")).toBe(true);
 		expect(seqs()).toEqual([1, 2]);
+	});
+});
+
+describe("the story of the session on screen is missing (Phase 2 D-13)", () => {
+	const push = (message: object) =>
+		lastSocket().emit("message", { data: JSON.stringify({ v: 2, ...message }) });
+	/** Sessão 1 is current again: the client knew it, so its messages have to be read. */
+	const reopened = (revision: number, title: string | null = null) =>
+		makeChapterList(
+			[
+				makeChapter({ number: 1, title }),
+				makeChapter({ number: 2, openedAt: 5, closedAt: revision }),
+			],
+			revision,
+		);
+	const onSession2 = (): Snapshot =>
+		makeSnapshot({
+			...snapshotOf(A, []),
+			chapters: makeChapterList(
+				[makeChapter({ number: 1, closedAt: 5 }), makeChapter({ number: 2, openedAt: 5 })],
+				2,
+			),
+			headSeq: 10,
+			story: { chapterNumber: 2, page: makePage() },
+		});
+
+	/** Opens table A on Sessão 2, then forgets the reads that took. */
+	async function openOnSession2() {
+		getSnapshotMock.mockResolvedValue(onSession2());
+		await store.dispatch(openTable(A));
+		stops.push(connectTable(A));
+		lastSocket().emit("open");
+		await flush();
+		getSnapshotMock.mockReset();
+	}
+
+	it("reads the snapshot once and fills the window, whatever is pushed meanwhile", async () => {
+		await openOnSession2();
+		const snapshots = deferredSnapshots();
+		push({ type: "chapters", chapters: reopened(3) });
+		push({ type: "chapters", chapters: reopened(4, "O porão") });
+		push({ type: "events", events: [event(12, "gm-6f1c")] });
+		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+		expect(store.getState().table.feed.story).toBeNull();
+
+		snapshots.answerAll(A, {
+			...snapshotOf(A, [3, 4, 11]),
+			chapters: reopened(4, "O porão"),
+		});
+		await flush();
+		expect(seqs()).toEqual([3, 4, 11, 12]);
+		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not loop on a failed read: the next push tries again", async () => {
+		await openOnSession2();
+		getSnapshotMock.mockRejectedValue(new Error("offline"));
+		push({ type: "chapters", chapters: reopened(3) });
+		await flush();
+		await flush();
+		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+
+		push({ type: "chapters", chapters: reopened(4) });
+		expect(getSnapshotMock).toHaveBeenCalledTimes(2);
+		await flush();
+	});
+
+	it("reads nothing for a session new to the client: it starts empty and complete", async () => {
+		await openOnSession2();
+		push({
+			type: "chapters",
+			chapters: makeChapterList([makeChapter({ number: 3, openedAt: 9 })], 5),
+		});
+		expect(getSnapshotMock).not.toHaveBeenCalled();
+		expect(store.getState().table.feed.story?.events).toEqual([]);
 	});
 });
 
