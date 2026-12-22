@@ -231,8 +231,12 @@ export const strings = {
 		chapterClosed: (n: number, when: string) => `Sessão ${n} encerrada · ${when}`,
 		/** The part after the GM's name. */
 		chapterReopened: (when: string) => ` reabriu a sessão · ${when}`,
+		/** The session chosen in the list could not be read. */
+		loadErrorTitle: "Não foi possível carregar esta sessão",
+		loadErrorBody: "Verifique sua internet e tente de novo.",
+		retry: "Tentar de novo",
 	},
-	/** Phase 2 D-15: the story footer while no session is open (UI-SPEC, first four rows). */
+	/** Phase 2 D-15: the story footer while nobody can write in the session on screen. */
 	storyNotice: {
 		noChapterGm: "A história começa quando você abrir a Sessão 1.",
 		noChapterPlayer:
@@ -241,6 +245,8 @@ export const strings = {
 			`A Sessão ${n} foi encerrada. Abra a próxima para o grupo voltar a escrever.`,
 		closedPlayer: (n: number) =>
 			`A Sessão ${n} foi encerrada. A história continua quando o mestre abrir a próxima. Enquanto isso, use a Conversa.`,
+		/** Another session is open. */
+		readingOld: (n: number) => `Você está lendo a Sessão ${n}, já encerrada.`,
 	},
 	chapters: {
 		/** "Sessão 3" */
@@ -265,6 +271,7 @@ export const strings = {
 		keepOpen: "Continuar a sessão",
 		confirmClose: "Encerrar sessão",
 		reopen: (n: number) => `Reabrir Sessão ${n}`,
+		goTo: (n: number) => `Ir para a Sessão ${n}`,
 		/** Closing or reopening failed. */
 		changeError: "Não foi possível mudar a sessão. Tente de novo.",
 		/** A player's button in the notice, and the message it sends to the Conversa in their name. */
@@ -273,6 +280,23 @@ export const strings = {
 		askNextSending: "Enviando…",
 		askNextSent: "Pedido enviado",
 		askNextError: "Não foi possível enviar o pedido. Tente de novo.",
+	},
+	/** The rail on the left edge and the list of sessions it opens (Phase 2 D-13). */
+	chapterList: {
+		/** Tooltip of the rail's button; its accessible name before the sessions are known. */
+		title: "Sessões",
+		/** Accessible name of the rail's button. `name` is "Sessão 3: O porão". */
+		reading: (name: string, open: boolean) =>
+			`Sessões. Você está lendo a ${name}, ${open ? "aberta" : "encerrada"}`,
+		readingNone: "Sessões. Nenhuma sessão ainda",
+		label: "Sessões da mesa",
+		openBadge: "aberta",
+		empty: "Nenhuma sessão ainda.",
+		loadError: "Não foi possível carregar as sessões.",
+		retry: "Tentar de novo",
+		/** Dates of a session; each date is already "12 de dezembro". */
+		openSince: (date: string) => `aberta desde ${date}`,
+		range: (from: string, to: string) => `${from} a ${to}`,
 	},
 	composer: {
 		typeLabel: "Tipo de mensagem",

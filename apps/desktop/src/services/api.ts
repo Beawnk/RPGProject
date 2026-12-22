@@ -6,6 +6,7 @@ import {
 	createdTableSchema,
 	deviceIdentitySchema,
 	errorBodySchema,
+	feedPageSchema,
 	invitePreviewSchema,
 	inviteStateSchema,
 	joinResultSchema,
@@ -21,11 +22,13 @@ import {
 	type CreatedTable,
 	type DeviceIdentity,
 	type ErrorCode,
+	type FeedPage,
 	type InvitePreview,
 	type InviteState,
 	type JoinResult,
 	type MyTables,
 	type OpenedChapter,
+	type PageQuery,
 	type PostMessageInput,
 	type PostedMessage,
 	type RevokeResult,
@@ -159,6 +162,20 @@ export function catchUp(tableId: string, after: number): Promise<CatchUpPage> {
 		"GET",
 		`/api/tables/${encodeURIComponent(tableId)}/events?after=${after}`,
 		catchUpPageSchema,
+	);
+}
+
+/** FEED-06, Phase 2 D-13: the end of any session, or its beginning with `from: "start"`. */
+export function getChapterPage(
+	tableId: string,
+	number: number,
+	{ from }: PageQuery = {},
+): Promise<FeedPage> {
+	const query = from ? `?from=${from}` : "";
+	return apiFetch(
+		"GET",
+		`/api/tables/${encodeURIComponent(tableId)}/chapters/${number}/events${query}`,
+		feedPageSchema,
 	);
 }
 

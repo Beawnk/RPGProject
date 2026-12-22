@@ -1,8 +1,8 @@
 import { Hono, type Context } from "hono";
-import { chapterNumberSchema, openChapterSchema, uuidSchema } from "@rpg/core";
+import { chapterNumberSchema, openChapterSchema, pageQuerySchema, uuidSchema } from "@rpg/core";
 import type { AppEnv } from "../app";
 import { errorResponse, readJson, respond } from "../errors";
-import { limitWritesByDevice } from "../ratelimit";
+import { limitReadsByDevice, limitWritesByDevice } from "../ratelimit";
 
 /** FEED-06: chapter commands of a table. Behind the /api device gate (src/index.ts). */
 export const chapters = new Hono<AppEnv>();
@@ -22,6 +22,23 @@ chapters.post("/:tableId/chapters", limitWritesByDevice, async (c) => {
 	const opened = await room.openChapter(c.var.device.deviceId, parsed.data, Date.now());
 	if (!opened.ok) return errorResponse(c, opened.error);
 	return c.json(opened.value, 201);
+});
+
+/**
+ * FEED-06, Phase 2 D-13: one window of any chapter, for every member, filtered for the caller's
+ * seat like every read. Without a query its last rows, with `?from=start` its first ones. 404
+ * not_found for a number the table does not have.
+ */
+chapters.get("/:tableId/chapters/:number/events", limitReadsByDevice, async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+	const number = chapterNumberSchema.safeParse(c.req.param("number"));
+	if (!number.success) return errorResponse(c, "not_found");
+	const query = pageQuerySchema.safeParse(c.req.query());
+	if (!query.success) return errorResponse(c, "invalid_input");
+
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	return respond(c, await room.chapterPage(c.var.device.deviceId, number.data, query.data));
 });
 
 /**

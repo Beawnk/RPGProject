@@ -20,6 +20,8 @@ import {
 	makeChapter,
 	makeChapterList,
 	makeEvent,
+	makePage,
+	makeSeat,
 	makeSeatList,
 	makeSnapshot,
 } from "@/test/fixtures";
@@ -491,5 +493,178 @@ describe("TableScreen after a drop (FEED-08, Phase 2 D-33)", () => {
 		});
 		expect(screen.queryByText(NARRATION)).not.toBeInTheDocument();
 		expect(storyBox()).toBeInTheDocument();
+	});
+});
+
+describe("TableScreen reading any session (FEED-06, Phase 2 D-13)", () => {
+	const OLD = "O começo de tudo.";
+	const NOW = "Três sessões depois.";
+	const chapters = [
+		makeChapter({ number: 1, title: "O porão", openedAt: 2, closedAt: 5 }),
+		makeChapter({ number: 2, openedAt: 5, closedAt: 8 }),
+		makeChapter({ number: 3, openedAt: 8 }),
+	];
+	const table = makeSnapshot({
+		table: snapshot.table,
+		mySeatId: "p1",
+		seats: makeSeatList([makeSeat(), makeSeat({ id: "p1", role: "player", displayName: "Ana" })]),
+		chapters: makeChapterList(chapters, 5),
+		headSeq: 30,
+		story: {
+			chapterNumber: 3,
+			page: makePage([makeEvent({ seq: 30, body: NOW, chapterNumber: 3 })]),
+		},
+	});
+	const oldPage = makePage([
+		makeEvent({ seq: 3, body: OLD, createdAt: 3 }),
+		makeEvent({ seq: 4, type: "chapter.closed", createdAt: 5 }),
+	]);
+	const currentPage = table.story!.page;
+
+	const railButton = () => screen.getByRole("button", { name: /^Sessões/ });
+	const feedLog = () => screen.getByRole("log", { name: strings.table.feedLabel });
+	const list = () => screen.queryByRole("navigation", { name: "Sessões da mesa" });
+
+	/** Answers the snapshot, and each session page with `pages` in order. */
+	function answer(...pages: (Response | "offline" | Promise<Response>)[]) {
+		const asked: string[] = [];
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = input instanceof Request ? input.url : String(input);
+			if (url.endsWith(SNAPSHOT_PATH)) return new Response(JSON.stringify(table));
+			asked.push(url.slice(url.indexOf("/chapters/")));
+			const page = pages.shift();
+			if (page === undefined || page === "offline") throw new TypeError("Failed to fetch");
+			return page;
+		});
+		return asked;
+	}
+	const ok = (body: unknown) => new Response(JSON.stringify(body));
+
+	async function openTable3(store = makeStore()) {
+		store.dispatch(connectionChanged("open"));
+		renderTable(undefined, store);
+		expect(await screen.findByText(NOW)).toBeInTheDocument();
+		return store;
+	}
+	async function choose(title: string) {
+		await userEvent.click(railButton());
+		await userEvent.click(within(list()!).getByTitle(title));
+	}
+
+	it("the rail says which session is on screen, and sits between the header and the feed", async () => {
+		answer();
+		await openTable3();
+		expect(railButton()).toHaveAccessibleName("Sessões. Você está lendo a Sessão 3, aberta");
+		expect(railButton()).toHaveTextContent("3");
+		expect(railButton()).toHaveAttribute("aria-expanded", "false");
+		const conversation = screen.getByRole("log", { name: "Conversa da mesa" });
+		const back = screen.getByRole("link", { name: strings.table.backToTables });
+		for (const [before, after] of [
+			[back, railButton()],
+			[railButton(), feedLog()],
+			[feedLog(), conversation],
+		] as const) {
+			expect(before.compareDocumentPosition(after)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		}
+		await userEvent.click(railButton());
+		expect(railButton()).toHaveAttribute("aria-expanded", "true");
+		// The open list comes right after its button: Tab goes in, and from there to the feed.
+		expect(railButton().compareDocumentPosition(list()!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(list()!.compareDocumentPosition(feedLog())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+	});
+
+	it("a player rereads Sessão 1 from its beginning and goes back to the current one", async () => {
+		let release: (response: Response) => void = () => {};
+		const asked = answer(new Promise((resolve) => (release = resolve)), ok(currentPage));
+		await openTable3();
+		await choose("Sessão 1: O porão");
+
+		// The list closed, the feed loads and the composer's place already says where the person is.
+		await waitFor(() => expect(list()).toBeNull());
+		expect(screen.getByTestId("feed-skeleton")).toBeInTheDocument();
+		expect(screen.queryByText(NOW)).toBeNull();
+		expect(screen.getByText("Você está lendo a Sessão 1, já encerrada.")).toBeInTheDocument();
+		expect(railButton()).toHaveAccessibleName(
+			"Sessões. Você está lendo a Sessão 1: O porão, encerrada",
+		);
+
+		await act(async () => release(ok(oldPage)));
+		expect(await screen.findByText(OLD)).toBeInTheDocument();
+		expect(screen.getByText(/^Sessão 1 começou · /)).toBeInTheDocument();
+		expect(feedLog()).toHaveFocus();
+
+		await userEvent.click(screen.getByRole("button", { name: "Ir para a Sessão 3" }));
+		expect(await screen.findByText(NOW)).toBeInTheDocument();
+		expect(screen.queryByText(OLD)).toBeNull();
+		expect(feedLog()).toHaveFocus();
+		expect(asked).toEqual(["/chapters/1/events?from=start", "/chapters/3/events"]);
+	});
+
+	it("does not take the focus of somebody who went on to write while the session loaded", async () => {
+		let release: (response: Response) => void = () => {};
+		answer(new Promise((resolve) => (release = resolve)));
+		await openTable3();
+		await choose("Sessão 2");
+		const box = screen.getByRole("textbox", { name: "Mensagem na Conversa" });
+		await userEvent.click(box);
+		await act(async () => release(ok(makePage())));
+		expect(await screen.findByText("Nenhuma mensagem nesta sessão.")).toBeInTheDocument();
+		expect(box).toHaveFocus();
+	});
+
+	it("a failure explains itself, keeps the footer, and 'Tentar de novo' reads it again", async () => {
+		const asked = answer("offline", ok(oldPage));
+		await openTable3();
+		await choose("Sessão 1: O porão");
+		expect(
+			await screen.findByRole("heading", { name: "Não foi possível carregar esta sessão" }),
+		).toBeInTheDocument();
+		expect(screen.getByText("Verifique sua internet e tente de novo.")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Ir para a Sessão 3" })).toBeInTheDocument();
+
+		await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+		expect(await screen.findByText(OLD)).toBeInTheDocument();
+		expect(feedLog()).toHaveFocus();
+		expect(asked).toHaveLength(2);
+	});
+
+	it("stays on the old session when the GM opens a new one, with the way to it", async () => {
+		answer(ok(oldPage));
+		const store = await openTable3();
+		await choose("Sessão 1: O porão");
+		expect(await screen.findByText(OLD)).toBeInTheDocument();
+		const next = [...chapters.slice(0, 2), { ...chapters[2]!, closedAt: 40 }];
+		act(() => {
+			store.dispatch(
+				chaptersUpdated({
+					tableId: TABLE_ID,
+					chapters: makeChapterList([...next, makeChapter({ number: 4, openedAt: 40 })], 6),
+				}),
+			);
+		});
+		expect(screen.getByText(OLD)).toBeInTheDocument();
+		expect(screen.getByText("Você está lendo a Sessão 1, já encerrada.")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Ir para a Sessão 4" })).toBeInTheDocument();
+	});
+
+	it("without connection the rail stays, with only its icon, and its list explains it", async () => {
+		answerSnapshot("offline", { status: 200, body: table });
+		renderTable();
+		await expectOffline();
+		expect(railButton()).toHaveAccessibleName("Sessões");
+		expect(railButton()).toHaveTextContent("");
+		await userEvent.click(railButton());
+		expect(within(list()!).getByRole("alert")).toHaveTextContent(
+			"Não foi possível carregar as sessões.",
+		);
+		await userEvent.click(within(list()!).getByRole("button", { name: "Tentar de novo" }));
+		expect(await within(list()!).findAllByRole("listitem")).toHaveLength(3);
+	});
+
+	it("a table that is not there has no rail", async () => {
+		answerSnapshot({ status: 404, body: { error: "not_member" } });
+		renderTable();
+		await expectNotFound();
+		expect(screen.queryByRole("button", { name: /^Sessões/ })).toBeNull();
 	});
 });

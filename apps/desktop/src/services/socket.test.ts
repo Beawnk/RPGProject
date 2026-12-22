@@ -3,12 +3,13 @@ import {
 	PING_INTERVAL_MS,
 	PONG_TIMEOUT_MS,
 	type CatchUpPage,
+	type FeedPage,
 	type Snapshot,
 	type TableEvent,
 	WS_CONNECT_TIMEOUT_MS,
 } from "@rpg/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, catchUp, getSnapshot, wsTicket } from "@/services/api";
+import { ApiError, catchUp, getChapterPage, getSnapshot, wsTicket } from "@/services/api";
 import { store } from "@/store/store";
 import { openTable } from "@/store/tableSlice";
 import { connectTable, reconnectNow } from "./socket";
@@ -90,12 +91,14 @@ vi.mock("@/services/api", async (importOriginal) => {
 	return {
 		...actual,
 		getSnapshot: vi.fn(),
+		getChapterPage: vi.fn(),
 		catchUp: vi.fn(),
 		wsTicket: vi.fn(async () => "ticket"),
 	};
 });
 
 const getSnapshotMock = vi.mocked(getSnapshot);
+const getChapterPageMock = vi.mocked(getChapterPage);
 const catchUpMock = vi.mocked(catchUp);
 const wsTicketMock = vi.mocked(wsTicket);
 
@@ -154,6 +157,7 @@ let stops: (() => void)[] = [];
 
 beforeEach(() => {
 	getSnapshotMock.mockReset();
+	getChapterPageMock.mockReset();
 	catchUpMock.mockReset();
 	nothingMissed();
 	wsTicketMock.mockReset();
@@ -270,41 +274,41 @@ describe("the story of the session on screen is missing (Phase 2 D-13)", () => {
 		getSnapshotMock.mockReset();
 	}
 
-	it("reads the snapshot once and fills the window, whatever is pushed meanwhile", async () => {
+	it("reads that session once and fills the window, whatever is pushed meanwhile", async () => {
 		await openOnSession2();
-		const snapshots = deferredSnapshots();
+		let answer: (page: FeedPage) => void = () => {};
+		getChapterPageMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
 		push({ type: "chapters", chapters: reopened(3) });
 		push({ type: "chapters", chapters: reopened(4, "O porão") });
 		push({ type: "events", events: [event(12, "gm-6f1c")] });
-		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+		// Sessão 1 is the open one now: it is read from its end.
+		expect(getChapterPageMock.mock.calls).toEqual([[A, 1, { from: undefined }]]);
 		expect(store.getState().table.feed.story).toBeNull();
 
-		snapshots.answerAll(A, {
-			...snapshotOf(A, [3, 4, 11]),
-			chapters: reopened(4, "O porão"),
-		});
+		answer(makePage([3, 4, 11].map((seq) => event(seq, "gm-6f1c"))));
 		await flush();
 		expect(seqs()).toEqual([3, 4, 11, 12]);
-		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+		expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+		expect(getSnapshotMock).not.toHaveBeenCalled();
 	});
 
-	it("tries a failed read again after 3 s, once, whatever is pushed meanwhile", async () => {
+	it("a failed read waits for the person or for the next connection, whatever is pushed", async () => {
 		await openOnSession2();
-		vi.useFakeTimers();
-		try {
-			getSnapshotMock.mockRejectedValueOnce(new ApiError("network"));
-			push({ type: "chapters", chapters: reopened(3) });
-			await vi.advanceTimersByTimeAsync(CATCH_UP_RETRY_MS - 1);
-			push({ type: "chapters", chapters: reopened(4) });
-			expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+		getChapterPageMock.mockRejectedValueOnce(new ApiError("network"));
+		push({ type: "chapters", chapters: reopened(3) });
+		await flush();
+		expect(store.getState().table.feedError).toBe("story");
+		push({ type: "chapters", chapters: reopened(4) });
+		await flush();
+		expect(getChapterPageMock).toHaveBeenCalledTimes(1);
 
-			getSnapshotMock.mockResolvedValue({ ...snapshotOf(A, [3, 11]), chapters: reopened(4) });
-			await vi.advanceTimersByTimeAsync(1);
-			expect(getSnapshotMock).toHaveBeenCalledTimes(2);
-			expect(seqs()).toEqual([3, 11]);
-		} finally {
-			vi.useRealTimers();
-		}
+		getChapterPageMock.mockResolvedValue(makePage([event(3, "gm-6f1c"), event(11, "gm-6f1c")]));
+		lastSocket().emit("close");
+		lastSocket().emit("open");
+		await flush();
+		expect(getChapterPageMock).toHaveBeenCalledTimes(2);
+		expect(seqs()).toEqual([3, 11]);
+		expect(store.getState().table.feedError).toBeNull();
 	});
 
 	it("reads nothing for a session new to the client: it starts empty and complete", async () => {
@@ -314,6 +318,7 @@ describe("the story of the session on screen is missing (Phase 2 D-13)", () => {
 			chapters: makeChapterList([makeChapter({ number: 3, openedAt: 9 })], 5),
 		});
 		expect(getSnapshotMock).not.toHaveBeenCalled();
+		expect(getChapterPageMock).not.toHaveBeenCalled();
 		expect(store.getState().table.feed.story?.events).toEqual([]);
 	});
 });

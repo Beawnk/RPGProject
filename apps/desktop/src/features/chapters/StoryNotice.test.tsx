@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, postMessage, reopenChapter } from "@/services/api";
 import { makeStore } from "@/store/store";
 import { useAppSelector } from "@/store/hooks";
-import { chaptersUpdated, snapshotLoaded } from "@/store/tableSlice";
+import { chaptersUpdated, showChapter, snapshotLoaded } from "@/store/tableSlice";
 import { makeChapter, makeChapterList, makeEvent, makeSnapshot } from "@/test/fixtures";
 import { storyNotice } from "./labels";
 import { StoryNotice } from "./StoryNotice";
@@ -24,13 +24,31 @@ const closed = [
 	makeChapter({ number: 1, closedAt: 2 }),
 	makeChapter({ number: 2, openedAt: 3, closedAt: 4 }),
 ];
+const open3 = makeChapter({ number: 3, openedAt: 5 });
 const reopened = [closed[0]!, { ...closed[1]!, closedAt: null }];
 
 /** The footer as the table screen draws it: the notice, or nothing while a session is open. */
-function Footer({ role, onOpenChapter }: { role: "gm" | "player"; onOpenChapter: () => void }) {
+function Footer({
+	role,
+	onOpenChapter,
+	onShowChapter = () => {},
+}: {
+	role: "gm" | "player";
+	onOpenChapter: () => void;
+	onShowChapter?: (number: number) => void;
+}) {
 	const { chapters, viewedChapter } = useAppSelector((state) => state.table.feed);
 	const notice = storyNotice({ chapters, viewedChapter, role });
-	return notice && <StoryNotice tableId={TABLE_ID} notice={notice} onOpenChapter={onOpenChapter} />;
+	return (
+		notice && (
+			<StoryNotice
+				tableId={TABLE_ID}
+				notice={notice}
+				onOpenChapter={onOpenChapter}
+				onShowChapter={onShowChapter}
+			/>
+		)
+	);
 }
 
 function setup(role: "gm" | "player", chapters: Chapter[], onOpenChapter = vi.fn()) {
@@ -87,6 +105,29 @@ describe("StoryNotice (Phase 2 D-15, UI-SPEC 'Compositor da história fora de um
 		).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: /Sessão/ })).toBeNull();
 	});
+});
+
+describe("'Ir para a Sessão {n}' (FEED-06, Phase 2 D-13)", () => {
+	it.each(["gm", "player"] as const)(
+		"whoever reads an old session is one click from the open one (%s)",
+		async (role) => {
+			const store = makeStore();
+			store.dispatch(
+				snapshotLoaded(makeSnapshot({ chapters: makeChapterList([...closed, open3], 5) })),
+			);
+			store.dispatch(showChapter.pending("request", { tableId: TABLE_ID, number: 1 }));
+			const onShowChapter = vi.fn();
+			render(
+				<Provider store={store}>
+					<Footer role={role} onOpenChapter={() => {}} onShowChapter={onShowChapter} />
+				</Provider>,
+			);
+			expect(screen.getByText("Você está lendo a Sessão 1, já encerrada.")).toBeInTheDocument();
+			expect(buttons()).toEqual(["Ir para a Sessão 3"]);
+			await userEvent.setup().click(screen.getByRole("button", { name: "Ir para a Sessão 3" }));
+			expect(onShowChapter).toHaveBeenCalledExactlyOnceWith(3);
+		},
+	);
 });
 
 describe("'Reabrir Sessão {n}' (Phase 2 D-16)", () => {

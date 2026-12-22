@@ -2,7 +2,6 @@ import {
 	PING_INTERVAL_MS,
 	PONG_TIMEOUT_MS,
 	serverMessageSchema,
-	storyMissing,
 	WS_CONNECT_TIMEOUT_MS,
 } from "@rpg/core";
 import ReconnectingWebSocket from "partysocket/ws";
@@ -22,8 +21,10 @@ import {
 	eventsReceived,
 	presenceChanged,
 	seatsUpdated,
+	showChapter,
 	syncAdvanced,
 	tableRefused,
+	unrequestedStory,
 } from "@/store/tableSlice";
 
 /** What "Tentar agora" needs from the open table's connection (one table at a time). */
@@ -104,11 +105,14 @@ export function connectTable(tableId: string): () => void {
 
 	/**
 	 * Phase 2 D-13: a push moved the screen to a session the client knew but has no messages of
-	 * (core storyMissing), so they are read. While a sync still runs, it does this itself.
+	 * (core storyMissing), so they are read. While a sync still runs, it does this itself; after a
+	 * failure, the person or the next sync asks again.
 	 */
 	const loadMissingStory = (): void => {
 		const { table } = store.getState();
-		if (sync?.live() && table.tableId === tableId && storyMissing(table.feed)) beginSync();
+		const number = unrequestedStory(table);
+		if (!sync?.live() || number === null || table.feedError !== null) return;
+		void dispatch(showChapter({ tableId, number }));
 	};
 
 	/** Builds one socket with its listeners; only the current socket of a live connection acts. */

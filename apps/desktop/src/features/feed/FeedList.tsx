@@ -1,4 +1,5 @@
 import { can } from "@rpg/core";
+import { useEffect } from "react";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import { DayDivider } from "./DayDivider";
@@ -15,7 +16,7 @@ import { useNow } from "./useNow";
  * The feed column (UI-SPEC "Anatomia do feed"): its own scroll (useFeedScroll), the session on
  * screen oldest first with day dividers (Phase 2 D-13). Messages appear without animation. The
  * table screen gives each session its own instance (key), so changing session never carries over
- * a scroll position.
+ * a scroll position. An old session chosen in the list opens at its beginning.
  */
 export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 	const { tableId, table, seats, mySeatId, feed, feedOpening } = useAppSelector(
@@ -31,7 +32,17 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
 		opening: feedOpening,
+		initial: feed.openedFrom,
 	});
+
+	// Whoever chose a session left the focus on the area where it loads (TableScreen's main): it
+	// goes on to the messages, unless the person moved it meanwhile.
+	useEffect(() => {
+		const scroller = scrollerRef.current;
+		if (scroller && scroller.closest("main") === document.activeElement) {
+			scroller.focus({ preventScroll: true });
+		}
+	}, [scrollerRef]);
 
 	const mySeat = seats.find((seat) => seat.id === mySeatId);
 	const role = mySeat && can(mySeat, "chapter:manage") ? "gm" : "player";
@@ -41,10 +52,11 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 			<div
 				ref={scrollerRef}
 				role="log"
+				tabIndex={-1}
 				aria-live="polite"
 				aria-label={strings.table.feedLabel}
 				{...scrollerProps}
-				className="h-full overflow-y-auto"
+				className="h-full overflow-y-auto -outline-offset-2"
 			>
 				<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">
 					{rows.map((row) =>

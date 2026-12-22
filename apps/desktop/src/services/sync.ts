@@ -1,8 +1,14 @@
-import { CATCH_UP_RETRY_MS, catchUpStep, storyMissing } from "@rpg/core";
+import { CATCH_UP_RETRY_MS, catchUpStep } from "@rpg/core";
 import { ApiError, catchUp, getSnapshot } from "@/services/api";
 import { connectionOpened } from "@/store/connectionSlice";
 import type { AppDispatch, RootState } from "@/store/store";
-import { catchUpApplied, feedReloadStarted, snapshotLoaded } from "@/store/tableSlice";
+import {
+	catchUpApplied,
+	feedReloadStarted,
+	showChapter,
+	snapshotLoaded,
+	unrequestedStory,
+} from "@/store/tableSlice";
 
 /** The sync of one socket opening. */
 export type Sync = {
@@ -22,8 +28,8 @@ export function isFinalRefusal(code: ApiError["code"]): boolean {
 /**
  * FEED-08, Phase 2 D-27: brings the table on screen up to date after its socket opened. With a
  * sync cursor it reads the pages of what was missed; without one (first opening, or a reload of
- * D-33), or when the session on screen has no messages loaded, it reads the snapshot, which covers
- * everything. A failed read waits CATCH_UP_RETRY_MS and goes on from the current cursor, for as
+ * D-33) it reads the snapshot, which covers everything. A session on screen with no messages
+ * loaded is read last (showChapter, whose failure the feed shows). A failed read waits CATCH_UP_RETRY_MS and goes on from the current cursor, for as
  * long as the socket stays open (socket.ts stops the sync when it closes). A connection that had
  * dropped counts as open only when all of it is on screen. A final refusal (isFinalRefusal) stops
  * the sync and goes to `onRefused` instead of being asked again.
@@ -65,9 +71,8 @@ export function startSync({
 		let isFirst = true;
 		let finished = false;
 		while (!finished) {
-			const { feed } = getState().table;
-			const after = feed.syncedThrough;
-			if (after === null || storyMissing(feed)) {
+			const after = getState().table.feed.syncedThrough;
+			if (after === null) {
 				const snapshot = await read(getSnapshot(tableId));
 				if (stopped) return;
 				if (snapshot === null) continue;
@@ -87,10 +92,15 @@ export function startSync({
 				dispatch(catchUpApplied({ tableId, page }));
 				finished = step === "done";
 			}
-			// A list newer than the read moved the screen to a session with nothing loaded.
-			if (storyMissing(getState().table.feed)) finished = false;
 		}
 		live = true;
+		// A list newer than the read, or one of the pages, moved the screen to a session with nothing
+		// loaded; or its request failed while the connection was down.
+		const number = unrequestedStory(getState().table);
+		if (number !== null) {
+			await dispatch(showChapter({ tableId, number }));
+			if (stopped) return;
+		}
 		if (getState().connection.lostAt !== null) dispatch(connectionOpened(Date.now()));
 	};
 	void run();

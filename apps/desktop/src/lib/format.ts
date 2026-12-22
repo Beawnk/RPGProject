@@ -1,3 +1,4 @@
+import type { Chapter } from "@rpg/core";
 import { strings } from "@/strings";
 
 /**
@@ -80,4 +81,28 @@ export function dayLabel(ts: number, now: number): string {
 	return new Date(ts).getFullYear() === new Date(now).getFullYear()
 		? formatDayMonth(ts)
 		: dayMonthYear.format(ts);
+}
+
+/**
+ * When a session happened, for its row in the list, in the device's calendar days: "aberta desde
+ * 12 de dezembro", "14 de dezembro", "12 a 14 de dezembro", "30 de novembro a 2 de dezembro". The
+ * year shows only when it is not the current one.
+ */
+export function formatChapterDates(
+	{ openedAt, closedAt }: Pick<Chapter, "openedAt" | "closedAt">,
+	now: number,
+): string {
+	const s = strings.chapterList;
+	const day = (ts: number, currentYear: number) =>
+		(new Date(ts).getFullYear() === currentYear ? dayMonth : dayMonthYear).format(ts);
+	const thisYear = new Date(now).getFullYear();
+	if (closedAt === null) return s.openSince(day(openedAt, thisYear));
+
+	const end = day(closedAt, thisYear);
+	if (startOfDay(openedAt) === startOfDay(closedAt)) return end;
+	const [from, to] = [new Date(openedAt), new Date(closedAt)];
+	const sameYear = from.getFullYear() === to.getFullYear();
+	if (sameYear && from.getMonth() === to.getMonth()) return s.range(String(from.getDate()), end);
+	// The end's year, when written, already speaks for a start in the same year.
+	return s.range(day(openedAt, sameYear ? to.getFullYear() : thisYear), end);
 }

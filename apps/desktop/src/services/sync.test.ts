@@ -1,6 +1,12 @@
-import { CATCH_UP_RETRY_MS, type CatchUpPage, type Snapshot, type TableEvent } from "@rpg/core";
+import {
+	CATCH_UP_RETRY_MS,
+	type CatchUpPage,
+	type FeedPage,
+	type Snapshot,
+	type TableEvent,
+} from "@rpg/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, catchUp, getSnapshot } from "@/services/api";
+import { ApiError, catchUp, getChapterPage, getSnapshot } from "@/services/api";
 import { connectionLost, connectionOpened } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
 import {
@@ -24,10 +30,11 @@ import { isFinalRefusal, startSync, type Sync } from "./sync";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
-	return { ...actual, getSnapshot: vi.fn(), catchUp: vi.fn() };
+	return { ...actual, getSnapshot: vi.fn(), getChapterPage: vi.fn(), catchUp: vi.fn() };
 });
 
 const getSnapshotMock = vi.mocked(getSnapshot);
+const getChapterPageMock = vi.mocked(getChapterPage);
 const catchUpMock = vi.mocked(catchUp);
 
 const A = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
@@ -75,6 +82,7 @@ function openThenDrop(snapshot: Partial<Snapshot> = {}): void {
 beforeEach(() => {
 	vi.useFakeTimers();
 	getSnapshotMock.mockReset();
+	getChapterPageMock.mockReset();
 	catchUpMock.mockReset();
 	onRefused.mockReset();
 	store = makeStore();
@@ -200,7 +208,10 @@ describe("startSync after a drop (FEED-08, Phase 2 D-27)", () => {
 		expect(table().feed.chapters).toEqual(pushed.items);
 	});
 
-	it("reads the session on screen when it changed to one with nothing loaded", async () => {
+	it.each([
+		["shows it before saying the connection is back", true],
+		["says the connection is back when that read fails, and the feed shows why", false],
+	])("a session on screen with nothing loaded: %s", async (_, works) => {
 		const closed1 = makeChapter({ closedAt: 5 });
 		openThenDrop({
 			chapters: makeChapterList([closed1, makeChapter({ number: 2, openedAt: 5 })], 2),
@@ -212,13 +223,22 @@ describe("startSync after a drop (FEED-08, Phase 2 D-27)", () => {
 			3,
 		);
 		catchUpMock.mockResolvedValue(pageOf([event(102)], { chapters }));
-		getSnapshotMock.mockResolvedValue(makeSnapshot({ chapters, events: [event(50), event(102)] }));
-		start();
+		const pages = deferred<FeedPage>();
+		getChapterPageMock.mockImplementation(pages.request);
+		const sync = start();
 		await flush();
-		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+		expect(getChapterPageMock.mock.calls).toEqual([[A, 1, { from: undefined }]]);
 		expect(table().feed.viewedChapter).toBe(1);
-		expect(storySeqs()).toEqual([50, 102]);
+		expect(connection().status).toBe("reconnecting");
+		expect(sync.live()).toBe(true);
+
+		if (works) pages.answer(0, makePage([event(50), event(102)]));
+		else pages.refuse(0, new ApiError("network"));
+		await flush();
+		expect(storySeqs()).toEqual(works ? [50, 102] : undefined);
+		expect(table().feedError).toBe(works ? null : "story");
 		expect(connection().status).toBe("open");
+		expect(getSnapshotMock).not.toHaveBeenCalled();
 	});
 });
 

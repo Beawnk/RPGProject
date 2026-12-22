@@ -5,12 +5,13 @@ import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getInvite } from "@/services/api";
 import { makeStore, type AppStore } from "@/store/store";
-import { eventsReceived, feedReloadStarted, snapshotLoaded } from "@/store/tableSlice";
+import { eventsReceived, feedReloadStarted, showChapter, snapshotLoaded } from "@/store/tableSlice";
 import { FeedList } from "./FeedList";
 import {
 	makeChapter,
 	makeChapterList,
 	makeEvent,
+	makePage,
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
@@ -230,6 +231,63 @@ describe("FeedList after a reload (Phase 2 D-33)", () => {
 		});
 		expect(log().scrollTop).toBe(END);
 		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).not.toBeInTheDocument();
+	});
+});
+
+describe("FeedList of an old session, opened at its beginning (Phase 2 D-13)", () => {
+	const closing = { ...event(9, "chapter.closed", "gm"), createdAt: T0 + 9000 };
+
+	/** Sessão 1, closed, chosen in the list: its page came from the start. */
+	async function setupOld(mySeatId: "gm" | "p1" = "p1") {
+		const store = makeStore();
+		const chapters = makeChapterList([makeChapter({ openedAt: T0, closedAt: T0 + 9000 })], 2);
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({
+					table: { id: TABLE_ID, name: "A Sala Escura", createdAt: T0 },
+					mySeatId,
+					seats: makeSeatList(seats),
+					events: story,
+					chapters,
+				}),
+			),
+		);
+		const chosen = { tableId: TABLE_ID, number: 1 };
+		store.dispatch(showChapter.pending("request", chosen));
+		const page = makePage([event(3, "narration", "gm"), event(4, "action", "p1"), closing]);
+		store.dispatch(showChapter.fulfilled(page, "request", chosen));
+		render(
+			<Provider store={store}>
+				<FeedList onOpenChapter={onOpenChapter} />
+			</Provider>,
+		);
+		// The position is read in the first frame.
+		await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+		return store;
+	}
+
+	it("starts on the line 'Sessão 1 começou', without 'Novas mensagens'", async () => {
+		await setupOld();
+		expect(log().scrollTop).toBe(0);
+		expect(log().firstElementChild?.firstElementChild).toHaveTextContent(/^Sessão 1 começou · /);
+		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
+	});
+
+	it("stays there when the session is reopened and something arrives, and offers the way", async () => {
+		const store = await setupOld();
+		receive(store, event(10, "chapter.reopened", "gm"));
+		expect(log().scrollTop).toBe(0);
+		expect(screen.getByRole("button", { name: NEW_MESSAGES })).toBeInTheDocument();
+	});
+
+	it("a session that fits whole on the screen is already read to its end", async () => {
+		Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+			configurable: true,
+			get: () => SCROLL_HEIGHT,
+		});
+		const store = await setupOld();
+		receive(store, event(10, "chapter.reopened", "gm"));
+		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
 	});
 });
 

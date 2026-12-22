@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	dayLabel,
+	formatChapterDates,
 	formatDayMonth,
 	formatDayMonthTime,
 	formatFullDateTime,
@@ -74,5 +75,43 @@ describe("name lists (pt-BR)", () => {
 	it("opens the list with a word that is not a name", () => {
 		expect(nameListParts(["Bia"], "você")).toEqual(["você", " e ", { name: "Bia" }]);
 		expect(nameListParts([], "você")).toEqual(["você"]);
+	});
+});
+
+describe("formatChapterDates (the row of a session in the list)", () => {
+	const now = at(2026, 12, 22, 10);
+	const dates = (openedAt: number, closedAt: number | null) =>
+		formatChapterDates({ openedAt, closedAt }, now);
+
+	it("an open session: since when", () => {
+		expect(dates(at(2026, 12, 12, 20), null)).toBe("aberta desde 12 de dezembro");
+		expect(dates(at(2025, 12, 12, 20), null)).toBe("aberta desde 12 de dezembro de 2025");
+	});
+
+	it("closed on the day it opened: that day", () => {
+		expect(dates(at(2026, 12, 14, 0, 0), at(2026, 12, 14, 23, 59))).toBe("14 de dezembro");
+	});
+
+	it("closed on another day of the same month, even a minute after midnight", () => {
+		expect(dates(at(2026, 12, 12, 20), at(2026, 12, 14, 23))).toBe("12 a 14 de dezembro");
+		expect(dates(at(2026, 12, 12, 23, 59), at(2026, 12, 13, 0, 1))).toBe("12 a 13 de dezembro");
+	});
+
+	it("closed in another month: both in full", () => {
+		expect(dates(at(2026, 11, 30, 20), at(2026, 12, 2, 1))).toBe("30 de novembro a 2 de dezembro");
+	});
+
+	it("shows a year only when it is not the current one", () => {
+		expect(dates(at(2025, 3, 1), at(2025, 3, 1, 5))).toBe("1 de março de 2025");
+		expect(dates(at(2025, 3, 1), at(2025, 3, 9))).toBe("1 a 9 de março de 2025");
+		expect(dates(at(2025, 3, 30), at(2025, 4, 2))).toBe("30 de março a 2 de abril de 2025");
+		expect(dates(at(2025, 12, 30), at(2026, 1, 2))).toBe("30 de dezembro de 2025 a 2 de janeiro");
+		expect(dates(at(2024, 12, 30), at(2025, 1, 2))).toBe(
+			"30 de dezembro de 2024 a 2 de janeiro de 2025",
+		);
+		// Same month name, another year.
+		expect(dates(at(2025, 12, 12), at(2026, 12, 14))).toBe(
+			"12 de dezembro de 2025 a 14 de dezembro",
+		);
 	});
 });

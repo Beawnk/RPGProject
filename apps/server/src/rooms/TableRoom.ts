@@ -34,6 +34,7 @@ import {
 	type InvitePreview,
 	type InviteState,
 	type InviteStatus,
+	type PageQuery,
 	type Result,
 	type Role,
 	type Seat,
@@ -749,10 +750,23 @@ export class TableRoom extends DurableObject<Env> {
 					? null
 					: {
 							chapterNumber: chapter.number,
-							page: this.lastPage(viewer, "chapter_number = ?", [chapter.number]),
+							page: this.feedPage(viewer, "chapter_number = ?", [chapter.number]),
 						},
-			conversation: this.lastPage(viewer, "chapter_number IS NULL", []),
+			conversation: this.feedPage(viewer, "chapter_number IS NULL", []),
 		});
+	}
+
+	/**
+	 * FEED-06, Phase 2 D-13: one window of any chapter, open or closed, for whoever sits at the
+	 * table: its end, or its beginning with `from: "start"`. A closed chapter is as readable as it
+	 * was when open, and its whispers go through the same filter.
+	 */
+	chapterPage(deviceId: string, number: number, { from }: PageQuery): Result<FeedPage> {
+		if (!this.meta()) return fail("table_not_found");
+		const seat = this.memberOf(deviceId);
+		if (!seat.ok) return seat;
+		if (!this.chapterRows().some((chapter) => chapter.number === number)) return fail("not_found");
+		return ok(this.feedPage(seat.value, "chapter_number = ?", [number], from));
 	}
 
 	/**
@@ -790,18 +804,26 @@ export class TableRoom extends DurableObject<Env> {
 			.head;
 	}
 
-	/** The last FEED_PAGE_SIZE rows of one chapter, or of the Conversa, that the viewer may see. */
-	private lastPage(viewer: Viewer, where: string, params: (string | number)[]): FeedPage {
+	/**
+	 * The last FEED_PAGE_SIZE rows of one chapter, or of the Conversa, that the viewer may see; the
+	 * first ones with `from` "start".
+	 */
+	private feedPage(
+		viewer: Viewer,
+		where: string,
+		params: (string | number)[],
+		from?: "start",
+	): FeedPage {
 		const { events, hasMore } = this.readVisible(viewer, {
 			where: `${where} AND type NOT IN (${NOT_IN_PAGES.map(() => "?").join(", ")})`,
 			params: [...params, ...NOT_IN_PAGES],
-			order: "DESC",
+			order: from === "start" ? "ASC" : "DESC",
 			limit: FEED_PAGE_SIZE,
 		});
 		return {
 			events,
-			hasMoreBefore: hasMore,
-			hasMoreAfter: false,
+			hasMoreBefore: from !== "start" && hasMore,
+			hasMoreAfter: from === "start" && hasMore,
 			beforeCursor: events[0]?.seq ?? null,
 			afterCursor: events.at(-1)?.seq ?? null,
 		};

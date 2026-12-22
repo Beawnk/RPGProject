@@ -5,19 +5,23 @@ import {
 	applyChapters,
 	applySnapshot,
 	beginReload,
+	chapterLoaded,
 	emptyFeedState,
 	isLateSnapshot,
 	isNewerRevision,
 	receiveEvents,
+	requestChapter,
+	storyMissing,
 	type CatchUpPage,
 	type ChapterList,
+	type FeedPage,
 	type FeedState,
 	type Seat,
 	type SeatList,
 	type Snapshot,
 	type TableEvent,
 } from "@rpg/core";
-import { ApiError, getSnapshot, openChapter } from "@/services/api";
+import { ApiError, getChapterPage, getSnapshot, openChapter } from "@/services/api";
 import { markOpened } from "@/services/prefs";
 
 export type TableStatus = "idle" | "loading" | "ready" | "error";
@@ -37,6 +41,10 @@ export interface TableState {
 	 * D-33. The lists go back to their end when it changes.
 	 */
 	feedOpening: number;
+	/** The showChapter in flight for the session on screen; the answer of any other is dropped. */
+	storyRequest: string | null;
+	/** "story": the session on screen could not be loaded. */
+	feedError: "story" | null;
 	status: TableStatus;
 	/** Why the table cannot be shown: a rejected openTable or tableRefused (cleared on success). */
 	loadError: ApiError["code"] | null;
@@ -52,6 +60,8 @@ const initialState: TableState = {
 	seatsRevision: null,
 	feed: emptyFeedState,
 	feedOpening: 0,
+	storyRequest: null,
+	feedError: null,
 	status: "idle",
 	loadError: null,
 	online: [],
@@ -63,6 +73,23 @@ const initialState: TableState = {
  */
 function isCurrent(state: TableState, tableId: string): boolean {
 	return state.tableId !== null && state.tableId.toLowerCase() === tableId.toLowerCase();
+}
+
+/**
+ * Every change of the feed goes through here: a request (or its failure) is about the session on
+ * screen while its messages are missing, and means nothing after that.
+ */
+function takeFeed(state: TableState, feed: FeedState): void {
+	if (feed.viewedChapter !== state.feed.viewedChapter || !storyMissing(feed)) {
+		state.storyRequest = null;
+		state.feedError = null;
+	}
+	state.feed = feed;
+}
+
+/** The session whose messages still have to be asked for: on screen, not loaded, not requested. */
+export function unrequestedStory({ feed, storyRequest }: TableState): number | null {
+	return storyMissing(feed) && storyRequest === null ? feed.viewedChapter : null;
 }
 
 /** D-13: reads the table's snapshot, then remembers this table as the last one opened. */
@@ -116,6 +143,36 @@ export const openNextChapter = createAsyncThunk<
 	}
 });
 
+/**
+ * FEED-06, Phase 2 D-13: puts a session on screen and reads it, a closed one from its beginning
+ * and the open one from its end (core requestChapter decides). Also how a session whose messages
+ * are missing gets them. Only the answer of the last request counts, and only while that session
+ * is on screen. A failure is not repeated by itself: `feedError` asks the person.
+ */
+export const showChapter = createAsyncThunk<
+	FeedPage,
+	{ tableId: string; number: number },
+	{ rejectValue: ApiError["code"]; state: { table: TableState } }
+>(
+	"table/showChapter",
+	async ({ tableId, number }, { getState, rejectWithValue }) => {
+		const from = getState().table.feed.openedFrom === "start" ? "start" : undefined;
+		try {
+			return await getChapterPage(tableId, number, { from });
+		} catch (error) {
+			return rejectWithValue(error instanceof ApiError ? error.code : "internal");
+		}
+	},
+	{
+		condition: ({ tableId, number }, { getState }) => {
+			const { table } = getState();
+			return (
+				isCurrent(table, tableId) && table.feed.chapters.some((item) => item.number === number)
+			);
+		},
+	},
+);
+
 const tableSlice = createSlice({
 	name: "table",
 	initialState,
@@ -135,13 +192,13 @@ const tableSlice = createSlice({
 			}
 			takeSeats(state, seats);
 			if (state.feed.syncedThrough === null) state.feedOpening += 1;
-			state.feed = applySnapshot(state.feed, action.payload);
+			takeFeed(state, applySnapshot(state.feed, action.payload));
 			state.status = "ready";
 			state.loadError = null;
 		},
 		eventsReceived: (state, action: PayloadAction<{ tableId: string; events: TableEvent[] }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
-			state.feed = receiveEvents(state.feed, action.payload.events);
+			takeFeed(state, receiveEvents(state.feed, action.payload.events));
 		},
 		/**
 		 * FEED-08, Phase 2 D-27: a page of what was missed. Core applyCatchUp places it; both lists
@@ -151,12 +208,12 @@ const tableSlice = createSlice({
 			const { tableId, page } = action.payload;
 			if (!isCurrent(state, tableId)) return;
 			takeSeats(state, page.seats);
-			state.feed = applyCatchUp(state.feed, page);
+			takeFeed(state, applyCatchUp(state.feed, page));
 		},
 		/** A live frame arrived in sync: the cursor follows it (`through`: its last seq). */
 		syncAdvanced: (state, action: PayloadAction<{ tableId: string; through: number }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
-			state.feed = advanceCursor(state.feed, action.payload.through);
+			takeFeed(state, advanceCursor(state.feed, action.payload.through));
 		},
 		/**
 		 * Phase 2 D-33: the next snapshot replaces everything, whatever its headSeq and revisions
@@ -165,7 +222,7 @@ const tableSlice = createSlice({
 		feedReloadStarted: (state, action: PayloadAction<{ tableId: string }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
 			state.seatsRevision = null;
-			state.feed = beginReload(state.feed);
+			takeFeed(state, beginReload(state.feed));
 		},
 		/** T-02-05-04: the table refused this device while it was open; the screen shows why. */
 		tableRefused: (state, action: PayloadAction<{ tableId: string; code: ApiError["code"] }>) => {
@@ -176,7 +233,7 @@ const tableSlice = createSlice({
 		/** FEED-06: a `chapters` push or a command answer; ordered by revision (core applyChapters). */
 		chaptersUpdated: (state, action: PayloadAction<{ tableId: string; chapters: ChapterList }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
-			state.feed = applyChapters(state.feed, action.payload.chapters);
+			takeFeed(state, applyChapters(state.feed, action.payload.chapters));
 		},
 		/** A `seats` push (join, rename); ordered by revision (takeSeats). */
 		seatsUpdated: (state, action: PayloadAction<{ tableId: string; seats: SeatList }>) => {
@@ -191,7 +248,9 @@ const tableSlice = createSlice({
 	extraReducers: (builder) => {
 		builder
 			.addCase(openTable.pending, (state, action) => {
-				if (!isCurrent(state, action.meta.arg)) {
+				// Phase 2 D-13: whoever left the table on an old session comes back to the current one,
+				// at its end, so nothing of that reading is kept.
+				if (!isCurrent(state, action.meta.arg) || state.feed.openedFrom === "start") {
 					Object.assign(state, initialState);
 					// CR-52: the table being opened is known right away, so socket pushes that
 					// arrive before the first snapshot are merged instead of thrown away.
@@ -207,6 +266,20 @@ const tableSlice = createSlice({
 				if (state.status === "ready") return;
 				state.status = "error";
 				state.loadError = action.payload ?? "internal";
+			})
+			.addCase(showChapter.pending, (state, action) => {
+				takeFeed(state, requestChapter(state.feed, action.meta.arg.number));
+				state.storyRequest = action.meta.requestId;
+				state.feedError = null;
+			})
+			.addCase(showChapter.fulfilled, (state, action) => {
+				if (state.storyRequest !== action.meta.requestId) return;
+				takeFeed(state, chapterLoaded(state.feed, action.meta.arg.number, action.payload));
+			})
+			.addCase(showChapter.rejected, (state, action) => {
+				if (state.storyRequest !== action.meta.requestId) return;
+				state.storyRequest = null;
+				state.feedError = "story";
 			});
 	},
 });

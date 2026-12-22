@@ -1,11 +1,12 @@
 import { can, nextChapterNumber, storyMissing } from "@rpg/core";
 import { ArrowLeft, MessagesSquare, Users, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { ChapterRail } from "@/features/chapters/ChapterRail";
 import { OpenChapterDialog } from "@/features/chapters/OpenChapterDialog";
 import { StoryNotice } from "@/features/chapters/StoryNotice";
 import { storyNotice } from "@/features/chapters/labels";
@@ -22,7 +23,7 @@ import { clearLastTableId } from "@/services/prefs";
 import { connectTable, reconnectNow } from "@/services/socket";
 import { tabChosen, type TableTab } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { openTable } from "@/store/tableSlice";
+import { openTable, showChapter } from "@/store/tableSlice";
 import { strings } from "@/strings";
 import { openErrorKind } from "./openErrorKind";
 
@@ -105,9 +106,22 @@ function FeedSkeleton() {
 	);
 }
 
+/** The session chosen in the list could not be read; the composer's area below stays. */
+function StoryError({ onRetry }: { onRetry: () => void }) {
+	return (
+		<div className="mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 px-4 py-12 text-center">
+			<h2 className="text-xl font-semibold">{strings.feed.loadErrorTitle}</h2>
+			<p className="text-muted-foreground">{strings.feed.loadErrorBody}</p>
+			<Button variant="outline" onClick={onRetry}>
+				{strings.feed.retry}
+			</Button>
+		</div>
+	);
+}
+
 /**
- * S5 Mesa: header, connection band, the feed column (FeedList + composer) and the table's column
- * (TableColumn, 320px from 1024px; a Sheet opened from the header below that). A failed open
+ * S5 Mesa: header, connection band, the rail of sessions (ChapterRail), the feed column (FeedList
+ * + composer) and the table's column (TableColumn, 320px from 1024px; a Sheet opened from the header below that). A failed open
  * shows "Não foi possível abrir a mesa" (retry) or "Mesa não encontrada", both with the way
  * back; a table gone while reopening it from the start sends the person to S4.
  */
@@ -117,9 +131,10 @@ export function TableScreen() {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const fromStart = cameFromStart(location.state);
-	const { table, seats, feed, status, loadError, mySeatId, online } = useAppSelector(
+	const { table, seats, feed, feedError, status, loadError, mySeatId, online } = useAppSelector(
 		(state) => state.table,
 	);
+	const mainRef = useRef<HTMLElement>(null);
 	const { chapters } = feed;
 	const [inviteOpen, setInviteOpen] = useState(false);
 	const [chapterDialogOpen, setChapterDialogOpen] = useState(false);
@@ -142,6 +157,8 @@ export function TableScreen() {
 	 * reload (Phase 2 D-33) keeps the old windows, so the feed stays until the new ones arrive.
 	 */
 	const feedLoading = feed.conversation === null || storyMissing(feed);
+	/** The session on screen whose messages could not be read. */
+	const failedChapter = feedLoading && feedError !== null ? feed.viewedChapter : null;
 	const onlineCount = countOnline(seats, online);
 
 	useEffect(() => {
@@ -150,6 +167,15 @@ export function TableScreen() {
 
 	// FEED-07: live connection while the table is on screen (services/sync.ts brings it up to date on every open).
 	useEffect(() => connectTable(tableId), [tableId]);
+
+	/**
+	 * Phase 2 D-13: what was clicked (a row, "Ir para…", "Tentar de novo") goes away, so the focus
+	 * waits on the feed's area, and FeedList takes it once the messages are there.
+	 */
+	function goToChapter(number: number) {
+		void dispatch(showChapter({ tableId, number }));
+		mainRef.current?.focus({ preventScroll: true });
+	}
 
 	function openColumn(chosen: TableTab) {
 		dispatch(tabChosen({ tableId, tab: chosen }));
@@ -242,8 +268,12 @@ export function TableScreen() {
 				{tableShown && <ConnectionBanner onRetry={reconnectNow} />}
 
 				<div className="flex min-h-0 flex-1">
+					{/* Also when the table did not open for lack of connection: its list says so. */}
+					{(tableShown || errorKind === "offline") && (
+						<ChapterRail tableId={tableId} onShowChapter={goToChapter} />
+					)}
 					<div className="flex min-w-0 flex-1 flex-col">
-						<main className="flex min-h-0 flex-1 flex-col">
+						<main ref={mainRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
 							{leaveForList ? null : errorKind ? (
 								<div className="min-h-0 flex-1 overflow-y-auto">
 									<div className="mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 px-4 pt-12 text-center">
@@ -265,6 +295,8 @@ export function TableScreen() {
 										</div>
 									</div>
 								</div>
+							) : failedChapter !== null ? (
+								<StoryError onRetry={() => goToChapter(failedChapter)} />
 							) : feedLoading ? (
 								<FeedSkeleton />
 							) : (
@@ -282,6 +314,7 @@ export function TableScreen() {
 										<StoryNotice
 											tableId={tableId}
 											notice={notice}
+											onShowChapter={goToChapter}
 											onOpenChapter={() => setChapterDialogOpen(true)}
 										/>
 									) : (

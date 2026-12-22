@@ -1,14 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import type { ChapterList, OpenedChapter, ServerMessage } from "@rpg/core";
+import {
+	feedPageSchema,
+	type ChapterList,
+	type FeedPage,
+	type OpenedChapter,
+	type ServerMessage,
+} from "@rpg/core";
 import type { TableRoom } from "../src/rooms/TableRoom";
 import {
 	changeChapter,
 	cmdId,
 	connect,
+	createGmTable,
+	getChapterPage,
+	insertEvents,
+	numbered,
 	openChapter,
 	postStory,
+	postWhisper,
+	seatIdOf,
 	snapshotOf,
 	tableWith,
 	waitFor,
@@ -327,5 +339,96 @@ describe("POST /chapters/:number/close and /reopen (FEED-06, Phase 2 D-15, D-16,
 			),
 		).toEqual([[2, false], [["chapter.closed", 1]], [3, true], [["chapter.reopened", 1]]]);
 		socket.ws.close(1000, "done");
+	});
+});
+
+describe("GET /chapters/:number/events (FEED-06, Phase 2 D-13)", () => {
+	async function pageOf(response: Promise<Response>): Promise<FeedPage> {
+		const answer = await response;
+		expect(answer.status).toBe(200);
+		return feedPageSchema.parse(await answer.json());
+	}
+	const bodies = (page: FeedPage) => page.events.map((event) => event.body || event.type);
+
+	it("reads an old session from its beginning or from its end, 50 rows at a time", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana"], { chapter: true });
+		await insertEvents(tableId, numbered(await seatIdOf(gm.token, tableId), 60));
+		await opened(await openChapter(gm.token, tableId));
+		const ana = players[0]!.token;
+
+		const start = await pageOf(getChapterPage(ana, tableId, 1, "?from=start"));
+		expect(bodies(start)).toEqual(Array.from({ length: 50 }, (_, i) => `#${i + 1}`));
+		expect(start).toMatchObject({
+			hasMoreBefore: false,
+			hasMoreAfter: true,
+			beforeCursor: start.events[0]!.seq,
+			afterCursor: start.events[49]!.seq,
+		});
+
+		const end = await pageOf(getChapterPage(ana, tableId, 1));
+		// 60 messages and the closing: the last 50 rows start at #12.
+		expect(bodies(end)[0]).toBe("#12");
+		expect(bodies(end).slice(-2)).toEqual(["#60", "chapter.closed"]);
+		expect(end).toMatchObject({ hasMoreBefore: true, hasMoreAfter: false });
+	});
+
+	it("exactly 50 rows are the whole session from both ends; 51 are not", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		const seatId = await seatIdOf(gm.token, tableId);
+		await insertEvents(tableId, numbered(seatId, 50));
+		for (const query of ["", "?from=start"]) {
+			const whole = await pageOf(getChapterPage(gm.token, tableId, 1, query));
+			expect(whole.events).toHaveLength(50);
+			expect(whole).toMatchObject({ hasMoreBefore: false, hasMoreAfter: false });
+		}
+		await insertEvents(tableId, numbered(seatId, 1));
+		const start = await pageOf(getChapterPage(gm.token, tableId, 1, "?from=start"));
+		expect(start).toMatchObject({ hasMoreBefore: false, hasMoreAfter: true });
+	});
+
+	it("a whisper of an old session reaches who could read it then, and nobody else", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia"], { chapter: true });
+		const [ana, bia] = [players[0]!.token, players[1]!.token];
+		const whisper = { channel: "story", type: "narration", text: "Só para Ana." } as const;
+		const to = [await seatIdOf(ana, tableId)];
+		expect((await postWhisper(gm.token, tableId, { ...whisper, to })).status).toBe(201);
+		await opened(await openChapter(gm.token, tableId));
+
+		for (const query of ["", "?from=start"]) {
+			const read = async (token: string) =>
+				bodies(await pageOf(getChapterPage(token, tableId, 1, query)));
+			expect(await read(gm.token)).toEqual(["Só para Ana.", "chapter.closed"]);
+			expect(await read(ana)).toEqual(["Só para Ana.", "chapter.closed"]);
+			expect(await read(bia)).toEqual(["chapter.closed"]);
+		}
+	});
+
+	it("holds no row of another session or of the Conversa", async () => {
+		const { gm, tableId } = await tableWith(["Ana"], { chapter: true });
+		await opened(await openChapter(gm.token, tableId));
+		const text = "Na sessão 2.";
+		expect((await postStory(gm.token, tableId, { type: "narration", text })).status).toBe(201);
+		expect(bodies(await pageOf(getChapterPage(gm.token, tableId, 1)))).toEqual(["chapter.closed"]);
+		expect(bodies(await pageOf(getChapterPage(gm.token, tableId, 2)))).toEqual([text]);
+	});
+
+	it("answers 404 not_found to a number the table does not have, or that is not one", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		for (const number of [2, 0, "abc", "1.5", "01"]) {
+			await expectError(await getChapterPage(gm.token, tableId, number), 404, "not_found");
+		}
+	});
+
+	it("answers 404 not_member to a device of another table, whatever the number", async () => {
+		const { tableId } = await tableWith([], { chapter: true });
+		const { gm: outsider } = await createGmTable("Dora", "Outra Mesa");
+		for (const number of [1, 9]) {
+			await expectError(await getChapterPage(outsider.token, tableId, number), 404, "not_member");
+		}
+	});
+
+	it.each(["?from=end", "?from=", "?form=start"])("refuses %s with 400", async (query) => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		await expectError(await getChapterPage(gm.token, tableId, 1, query), 400, "invalid_input");
 	});
 });

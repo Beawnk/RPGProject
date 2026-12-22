@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { isNearBottom, scrollBehaviorFor } from "./scroll";
 
 /**
@@ -10,25 +10,31 @@ import { isNearBottom, scrollBehaviorFor } from "./scroll";
  *
  * `lastRowKey` is the key of the last visible row (null when there is none). `opening` changes when
  * the whole list was loaded again (Phase 2 D-33): it goes to the end, like a list just opened.
+ * `initial` "start" opens at the top instead (an old session, reread from its beginning).
  */
 export function useFeedScroll({
 	lastRowKey,
 	ownLast,
 	opening,
+	initial = "end",
 }: {
 	lastRowKey: string | null;
 	ownLast: boolean;
 	opening: number;
+	initial?: "start" | "end";
 }) {
 	const scrollerRef = useRef<HTMLDivElement>(null);
 	const [trackedKey, setTrackedKey] = useState(lastRowKey);
 	const [trackedOpening, setTrackedOpening] = useState(opening);
 	/** Whether the reader was within 80px of the end at the last scroll (before new rows). */
-	const [atBottom, setAtBottom] = useState(true);
+	const [atBottom, setAtBottom] = useState(initial === "end");
 	const [showNew, setShowNew] = useState(false);
-	/** The last row the view already followed to the end (undefined until the first follow). */
-	const followedKeyRef = useRef<string | undefined>(undefined);
 	const followKey = `${opening}:${lastRowKey ?? ""}`;
+	/**
+	 * The last row the view already followed to the end (undefined until the first follow). A list
+	 * that opens at its start has nothing to follow yet.
+	 */
+	const followedKeyRef = useRef(initial === "start" ? followKey : undefined);
 	/** A smooth glide from the button is in flight: its in-between frames are not the reader's. */
 	const glidingRef = useRef(false);
 
@@ -52,6 +58,14 @@ export function useFeedScroll({
 		glidingRef.current = false;
 		scroller.scrollTop = scroller.scrollHeight;
 	}, [followKey, showNew]);
+
+	const readPosition = useEffectEvent(handleScroll);
+	// A list opened at its start may fit whole on the screen: its reader is already at the end.
+	useEffect(() => {
+		if (initial === "end") return;
+		const frame = requestAnimationFrame(() => readPosition());
+		return () => cancelAnimationFrame(frame);
+	}, [initial]);
 
 	function handleScroll() {
 		const scroller = scrollerRef.current;

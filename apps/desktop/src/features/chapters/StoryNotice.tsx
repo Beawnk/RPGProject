@@ -11,10 +11,15 @@ interface StoryNoticeProps {
 	notice: StoryNoticeContent;
 	/** Opens D4 (owned by the table screen). */
 	onOpenChapter: () => void;
+	/** Puts a session on screen (owned by the table screen, which moves the focus too). */
+	onShowChapter: (number: number) => void;
 }
 
-/** Phase 2 D-15: takes the composer's place in the story footer while no session is open. */
-export function StoryNotice({ tableId, notice, onOpenChapter }: StoryNoticeProps) {
+/**
+ * Phase 2 D-15: takes the composer's place in the story footer while nobody can write in the
+ * session on screen.
+ */
+export function StoryNotice({ tableId, notice, onOpenChapter, onShowChapter }: StoryNoticeProps) {
 	return (
 		<div className="flex flex-col gap-4">
 			<p className="flex items-start gap-2 text-sm text-muted-foreground">
@@ -39,6 +44,12 @@ export function StoryNotice({ tableId, notice, onOpenChapter }: StoryNoticeProps
 										tableId={tableId}
 										number={button.number}
 									/>
+								);
+							case "goTo":
+								return (
+									<Button key="goTo" variant="outline" onClick={() => onShowChapter(button.number)}>
+										{strings.chapters.goTo(button.number)}
+									</Button>
 								);
 							case "askNext":
 								return (

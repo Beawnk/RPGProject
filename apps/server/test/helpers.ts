@@ -186,6 +186,16 @@ export function changeChapter(
 	);
 }
 
+/** GET /chapters/:number/events (FEED-06): the end of the chapter, or `query` ("?from=start"). */
+export function getChapterPage(
+	token: string,
+	tableId: string,
+	number: number | string,
+	query = "",
+): Promise<Response> {
+	return call(`/api/tables/${tableId}/chapters/${number}/events${query}`, authed(token));
+}
+
 /** POST /messages with a story message (narration, action or speech) for the table, or `to` some. */
 export function postStory(
 	token: string,
@@ -406,6 +416,15 @@ export const READ_PATHS: ReadPath[] = [
 		covers: () => true,
 		expectedStatus: memberStatus,
 	},
+	// The scenario's chapter from both ends (Sessão 1 for a whisper of the Conversa, which must not
+	// show up in it for anybody).
+	...["", "?from=start"].map((query): ReadPath => ({
+		name: `GET /chapters/:number/events${query}`,
+		read: (token, tableId, { chapterNumber }) =>
+			getChapterPage(token, tableId, chapterNumber ?? 1, query),
+		covers: ({ channel }) => channel === "story",
+		expectedStatus: memberStatus,
+	})),
 ];
 
 /**

@@ -1,6 +1,6 @@
-import type { ChapterList, Seat, Snapshot, TableEvent } from "@rpg/core";
+import type { ChapterList, FeedPage, Seat, Snapshot, TableEvent } from "@rpg/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getSnapshot } from "@/services/api";
+import { ApiError, getChapterPage, getSnapshot } from "@/services/api";
 import { getLastTableId } from "@/services/prefs";
 import { makeStore } from "./store";
 import {
@@ -11,6 +11,7 @@ import {
 	openTable,
 	presenceChanged,
 	seatsUpdated,
+	showChapter,
 	snapshotLoaded,
 	syncAdvanced,
 	tableReducer,
@@ -22,6 +23,7 @@ import {
 	makeChapter,
 	makeChapterList,
 	makeEvent,
+	makePage,
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
@@ -29,10 +31,11 @@ import {
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
-	return { ...actual, getSnapshot: vi.fn() };
+	return { ...actual, getSnapshot: vi.fn(), getChapterPage: vi.fn() };
 });
 
 const getSnapshotMock = vi.mocked(getSnapshot);
+const getChapterPageMock = vi.mocked(getChapterPage);
 
 const A = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const B = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -342,5 +345,134 @@ describe("tableSlice: catch-up (FEED-08, Phase 2 D-27, D-33)", () => {
 			feedReloadStarted({ tableId: B }),
 		].reduce(tableReducer, before);
 		expect(state).toBe(before);
+	});
+});
+
+describe("showChapter thunk (FEED-06, Phase 2 D-13)", () => {
+	const one = makeChapter({ number: 1, closedAt: 5 });
+	const two = makeChapter({ number: 2, openedAt: 5 });
+	const in2 = (seq: number) => ({ ...event(seq), chapterNumber: 2 });
+
+	/** Page requests the test answers by hand, in the order they were made. */
+	function deferredPages() {
+		const waiting: { resolve: (page: FeedPage) => void; reject: (error: unknown) => void }[] = [];
+		getChapterPageMock.mockImplementation(
+			() => new Promise((resolve, reject) => waiting.push({ resolve, reject })),
+		);
+		return waiting;
+	}
+
+	/** Table A on Sessão 2 (open), with Sessão 1 closed. */
+	function openOn2() {
+		const store = makeStore();
+		store.dispatch(pending(A));
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({
+					...snapshotOf(A, []),
+					chapters: makeChapterList([one, two], 2),
+					headSeq: 20,
+					story: { chapterNumber: 2, page: makePage([in2(20)]) },
+				}),
+			),
+		);
+		const state = () => store.getState().table;
+		const show = (number: number, tableId = A) => store.dispatch(showChapter({ tableId, number }));
+		return { store, state, show };
+	}
+
+	beforeEach(() => {
+		getChapterPageMock.mockReset();
+	});
+
+	it("asks for a closed session from its beginning and for the open one from its end", async () => {
+		getChapterPageMock.mockResolvedValue(makePage([event(3)]));
+		const { state, show } = openOn2();
+		await show(1);
+		expect(getChapterPageMock).toHaveBeenLastCalledWith(A, 1, { from: "start" });
+		expect(state().feed).toMatchObject({ viewedChapter: 1, openedFrom: "start" });
+		expect(seqsOf(state())).toEqual([3]);
+
+		getChapterPageMock.mockResolvedValue(makePage([in2(20)]));
+		await show(2);
+		expect(getChapterPageMock).toHaveBeenLastCalledWith(A, 2, { from: undefined });
+		expect(state().feed).toMatchObject({ viewedChapter: 2, openedFrom: "end" });
+	});
+
+	it("drops an answer for a session that is no longer on screen", async () => {
+		const pages = deferredPages();
+		const { state, show } = openOn2();
+		const first = show(1);
+		void show(2);
+		pages[0]!.resolve(makePage([event(3)]));
+		await first;
+		expect(state().feed).toMatchObject({ viewedChapter: 2, story: null });
+	});
+
+	it("only the last request of a session counts: an older answer would hide what came between", async () => {
+		const pages = deferredPages();
+		const { store, state, show } = openOn2();
+		const old = show(2);
+		void show(1);
+		// Dropped: Sessão 2 is not on screen now. Only a read made after this has it.
+		store.dispatch(eventsReceived({ tableId: A, events: [in2(21)] }));
+		const last = show(2);
+		pages[0]!.resolve(makePage([in2(20)]));
+		await old;
+		expect(state().feed.story).toBeNull();
+		pages[2]!.resolve(makePage([in2(20), in2(21)]));
+		await last;
+		expect(seqsOf(state())).toEqual([20, 21]);
+	});
+
+	it("a failure is told, the session stays chosen, and asking again clears it", async () => {
+		getChapterPageMock.mockRejectedValueOnce(new ApiError("network"));
+		const { state, show } = openOn2();
+		await show(1);
+		expect(state()).toMatchObject({ feedError: "story", status: "ready", storyRequest: null });
+		expect(state().feed.viewedChapter).toBe(1);
+
+		const pages = deferredPages();
+		const again = show(1);
+		expect(state().feedError).toBeNull();
+		pages[0]!.resolve(makePage([event(3)]));
+		await again;
+		expect(seqsOf(state())).toEqual([3]);
+	});
+
+	it("an old failure changes nothing for the session chosen after it", async () => {
+		const pages = deferredPages();
+		const { state, show } = openOn2();
+		const first = show(1);
+		void show(2);
+		pages[0]!.reject(new ApiError("network"));
+		await first;
+		expect(state().feedError).toBeNull();
+	});
+
+	it("asks nothing for another table or for a session that does not exist", async () => {
+		const { state, show } = openOn2();
+		const before = state();
+		await show(1, B);
+		await show(7);
+		expect(getChapterPageMock).not.toHaveBeenCalled();
+		expect(state()).toBe(before);
+	});
+
+	it("opening the table again lands on the current session, not on the one being reread", async () => {
+		getChapterPageMock.mockResolvedValue(makePage([event(3)]));
+		const { store, state, show } = openOn2();
+		await show(1);
+		store.dispatch(pending(A));
+		expect(state().feed.viewedChapter).toBeNull();
+		store.dispatch(
+			snapshotLoaded({
+				...snapshotOf(A, []),
+				chapters: makeChapterList([one, two], 2),
+				story: { chapterNumber: 2, page: makePage([in2(20)]) },
+			}),
+		);
+		expect(state().feed.viewedChapter).toBe(2);
+		expect(seqsOf(state())).toEqual([20]);
 	});
 });

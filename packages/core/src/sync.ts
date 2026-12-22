@@ -24,6 +24,11 @@ export type FeedState = {
 	viewedChapter: number | null;
 	/** Window of the chapter on screen; null while it still has to be loaded (storyMissing). */
 	story: FeedPage | null;
+	/**
+	 * Where the reader starts in that window. "start" only for a closed chapter somebody chose
+	 * (requestChapter): whoever goes back to an old session rereads it from the beginning.
+	 */
+	openedFrom: "start" | "end";
 	/** Window of the events with no chapter (the Conversa). */
 	conversation: FeedPage | null;
 	/** Events held until the snapshot, their chapter or their window arrives. */
@@ -40,6 +45,7 @@ export const emptyFeedState: FeedState = {
 	chaptersRevision: null,
 	viewedChapter: null,
 	story: null,
+	openedFrom: "end",
 	conversation: null,
 	pending: [],
 	syncedThrough: null,
@@ -61,11 +67,14 @@ export function storyMissing(state: FeedState): boolean {
 
 /**
  * Appends to a window, or null when the events have to wait: the window is not loaded, or it
- * does not reach the end, and appending would hide the gap (RESEARCH Pitfall 3).
+ * does not reach the end, and appending would hide the gap (RESEARCH Pitfall 3). For the same
+ * reason, what comes from before a window that has more before it is left for its own page.
  */
 function appended(window: FeedPage | null, events: readonly TableEvent[]): FeedPage | null {
 	if (window === null || window.hasMoreAfter) return null;
-	return { ...window, events: mergeEvents(window.events, events) };
+	const first = window.hasMoreBefore ? (window.beforeCursor ?? 0) : 0;
+	const fitting = events.filter((event) => event.seq >= first);
+	return { ...window, events: mergeEvents(window.events, fitting) };
 }
 
 /**
@@ -125,8 +134,39 @@ export function applyChapters(state: FeedState, list: ChapterList): FeedState {
 		const isNew = viewed !== null && !state.chapters.some((chapter) => chapter.number === viewed);
 		next.viewedChapter = viewed;
 		next.story = isNew ? emptyWindow() : null;
+		next.openedFrom = "end";
 	}
 	return receiveEvents({ ...next, pending: [] }, state.pending);
+}
+
+/**
+ * Phase 2 D-13: the person chose a chapter (or its messages are missing and have to be read). It
+ * goes on screen with no window yet; its live events wait in `pending` until chapterLoaded, and
+ * those of the other known chapters are dropped, because each chapter loads when it is opened.
+ */
+export function requestChapter(state: FeedState, number: number): FeedState {
+	const chapter = state.chapters.find((item) => item.number === number);
+	if (!chapter) return state;
+	return receiveEvents(
+		{
+			...state,
+			viewedChapter: number,
+			story: null,
+			openedFrom: chapter.closedAt === null ? "end" : "start",
+			pending: [],
+		},
+		state.pending,
+	);
+}
+
+/**
+ * The page asked for by requestChapter. Ignored when another chapter is on screen, or when a
+ * snapshot already filled the window. The events that waited follow it when it reaches the end of
+ * the chapter; otherwise they go on waiting.
+ */
+export function chapterLoaded(state: FeedState, number: number, page: FeedPage): FeedState {
+	if (state.viewedChapter !== number || state.story !== null) return state;
+	return receiveEvents({ ...state, story: page, pending: [] }, state.pending);
 }
 
 /**
@@ -138,11 +178,31 @@ export function isLateSnapshot(state: FeedState, snapshot: Snapshot): boolean {
 }
 
 /**
+ * The person chose the closed chapter on screen (its page is read after the closing, so it lacks
+ * nothing), the snapshot says it is closed since the same moment, and the snapshot's list would
+ * not move them (chapterToShow): nothing in that chapter can have changed.
+ */
+function isSettled(state: FeedState, snapshot: Snapshot): boolean {
+	const viewed = state.viewedChapter;
+	const closedAt = (items: readonly Chapter[]) =>
+		items.find((chapter) => chapter.number === viewed)?.closedAt ?? null;
+	return (
+		state.syncedThrough !== null &&
+		state.openedFrom === "start" &&
+		closedAt(state.chapters) === closedAt(snapshot.chapters.items) &&
+		chapterToShow(viewed, state.chapters, snapshot.chapters.items) === viewed
+	);
+}
+
+/**
  * A snapshot. A late one (isLateSnapshot) changes nothing in the feed. Otherwise its
  * windows replace the held ones, a chapter list newer than the snapshot's is applied on top (the
  * push beat the snapshot), and the events above headSeq that arrived on the socket are placed
  * again. With the cursor reset to null, only `pending` counts as arrived: the old windows are
  * stale and may have a gap before the snapshot.
+ *
+ * A snapshot always carries the current chapter. Somebody rereading a closed one (isSettled) keeps
+ * it as it is, loaded or loading: a second read of the table never takes them away from it.
  */
 export function applySnapshot(state: FeedState, snapshot: Snapshot): FeedState {
 	if (isLateSnapshot(state, snapshot)) {
@@ -152,8 +212,13 @@ export function applySnapshot(state: FeedState, snapshot: Snapshot): FeedState {
 	const loaded: FeedState = {
 		chapters: snapshot.chapters.items,
 		chaptersRevision: snapshot.chapters.revision,
-		viewedChapter: snapshot.story?.chapterNumber ?? null,
-		story: snapshot.story?.page ?? null,
+		...(isSettled(state, snapshot)
+			? { viewedChapter: state.viewedChapter, story: state.story, openedFrom: state.openedFrom }
+			: {
+					viewedChapter: snapshot.story?.chapterNumber ?? null,
+					story: snapshot.story?.page ?? null,
+					openedFrom: "end" as const,
+				}),
 		conversation: snapshot.conversation,
 		pending: [],
 		syncedThrough: snapshot.headSeq,
@@ -175,6 +240,13 @@ export function applySnapshot(state: FeedState, snapshot: Snapshot): FeedState {
 		held.filter((event) => event.seq > snapshot.headSeq),
 	);
 }
+
+/**
+ * Query of GET /chapters/:number/events: nothing for the end of the chapter, `from=start` for its
+ * beginning. Strict, so a misspelled query is refused instead of answered with another page.
+ */
+export const pageQuerySchema = z.object({ from: z.literal("start").optional() }).strict();
+export type PageQuery = z.infer<typeof pageQuerySchema>;
 
 /** The `after` of GET /events: digits only, from 0 to a safe integer (T-02-05-05). */
 export const seqQuerySchema = z

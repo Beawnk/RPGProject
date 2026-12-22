@@ -7,9 +7,12 @@ import {
 	beginReload,
 	CATCH_UP_MAX_EVENTS,
 	catchUpStep,
+	chapterLoaded,
 	emptyFeedState,
 	isLateSnapshot,
+	pageQuerySchema,
 	receiveEvents,
+	requestChapter,
 	seqQuerySchema,
 	storyMissing,
 	type CatchUpPage,
@@ -201,6 +204,7 @@ describe("applySnapshot (Phase 2 D-13, D-33)", () => {
 			chaptersRevision: 1,
 			viewedChapter: 1,
 			story: page([event(99), event(100)]),
+			openedFrom: "end",
 			conversation: page([event(1, null)]),
 			pending: [],
 			syncedThrough: 100,
@@ -542,6 +546,146 @@ describe("beginReload (Phase 2 D-33)", () => {
 	});
 });
 
+describe("reading any chapter (FEED-06, Phase 2 D-13)", () => {
+	const three = list(3, closed(1), closed(2), open(3));
+	/** On Sessão 3, the open one (cursor 100). */
+	const onThree = (): FeedState =>
+		opened({
+			chapters: three,
+			story: { chapterNumber: 3, page: page([event(99, 3), event(100, 3)]) },
+		});
+
+	it("puts the chosen chapter on screen with no window: a closed one opens at its beginning", () => {
+		const state = requestChapter(onThree(), 1);
+		expect(state).toMatchObject({ viewedChapter: 1, story: null, openedFrom: "start" });
+		expect(storyMissing(state)).toBe(true);
+		expect(state.conversation).toEqual(onThree().conversation);
+	});
+
+	it("the open one opens at its end", () => {
+		const state = requestChapter(requestChapter(onThree(), 1), 3);
+		expect(state).toMatchObject({ viewedChapter: 3, story: null, openedFrom: "end" });
+	});
+
+	it("a chapter the table does not have changes nothing", () => {
+		const state = onThree();
+		expect(requestChapter(state, 4)).toBe(state);
+	});
+
+	it("the page fills the window", () => {
+		const first = page([event(2), event(3)], { hasMoreAfter: true });
+		const state = chapterLoaded(requestChapter(onThree(), 1), 1, first);
+		expect(state.story).toEqual(first);
+		expect(storyMissing(state)).toBe(false);
+	});
+
+	it("a late page of another chapter is ignored", () => {
+		const back = requestChapter(requestChapter(onThree(), 1), 3);
+		expect(chapterLoaded(back, 1, page([event(2)]))).toBe(back);
+	});
+
+	it("a page that arrives after a snapshot filled the window is ignored", () => {
+		const state = onThree();
+		expect(chapterLoaded(state, 3, page([event(99, 3)]))).toBe(state);
+	});
+
+	it("a live event that arrives while the chapter loads shows after it, once", () => {
+		const asked = requestChapter(requestChapter(onThree(), 1), 3);
+		const live = receiveEvents(asked, [event(101, 3), event(102, 3), event(103, 2)]);
+		expect(live.story).toBeNull();
+		expect(pendingSeqs(live)).toEqual([101, 102]);
+
+		const state = chapterLoaded(live, 3, page([event(100, 3), event(101, 3)]));
+		expect(seqs(state.story)).toEqual([100, 101, 102]);
+		expect(state.pending).toEqual([]);
+	});
+
+	it("a live event goes on waiting while the page does not reach the end", () => {
+		const live = receiveEvents(requestChapter(onThree(), 3), [event(180, 3)]);
+		const state = chapterLoaded(live, 3, page([event(5, 3)], { hasMoreAfter: true }));
+		expect(seqs(state.story)).toEqual([5]);
+		expect(pendingSeqs(state)).toEqual([180]);
+	});
+
+	it("an event from before a window with more before it never hides the gap", () => {
+		const window = page([event(150, 3), event(151, 3)], { hasMoreBefore: true });
+		const loaded = chapterLoaded(requestChapter(onThree(), 3), 3, window);
+		// The cursor is still 100: the catch-up brings 101 again, long before the window.
+		const state = applyCatchUp(
+			loaded,
+			catchUpPage([event(101, 3), event(151, 3), event(152, 3)], { chapters: three }),
+		);
+		expect(seqs(state.story)).toEqual([150, 151, 152]);
+	});
+
+	it("leaving a chapter drops what waited for it and keeps what waits for an unknown one", () => {
+		const waiting = receiveEvents(requestChapter(onThree(), 3), [event(101, 3), event(102, 4)]);
+		expect(pendingSeqs(requestChapter(waiting, 1))).toEqual([102]);
+	});
+
+	it("a new session does not take away who reads an older one, loaded or still loading", () => {
+		const four = list(4, closed(1), closed(2), closed(3), open(4));
+		const asked = requestChapter(onThree(), 1);
+		expect(applyChapters(asked, four)).toMatchObject({ viewedChapter: 1, story: null });
+		const reading = chapterLoaded(asked, 1, page([event(2)]));
+		expect(applyChapters(reading, four)).toMatchObject({ viewedChapter: 1, openedFrom: "start" });
+	});
+
+	it("who was on the current one moves to the new one, at its end", () => {
+		const onlyClosed = opened({ chapters: list(3, closed(1), closed(2)), story: null });
+		const reading = chapterLoaded(requestChapter(onlyClosed, 2), 2, page([event(50, 2)]));
+		expect(reading.openedFrom).toBe("start");
+		const state = applyChapters(reading, list(4, closed(1), closed(2), open(3)));
+		expect(state).toMatchObject({ viewedChapter: 3, openedFrom: "end", story: EMPTY_WINDOW });
+	});
+
+	it("a second snapshot does not take away who chose a closed one", () => {
+		const again = snapshot({
+			headSeq: 105,
+			chapters: three,
+			story: { chapterNumber: 3, page: page([event(105, 3)]) },
+		});
+		const asked = requestChapter(onThree(), 1);
+		expect(applySnapshot(asked, again)).toMatchObject({ viewedChapter: 1, story: null });
+
+		const first = page([event(2), event(3)], { hasMoreAfter: true });
+		const state = applySnapshot(chapterLoaded(asked, 1, first), again);
+		expect(state).toMatchObject({ viewedChapter: 1, story: first, openedFrom: "start" });
+		expect(state.syncedThrough).toBe(105);
+	});
+
+	it("a second snapshot replaces a chapter closed again since the person opened it", () => {
+		const before = opened({ chapters: list(2, closed(1)), story: null });
+		const reading = chapterLoaded(requestChapter(before, 1), 1, page([event(2)]));
+		const again = snapshot({ headSeq: 110, chapters: list(4, { ...closed(1), closedAt: 90 }) });
+		expect(seqs(applySnapshot(reading, again).story)).toEqual([99, 100]);
+	});
+
+	it("a reload lands on the current one again, at its end (Phase 2 D-33)", () => {
+		const reading = chapterLoaded(requestChapter(onThree(), 1), 1, page([event(2)]));
+		const next = snapshot({
+			headSeq: 2000,
+			chapters: three,
+			story: { chapterNumber: 3, page: page([event(2000, 3)]) },
+		});
+		expect(applySnapshot(beginReload(reading), next)).toMatchObject({
+			viewedChapter: 3,
+			openedFrom: "end",
+		});
+	});
+});
+
+describe("pageQuerySchema", () => {
+	it("takes nothing, or from=start", () => {
+		expect(pageQuerySchema.parse({})).toEqual({});
+		expect(pageQuerySchema.parse({ from: "start" })).toEqual({ from: "start" });
+	});
+
+	it.each([{ from: "end" }, { from: "" }, { form: "start" }])("refuses %j", (query) => {
+		expect(pageQuerySchema.safeParse(query).success).toBe(false);
+	});
+});
+
 describe("the pure functions never change their input", () => {
 	it("works on frozen state, events, lists and snapshots", () => {
 		const start = deepFreeze(receiveEvents(opened(), [event(102, 2)]));
@@ -555,6 +699,7 @@ describe("the pure functions never change their input", () => {
 			applyCatchUp(start, deepFreeze(catchUpPage([event(103), event(104, null)])));
 			advanceCursor(start, 200);
 			beginReload(start);
+			chapterLoaded(requestChapter(start, 1), 1, deepFreeze(page([event(99)])));
 		}).not.toThrow();
 	});
 });
