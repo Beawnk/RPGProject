@@ -8,7 +8,7 @@ import {
 
 const CMD = "cmd_0123456789abcdef";
 const post = (text: string, type = "narration") =>
-	postMessageSchema.safeParse({ type, text, clientCmdId: CMD });
+	postMessageSchema.safeParse({ channel: "story", type, text, clientCmdId: CMD });
 
 describe("postMessageSchema (D-12)", () => {
 	it("accepts exactly 8,000 code points and refuses 8,001", () => {
@@ -36,11 +36,32 @@ describe("postMessageSchema (D-12)", () => {
 			expect(post("oi", type).success).toBe(true);
 		expect(post("oi", "whisper").success).toBe(false);
 		expect(
-			postMessageSchema.safeParse({ type: "action", text: "oi", clientCmdId: CMD, seq: 1 }).success,
+			postMessageSchema.safeParse({
+				channel: "story",
+				type: "action",
+				text: "oi",
+				clientCmdId: CMD,
+				seq: 1,
+			}).success,
 		).toBe(false);
 		expect(
-			postMessageSchema.safeParse({ type: "action", text: "oi", clientCmdId: "x" }).success,
+			postMessageSchema.safeParse({
+				channel: "story",
+				type: "action",
+				text: "oi",
+				clientCmdId: "x",
+			}).success,
 		).toBe(false);
+	});
+});
+
+describe("postMessageSchema channel (Phase 2, wire version 2)", () => {
+	const body = { type: "action", text: "oi", clientCmdId: CMD };
+
+	it("needs the story channel", () => {
+		expect(postMessageSchema.safeParse({ channel: "story", ...body }).success).toBe(true);
+		expect(postMessageSchema.safeParse(body).success).toBe(false);
+		expect(postMessageSchema.safeParse({ channel: "outro", ...body }).success).toBe(false);
 	});
 });
 

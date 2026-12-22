@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { mergeEvents, snapshotSchema, tableEventSchema, type TableEvent } from "../src/index";
+import {
+	NOT_IN_PAGES,
+	feedPageSchema,
+	mergeEvents,
+	snapshotSchema,
+	tableEventSchema,
+	type TableEvent,
+} from "../src/index";
 
 const event = (seq: number, body = `e${seq}`): TableEvent => ({
 	seq,
@@ -8,6 +15,8 @@ const event = (seq: number, body = `e${seq}`): TableEvent => ({
 	body,
 	createdAt: 1000 + seq,
 	chapterNumber: 1,
+	audience: { kind: "table" },
+	targetSeq: null,
 });
 
 describe("mergeEvents", () => {
@@ -52,18 +61,62 @@ describe("tableEventSchema (Phase 2 chapters)", () => {
 	});
 });
 
-describe("snapshotSchema (Phase 2 chapters)", () => {
-	it("carries the chapter list with its revision", () => {
-		const snapshot = {
-			table: { id: "t", name: "Mesa", createdAt: 1 },
-			mySeatId: "s1",
-			seats: [],
-			events: [event(1)],
-			chapters: { revision: 1, items: [{ number: 1, title: null, openedAt: 1, closedAt: null }] },
-		};
+describe("tableEventSchema (wire version 2)", () => {
+	it("carries the audience and the target of an event", () => {
+		const whisper = { ...event(1), audience: { kind: "whisper", to: ["s2"] }, targetSeq: 7 };
+		expect(tableEventSchema.safeParse(whisper).success).toBe(true);
+	});
+
+	it("refuses an event without audience or targetSeq", () => {
+		for (const field of ["audience", "targetSeq"] as const) {
+			const incomplete: Partial<TableEvent> = { ...event(1) };
+			delete incomplete[field];
+			expect(tableEventSchema.safeParse(incomplete).success, field).toBe(false);
+		}
+	});
+});
+
+const page = (events: TableEvent[]) => ({
+	events,
+	hasMoreBefore: false,
+	hasMoreAfter: false,
+	beforeCursor: events[0]?.seq ?? null,
+	afterCursor: events.at(-1)?.seq ?? null,
+});
+
+describe("feedPageSchema (Phase 2 D-13)", () => {
+	it("accepts an empty window with null cursors", () => {
+		expect(feedPageSchema.safeParse(page([])).success).toBe(true);
+	});
+
+	it("knows which types no page read returns", () => {
+		expect(NOT_IN_PAGES).toEqual(["chapter.opened"]);
+	});
+});
+
+describe("snapshotSchema (wire version 2)", () => {
+	const snapshot = {
+		table: { id: "t", name: "Mesa", createdAt: 1 },
+		mySeatId: "s1",
+		seats: { revision: 3, items: [] },
+		chapters: { revision: 1, items: [{ number: 1, title: null, openedAt: 1, closedAt: null }] },
+		headSeq: 1,
+		story: { chapterNumber: 1, page: page([event(1)]) },
+		conversation: page([]),
+	};
+
+	it("carries both windows, the revisioned lists and headSeq", () => {
 		expect(snapshotSchema.safeParse(snapshot).success).toBe(true);
+	});
+
+	it("accepts a table with no chapter (story null)", () => {
+		expect(snapshotSchema.safeParse({ ...snapshot, story: null }).success).toBe(true);
+	});
+
+	it("refuses a snapshot without a chapter list or with a bare seat array", () => {
 		const withoutChapters: Partial<typeof snapshot> = { ...snapshot };
 		delete withoutChapters.chapters;
 		expect(snapshotSchema.safeParse(withoutChapters).success).toBe(false);
+		expect(snapshotSchema.safeParse({ ...snapshot, seats: [] }).success).toBe(false);
 	});
 });
