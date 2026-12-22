@@ -34,8 +34,8 @@ function restoreAnchor(scroller: HTMLElement, { key, offset }: Anchor): void {
  * UI-SPEC "Paginação", shared by the story and the Conversa: asks for the messages next to the
  * window when the reader gets near that edge, one request per edge at a time, and keeps the line
  * being read in place when something appears or goes away above it. A window shorter than the
- * screen is near its edges without any scrolling, so it goes on asking until it fills it. Call it after useFeedScroll, whose decisions about the end come first; `resumeGlide`
- * comes from there.
+ * screen is near its edges without any scrolling, so it goes on asking until it fills it. Call it
+ * after useFeedScroll, whose decisions about the end come first; `resumeGlide` comes from there.
  */
 export function useFeedPaging({
 	scrollerRef,
