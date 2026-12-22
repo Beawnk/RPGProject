@@ -114,7 +114,7 @@ Plans:
   4. Depois de derrubar a rede, suspender o notebook ou reiniciar o servidor no meio da conversa, o app recupera tudo o que perdeu, sem mensagem duplicada nem pulada.
   5. Teste em dois computadores: um participante iniciante recupera, sem ajuda, o próprio assento no segundo computador com o convite de recuperação gerado pelo mestre.
 
-**Plans**: 1/16 plans executed
+**Plans**: 2/16 plans executed
 
 Plans:
 **Wave 1**
@@ -123,7 +123,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 02-02-PLAN.md — Um chat por sessão e `visibleTo` em toda saída: protocolo v2, os dois pontos de saída, janelas por sessão e respostas atrasadas que não mudam a tela
+- [x] 02-02-PLAN.md — Um chat por sessão e `visibleTo` em toda saída: protocolo v2, os dois pontos de saída, janelas por sessão e respostas atrasadas que não mudam a tela
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -301,7 +301,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 3.1 → 4 → 5 → 6 → 7
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
-| 2. Feed completo e segredos por assento | 1/16 | In Progress|  |
+| 2. Feed completo e segredos por assento | 2/16 | In Progress|  |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
 | 4. Fichas de personagem | 0/TBD | Not started | - |

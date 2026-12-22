@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-01-PLAN.md
-last_updated: "2026-12-21T18:54:16.428Z"
+stopped_at: Completed 02-02-PLAN.md
+last_updated: "2026-12-22T12:36:17.841Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 02 execution started
-state_head: 7e0f31d315568a40dffaf2a2c3cebbe8655b9640
+state_head: 2887e8f4367df1ee1b55f3c1993bce44d4ec7608
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 12
+  completed_plans: 13
   percent: 13
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 2 of 16
+Plan: 3 of 16
 Status: Ready to execute
 Last activity: 2026-12-21 — Phase 02 execution started
 
@@ -70,6 +70,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 01 P10 | 13min | 2 tasks | 29 files |
 | Phase 01 P11 | 10min + author UAT | 2 tasks | 4 files |
 | Phase 02 P01 | 19min | 2 tasks | 55 files |
+| Phase 02 P02 | 14min | 2 tasks | 48 files |
 
 ## Accumulated Context
 
@@ -115,6 +116,9 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-11: Kaspersky put the installer and rpgproject.exe in its restricted group on the author's machine; friends' install guide is a follow-up for the Phase 3 install rehearsal
 - [Phase 01 close]: presence stale window 150 s (alarm scheduled at the oldest socket's deadline via core nextSweepAt); client reconnects only after 2 missed pongs and shows the banner after a 3 s grace (author keeps partysocket's default backoff and observes)
 - [Phase 01 close]: web build security headers pinned by apps/desktop/src/webHeaders.test.ts (UAT item 5); 01-SECURITY.md verified 51/51 threats closed, 7 accepted risks
+- [Phase 02]: 02-02: events leave the room only through fanOutEvents (sockets) and readVisible (HTTP), both over core visibleTo; broadcast cannot take events at compile time
+- [Phase 02]: 02-02: client feed rules live in core sync.ts (FeedState); syncedThrough moves only with a snapshot, and lists (chapters, seats) are ordered by revision
+- [Phase 02]: 02-02: wire version 2 breaks version 1 both ways: server and web deploy together, installed app needs a new build
 
 ### Pending Todos
 
@@ -154,6 +158,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T18:54:16.198Z
-Stopped at: Completed 02-01-PLAN.md
+Last session: 2026-12-22T12:36:17.609Z
+Stopped at: Completed 02-02-PLAN.md
 Resume file: None
