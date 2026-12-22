@@ -1,0 +1,284 @@
+import { CATCH_UP_RETRY_MS, type CatchUpPage, type Snapshot, type TableEvent } from "@rpg/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, catchUp, getSnapshot } from "@/services/api";
+import { connectionLost, connectionOpened } from "@/store/connectionSlice";
+import { makeStore, type AppStore } from "@/store/store";
+import {
+	chaptersUpdated,
+	eventsReceived,
+	openTable,
+	snapshotLoaded,
+	syncAdvanced,
+} from "@/store/tableSlice";
+import {
+	makeCatchUpPage,
+	makeChapter,
+	makeChapterList,
+	makeEvent,
+	makePage,
+	makeSeat,
+	makeSeatList,
+	makeSnapshot,
+} from "@/test/fixtures";
+import { startSync, type Sync } from "./sync";
+
+vi.mock("@/services/api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/services/api")>();
+	return { ...actual, getSnapshot: vi.fn(), catchUp: vi.fn() };
+});
+
+const getSnapshotMock = vi.mocked(getSnapshot);
+const catchUpMock = vi.mocked(catchUp);
+
+const A = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
+
+const event = (seq: number, overrides: Partial<TableEvent> = {}) =>
+	makeEvent({ seq, body: `#${seq}`, createdAt: seq, ...overrides });
+const pageOf = (events: TableEvent[], overrides: Partial<CatchUpPage> = {}) =>
+	makeCatchUpPage({ events, ...overrides });
+const offline = () => Promise.reject(new ApiError("network"));
+
+/** Requests the test answers by hand, in the order they were made. */
+function deferred<T>() {
+	const waiting: { resolve: (value: T) => void; reject: (error: unknown) => void }[] = [];
+	return {
+		request: () => new Promise<T>((resolve, reject) => waiting.push({ resolve, reject })),
+		answer: (index: number, value: T) => waiting[index]!.resolve(value),
+	};
+}
+
+let store: AppStore;
+let syncs: Sync[] = [];
+
+const table = () => store.getState().table;
+const storySeqs = () => table().feed.story?.events.map((e) => e.seq);
+const cursor = () => table().feed.syncedThrough;
+const connection = () => store.getState().connection;
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
+function start(): Sync {
+	const sync = startSync({ tableId: A, dispatch: store.dispatch, getState: store.getState });
+	syncs.push(sync);
+	return sync;
+}
+
+/** The table is on screen up to seq 100 and the connection just dropped. */
+function openThenDrop(snapshot: Partial<Snapshot> = {}): void {
+	store.dispatch(snapshotLoaded(makeSnapshot({ events: [event(99), event(100)], ...snapshot })));
+	store.dispatch(connectionOpened(Date.now()));
+	store.dispatch(connectionLost(Date.now()));
+}
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	getSnapshotMock.mockReset();
+	catchUpMock.mockReset();
+	store = makeStore();
+	store.dispatch(openTable.pending("request", A));
+});
+
+afterEach(() => {
+	for (const sync of syncs) sync.stop();
+	syncs = [];
+	vi.useRealTimers();
+});
+
+describe("startSync, first opening", () => {
+	it("reads the snapshot and becomes live", async () => {
+		getSnapshotMock.mockResolvedValue(makeSnapshot({ events: [event(1), event(2)] }));
+		const sync = start();
+		expect(sync.live()).toBe(false);
+		await flush();
+		expect(sync.live()).toBe(true);
+		expect(storySeqs()).toEqual([1, 2]);
+		expect(cursor()).toBe(2);
+		expect(catchUpMock).not.toHaveBeenCalled();
+	});
+
+	it("asks for a failed snapshot again after 3 s", async () => {
+		getSnapshotMock.mockImplementationOnce(offline);
+		getSnapshotMock.mockResolvedValue(makeSnapshot({ events: [event(1)] }));
+		const sync = start();
+		await vi.advanceTimersByTimeAsync(CATCH_UP_RETRY_MS - 1);
+		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(getSnapshotMock).toHaveBeenCalledTimes(2);
+		expect(sync.live()).toBe(true);
+	});
+});
+
+describe("startSync after a drop (FEED-08, Phase 2 D-27)", () => {
+	it("walks the pages by scannedThrough and only then says the connection is back", async () => {
+		openThenDrop();
+		const pages = deferred<CatchUpPage>();
+		catchUpMock.mockImplementation(pages.request);
+		const sync = start();
+		await flush();
+		expect(catchUpMock).toHaveBeenLastCalledWith(A, 100);
+
+		// 200 hidden rows: nothing to show, and the cursor still moves.
+		pages.answer(0, pageOf([], { scannedThrough: 300, headSeq: 320 }));
+		await flush();
+		expect(catchUpMock).toHaveBeenLastCalledWith(A, 300);
+		expect(connection().status).toBe("reconnecting");
+		expect(sync.live()).toBe(false);
+
+		pages.answer(1, pageOf([event(310), event(320)]));
+		await flush();
+		expect(storySeqs()).toEqual([99, 100, 310, 320]);
+		expect(cursor()).toBe(320);
+		expect(connection()).toMatchObject({ status: "open", lostAt: null });
+		expect(connection().reconnectedAt).not.toBeNull();
+		expect(sync.live()).toBe(true);
+		expect(catchUpMock).toHaveBeenCalledTimes(2);
+		expect(getSnapshotMock).not.toHaveBeenCalled();
+	});
+
+	it("shows a frame that arrives during the loop once", async () => {
+		openThenDrop();
+		const pages = deferred<CatchUpPage>();
+		catchUpMock.mockImplementation(pages.request);
+		start();
+		await flush();
+		store.dispatch(eventsReceived({ tableId: A, events: [event(103)] }));
+		expect(storySeqs()).toEqual([99, 100, 103]);
+		expect(cursor()).toBe(100);
+
+		pages.answer(0, pageOf([event(101), event(102), event(103)]));
+		await flush();
+		expect(storySeqs()).toEqual([99, 100, 101, 102, 103]);
+	});
+
+	it("tries a failed page again after 3 s, from the same cursor, and stays 'reconnecting'", async () => {
+		openThenDrop();
+		catchUpMock.mockResolvedValueOnce(pageOf([event(101)], { scannedThrough: 300, headSeq: 301 }));
+		catchUpMock.mockImplementationOnce(offline);
+		catchUpMock.mockImplementationOnce(() => Promise.reject(new ApiError("rate_limited")));
+		catchUpMock.mockResolvedValue(pageOf([event(301)]));
+		start();
+		await vi.advanceTimersByTimeAsync(CATCH_UP_RETRY_MS - 1);
+		expect(catchUpMock.mock.calls).toEqual([
+			[A, 100],
+			[A, 300],
+		]);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(catchUpMock).toHaveBeenCalledTimes(3);
+		expect(connection().status).toBe("reconnecting");
+
+		await vi.advanceTimersByTimeAsync(CATCH_UP_RETRY_MS);
+		expect(catchUpMock).toHaveBeenCalledTimes(4);
+		expect(catchUpMock).toHaveBeenLastCalledWith(A, 300);
+		expect(storySeqs()).toEqual([99, 100, 101, 301]);
+		expect(connection().status).toBe("open");
+	});
+
+	it("takes the lists of a page only when they are newer than the ones held", async () => {
+		openThenDrop({ seats: makeSeatList([makeSeat({ displayName: "Bea" })], 3) });
+		const pages = deferred<CatchUpPage>();
+		catchUpMock.mockImplementation(pages.request);
+		start();
+		await flush();
+		const pushed = makeChapterList(
+			[makeChapter({ closedAt: 5 }), makeChapter({ number: 2, openedAt: 5 })],
+			2,
+		);
+		store.dispatch(chaptersUpdated({ tableId: A, chapters: pushed }));
+		pages.answer(
+			0,
+			pageOf([event(101)], {
+				seats: makeSeatList([makeSeat({ displayName: "Velha" })], 2),
+				chapters: makeChapterList([makeChapter()], 1),
+			}),
+		);
+		await flush();
+		expect(table().seats[0]!.displayName).toBe("Bea");
+		expect(table().feed.viewedChapter).toBe(2);
+		expect(table().feed.chapters).toEqual(pushed.items);
+	});
+
+	it("reads the session on screen when it changed to one with nothing loaded", async () => {
+		const closed1 = makeChapter({ closedAt: 5 });
+		openThenDrop({
+			chapters: makeChapterList([closed1, makeChapter({ number: 2, openedAt: 5 })], 2),
+			story: { chapterNumber: 2, page: makePage([event(100, { chapterNumber: 2 })]) },
+		});
+		// While away the GM went back to Sessão 1, whose messages this screen never loaded.
+		const chapters = makeChapterList(
+			[makeChapter(), makeChapter({ number: 2, openedAt: 5, closedAt: 9 })],
+			3,
+		);
+		catchUpMock.mockResolvedValue(pageOf([event(102)], { chapters }));
+		getSnapshotMock.mockResolvedValue(makeSnapshot({ chapters, events: [event(50), event(102)] }));
+		start();
+		await flush();
+		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+		expect(table().feed.viewedChapter).toBe(1);
+		expect(storySeqs()).toEqual([50, 102]);
+		expect(connection().status).toBe("open");
+	});
+});
+
+describe("stop() is final", () => {
+	it("a page in flight reaches nothing after it", async () => {
+		openThenDrop();
+		const pages = deferred<CatchUpPage>();
+		catchUpMock.mockImplementation(pages.request);
+		const sync = start();
+		await flush();
+		const before = store.getState();
+		sync.stop();
+		pages.answer(0, pageOf([event(101)]));
+		await flush();
+		expect(store.getState()).toBe(before);
+		expect(sync.live()).toBe(false);
+		expect(catchUpMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("clears the retry timer", async () => {
+		openThenDrop();
+		catchUpMock.mockImplementation(offline);
+		const sync = start();
+		await flush();
+		expect(vi.getTimerCount()).toBe(1);
+		sync.stop();
+		expect(vi.getTimerCount()).toBe(0);
+		await vi.advanceTimersByTimeAsync(CATCH_UP_RETRY_MS * 2);
+		expect(catchUpMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("a live sync is not live any more", async () => {
+		getSnapshotMock.mockResolvedValue(makeSnapshot({ events: [event(1)] }));
+		const sync = start();
+		await flush();
+		expect(sync.live()).toBe(true);
+		sync.stop();
+		expect(sync.live()).toBe(false);
+	});
+});
+
+describe("reload instead of catching up (Phase 2 D-33)", () => {
+	it("another seat in the page reloads the table with it", async () => {
+		openThenDrop();
+		catchUpMock.mockResolvedValue(pageOf([event(101)], { mySeatId: "p1" }));
+		getSnapshotMock.mockResolvedValue(makeSnapshot({ mySeatId: "p1", events: [event(101)] }));
+		start();
+		await flush();
+		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+		expect(table().mySeatId).toBe("p1");
+		expect(storySeqs()).toEqual([101]);
+	});
+
+	it("a cursor above headSeq reloads, even into older lists and a lower headSeq", async () => {
+		openThenDrop({ seats: makeSeatList([makeSeat({ displayName: "Antiga" })], 9) });
+		store.dispatch(syncAdvanced({ tableId: A, through: 120 }));
+		catchUpMock.mockResolvedValue(pageOf([], { scannedThrough: 40, headSeq: 40 }));
+		getSnapshotMock.mockResolvedValue(
+			makeSnapshot({ events: [event(40)], seats: makeSeatList([makeSeat()], 1) }),
+		);
+		start();
+		await flush();
+		expect(storySeqs()).toEqual([40]);
+		expect(cursor()).toBe(40);
+		expect(table().seats[0]!.displayName).toBe("Bea");
+	});
+});

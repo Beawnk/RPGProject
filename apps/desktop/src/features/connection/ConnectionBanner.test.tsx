@@ -19,9 +19,9 @@ import {
 	retryRequested,
 } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
-import { snapshotLoaded } from "@/store/tableSlice";
+import { catchUpApplied, snapshotLoaded } from "@/store/tableSlice";
 import { ConnectionBanner } from "./ConnectionBanner";
-import { makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
+import { makeCatchUpPage, makeEvent, makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const seats: Seat[] = [
@@ -144,6 +144,24 @@ describe("ConnectionBanner", () => {
 
 		await advance(RECONNECTED_NOTICE_MS + 100);
 		expect(screen.queryByTestId("connection-banner")).not.toBeInTheDocument();
+	});
+
+	it("while pages arrive still says 'Conexão perdida…', and never how much was missed", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const store = droppedStore();
+		store.dispatch(snapshotLoaded(snapshot));
+		renderBanner(store);
+		await advance(RECONNECT_GRACE_MS);
+		const events = [1, 2, 3].map((seq) => makeEvent({ seq, body: `#${seq}` }));
+		act(() => {
+			store.dispatch(catchUpApplied({ tableId: TABLE_ID, page: makeCatchUpPage({ events }) }));
+		});
+		expect(screen.getByTestId("connection-banner").textContent).toBe(RECONNECTING);
+
+		act(() => {
+			store.dispatch(connectionOpened(Date.now()));
+		});
+		expect(screen.getByTestId("connection-banner").textContent).toBe(RECONNECTED);
 	});
 
 	it("a first open never says 'Conectado de novo.'", () => {

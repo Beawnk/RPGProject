@@ -28,6 +28,7 @@ describe("an id that was never a table (CR-01)", () => {
 		const tableId = crypto.randomUUID();
 		const requests: [string, RequestInit][] = [
 			[`/api/tables/${tableId}/snapshot`, {}],
+			[`/api/tables/${tableId}/events?after=0`, {}],
 			[`/api/tables/${tableId}/invite`, {}],
 			[`/api/tables/${tableId}/invite`, { method: "POST" }],
 			[`/api/tables/${tableId}/invite`, { method: "DELETE" }],

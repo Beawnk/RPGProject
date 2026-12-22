@@ -142,7 +142,7 @@ export function TableScreen() {
 		void dispatch(openTable(tableId));
 	}, [dispatch, tableId]);
 
-	// FEED-07: live connection while the table is on screen (reloads the snapshot on every open).
+	// FEED-07: live connection while the table is on screen (services/sync.ts brings it up to date on every open).
 	useEffect(() => connectTable(tableId), [tableId]);
 
 	function openColumn(chosen: TableTab) {

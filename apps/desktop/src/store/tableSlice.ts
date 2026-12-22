@@ -1,11 +1,15 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import {
+	advanceCursor,
+	applyCatchUp,
 	applyChapters,
 	applySnapshot,
+	beginReload,
 	emptyFeedState,
 	isLateSnapshot,
 	isNewerRevision,
 	receiveEvents,
+	type CatchUpPage,
 	type ChapterList,
 	type FeedState,
 	type Seat,
@@ -132,6 +136,30 @@ const tableSlice = createSlice({
 			if (!isCurrent(state, action.payload.tableId)) return;
 			state.feed = receiveEvents(state.feed, action.payload.events);
 		},
+		/**
+		 * FEED-08, Phase 2 D-27: a page of what was missed. Core applyCatchUp places it; both lists
+		 * count only when their revision is newer than the one held.
+		 */
+		catchUpApplied: (state, action: PayloadAction<{ tableId: string; page: CatchUpPage }>) => {
+			const { tableId, page } = action.payload;
+			if (!isCurrent(state, tableId)) return;
+			takeSeats(state, page.seats);
+			state.feed = applyCatchUp(state.feed, page);
+		},
+		/** A live frame arrived in sync: the cursor follows it (`through`: its last seq). */
+		syncAdvanced: (state, action: PayloadAction<{ tableId: string; through: number }>) => {
+			if (!isCurrent(state, action.payload.tableId)) return;
+			state.feed = advanceCursor(state.feed, action.payload.through);
+		},
+		/**
+		 * Phase 2 D-33: the next snapshot replaces everything, whatever its headSeq and revisions
+		 * (core beginReload). What is on screen stays until it arrives.
+		 */
+		feedReloadStarted: (state, action: PayloadAction<{ tableId: string }>) => {
+			if (!isCurrent(state, action.payload.tableId)) return;
+			state.seatsRevision = null;
+			state.feed = beginReload(state.feed);
+		},
 		/** FEED-06: a `chapters` push or a command answer; ordered by revision (core applyChapters). */
 		chaptersUpdated: (state, action: PayloadAction<{ tableId: string; chapters: ChapterList }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
@@ -170,6 +198,14 @@ const tableSlice = createSlice({
 	},
 });
 
-export const { snapshotLoaded, eventsReceived, chaptersUpdated, seatsUpdated, presenceChanged } =
-	tableSlice.actions;
+export const {
+	snapshotLoaded,
+	eventsReceived,
+	catchUpApplied,
+	syncAdvanced,
+	feedReloadStarted,
+	chaptersUpdated,
+	seatsUpdated,
+	presenceChanged,
+} = tableSlice.actions;
 export const tableReducer = tableSlice.reducer;

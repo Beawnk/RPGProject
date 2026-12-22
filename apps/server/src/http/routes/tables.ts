@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import {
 	createTableSchema,
 	postMessageSchema,
+	seqQuerySchema,
 	uuidSchema,
 	type ActiveInvite,
 	type Result,
@@ -66,6 +67,20 @@ tables.get("/:tableId/snapshot", limitReadsByDevice, async (c) => {
 
 	const room = c.env.TABLE_ROOM.getByName(tableId.data);
 	return respond(c, await room.snapshot(c.var.device.deviceId));
+});
+
+/**
+ * FEED-08, Phase 2 D-27: one page of what the caller's seat missed after the seq in `after`,
+ * filtered like every read. T-02-05-05: a value that is not a seq never reaches the room.
+ */
+tables.get("/:tableId/events", limitReadsByDevice, async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+	const after = seqQuerySchema.safeParse(c.req.query("after"));
+	if (!after.success) return errorResponse(c, "invalid_input");
+
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	return respond(c, await room.catchUp(c.var.device.deviceId, after.data));
 });
 
 /** D1: the GM reads the table's invite state (players get 403 forbidden). */

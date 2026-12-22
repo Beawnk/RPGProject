@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+	advanceCursor,
+	applyCatchUp,
 	applyChapters,
 	applySnapshot,
+	beginReload,
+	CATCH_UP_MAX_EVENTS,
+	catchUpStep,
 	emptyFeedState,
 	isLateSnapshot,
 	receiveEvents,
+	seqQuerySchema,
 	storyMissing,
+	type CatchUpPage,
 	type Chapter,
 	type ChapterList,
 	type FeedPage,
@@ -289,6 +296,252 @@ describe("late answers never undo newer state (Phase 2 D-35)", () => {
 	});
 });
 
+/** A catch-up answer: `scannedThrough` is headSeq (the last page) unless told otherwise. */
+function catchUpPage(events: TableEvent[], overrides: Partial<CatchUpPage> = {}): CatchUpPage {
+	const headSeq = overrides.headSeq ?? events.at(-1)?.seq ?? 100;
+	return {
+		events,
+		scannedThrough: headSeq,
+		headSeq,
+		mySeatId: "gm",
+		seats: { revision: 0, items: [] },
+		chapters: list(1, open(1)),
+		...overrides,
+	};
+}
+
+describe("seqQuerySchema (T-02-05-05)", () => {
+	it("takes digits up to a safe integer, 0 included", () => {
+		expect(seqQuerySchema.parse("0")).toBe(0);
+		expect(seqQuerySchema.parse("1204")).toBe(1204);
+		expect(seqQuerySchema.parse(String(Number.MAX_SAFE_INTEGER))).toBe(Number.MAX_SAFE_INTEGER);
+	});
+
+	it.each([
+		undefined,
+		null,
+		5,
+		"",
+		" 5",
+		"abc",
+		"-1",
+		"+1",
+		"1.5",
+		"1e3",
+		"0x10",
+		"9007199254740992",
+	])("refuses %j", (value) => {
+		expect(seqQuerySchema.safeParse(value).success).toBe(false);
+	});
+});
+
+describe("catchUpStep (Phase 2 D-27, D-33)", () => {
+	const step = (after: number, scannedThrough: number, headSeq: number, isFirst = true) =>
+		catchUpStep(after, { scannedThrough, headSeq }, isFirst);
+
+	it("is done when the server looked at everything, whatever was visible", () => {
+		expect(step(100, 100, 100)).toBe("done");
+		expect(step(100, 140, 140)).toBe("done");
+	});
+
+	it("asks for more while rows are left", () => {
+		expect(step(100, 300, 350)).toBe("more");
+		expect(step(300, 350, 350, false)).toBe("done");
+	});
+
+	it("catches up exactly 1,000 missing events and reloads for 1,001", () => {
+		expect(CATCH_UP_MAX_EVENTS).toBe(1000);
+		expect(step(100, 300, 1100)).toBe("more");
+		expect(step(100, 300, 1101)).toBe("reload");
+	});
+
+	it("decides the long absence on the first page only", () => {
+		expect(step(300, 500, 1600, false)).toBe("more");
+	});
+
+	it("reloads for a cursor above headSeq, on any page", () => {
+		expect(step(101, 100, 100)).toBe("reload");
+		expect(step(101, 100, 100, false)).toBe("reload");
+	});
+
+	it("reloads instead of asking the same page forever when the server looked at nothing", () => {
+		expect(step(100, 100, 150, false)).toBe("reload");
+	});
+});
+
+describe("advanceCursor (Phase 2 D-27)", () => {
+	it("moves forward and never back", () => {
+		const state = opened();
+		expect(advanceCursor(state, 105).syncedThrough).toBe(105);
+		expect(advanceCursor(state, 100)).toBe(state);
+		expect(advanceCursor(state, 99)).toBe(state);
+	});
+
+	it("does not invent a cursor before a snapshot", () => {
+		expect(advanceCursor(emptyFeedState, 5)).toBe(emptyFeedState);
+	});
+});
+
+describe("applyCatchUp (Phase 2 D-27)", () => {
+	it("places the missed events in both windows, in order, and moves the cursor", () => {
+		const state = applyCatchUp(opened(), catchUpPage([event(101), event(102, null), event(104)]));
+		expect(seqs(state.story)).toEqual([99, 100, 101, 104]);
+		expect(seqs(state.conversation)).toEqual([1, 102]);
+		expect(state.syncedThrough).toBe(104);
+	});
+
+	it("moves the cursor to scannedThrough when every event of the page is hidden", () => {
+		const start = opened();
+		const state = applyCatchUp(start, catchUpPage([], { scannedThrough: 300, headSeq: 350 }));
+		expect(state.syncedThrough).toBe(300);
+		expect(state.story).toBe(start.story);
+	});
+
+	it("does not repeat events that arrived live before the page", () => {
+		const live = receiveEvents(opened(), [event(103), event(104, null)]);
+		const state = applyCatchUp(live, catchUpPage([event(101), event(103), event(104, null)]));
+		expect(seqs(state.story)).toEqual([99, 100, 101, 103]);
+		expect(seqs(state.conversation)).toEqual([1, 104]);
+	});
+
+	it("shows the session that opened during the drop, complete", () => {
+		const state = applyCatchUp(
+			opened(),
+			catchUpPage(
+				[
+					event(101),
+					event(102, 1, "chapter.closed"),
+					event(103, 2, "chapter.opened"),
+					event(104, 2),
+				],
+				{ chapters: list(2, closed(1), open(2)) },
+			),
+		);
+		expect(state.viewedChapter).toBe(2);
+		expect(seqs(state.story)).toEqual([103, 104]);
+		expect(state.story).toMatchObject({ hasMoreBefore: false, hasMoreAfter: false });
+		expect(state.pending).toEqual([]);
+	});
+
+	it("shows a session that opened two pages ahead: the first page already has the list", () => {
+		const chapters = list(2, closed(1), open(2));
+		const first = applyCatchUp(
+			opened(),
+			catchUpPage([event(101)], { chapters, scannedThrough: 300, headSeq: 520 }),
+		);
+		expect(first.viewedChapter).toBe(2);
+		expect(first.syncedThrough).toBe(300);
+
+		const second = applyCatchUp(
+			first,
+			catchUpPage([event(301)], { chapters, scannedThrough: 500, headSeq: 520 }),
+		);
+		const third = applyCatchUp(second, catchUpPage([event(510, 2), event(520, 2)], { chapters }));
+		expect(seqs(third.story)).toEqual([510, 520]);
+		expect(third.syncedThrough).toBe(520);
+	});
+
+	it("a slow page never undoes a newer chapters push", () => {
+		const pushed = applyChapters(opened(), list(2, closed(1), open(2)));
+		const live = receiveEvents(pushed, [event(106, 2, "chapter.opened"), event(107, 2)]);
+		const state = applyCatchUp(live, catchUpPage([event(101), event(105)]));
+		expect(state.chaptersRevision).toBe(2);
+		expect(state.chapters).toEqual([closed(1), open(2)]);
+		expect(state.viewedChapter).toBe(2);
+		expect(seqs(state.story)).toEqual([106, 107]);
+		expect(state.pending).toEqual([]);
+		expect(state.syncedThrough).toBe(105);
+	});
+
+	it("ignores what a snapshot applied meanwhile already covers, so no gap hides in a window", () => {
+		const start = opened();
+		const loaded = applySnapshot(
+			start,
+			snapshot({
+				headSeq: 400,
+				story: { chapterNumber: 1, page: page([event(390), event(400)], { hasMoreBefore: true }) },
+			}),
+		);
+		const state = applyCatchUp(
+			loaded,
+			catchUpPage([event(101), event(300)], { scannedThrough: 300, headSeq: 400 }),
+		);
+		expect(seqs(state.story)).toEqual([390, 400]);
+		expect(state.syncedThrough).toBe(400);
+	});
+
+	it("changes nothing while a reload waits for its snapshot", () => {
+		const reset = beginReload(opened());
+		expect(applyCatchUp(reset, catchUpPage([event(101)]))).toBe(reset);
+	});
+});
+
+describe("beginReload (Phase 2 D-33)", () => {
+	it("forgets the cursor, the chapter revision and what waited, and keeps the screen", () => {
+		const start = receiveEvents(opened(), [event(102, 2)]);
+		expect(beginReload(start)).toEqual({
+			...start,
+			chaptersRevision: null,
+			pending: [],
+			syncedThrough: null,
+		});
+	});
+
+	it("lets in a snapshot with a lower headSeq and drops the old windows", () => {
+		const lower = snapshot({
+			headSeq: 40,
+			chapters: list(0, open(1, "De novo")),
+			story: { chapterNumber: 1, page: page([event(40)]) },
+			conversation: page([event(2, null)]),
+		});
+		const start = opened();
+		expect(applySnapshot(start, lower)).toBe(start);
+
+		const state = applySnapshot(beginReload(start), lower);
+		expect(seqs(state.story)).toEqual([40]);
+		expect(seqs(state.conversation)).toEqual([2]);
+		expect(state.chapters).toEqual([open(1, "De novo")]);
+		expect(state.syncedThrough).toBe(40);
+	});
+
+	it("a chapters push between the reset and the snapshot wins when it is newer", () => {
+		const pushed = applyChapters(beginReload(opened()), list(3, closed(1), open(2)));
+		const live = receiveEvents(pushed, [event(1501, 2, "chapter.opened"), event(1502, 2)]);
+		const state = applySnapshot(live, snapshot({ headSeq: 1500, chapters: list(2, open(1)) }));
+		expect(state.viewedChapter).toBe(2);
+		expect(state.chaptersRevision).toBe(3);
+		expect(seqs(state.story)).toEqual([1501, 1502]);
+		expect(state.pending).toEqual([]);
+	});
+
+	it("an older push loses to the snapshot", () => {
+		const pushed = applyChapters(beginReload(opened()), list(2, open(1)));
+		const state = applySnapshot(
+			pushed,
+			snapshot({
+				headSeq: 1500,
+				chapters: list(3, closed(1), open(2)),
+				story: { chapterNumber: 2, page: page([event(1500, 2)]) },
+			}),
+		);
+		expect(state.viewedChapter).toBe(2);
+		expect(seqs(state.story)).toEqual([1500]);
+	});
+
+	it("a long absence and another seat end in the same state: the snapshot's", () => {
+		const next = snapshot({
+			headSeq: 1500,
+			mySeatId: "p1",
+			story: { chapterNumber: 1, page: page([event(1500)], { hasMoreBefore: true }) },
+		});
+		const live = receiveEvents(opened(), [event(101), event(102, 2)]);
+		const fromLongAbsence = applySnapshot(beginReload(live), next);
+		const fromOtherSeat = applySnapshot(beginReload(opened()), next);
+		expect(fromLongAbsence).toEqual(applySnapshot(emptyFeedState, next));
+		expect(fromOtherSeat).toEqual(fromLongAbsence);
+	});
+});
+
 describe("the pure functions never change their input", () => {
 	it("works on frozen state, events, lists and snapshots", () => {
 		const start = deepFreeze(receiveEvents(opened(), [event(102, 2)]));
@@ -299,6 +552,9 @@ describe("the pure functions never change their input", () => {
 			receiveEvents(start, events);
 			applyChapters(start, chapters);
 			applySnapshot(start, next);
+			applyCatchUp(start, deepFreeze(catchUpPage([event(103), event(104, null)])));
+			advanceCursor(start, 200);
+			beginReload(start);
 		}).not.toThrow();
 	});
 });

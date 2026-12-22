@@ -7,8 +7,9 @@ import {
 } from "@rpg/core";
 import ReconnectingWebSocket from "partysocket/ws";
 import { platform } from "@/platform";
-import { getSnapshot, wsTicket } from "@/services/api";
+import { wsTicket } from "@/services/api";
 import { heartbeatStep } from "@/services/heartbeat";
+import { startSync, type Sync } from "@/services/sync";
 import {
 	connectionChanged,
 	connectionLost,
@@ -21,7 +22,7 @@ import {
 	eventsReceived,
 	presenceChanged,
 	seatsUpdated,
-	snapshotLoaded,
+	syncAdvanced,
 } from "@/store/tableSlice";
 
 /** What "Tentar agora" needs from the open table's connection (one table at a time). */
@@ -65,39 +66,28 @@ export function connectTable(tableId: string): () => void {
 		missedPongs = 0;
 	};
 
-	/** Snapshot reads in flight (a reconnection may start one while another still waits). */
-	let reads = 0;
-
 	/**
-	 * Reads the snapshot into the store. A failed read is not repeated here: the feed on screen
-	 * stays, and the next reconnection or push tries again.
+	 * FEED-08: the sync of the current socket opening. partysocket reopens the same object after a
+	 * drop, so "same socket" cannot tell an old loop from the new one: every close, error and
+	 * restart stops the sync, and a stopped one never writes again.
 	 */
-	const readSnapshot = async (): Promise<void> => {
-		reads += 1;
-		let loaded = false;
-		try {
-			const snapshot = await getSnapshot(tableId);
-			if (!stopped) {
-				dispatch(snapshotLoaded(snapshot));
-				loaded = true;
-			}
-		} catch {
-			// Offline or refused: see above.
-		} finally {
-			reads -= 1;
-		}
-		if (loaded) loadMissingStory();
+	let sync: Sync | null = null;
+	const stopSync = () => {
+		sync?.stop();
+		sync = null;
+	};
+	const beginSync = () => {
+		stopSync();
+		sync = startSync({ tableId, dispatch, getState: store.getState });
 	};
 
 	/**
-	 * Phase 2 D-13: the session on screen changed to one the client knew but has no messages of
-	 * (core storyMissing), so they are read, one read at a time. A read that comes back older than
-	 * the push that asked for it leaves the story missing, and then one more is made.
+	 * Phase 2 D-13: a push moved the screen to a session the client knew but has no messages of
+	 * (core storyMissing), so they are read. While a sync still runs, it does this itself.
 	 */
 	const loadMissingStory = (): void => {
 		const { table } = store.getState();
-		if (stopped || reads > 0 || table.tableId !== tableId || !storyMissing(table.feed)) return;
-		void readSnapshot();
+		if (sync?.live() && table.tableId === tableId && storyMissing(table.feed)) beginSync();
 	};
 
 	/** Builds one socket with its listeners; only the current socket of a live connection acts. */
@@ -132,11 +122,10 @@ export function connectTable(tableId: string): () => void {
 			if (!current()) return;
 			stopHeartbeat();
 			pingTimer = setInterval(ping, PING_INTERVAL_MS);
-			dispatch(connectionOpened(Date.now()));
-			// Socket first, snapshot second, on the first open and after every reconnection: events
-			// pushed while the snapshot loads are placed by core applySnapshot, so whatever happened
-			// during a drop shows up, and nothing is lost or shown twice.
-			void readSnapshot();
+			// UI-SPEC "Reconexão": after a drop, "Conectado de novo." waits for the sync to finish.
+			if (store.getState().connection.lostAt === null) dispatch(connectionOpened(Date.now()));
+			// Socket first, reads second: whatever happens after a read arrives on this socket.
+			beginSync();
 		});
 
 		socket.addEventListener("message", (event) => {
@@ -158,8 +147,16 @@ export function connectTable(tableId: string): () => void {
 			if (!parsed.success) return;
 			const message = parsed.data;
 			// CR-51: every push names its table, so the slice drops it if another table is on screen.
-			if (message.type === "events") dispatch(eventsReceived({ tableId, events: message.events }));
-			else if (message.type === "seats") dispatch(seatsUpdated({ tableId, seats: message.seats }));
+			if (message.type === "events") {
+				dispatch(eventsReceived({ tableId, events: message.events }));
+				// Before the sync finishes, older events may still be missing: the cursor stays, so a
+				// drop at this moment asks for them again.
+				if (sync?.live()) {
+					const through = Math.max(...message.events.map((item) => item.seq));
+					dispatch(syncAdvanced({ tableId, through }));
+				}
+			} else if (message.type === "seats")
+				dispatch(seatsUpdated({ tableId, seats: message.seats }));
 			else if (message.type === "chapters") {
 				dispatch(chaptersUpdated({ tableId, chapters: message.chapters }));
 			} else dispatch(presenceChanged({ tableId, online: message.online }));
@@ -169,11 +166,14 @@ export function connectTable(tableId: string): () => void {
 		socket.addEventListener("close", () => {
 			if (!current()) return;
 			stopHeartbeat();
+			stopSync();
 			dispatch(connectionLost(Date.now()));
 		});
 		// A failed attempt that never got a socket (no ticket: server unreachable) only fires "error".
 		socket.addEventListener("error", () => {
-			if (current()) dispatch(connectionLost(Date.now()));
+			if (!current()) return;
+			stopSync();
+			dispatch(connectionLost(Date.now()));
 		});
 
 		return socket;
@@ -186,6 +186,7 @@ export function connectTable(tableId: string): () => void {
 			if (stopped) return;
 			const previous = ws;
 			stopHeartbeat();
+			stopSync();
 			ws = open();
 			previous.close(1000, "retry");
 		},
@@ -195,6 +196,7 @@ export function connectTable(tableId: string): () => void {
 	return () => {
 		stopped = true;
 		stopHeartbeat();
+		stopSync();
 		if (activeConnection === connection) activeConnection = null;
 		ws.close(1000, "leave");
 	};

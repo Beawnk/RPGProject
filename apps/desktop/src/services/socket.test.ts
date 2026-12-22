@@ -1,16 +1,19 @@
 import {
+	CATCH_UP_RETRY_MS,
 	PING_INTERVAL_MS,
 	PONG_TIMEOUT_MS,
+	type CatchUpPage,
 	type Snapshot,
 	type TableEvent,
 	WS_CONNECT_TIMEOUT_MS,
 } from "@rpg/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getSnapshot } from "@/services/api";
+import { ApiError, catchUp, getSnapshot } from "@/services/api";
 import { store } from "@/store/store";
 import { openTable } from "@/store/tableSlice";
 import { connectTable, reconnectNow } from "./socket";
 import {
+	makeCatchUpPage,
 	makeChapter,
 	makeChapterList,
 	makeEvent,
@@ -43,6 +46,7 @@ const fake = vi.hoisted(() => {
 
 		emit(type: string, event: unknown = {}) {
 			if (type === "open") this.readyState = this.OPEN;
+			if (type === "close") this.readyState = 3;
 			for (const listener of this.listeners.get(type) ?? []) listener(event);
 		}
 
@@ -65,10 +69,16 @@ vi.mock("partysocket/ws", () => ({ default: fake.FakeSocket }));
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
-	return { ...actual, getSnapshot: vi.fn(), wsTicket: vi.fn(async () => "ticket") };
+	return {
+		...actual,
+		getSnapshot: vi.fn(),
+		catchUp: vi.fn(),
+		wsTicket: vi.fn(async () => "ticket"),
+	};
 });
 
 const getSnapshotMock = vi.mocked(getSnapshot);
+const catchUpMock = vi.mocked(catchUp);
 
 const A = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const B = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -102,6 +112,21 @@ function deferredSnapshots() {
 	};
 }
 
+/** Catch-up requests the test answers later, by the order they were made. */
+function deferredPages() {
+	const waiting: ((page: CatchUpPage) => void)[] = [];
+	catchUpMock.mockImplementation(
+		() => new Promise<CatchUpPage>((resolve) => waiting.push(resolve)),
+	);
+	return { answer: (index: number, page: CatchUpPage) => waiting[index]!(page) };
+}
+
+/** The room has nothing newer than the cursor the client asks with. */
+const nothingMissed = () =>
+	catchUpMock.mockImplementation(async (_tableId, after) =>
+		makeCatchUpPage({ headSeq: after, mySeatId: "gm-6f1c" }),
+	);
+
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const lastSocket = () => fake.FakeSocket.instances.at(-1)!;
 const seqs = () => store.getState().table.feed.story?.events.map((e) => e.seq);
@@ -110,6 +135,8 @@ let stops: (() => void)[] = [];
 
 beforeEach(() => {
 	getSnapshotMock.mockReset();
+	catchUpMock.mockReset();
+	nothingMissed();
 	fake.FakeSocket.instances = [];
 	// The app store is shared by every test here: opening another table drops what the last left.
 	store.dispatch(openTable.pending("reset", crypto.randomUUID()));
@@ -239,17 +266,23 @@ describe("the story of the session on screen is missing (Phase 2 D-13)", () => {
 		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
 	});
 
-	it("does not loop on a failed read: the next push tries again", async () => {
+	it("tries a failed read again after 3 s, once, whatever is pushed meanwhile", async () => {
 		await openOnSession2();
-		getSnapshotMock.mockRejectedValue(new Error("offline"));
-		push({ type: "chapters", chapters: reopened(3) });
-		await flush();
-		await flush();
-		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+		vi.useFakeTimers();
+		try {
+			getSnapshotMock.mockRejectedValueOnce(new ApiError("network"));
+			push({ type: "chapters", chapters: reopened(3) });
+			await vi.advanceTimersByTimeAsync(CATCH_UP_RETRY_MS - 1);
+			push({ type: "chapters", chapters: reopened(4) });
+			expect(getSnapshotMock).toHaveBeenCalledTimes(1);
 
-		push({ type: "chapters", chapters: reopened(4) });
-		expect(getSnapshotMock).toHaveBeenCalledTimes(2);
-		await flush();
+			getSnapshotMock.mockResolvedValue({ ...snapshotOf(A, [3, 11]), chapters: reopened(4) });
+			await vi.advanceTimersByTimeAsync(1);
+			expect(getSnapshotMock).toHaveBeenCalledTimes(2);
+			expect(seqs()).toEqual([3, 11]);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("reads nothing for a session new to the client: it starts empty and complete", async () => {
@@ -263,9 +296,167 @@ describe("the story of the session on screen is missing (Phase 2 D-13)", () => {
 	});
 });
 
+describe("a drop and what was missed (FEED-08, Phase 2 D-27)", () => {
+	const push = (events: TableEvent[], socket = lastSocket()) =>
+		socket.emit("message", { data: JSON.stringify({ v: 2, type: "events", events }) });
+	const status = () => store.getState().connection.status;
+	const cursor = () => store.getState().table.feed.syncedThrough;
+	const pageOf = (events: TableEvent[], overrides: Partial<CatchUpPage> = {}) =>
+		makeCatchUpPage({ events, mySeatId: "gm-6f1c", ...overrides });
+	const story = (...numbers: number[]) => numbers.map((seq) => event(seq, "gm-6f1c"));
+
+	/** Table A open and in sync up to seq 4. */
+	async function openTableA() {
+		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1, 2, 3, 4]));
+		await store.dispatch(openTable(A));
+		stops.push(connectTable(A));
+		lastSocket().emit("open");
+		await flush();
+		getSnapshotMock.mockClear();
+		catchUpMock.mockClear();
+		return lastSocket();
+	}
+
+	it("live frames move the cursor once the sync finished", async () => {
+		await openTableA();
+		expect(status()).toBe("open");
+		push(story(5, 6));
+		expect(seqs()).toEqual([1, 2, 3, 4, 5, 6]);
+		expect(cursor()).toBe(6);
+	});
+
+	it("says it is connected again only after the last page", async () => {
+		const socket = await openTableA();
+		push(story(5));
+		const pages = deferredPages();
+		socket.emit("close");
+		expect(status()).toBe("reconnecting");
+		socket.emit("open");
+		await flush();
+		expect(catchUpMock).toHaveBeenLastCalledWith(A, 5);
+
+		pages.answer(0, pageOf(story(6), { scannedThrough: 205, headSeq: 207 }));
+		await flush();
+		expect(catchUpMock).toHaveBeenLastCalledWith(A, 205);
+		expect(status()).toBe("reconnecting");
+
+		pages.answer(1, pageOf(story(206, 207)));
+		await flush();
+		expect(status()).toBe("open");
+		expect(seqs()).toEqual([1, 2, 3, 4, 5, 6, 206, 207]);
+		expect(getSnapshotMock).not.toHaveBeenCalled();
+	});
+
+	it("a frame during the loop shows once and does not move the cursor (Pitfall 2)", async () => {
+		const socket = await openTableA();
+		const pages = deferredPages();
+		socket.emit("close");
+		socket.emit("open");
+		await flush();
+		push(story(7));
+		expect(seqs()).toEqual([1, 2, 3, 4, 7]);
+		expect(cursor()).toBe(4);
+
+		// Another drop now: the next loop still asks from 4, so 5 and 6 are not skipped.
+		socket.emit("close");
+		socket.emit("open");
+		await flush();
+		expect(catchUpMock).toHaveBeenLastCalledWith(A, 4);
+		pages.answer(1, pageOf(story(5, 6, 7)));
+		await flush();
+		expect(seqs()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+		expect(cursor()).toBe(7);
+	});
+
+	it("the same socket reopened: the first loop's page writes nothing and one loop runs", async () => {
+		const socket = await openTableA();
+		const pages = deferredPages();
+		socket.emit("close");
+		socket.emit("open");
+		await flush();
+		socket.emit("close");
+		socket.emit("open");
+		await flush();
+		expect(fake.FakeSocket.instances).toHaveLength(1);
+		expect(catchUpMock).toHaveBeenCalledTimes(2);
+
+		const before = store.getState();
+		pages.answer(0, pageOf(story(5), { scannedThrough: 5, headSeq: 300 }));
+		await flush();
+		expect(store.getState()).toBe(before);
+		expect(catchUpMock).toHaveBeenCalledTimes(2);
+
+		pages.answer(1, pageOf(story(5, 6)));
+		await flush();
+		expect(seqs()).toEqual([1, 2, 3, 4, 5, 6]);
+		expect(status()).toBe("open");
+		expect(catchUpMock).toHaveBeenCalledTimes(2);
+	});
+
+	it("only one retry timer exists after a drop during the wait", async () => {
+		const socket = await openTableA();
+		vi.useFakeTimers();
+		try {
+			catchUpMock.mockRejectedValue(new ApiError("network"));
+			socket.emit("close");
+			socket.emit("open");
+			await vi.advanceTimersByTimeAsync(1000);
+			socket.emit("close");
+			expect(vi.getTimerCount()).toBe(0);
+			socket.emit("open");
+			await vi.advanceTimersByTimeAsync(0);
+			// The heartbeat's interval and one retry.
+			expect(vi.getTimerCount()).toBe(2);
+			expect(catchUpMock).toHaveBeenCalledTimes(2);
+
+			await vi.advanceTimersByTimeAsync(CATCH_UP_RETRY_MS);
+			expect(catchUpMock).toHaveBeenCalledTimes(3);
+			expect(status()).toBe("reconnecting");
+		} finally {
+			for (const stop of stops) stop();
+			vi.useRealTimers();
+		}
+	});
+
+	it("'Tentar agora' stops the loop of the old socket and starts a fresh one", async () => {
+		const socket = await openTableA();
+		const pages = deferredPages();
+		socket.emit("close");
+		socket.emit("open");
+		await flush();
+		reconnectNow();
+		const before = store.getState();
+		pages.answer(0, pageOf(story(5), { scannedThrough: 5, headSeq: 300 }));
+		await flush();
+		expect(store.getState()).toBe(before);
+		expect(catchUpMock).toHaveBeenCalledTimes(1);
+
+		lastSocket().emit("open");
+		await flush();
+		expect(catchUpMock).toHaveBeenCalledTimes(2);
+		pages.answer(1, pageOf(story(5)));
+		await flush();
+		expect(status()).toBe("open");
+		expect(seqs()).toEqual([1, 2, 3, 4, 5]);
+	});
+
+	it("leaving the table stops the loop", async () => {
+		const socket = await openTableA();
+		const pages = deferredPages();
+		socket.emit("close");
+		socket.emit("open");
+		await flush();
+		for (const stop of stops) stop();
+		const before = store.getState();
+		pages.answer(0, pageOf(story(5)));
+		await flush();
+		expect(store.getState()).toBe(before);
+	});
+});
+
 describe("reconnectNow (WR-51)", () => {
-	it("swaps in a fresh socket right away instead of waiting for the backoff", () => {
-		getSnapshotMock.mockImplementation(() => new Promise<Snapshot>(() => {}));
+	it("swaps in a fresh socket right away instead of waiting for the backoff", async () => {
+		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1]));
 		stops.push(connectTable(A));
 		const first = lastSocket();
 		first.emit("open");
@@ -279,6 +470,7 @@ describe("reconnectNow (WR-51)", () => {
 		expect(first.reconnects).toBe(0);
 		const second = lastSocket();
 		second.emit("open");
+		await flush();
 		expect(store.getState().connection.status).toBe("open");
 
 		// The replaced socket no longer talks to the store.

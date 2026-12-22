@@ -1,6 +1,15 @@
-import { chapterToShow, type Chapter, type ChapterList } from "./chapters";
-import { mergeEvents, type FeedPage, type Snapshot, type TableEvent } from "./events";
+import { z } from "./zod";
+import { chapterListSchema, chapterToShow, type Chapter, type ChapterList } from "./chapters";
+import {
+	mergeEvents,
+	tableEventSchema,
+	type FeedPage,
+	type Snapshot,
+	type TableEvent,
+} from "./events";
+import { CATCH_UP_MAX_EVENTS } from "./limits";
 import { isNewerRevision } from "./revision";
+import { seatListSchema } from "./seats";
 
 /**
  * What a client knows about a table's feed (Phase 2 D-13): one chapter on screen, the Conversa,
@@ -19,7 +28,10 @@ export type FeedState = {
 	conversation: FeedPage | null;
 	/** Events held until the snapshot, their chapter or their window arrives. */
 	pending: TableEvent[];
-	/** headSeq of the last snapshot applied: every visible event up to it is accounted for. */
+	/**
+	 * The sync cursor: every visible event up to this seq is accounted for. It is born with a
+	 * snapshot (headSeq) and moves with catch-up pages (scannedThrough) and live frames.
+	 */
 	syncedThrough: number | null;
 };
 
@@ -162,4 +174,77 @@ export function applySnapshot(state: FeedState, snapshot: Snapshot): FeedState {
 		current,
 		held.filter((event) => event.seq > snapshot.headSeq),
 	);
+}
+
+/** The `after` of GET /events: digits only, from 0 to a safe integer (T-02-05-05). */
+export const seqQuerySchema = z
+	.string()
+	.regex(/^\d+$/)
+	.transform(Number)
+	.refine((seq) => Number.isSafeInteger(seq));
+
+/**
+ * Phase 2 D-27: one catch-up answer. `events` are the visible ones among the rows the server
+ * looked at, and `scannedThrough` is the last row it looked at, visible or not (headSeq when none
+ * is left): the cursor moves to it, so a run of hidden events never makes a client loop. The
+ * lists carry their revisions and were read in the same synchronous call as the rows.
+ */
+export const catchUpPageSchema = z.object({
+	events: tableEventSchema.array(),
+	scannedThrough: z.number().int().nonnegative(),
+	headSeq: z.number().int().nonnegative(),
+	mySeatId: z.string(),
+	seats: seatListSchema,
+	chapters: chapterListSchema,
+});
+
+export type CatchUpPage = z.infer<typeof catchUpPageSchema>;
+
+/**
+ * What to do with a page asked with `after`, decided before it is applied. "reload" (read the
+ * snapshot again, after beginReload): more than CATCH_UP_MAX_EVENTS missing on the first page
+ * (Phase 2 D-33), a cursor the table never reached, or a page that moves nothing (which would be
+ * asked forever). "done": the server looked at everything there is.
+ */
+export function catchUpStep(
+	after: number,
+	{ scannedThrough, headSeq }: Pick<CatchUpPage, "scannedThrough" | "headSeq">,
+	isFirst: boolean,
+): "more" | "done" | "reload" {
+	if (after > headSeq) return "reload";
+	if (isFirst && headSeq - after > CATCH_UP_MAX_EVENTS) return "reload";
+	if (scannedThrough >= headSeq) return "done";
+	return scannedThrough > after ? "more" : "reload";
+}
+
+/** Moves the cursor forward, never back. Without a snapshot there is no cursor to move. */
+export function advanceCursor(state: FeedState, through: number): FeedState {
+	if (state.syncedThrough === null || through <= state.syncedThrough) return state;
+	return { ...state, syncedThrough: through };
+}
+
+/**
+ * A catch-up page: the chapter list first (an older revision is ignored), so events of a session
+ * that opened meanwhile have a window to go to; then the events; then the cursor. Events up to
+ * the cursor are skipped: a snapshot applied while the page was on its way already covers them,
+ * and adding them before its window would hide a gap. While a reload waits for its snapshot
+ * (no cursor) the page is stale and changes nothing.
+ */
+export function applyCatchUp(state: FeedState, page: CatchUpPage): FeedState {
+	const cursor = state.syncedThrough;
+	if (cursor === null) return state;
+	const missed = page.events.filter((event) => event.seq > cursor);
+	return advanceCursor(
+		receiveEvents(applyChapters(state, page.chapters), missed),
+		page.scannedThrough,
+	);
+}
+
+/**
+ * Before a reload (Phase 2 D-33): forgets the cursor, the chapter revision and the events that
+ * waited, so the next snapshot is applied whatever its headSeq and revision. The windows stay on
+ * screen until then, and applySnapshot never merges them into the new ones (no cursor).
+ */
+export function beginReload(state: FeedState): FeedState {
+	return { ...state, chaptersRevision: null, pending: [], syncedThrough: null };
 }

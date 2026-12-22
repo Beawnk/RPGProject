@@ -1,6 +1,16 @@
-import { exports } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import type { Channel, MessageType, ServerMessage, Snapshot, TableEvent } from "@rpg/core";
+import {
+	catchUpPageSchema,
+	type CatchUpPage,
+	type Channel,
+	type MessageType,
+	type ServerMessage,
+	type Snapshot,
+	type TableEvent,
+} from "@rpg/core";
+import type { TableRoom } from "../src/rooms/TableRoom";
 
 let ipCounter = 0;
 /** A distinct client IP per call, so normal tests never share a rate-limit bucket. */
@@ -200,6 +210,58 @@ export function visibleEvents(snapshot: Snapshot): TableEvent[] {
 	);
 }
 
+/** GET /events?after= (FEED-08), as the app asks for what it missed. */
+export function getEvents(
+	token: string,
+	tableId: string,
+	after: number | string,
+): Promise<Response> {
+	return call(`/api/tables/${tableId}/events?after=${after}`, authed(token));
+}
+
+/**
+ * Walks the catch-up pages from a cursor the way the app does (the next `after` is
+ * scannedThrough) and returns every page read. Fails after 20 pages: a loop that never ends.
+ */
+export async function catchUpAll(
+	token: string,
+	tableId: string,
+	after: number,
+): Promise<{ events: TableEvent[]; pages: CatchUpPage[] }> {
+	const pages: CatchUpPage[] = [];
+	let cursor = after;
+	while (pages.length < 20) {
+		const response = await getEvents(token, tableId, cursor);
+		expect(response.status).toBe(200);
+		const page = catchUpPageSchema.parse(await response.json());
+		pages.push(page);
+		cursor = page.scannedThrough;
+		if (cursor >= page.headSeq) return { events: pages.flatMap((p) => p.events), pages };
+	}
+	throw new Error("the catch-up never ended");
+}
+
+export type RawEvent = { seatId: string; body: string; to?: string[]; chapter?: number | null };
+
+/** Writes rows straight into the log (the whole command path is in leak.test.ts). */
+export function insertEvents(tableId: string, rows: RawEvent[]): Promise<void> {
+	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) => {
+		for (const { seatId, body, to, chapter = 1 } of rows) {
+			state.storage.sql.exec(
+				"INSERT INTO events (type, seat_id, body, audience, recipients, chapter_number, created_at) VALUES ('narration', ?, ?, ?, ?, ?, 1)",
+				seatId,
+				body,
+				to ? "whisper" : "table",
+				to ? JSON.stringify(to) : null,
+				chapter,
+			);
+		}
+	});
+}
+
+export const numbered = (seatId: string, count: number, chapter: number | null = 1): RawEvent[] =>
+	Array.from({ length: count }, (_, i) => ({ seatId, body: `#${i + 1}`, chapter }));
+
 /** The seat id of the device in this table (read from its own snapshot). */
 export async function seatIdOf(token: string, tableId: string): Promise<string> {
 	return (await snapshotOf(token, tableId)).mySeatId;
@@ -321,6 +383,13 @@ export const READ_PATHS: ReadPath[] = [
 		name: "GET /snapshot",
 		read: (token, tableId) => call(`/api/tables/${tableId}/snapshot`, authed(token)),
 		// Both windows: the end of the open chapter and the end of the Conversa.
+		covers: () => true,
+		expectedStatus: memberStatus,
+	},
+	{
+		name: "GET /events?after=0",
+		// The whole log in one page: the scenarios' tables have far fewer rows than CATCH_UP_PAGE.
+		read: (token, tableId) => getEvents(token, tableId, 0),
 		covers: () => true,
 		expectedStatus: memberStatus,
 	},

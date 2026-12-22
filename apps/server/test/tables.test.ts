@@ -9,7 +9,9 @@ import {
 	cmdId,
 	createDevice,
 	createTable,
+	insertEvents,
 	json,
+	numbered,
 	postStory,
 	seatIdOf,
 	snapshotOf,
@@ -175,27 +177,6 @@ describe("tables", () => {
 		expect(body.error).toBe("table_not_found");
 	});
 });
-
-type RawEvent = { seatId: string; body: string; to?: string[]; chapter?: number | null };
-
-/** Writes rows straight into the log (the whole command path is in leak.test.ts). */
-function insertEvents(tableId: string, rows: RawEvent[]): Promise<void> {
-	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) => {
-		for (const { seatId, body, to, chapter = 1 } of rows) {
-			state.storage.sql.exec(
-				"INSERT INTO events (type, seat_id, body, audience, recipients, chapter_number, created_at) VALUES ('narration', ?, ?, ?, ?, ?, 1)",
-				seatId,
-				body,
-				to ? "whisper" : "table",
-				to ? JSON.stringify(to) : null,
-				chapter,
-			);
-		}
-	});
-}
-
-const numbered = (seatId: string, count: number, chapter: number | null = 1): RawEvent[] =>
-	Array.from({ length: count }, (_, i) => ({ seatId, body: `#${i + 1}`, chapter }));
 
 describe("GET /api/tables/:tableId/snapshot: windows (Phase 2 D-13)", () => {
 	it("returns the last 50 rows of the chapter and of the Conversa, with their cursors", async () => {

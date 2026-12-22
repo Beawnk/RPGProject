@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import {
+	CATCH_UP_PAGE,
 	FEED_PAGE_SIZE,
 	INVITE_TTL_MS,
 	NOT_IN_PAGES,
@@ -22,6 +23,7 @@ import {
 	visibleTo,
 	type ActiveInvite,
 	type Audience,
+	type CatchUpPage,
 	type Chapter,
 	type ChapterList,
 	type ErrorCode,
@@ -104,7 +106,9 @@ type EventQuery = {
 	where: string;
 	params: (string | number)[];
 	order: "ASC" | "DESC";
+	/** Visible rows wanted; with `count: "scanned"`, rows looked at, visible or not. */
 	limit: number;
+	count?: "visible" | "scanned";
 };
 
 /** Why a join is refused, per invite status (the "ok" entry is never used). */
@@ -660,9 +664,7 @@ export class TableRoom extends DurableObject<Env> {
 			mySeatId: viewer.id,
 			seats: this.seatList(),
 			chapters,
-			headSeq: this.sql
-				.exec<{ head: number }>("SELECT IFNULL(MAX(seq), 0) AS head FROM events")
-				.one().head,
+			headSeq: this.headSeq(),
 			story:
 				chapter === null
 					? null
@@ -672,6 +674,41 @@ export class TableRoom extends DurableObject<Env> {
 						},
 			conversation: this.lastPage(viewer, "chapter_number IS NULL", []),
 		});
+	}
+
+	/**
+	 * FEED-08, Phase 2 D-27: what a seat missed after `after`. Looks at up to CATCH_UP_PAGE rows in
+	 * order, visible or not, and answers the visible ones with the last seq it looked at, so the
+	 * client's cursor passes over hidden events (D-04) without asking for them again. The lists
+	 * and headSeq belong to the same instant as the rows (one synchronous call).
+	 */
+	catchUp(deviceId: string, after: number): Result<CatchUpPage> {
+		if (!this.meta()) return fail("table_not_found");
+		const mySeat = this.memberOf(deviceId);
+		if (!mySeat.ok) return mySeat;
+
+		const headSeq = this.headSeq();
+		const { events, scannedThrough } = this.readVisible(mySeat.value, {
+			where: "seq > ?",
+			params: [after],
+			order: "ASC",
+			limit: CATCH_UP_PAGE,
+			count: "scanned",
+		});
+		return ok({
+			events,
+			scannedThrough: scannedThrough ?? headSeq,
+			headSeq,
+			mySeatId: mySeat.value.id,
+			seats: this.seatList(),
+			chapters: this.chapterList(),
+		});
+	}
+
+	/** The newest seq of the table, visible to the reader or not (0 for an empty log). */
+	private headSeq(): number {
+		return this.sql.exec<{ head: number }>("SELECT IFNULL(MAX(seq), 0) AS head FROM events").one()
+			.head;
 	}
 
 	/** The last FEED_PAGE_SIZE rows of one chapter, or of the Conversa, that the viewer may see. */
@@ -758,20 +795,23 @@ export class TableRoom extends DurableObject<Env> {
 	/**
 	 * ACCS-06, Phase 2 D-25: the only code that reads events for an HTTP answer. Scans the log by
 	 * seq in batches and keeps the rows the viewer may see until it has one more than `limit`, so
-	 * `hasMore` speaks of visible rows only and never hints at a hidden one. Events come back
-	 * oldest first, whatever the scan order.
+	 * `hasMore` speaks of visible rows only and never hints at a hidden one. With
+	 * `count: "scanned"` it looks at exactly one batch of `limit` rows instead (catchUp), and
+	 * `scannedThrough` is the last of them (null when there was none). Events come back oldest
+	 * first, whatever the scan order.
 	 */
 	private readVisible(
 		viewer: Viewer,
-		{ where, params, order, limit }: EventQuery,
-	): { events: TableEvent[]; hasMore: boolean } {
+		{ where, params, order, limit, count = "visible" }: EventQuery,
+	): { events: TableEvent[]; hasMore: boolean; scannedThrough: number | null } {
+		const batch = count === "scanned" ? limit : READ_BATCH;
 		const visible: TableEvent[] = [];
 		let scanned: number | null = null;
 		while (visible.length <= limit) {
 			const from: string = scanned === null ? "" : ` AND seq ${order === "ASC" ? ">" : "<"} ?`;
 			const rows: EventRow[] = this.sql
 				.exec<EventRow>(
-					`SELECT ${EVENT_COLUMNS} FROM events WHERE (${where})${from} ORDER BY seq ${order} LIMIT ${READ_BATCH}`,
+					`SELECT ${EVENT_COLUMNS} FROM events WHERE (${where})${from} ORDER BY seq ${order} LIMIT ${batch}`,
 					...params,
 					...(scanned === null ? [] : [scanned]),
 				)
@@ -780,13 +820,12 @@ export class TableRoom extends DurableObject<Env> {
 				const event = toEvent(row);
 				if (visibleTo(event, viewer)) visible.push(event);
 			}
-			const last = rows.at(-1);
-			if (!last || rows.length < READ_BATCH) break;
-			scanned = last.seq;
+			scanned = rows.at(-1)?.seq ?? scanned;
+			if (rows.length < batch || count === "scanned") break;
 		}
 		const events = visible.slice(0, limit);
 		if (order === "DESC") events.reverse();
-		return { events, hasMore: visible.length > limit };
+		return { events, hasMore: visible.length > limit, scannedThrough: scanned };
 	}
 
 	/** One stored event as a command answers it to its author, through the same filter as any read. */

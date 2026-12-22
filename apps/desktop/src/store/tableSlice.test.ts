@@ -4,16 +4,20 @@ import { getSnapshot } from "@/services/api";
 import { getLastTableId } from "@/services/prefs";
 import { makeStore } from "./store";
 import {
+	catchUpApplied,
+	chaptersUpdated,
 	eventsReceived,
+	feedReloadStarted,
 	openTable,
 	presenceChanged,
 	seatsUpdated,
 	snapshotLoaded,
-	chaptersUpdated,
+	syncAdvanced,
 	tableReducer,
 	type TableState,
 } from "./tableSlice";
 import {
+	makeCatchUpPage,
 	makeChapter,
 	makeChapterList,
 	makeEvent,
@@ -263,5 +267,63 @@ describe("tableSlice: seat lists ordered by revision (Phase 2 D-35)", () => {
 		const state = reduce(pending(A), snapshotLoaded(snapshotOf(A, [1])), pending(B));
 		expect(state.seats).toEqual([]);
 		expect(state.seatsRevision).toBeNull();
+	});
+});
+
+describe("tableSlice: catch-up (FEED-08, Phase 2 D-27, D-33)", () => {
+	const loaded = () => [pending(A), snapshotLoaded(snapshotOf(A, [1, 2, 3]))] as const;
+	const missed = (seqs: number[], overrides = {}) =>
+		makeCatchUpPage({ events: seqs.map((seq) => event(seq)), mySeatId: "gm-a", ...overrides });
+	const named = (displayName: string, revision: number) =>
+		makeSeatList([{ ...seatA, displayName }], revision);
+
+	it("a page brings events, lists and the cursor", () => {
+		const page = missed([4, 5], { seats: named("Bea Mestra", 2) });
+		const state = reduce(...loaded(), catchUpApplied({ tableId: A, page }));
+		expect(seqsOf(state)).toEqual([1, 2, 3, 4, 5]);
+		expect(state.feed.syncedThrough).toBe(5);
+		expect(state.seats[0]!.displayName).toBe("Bea Mestra");
+	});
+
+	it("an older seat list in a page does not replace a newer push", () => {
+		const page = missed([4], { seats: named("Velha", 2) });
+		const state = reduce(
+			...loaded(),
+			seatsUpdated({ tableId: A, seats: named("Bea Mestra", 3) }),
+			catchUpApplied({ tableId: A, page }),
+		);
+		expect(state.seats[0]!.displayName).toBe("Bea Mestra");
+	});
+
+	it("syncAdvanced moves the cursor forward only", () => {
+		const state = reduce(
+			...loaded(),
+			syncAdvanced({ tableId: A, through: 8 }),
+			syncAdvanced({ tableId: A, through: 6 }),
+		);
+		expect(state.feed.syncedThrough).toBe(8);
+	});
+
+	it("after feedReloadStarted the screen stays and the next snapshot replaces it", () => {
+		const before = reduce(...loaded(), feedReloadStarted({ tableId: A }));
+		expect(seqsOf(before)).toEqual([1, 2, 3]);
+		expect(before.status).toBe("ready");
+		expect(before.seats).toEqual([seatA]);
+		const after = tableReducer(
+			before,
+			snapshotLoaded({ ...snapshotOf(A, [2]), seats: named("De novo", 0) }),
+		);
+		expect(seqsOf(after)).toEqual([2]);
+		expect(after.seats[0]!.displayName).toBe("De novo");
+	});
+
+	it("ignores all of them for another table", () => {
+		const before = reduce(...loaded());
+		const state = [
+			catchUpApplied({ tableId: B, page: missed([4]) }),
+			syncAdvanced({ tableId: B, through: 9 }),
+			feedReloadStarted({ tableId: B }),
+		].reduce(tableReducer, before);
+		expect(state).toBe(before);
 	});
 });

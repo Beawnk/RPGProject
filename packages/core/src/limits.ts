@@ -17,6 +17,15 @@ export const MAX_TABLE_NAME_CHARS = 60;
 export const MAX_CHAPTER_TITLE_CHARS = 60;
 /** Phase 2 D-13: visible rows in one window of the feed (a chapter or the Conversa). */
 export const FEED_PAGE_SIZE = 50;
+/** Phase 2 D-33: rows of the log (visible or not) the server looks at per catch-up request. */
+export const CATCH_UP_PAGE = 200;
+/**
+ * Phase 2 D-33: with more events missing than this (counted in seq, so hidden ones too), the app
+ * reloads the table as if it had just been opened instead of catching up page by page.
+ */
+export const CATCH_UP_MAX_EVENTS = 1000;
+/** Wait before a failed catch-up (or snapshot) is asked again, while the socket stays open. */
+export const CATCH_UP_RETRY_MS = 3000;
 /** Lifetime of a one-time WebSocket ticket, in milliseconds. */
 export const WS_TICKET_TTL_MS = 60000;
 /** The client pings the table's socket this often (answered by the room's auto-response). */

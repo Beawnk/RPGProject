@@ -1,0 +1,187 @@
+import { describe, expect, it } from "vitest";
+import { evictDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { catchUpPageSchema, catchUpStep, type TableEvent } from "@rpg/core";
+import {
+	authed,
+	call,
+	catchUpAll,
+	connect,
+	createDevice,
+	getEvents,
+	insertEvents,
+	json,
+	numbered,
+	openChapter,
+	postConversation,
+	postStory,
+	postWhisper,
+	seatIdOf,
+	snapshotOf,
+	tableWith,
+	waitFor,
+	type RawEvent,
+} from "./helpers";
+
+/** GM Bea, Ana, Bia and Caio, with Sessão 1 open. */
+async function setUp() {
+	const { gm, players, tableId } = await tableWith(["Ana", "Bia", "Caio"], { chapter: true });
+	const [ana, bia, caio] = players.map((player) => player.token) as [string, string, string];
+	const seats = {
+		gm: await seatIdOf(gm.token, tableId),
+		ana: await seatIdOf(ana, tableId),
+		bia: await seatIdOf(bia, tableId),
+		caio: await seatIdOf(caio, tableId),
+	};
+	return { gm: gm.token, ana, bia, caio, seats, tableId, room: env.TABLE_ROOM.getByName(tableId) };
+}
+
+type Table = Awaited<ReturnType<typeof setUp>>;
+
+const created = async (answer: Promise<Response>) => expect((await answer).status).toBe(201);
+const bodies = (events: TableEvent[]) => events.map((event) => event.body || event.type);
+const seqs = (events: TableEvent[]) => events.map((event) => event.seq);
+
+/** What the table did while Ana was away. Returns the bodies (or types) she has to end up with. */
+async function playWithoutAna({ gm, bia, seats, tableId }: Table): Promise<string[]> {
+	const forAna = { to: [seats.ana], text: "só Ana" };
+	const forCaio = { to: [seats.caio], text: "oculto" };
+	await created(postStory(gm, tableId, { type: "narration", text: "A porta range." }));
+	await created(postConversation(bia, tableId, { text: "Volto já." }));
+	await created(postWhisper(gm, tableId, { channel: "story", type: "narration", ...forAna }));
+	await created(postConversation(bia, tableId, forCaio));
+	// A long stretch, so the pages have to be walked: half of it is hidden from Ana.
+	const stretch: RawEvent[] = numbered(seats.gm, 230).flatMap((row, i) => [
+		row,
+		{ ...row, body: `oculto ${i}`, to: [seats.bia] },
+	]);
+	await insertEvents(tableId, stretch);
+	await created(openChapter(gm, tableId, { title: "O porão" }));
+	await created(postStory(gm, tableId, { type: "narration", text: "Escuro." }));
+	return [
+		"A porta range.",
+		"Volto já.",
+		"só Ana",
+		...numbered(seats.gm, 230).map((row) => row.body),
+		"chapter.closed",
+		"chapter.opened",
+		"Escuro.",
+	];
+}
+
+async function expectAnaGetsAll(table: Table, cursor: number, expected: string[]) {
+	const { events, pages } = await catchUpAll(table.ana, table.tableId, cursor);
+	expect(bodies(events)).toEqual(expected);
+	expect(seqs(events)).toEqual([...new Set(seqs(events))].sort((a, b) => a - b));
+	expect(seqs(events).every((seq) => seq > cursor)).toBe(true);
+	expect(pages).toHaveLength(3);
+	// Every page has the final lists, so a session is known before its first event arrives.
+	for (const page of pages) {
+		expect(page.chapters.items.map((chapter) => chapter.number)).toEqual([1, 2]);
+		expect(page.mySeatId).toBe(table.seats.ana);
+	}
+	const snapshot = await snapshotOf(table.ana, table.tableId);
+	expect(pages.at(-1)).toMatchObject({
+		headSeq: snapshot.headSeq,
+		scannedThrough: snapshot.headSeq,
+		chapters: snapshot.chapters,
+		seats: snapshot.seats,
+	});
+}
+
+describe("GET /api/tables/:tableId/events (FEED-08, Phase 2 D-27)", () => {
+	it("gives back exactly what a dropped player missed, in order and once", async () => {
+		const table = await setUp();
+		const socket = await connect(table.ana, table.tableId);
+		const { headSeq } = await snapshotOf(table.ana, table.tableId);
+		socket.ws.close(1000, "drop");
+		const expected = await playWithoutAna(table);
+		await expectAnaGetsAll(table, headSeq, expected);
+	});
+
+	it("gives back the same after a restart that closed every socket", async () => {
+		const table = await setUp();
+		const socket = await connect(table.ana, table.tableId);
+		let closed = false;
+		socket.ws.addEventListener("close", () => {
+			closed = true;
+		});
+		const { headSeq } = await snapshotOf(table.ana, table.tableId);
+		await evictDurableObject(table.room, { webSockets: "close" });
+		await waitFor(() => closed);
+		const expected = await playWithoutAna(table);
+		await evictDurableObject(table.room, { webSockets: "close" });
+		await expectAnaGetsAll(table, headSeq, expected);
+	});
+
+	it("passes over 250 events hidden from the reader in two requests", async () => {
+		const table = await setUp();
+		const { headSeq } = await snapshotOf(table.bia, table.tableId);
+		await insertEvents(
+			table.tableId,
+			numbered(table.seats.gm, 250).map((row) => ({ ...row, to: [table.seats.ana] })),
+		);
+		const { events, pages } = await catchUpAll(table.bia, table.tableId, headSeq);
+		expect(events).toEqual([]);
+		expect(pages.map((page) => page.scannedThrough)).toEqual([headSeq + 200, headSeq + 250]);
+	});
+
+	it("needs one request when exactly 200 rows are missing", async () => {
+		const table = await setUp();
+		const { headSeq } = await snapshotOf(table.bia, table.tableId);
+		await insertEvents(table.tableId, numbered(table.seats.gm, 200));
+		const { events, pages } = await catchUpAll(table.bia, table.tableId, headSeq);
+		expect(events).toHaveLength(200);
+		expect(pages).toHaveLength(1);
+	});
+
+	it("answers an empty page that is already done when nothing was missed", async () => {
+		const { ana, tableId } = await setUp();
+		const { headSeq } = await snapshotOf(ana, tableId);
+		const page = catchUpPageSchema.parse(await (await getEvents(ana, tableId, headSeq)).json());
+		expect(page).toMatchObject({ events: [], scannedThrough: headSeq, headSeq });
+		expect(catchUpStep(headSeq, page, true)).toBe("done");
+	});
+
+	it("tells the client to reload when its cursor is above headSeq", async () => {
+		const { ana, tableId } = await setUp();
+		const { headSeq } = await snapshotOf(ana, tableId);
+		const after = headSeq + 5;
+		const page = catchUpPageSchema.parse(await (await getEvents(ana, tableId, after)).json());
+		expect(page).toMatchObject({ events: [], headSeq });
+		expect(catchUpStep(after, page, true)).toBe("reload");
+	});
+
+	it("brings a name changed meanwhile, which has no event", async () => {
+		const { ana, bia, seats, tableId } = await setUp();
+		const before = await snapshotOf(ana, tableId);
+		const rename = { ...json({ displayName: "Bia Costa" }), method: "PATCH" };
+		expect((await call("/api/devices/me", authed(bia, rename))).status).toBe(200);
+		const { events, pages } = await catchUpAll(ana, tableId, before.headSeq);
+		expect(events).toEqual([]);
+		expect(pages[0]!.seats.revision).toBeGreaterThan(before.seats.revision);
+		expect(pages[0]!.seats.items.find((seat) => seat.id === seats.bia)?.displayName).toBe(
+			"Bia Costa",
+		);
+	});
+
+	it("refuses an `after` that is not a seq with 400 invalid_input (T-02-05-05)", async () => {
+		const { ana, tableId } = await setUp();
+		const values = ["abc", "", "-1", "1.5", "1e3", "9007199254740992", "1%20OR%201=1"];
+		for (const value of values) {
+			const response = await getEvents(ana, tableId, value);
+			expect(response.status, `after=${value}`).toBe(400);
+			expect(await response.json()).toEqual({ error: "invalid_input" });
+		}
+		const missing = await call(`/api/tables/${tableId}/events`, authed(ana));
+		expect(missing.status).toBe(400);
+	});
+
+	it("answers not_member to a device without a seat here", async () => {
+		const { tableId } = await setUp();
+		const stranger = await createDevice("Dora");
+		const response = await getEvents(stranger.token, tableId, 0);
+		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ error: "not_member" });
+	});
+});

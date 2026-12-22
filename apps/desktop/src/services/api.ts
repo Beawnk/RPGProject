@@ -1,5 +1,6 @@
 import {
 	activeInviteSchema,
+	catchUpPageSchema,
 	createdDeviceSchema,
 	createdTableSchema,
 	deviceIdentitySchema,
@@ -13,6 +14,7 @@ import {
 	revokeResultSchema,
 	snapshotSchema,
 	type ActiveInvite,
+	type CatchUpPage,
 	type CreatedDevice,
 	type CreatedTable,
 	type DeviceIdentity,
@@ -147,6 +149,15 @@ export function createTable(name: string, clientCmdId: string): Promise<CreatedT
 
 export function getSnapshot(tableId: string): Promise<Snapshot> {
 	return apiFetch("GET", `/api/tables/${encodeURIComponent(tableId)}/snapshot`, snapshotSchema);
+}
+
+/** FEED-08, Phase 2 D-27: one page of what this seat missed after the sync cursor. */
+export function catchUp(tableId: string, after: number): Promise<CatchUpPage> {
+	return apiFetch(
+		"GET",
+		`/api/tables/${encodeURIComponent(tableId)}/events?after=${after}`,
+		catchUpPageSchema,
+	);
 }
 
 /** D1: the GM's view of the table invite (players get forbidden). */

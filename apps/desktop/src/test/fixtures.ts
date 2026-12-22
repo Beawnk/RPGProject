@@ -1,5 +1,6 @@
 import {
 	currentChapter,
+	type CatchUpPage,
 	type Chapter,
 	type ChapterList,
 	type FeedPage,
@@ -63,6 +64,20 @@ export function makePage(events: TableEvent[] = [], overrides: Partial<FeedPage>
 		hasMoreAfter: false,
 		beforeCursor: events[0]?.seq ?? null,
 		afterCursor: events.at(-1)?.seq ?? null,
+		...overrides,
+	};
+}
+
+/** A catch-up answer: the last page (scannedThrough = headSeq = its last event) unless told otherwise. */
+export function makeCatchUpPage(overrides: Partial<CatchUpPage> = {}): CatchUpPage {
+	const headSeq = overrides.headSeq ?? overrides.events?.at(-1)?.seq ?? 0;
+	return {
+		events: [],
+		scannedThrough: headSeq,
+		headSeq,
+		mySeatId: "gm",
+		seats: makeSeatList(),
+		chapters: makeChapterList(),
 		...overrides,
 	};
 }

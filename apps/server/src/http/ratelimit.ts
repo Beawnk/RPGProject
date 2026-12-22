@@ -50,7 +50,7 @@ export const limitWritesByDevice = createMiddleware<AppEnv>(async (c, next) => {
 });
 
 /**
- * T-02-02-02: feed reads (the snapshot), 60 per 60 s per device. Same MESSAGE_LIMITER binding,
+ * T-02-02-02: feed reads (the snapshot, the catch-up), 60 per 60 s per device. Same MESSAGE_LIMITER binding,
  * but its own `read:` bucket, so opening a table never eats into the message or write budget.
  */
 export const limitReadsByDevice = createMiddleware<AppEnv>(async (c, next) => {
