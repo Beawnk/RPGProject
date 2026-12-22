@@ -33,6 +33,12 @@ describe("createDeviceSchema (ACCS-03)", () => {
 		expect(createDeviceSchema.safeParse({ displayName: "   \t " }).success).toBe(false);
 	});
 
+	it("rejects a name made only of invisible characters (IN-01)", () => {
+		for (const displayName of ["\u200b", "\u202e\u2066", "\u200d"]) {
+			expect(createDeviceSchema.safeParse({ displayName }).success).toBe(false);
+		}
+	});
+
 	it("accepts 32 code points and rejects 33", () => {
 		expect(MAX_DISPLAY_NAME_CHARS).toBe(32);
 		expect(createDeviceSchema.safeParse({ displayName: "😀".repeat(32) }).success).toBe(true);

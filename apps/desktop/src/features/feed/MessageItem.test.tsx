@@ -52,6 +52,14 @@ describe("MessageItem anatomy (UI-SPEC, D-08)", () => {
 		expect(container.textContent).not.toMatch(/[“”"]/);
 	});
 
+	it.each(["narration", "action", "speech"] as const)(
+		"%s: the author's name is isolated in a bdi (IN-01)",
+		(type) => {
+			renderMessage(type, "Texto.", "דנה");
+			expect(screen.getByText("דנה").tagName).toBe("BDI");
+		},
+	);
+
 	it("icons are decorative: the written label carries the type", () => {
 		const { container } = renderMessage("action");
 		for (const svg of container.querySelectorAll("svg")) {

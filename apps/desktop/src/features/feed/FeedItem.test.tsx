@@ -31,6 +31,14 @@ describe("FeedItem (D-10)", () => {
 		expect(screen.getByText("Ana")).toBeInTheDocument();
 	});
 
+	it("isolates the GM's name in the line of a reopened session (IN-01)", () => {
+		const { container } = render(
+			<FeedItem event={event("chapter.reopened", "", "gm")} authorName="דנה" />,
+		);
+		expect(container.querySelector("bdi")).toHaveTextContent(/^דנה$/);
+		expect(container).toHaveTextContent(/^דנה reabriu a sessão · /);
+	});
+
 	it.each(["table.created", "member.joined", "ooc", "chapter.opened"] as const)(
 		"draws nothing for %s: it is not part of the story (FEED-03, Phase 2 D-34)",
 		(type) => {

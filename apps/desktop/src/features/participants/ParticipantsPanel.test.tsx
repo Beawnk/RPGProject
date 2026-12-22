@@ -80,6 +80,13 @@ describe("ParticipantsPanel (D-14, D-15)", () => {
 		expect(within(rows()[0]!).queryByText("(você)", { exact: false })).not.toBeInTheDocument();
 	});
 
+	it("isolates the name, so a right-to-left one never moves the text around it (IN-01)", () => {
+		setup([seat("gm", "Bea", "gm"), seat("p1", "דנה")], ["gm", "p1"], "p1");
+		const name = within(rows()[1]!).getByTitle("דנה");
+		expect(name.querySelector("bdi")).toHaveTextContent(/^דנה$/);
+		expect(name).toHaveTextContent("דנה (você)");
+	});
+
 	it("gives each row its screen-reader text", () => {
 		setup([seat("gm", "Bea", "gm"), seat("p1", "Ana"), seat("p2", "Caio")], ["gm", "p2"], "p2");
 		expect(screen.getByText("Bea, mestre, online")).toHaveClass("sr-only");

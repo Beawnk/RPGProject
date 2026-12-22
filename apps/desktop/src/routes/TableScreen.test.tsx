@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tokenKey } from "@/platform/browser";
 import { getLastTableId, setLastTableId } from "@/services/prefs";
 import { makeStore } from "@/store/store";
+import { connectionChanged } from "@/store/connectionSlice";
 import { chaptersUpdated } from "@/store/tableSlice";
 import { strings } from "@/strings";
 import { TableScreen } from "./TableScreen";
@@ -17,6 +18,7 @@ import {
 	makeSeatList,
 	makeSnapshot,
 } from "@/test/fixtures";
+import { stubNarrowWindow } from "@/test/window";
 
 // The live connection is plan 01-06's; these cases exercise the HTTP open path only.
 vi.mock("@/services/socket", () => ({ connectTable: () => () => {}, reconnectNow: () => {} }));
@@ -106,6 +108,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 describe("TableScreen open errors (UI-SPEC Estados de conexão)", () => {
@@ -196,7 +199,47 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		expect(screen.queryByTestId("feed-skeleton")).not.toBeInTheDocument();
 	});
 
-	it("opens the participants Sheet from the header button (narrow windows)", async () => {
+	it("wide window: the column sits beside the story and the header has no buttons for it", async () => {
+		answerSnapshot({ status: 200, body: snapshot });
+		renderTable();
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		expect(screen.getByRole("complementary")).toContainElement(
+			screen.getByRole("log", { name: "Conversa da mesa" }),
+		);
+		expect(screen.queryByRole("button", { name: "Conversa (OOC)" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Participantes, 0 online" })).toBeNull();
+	});
+
+	it("narrow window: 'Conversa (OOC)' opens the Sheet on its tab and the draft survives", async () => {
+		stubNarrowWindow();
+		const store = makeStore();
+		store.dispatch(connectionChanged("open"));
+		answerSnapshot({ status: 200, body: snapshot });
+		renderTable(undefined, store);
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		expect(screen.queryByRole("complementary")).toBeNull();
+		expect(screen.queryByRole("log", { name: "Conversa da mesa" })).toBeNull();
+
+		const button = screen.getByRole("button", { name: "Conversa (OOC)" });
+		expect(within(button).getByText("(OOC)")).toHaveClass("font-normal", "text-muted-foreground");
+		await userEvent.click(button);
+		let sheet = await screen.findByRole("dialog", { name: "Conversa (OOC)" });
+		await userEvent.type(
+			within(sheet).getByRole("textbox", { name: "Mensagem na Conversa" }),
+			"já volto",
+		);
+		await userEvent.click(within(sheet).getByRole("button", { name: strings.common.close }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+		await userEvent.click(screen.getByRole("button", { name: "Conversa (OOC)" }));
+		sheet = await screen.findByRole("dialog", { name: "Conversa (OOC)" });
+		expect(within(sheet).getByRole("textbox", { name: "Mensagem na Conversa" })).toHaveValue(
+			"já volto",
+		);
+	});
+
+	it("narrow window: 'Participantes' opens the same Sheet on its tab", async () => {
+		stubNarrowWindow();
 		answerSnapshot({ status: 200, body: snapshot });
 		renderTable();
 		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
@@ -206,6 +249,10 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		await userEvent.click(button);
 
 		const sheet = await screen.findByRole("dialog", { name: strings.participants.title });
+		expect(within(sheet).getByRole("tab", { name: "Participantes · 0" })).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
 		expect(within(sheet).getByText("Mestre")).toBeInTheDocument();
 		expect(within(sheet).getByText("Nenhum jogador ainda.")).toBeInTheDocument();
 		expect(within(sheet).getByRole("button", { name: strings.common.close })).toBeInTheDocument();

@@ -99,6 +99,12 @@ describe("ConversationPanel (FEED-03, UI-SPEC Conversa)", () => {
 		expect(conversation().querySelector("img")).toBeNull();
 	});
 
+	it("isolates every name in a bdi: system lines and message headers (IN-01)", () => {
+		setup([created, joined, outside(3, "ooc", "p1", "oi")]);
+		const names = [...conversation().querySelectorAll("bdi")].map((node) => node.textContent);
+		expect(names).toEqual(["Bea", "Ana", "Ana"]);
+	});
+
 	it("has day dividers and no session line, even when older messages exist", () => {
 		setup([created, outside(3, "ooc", "p1", "oi")]);
 		expect(screen.getByText("Hoje")).toBeInTheDocument();

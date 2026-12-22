@@ -90,6 +90,21 @@ describe("TableColumn (Phase 2 D-06)", () => {
 		expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeEnabled();
 	});
 
+	it("leaves room for the Sheet's close button only when asked", () => {
+		const store = openStore();
+		const { unmount } = renderColumn(store);
+		expect(screen.getByRole("tablist")).not.toHaveClass("pr-12");
+		unmount();
+		render(
+			<Provider store={store}>
+				<TooltipProvider>
+					<TableColumn tableId={TABLE_ID} inSheet />
+				</TooltipProvider>
+			</Provider>,
+		);
+		expect(screen.getByRole("tablist")).toHaveClass("pr-12");
+	});
+
 	it("shows each tab's skeletons while the table opens", async () => {
 		renderColumn(makeStore());
 		expect(screen.getByTestId("conversation-skeleton")).toBeInTheDocument();
