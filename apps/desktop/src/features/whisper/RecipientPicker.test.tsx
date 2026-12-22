@@ -1,11 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Seat } from "@rpg/core";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { makeStore } from "@/store/store";
-import { snapshotLoaded } from "@/store/tableSlice";
+import { seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
 import { makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
 import { RecipientPicker } from "./RecipientPicker";
 
@@ -138,6 +138,29 @@ describe("RecipientPicker (UI-SPEC Para:)", () => {
 		expect(await screen.findByRole("tooltip")).toHaveTextContent(
 			"Ainda não tem ninguém para receber um sussurro.",
 		);
+	});
+
+	it("asks for someone when the only person chosen left, and never says 'Todos' (D-23)", async () => {
+		const { store, chosen, user } = setup("gm");
+		await user.click(button());
+		await user.click(box("Marina"));
+		await user.keyboard("{Escape}");
+		const left = [gm, { ...marina, status: "inactive" as const }, bia, caio];
+		act(() => {
+			store.dispatch(seatsUpdated({ tableId: TABLE_ID, seats: makeSeatList(left, 2) }));
+		});
+		expect(button()).toHaveTextContent(/^Para: escolha alguém$/);
+		expect(button()).toHaveAccessibleName("Para quem vai a mensagem: escolha alguém");
+		expect(button()).toHaveClass("border-destructive");
+
+		await user.click(button());
+		expect(everyone()).toHaveAttribute("aria-pressed", "false");
+		expect(within(popover()).queryByRole("checkbox", { name: "Marina" })).toBeNull();
+		await user.click(box("Bia"));
+		expect(chosen()).toEqual(["bia"]);
+		await user.keyboard("{Escape}");
+		expect(button()).toHaveTextContent(/^Para: Bia$/);
+		expect(button()).not.toHaveClass("border-destructive");
 	});
 
 	it("scrolls inside 320px with a full table: 6 people", async () => {

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { TableEvent } from "@rpg/core";
 import { Provider } from "react-redux";
@@ -8,8 +8,8 @@ import { Composer } from "@/features/composer/Composer";
 import { ApiError, postMessage } from "@/services/api";
 import { connectionChanged } from "@/store/connectionSlice";
 import { makeStore } from "@/store/store";
-import { snapshotLoaded } from "@/store/tableSlice";
-import { makeChapterList, makeEvent, makeSnapshot } from "@/test/fixtures";
+import { seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
+import { makeChapterList, makeEvent, makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
 import { ConversationComposer } from "./ConversationComposer";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -23,6 +23,8 @@ const SEND_ERROR = "Não foi possível enviar. Seu texto continua aqui.";
 const ooc = (body: string): TableEvent =>
 	makeEvent({ seq: 9, type: "ooc", body, chapterNumber: null });
 
+const ana = makeSeat({ id: "ana", role: "player", displayName: "Ana" });
+
 function setup({ withStory = false } = {}) {
 	const store = makeStore();
 	// D-08: no session is open, and the Conversa works all the same.
@@ -30,6 +32,7 @@ function setup({ withStory = false } = {}) {
 		snapshotLoaded(
 			makeSnapshot({
 				table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+				seats: makeSeatList([makeSeat(), ana]),
 				chapters: makeChapterList([], 0),
 			}),
 		),
@@ -142,5 +145,50 @@ describe("ConversationComposer (UI-SPEC Compositor da Conversa)", () => {
 		await act(async () => resolve({ event: ooc("oi") }));
 		expect(storyBox).toHaveFocus();
 		expect(box()).toHaveValue("");
+	});
+});
+
+describe("ConversationComposer whispering (FEED-04, D-07)", () => {
+	const recipients = (composer: HTMLElement) =>
+		within(composer).getByRole("button", { name: /^Para quem vai a mensagem: / });
+	const form = () => box().closest("form")!;
+
+	async function chooseAna(user: ReturnType<typeof userEvent.setup>) {
+		await user.click(recipients(form()));
+		await user.click(screen.getByRole("checkbox", { name: "Ana" }));
+		await user.keyboard("{Escape}");
+	}
+
+	it("sends the whisper, keeps the destination and leaves the story's at 'Todos'", async () => {
+		const { user } = setup({ withStory: true });
+		await chooseAna(user);
+		expect(box()).toHaveClass("border-dashed");
+		expect(box()).toHaveAccessibleDescription("Sussurro: só os selecionados veem.");
+		postMessageMock.mockResolvedValue({ event: ooc("psiu") });
+		await user.type(box(), "psiu");
+		await user.click(within(form()).getByRole("button", { name: "Enviar sussurro" }));
+		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({
+			channel: "conversation",
+			to: ["ana"],
+		});
+		expect(recipients(form())).toHaveTextContent(/^Para: Ana$/);
+		const story = screen.getByRole("textbox", { name: "Narre o que acontece…" }).closest("form")!;
+		expect(recipients(story)).toHaveTextContent(/^Para: Todos$/);
+	});
+
+	it("is blocked, and says why, when the only recipient left", async () => {
+		const { store, user } = setup();
+		await chooseAna(user);
+		await user.type(box(), "segredo");
+		act(() => {
+			const left = makeSeatList([makeSeat(), { ...ana, status: "inactive" }], 2);
+			store.dispatch(seatsUpdated({ tableId: TABLE_ID, seats: left }));
+		});
+		expect(recipients(form())).toHaveTextContent(/^Para: escolha alguém$/);
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"Ana não está mais na mesa. Escolha para quem vai o sussurro ou volte para Todos.",
+		);
+		await user.type(box(), "{Enter}");
+		expect(postMessageMock).not.toHaveBeenCalled();
 	});
 });

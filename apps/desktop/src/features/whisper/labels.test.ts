@@ -5,6 +5,7 @@ import {
 	partsText,
 	recipientButtonLabel,
 	recipientOptions,
+	replyRecipients,
 	resolveRecipients,
 	whisperHint,
 	whisperSentence,
@@ -68,6 +69,31 @@ describe("resolveRecipients (FEED-04)", () => {
 		});
 		// The seat list is not here yet: still not the table.
 		expect(resolveRecipients(["bia"], [], null).kind).toBe("blocked");
+	});
+});
+
+describe("replyRecipients (UI-SPEC Responder em sussurro)", () => {
+	const reply = (seatId: string, to: string[], mySeatId: string | null) =>
+		replyRecipients(makeEvent({ seatId, audience: { kind: "whisper", to } }), seats, mySeatId);
+
+	it("is the author first, then the other recipients, without me", () => {
+		expect(reply("lucas", ["marina"], "marina")).toEqual(["lucas"]);
+		expect(reply("lucas", ["bia", "gm", "marina"], "marina")).toEqual(["lucas", "bia", "gm"]);
+	});
+
+	it("GM who was not chosen: author and recipients", () => {
+		expect(reply("lucas", ["marina"], "gm")).toEqual(["lucas", "marina"]);
+	});
+
+	it("leaves out who is not at the table any more", () => {
+		expect(reply("old", ["bia", "marina"], "marina")).toEqual(["bia"]);
+		expect(reply("old", ["marina"], "marina")).toEqual([]);
+	});
+
+	it("is empty for my own whisper, for a public message and before my seat is known", () => {
+		expect(reply("lucas", ["marina"], "lucas")).toEqual([]);
+		expect(replyRecipients(makeEvent({ seatId: "gm" }), seats, "marina")).toEqual([]);
+		expect(reply("lucas", ["marina"], null)).toEqual([]);
 	});
 });
 

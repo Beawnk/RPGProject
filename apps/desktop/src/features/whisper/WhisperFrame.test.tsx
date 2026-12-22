@@ -1,12 +1,25 @@
-import { render, screen } from "@testing-library/react";
-import type { Seat, TableEvent } from "@rpg/core";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { Channel, Seat, TableEvent } from "@rpg/core";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Composer } from "@/features/composer/Composer";
+import { ConversationPanel } from "@/features/conversation/ConversationPanel";
+import { FeedList } from "@/features/feed/FeedList";
 import { ConversationItem } from "@/features/conversation/ConversationItem";
 import { FeedItem } from "@/features/feed/FeedItem";
+import { connectionChanged } from "@/store/connectionSlice";
 import { makeStore } from "@/store/store";
 import { snapshotLoaded } from "@/store/tableSlice";
-import { makeEvent, makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
+import {
+	makeChapter,
+	makeChapterList,
+	makeEvent,
+	makeSeat,
+	makeSeatList,
+	makeSnapshot,
+} from "@/test/fixtures";
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const seats: Seat[] = [
@@ -101,5 +114,118 @@ describe("WhisperFrame (UI-SPEC Mensagem sussurrada, D-02, D-03)", () => {
 		show(makeEvent({ body: "Para todos." }), "ana");
 		expect(screen.getByRole("article")).not.toHaveClass("border-dashed");
 		expect(screen.queryByText(/sussurro/i)).toBeNull();
+	});
+});
+
+/** The story and the Conversa side by side, as one seat sees them. */
+function showTable(
+	events: TableEvent[],
+	mySeatId: string,
+	{ closed = false, people = seats }: { closed?: boolean; people?: Seat[] } = {},
+) {
+	const store = makeStore();
+	store.dispatch(
+		snapshotLoaded(
+			makeSnapshot({
+				table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+				mySeatId,
+				seats: makeSeatList(people),
+				chapters: makeChapterList([makeChapter({ closedAt: closed ? 9 : null })]),
+				events,
+			}),
+		),
+	);
+	store.dispatch(connectionChanged("open"));
+	render(
+		<Provider store={store}>
+			<TooltipProvider>
+				<FeedList onOpenChapter={() => {}} />
+				{!closed && <Composer tableId={TABLE_ID} />}
+				<ConversationPanel tableId={TABLE_ID} />
+			</TooltipProvider>
+		</Provider>,
+	);
+	const chosen = (channel: Channel) =>
+		store.getState().composer.recipients[TABLE_ID]?.[channel] ?? [];
+	return { chosen, user: userEvent.setup() };
+}
+
+const replyButton = () => screen.queryByRole("button", { name: "Responder em sussurro" });
+const conversationBox = () => screen.getByRole("textbox", { name: "Mensagem na Conversa" });
+const storyBox = () => screen.getByRole("textbox", { name: "O que sua personagem faz?" });
+
+describe("Responder em sussurro (UI-SPEC)", () => {
+	it("in the story: sets the story's destination and focuses the story's box", async () => {
+		const event = whisper({ audience: { kind: "whisper", to: ["ana", "bia"] } });
+		const { chosen, user } = showTable([event], "ana");
+		await user.click(replyButton()!);
+		expect(chosen("story")).toEqual(["gm", "bia"]);
+		expect(chosen("conversation")).toEqual([]);
+		expect(storyBox()).toHaveFocus();
+	});
+
+	it("in the Conversa: sets the Conversa's destination and focuses its box", async () => {
+		const event = whisper({ type: "ooc", seatId: "bia", chapterNumber: null });
+		const { chosen, user } = showTable([event], "ana");
+		await user.click(replyButton()!);
+		expect(chosen("conversation")).toEqual(["bia"]);
+		expect(chosen("story")).toEqual([]);
+		expect(conversationBox()).toHaveFocus();
+	});
+
+	it("a GM who was not chosen answers both people", async () => {
+		const event = whisper({
+			type: "speech",
+			seatId: "ana",
+			audience: { kind: "whisper", to: ["bia"] },
+		});
+		const { chosen, user } = showTable([event], "gm");
+		await user.click(replyButton()!);
+		expect(chosen("story")).toEqual(["ana", "bia"]);
+	});
+
+	it("does not show to the author", () => {
+		showTable([whisper()], "gm");
+		expect(screen.getByText("Seu sussurro para Ana.")).toBeInTheDocument();
+		expect(replyButton()).toBeNull();
+	});
+
+	it("does not show when nobody would be left to answer", () => {
+		const people = seats.map((seat) =>
+			seat.id === "bia" ? { ...seat, status: "inactive" as const } : seat,
+		);
+		showTable([whisper({ type: "speech", seatId: "bia" })], "ana", { people });
+		expect(screen.getByText("Sussurro de Bia para você.")).toBeInTheDocument();
+		expect(replyButton()).toBeNull();
+	});
+
+	it("needs an open session in the story, and none in the Conversa", () => {
+		showTable(
+			[whisper(), whisper({ seq: 2, type: "ooc", chapterNumber: null, body: "Combinamos aqui." })],
+			"ana",
+			{ closed: true },
+		);
+		expect(screen.getAllByText("Sussurro de Bea para você.")).toHaveLength(2);
+		const conversation = screen.getByRole("log", { name: "Conversa da mesa" });
+		expect(replyButton()).toBe(
+			within(conversation).getByRole("button", { name: "Responder em sussurro" }),
+		);
+	});
+});
+
+describe("a whisper between other people (D-04)", () => {
+	it("leaves no row, counter or text for who only got the public events, even with seq gaps", () => {
+		showTable(
+			[
+				makeEvent({ seq: 2, body: "A porta range." }),
+				makeEvent({ seq: 5, body: "Silêncio." }),
+				makeEvent({ seq: 6, type: "ooc", chapterNumber: null, body: "Já volto" }),
+				makeEvent({ seq: 9, type: "ooc", chapterNumber: null, body: "Voltei" }),
+			],
+			"ana",
+		);
+		expect(screen.getAllByRole("article")).toHaveLength(4);
+		expect(document.body).not.toHaveTextContent(/sussurr/i);
+		expect(document.body.querySelector(".border-dashed, svg.lucide-lock")).toBeNull();
 	});
 });

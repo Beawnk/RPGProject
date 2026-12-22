@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError, postMessage } from "@/services/api";
 import { connectionChanged, type ConnectionStatus } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
-import { snapshotLoaded } from "@/store/tableSlice";
+import { seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
 import { Composer } from "./Composer";
 import { makeEvent, makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
 
@@ -23,6 +23,7 @@ const OTHER_TABLE_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const seats: Seat[] = [
 	makeSeat(),
 	makeSeat({ id: "p1", role: "player", displayName: "Ana", joinedAt: 2 }),
+	makeSeat({ id: "p2", role: "player", displayName: "Bia", joinedAt: 3 }),
 ];
 
 const ACTION_PLACEHOLDER = "O que sua personagem faz?";
@@ -186,6 +187,150 @@ describe("Composer whispering (FEED-04, D-01, D-03)", () => {
 		expect(box).toHaveAccessibleDescription("Sussurro: só o mestre vê.");
 		await user.type(box, "Psiu{Enter}");
 		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({ type: "speech", to: ["gm"] });
+	});
+});
+
+describe("Composer: the destination never changes by itself (FEED-04, T-02-04-04)", () => {
+	const recipients = () => screen.getByRole("button", { name: /^Para quem vai a mensagem: / });
+	const whisperButton = () => screen.getByRole("button", { name: "Enviar sussurro" });
+	const gmBox = () => screen.getByPlaceholderText(GM_PLACEHOLDER);
+	const GONE = /não está mais na mesa/;
+
+	async function toggle(user: ReturnType<typeof userEvent.setup>, ...names: string[]) {
+		await user.click(recipients());
+		for (const name of names) await user.click(screen.getByRole("checkbox", { name }));
+		await user.keyboard("{Escape}");
+	}
+
+	/** A `seats` push in which these people are not at the table any more. */
+	function leave(store: AppStore, ...ids: string[]) {
+		const now = seats.map((seat) =>
+			ids.includes(seat.id) ? { ...seat, status: "inactive" as const } : seat,
+		);
+		act(() => {
+			store.dispatch(seatsUpdated({ tableId: TABLE_ID, seats: makeSeatList(now, 2) }));
+		});
+	}
+
+	it("a failed whisper sent again unchanged keeps its clientCmdId", async () => {
+		const { user } = setup("gm");
+		await toggle(user, "Ana");
+		postMessageMock.mockRejectedValueOnce(new ApiError("network"));
+		await user.type(gmBox(), "Psiu{Enter}");
+		expect(await screen.findByText(SEND_ERROR)).toBeInTheDocument();
+		postMessageMock.mockResolvedValueOnce({ event: eventFor("narration", "Psiu") });
+		await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+		const [first, second] = postMessageMock.mock.calls;
+		expect(second![1].to).toEqual(["p1"]);
+		expect(second![1].clientCmdId).toBe(first![1].clientCmdId);
+	});
+
+	it("a failed whisper sent to other people is another message, with a new clientCmdId", async () => {
+		const { user } = setup("gm");
+		await toggle(user, "Ana");
+		postMessageMock.mockRejectedValueOnce(new ApiError("network"));
+		await user.type(gmBox(), "Psiu{Enter}");
+		expect(await screen.findByText(SEND_ERROR)).toBeInTheDocument();
+		await toggle(user, "Ana", "Bia");
+		expect(screen.queryByText(SEND_ERROR)).toBeNull();
+		expect(gmBox()).toHaveValue("Psiu");
+		postMessageMock.mockResolvedValueOnce({ event: eventFor("narration", "Psiu") });
+		await user.click(whisperButton());
+		const [first, second] = postMessageMock.mock.calls;
+		expect(first![1].to).toEqual(["p1"]);
+		expect(second![1].to).toEqual(["p2"]);
+		expect(second![1].clientCmdId).not.toBe(first![1].clientCmdId);
+	});
+
+	it("the only recipient left: says who, and sends nothing until the person chooses", async () => {
+		const { store, user } = setup("gm");
+		await toggle(user, "Ana");
+		await user.type(gmBox(), "Segredo");
+		leave(store, "p1");
+
+		const sentence =
+			"Ana não está mais na mesa. Escolha para quem vai o sussurro ou volte para Todos.";
+		expect(screen.getByRole("alert")).toHaveTextContent(sentence);
+		expect(gmBox()).toHaveAccessibleDescription(sentence);
+		expect(recipients()).toHaveTextContent(/^Para: escolha alguém$/);
+		expect(whisperButton()).toBeDisabled();
+		await user.type(gmBox(), "{Enter}");
+		expect(postMessageMock).not.toHaveBeenCalled();
+		expect(gmBox()).toHaveValue("Segredo");
+
+		await user.click(screen.getByRole("button", { name: "Voltar para Todos" }));
+		expect(screen.queryByText(GONE)).toBeNull();
+		expect(sendButton()).toBeEnabled();
+	});
+
+	it("choosing another person clears it too", async () => {
+		const { store, user } = setup("gm");
+		await toggle(user, "Ana");
+		await user.type(gmBox(), "Segredo");
+		leave(store, "p1");
+		await toggle(user, "Bia");
+		expect(screen.queryByText(GONE)).toBeNull();
+		postMessageMock.mockResolvedValueOnce({ event: eventFor("narration", "Segredo") });
+		await user.click(whisperButton());
+		expect(postMessageMock.mock.calls[0]![1].to).toEqual(["p2"]);
+	});
+
+	it("names everybody when more than one left", async () => {
+		const { store, user } = setup("gm");
+		await toggle(user, "Ana", "Bia");
+		leave(store, "p1", "p2");
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"Ana e Bia não estão mais na mesa. Escolha para quem vai o sussurro ou volte para Todos.",
+		);
+	});
+
+	it("one of two recipients left: the whisper goes on to the other", async () => {
+		const { store, user } = setup("gm");
+		await toggle(user, "Ana", "Bia");
+		leave(store, "p1");
+		expect(recipients()).toHaveTextContent(/^Para: Bia$/);
+		expect(screen.queryByText(GONE)).toBeNull();
+		postMessageMock.mockResolvedValueOnce({ event: eventFor("narration", "Psiu") });
+		await user.type(gmBox(), "Psiu{Enter}");
+		expect(postMessageMock.mock.calls[0]![1].to).toEqual(["p2"]);
+	});
+
+	it("stays after a send and after leaving the table and coming back", async () => {
+		const store = makeStore();
+		const open = (id: string) =>
+			act(() => {
+				store.dispatch(
+					snapshotLoaded(
+						makeSnapshot({
+							table: { id, name: "Mesa", createdAt: 1 },
+							seats: makeSeatList(seats),
+						}),
+					),
+				);
+				store.dispatch(connectionChanged("open"));
+			});
+		const screenOf = (id: string) => (
+			<Provider store={store}>
+				<TooltipProvider>
+					<Composer key={id} tableId={id} />
+				</TooltipProvider>
+			</Provider>
+		);
+		open(TABLE_ID);
+		const user = userEvent.setup();
+		const { rerender } = render(screenOf(TABLE_ID));
+		await toggle(user, "Ana");
+		postMessageMock.mockResolvedValueOnce({ event: eventFor("narration", "Psiu") });
+		await user.type(gmBox(), "Psiu{Enter}");
+		expect(gmBox()).toHaveValue("");
+		expect(recipients()).toHaveTextContent(/^Para: Ana$/);
+
+		open(OTHER_TABLE_ID);
+		rerender(screenOf(OTHER_TABLE_ID));
+		expect(recipients()).toHaveTextContent(/^Para: Todos$/);
+		open(TABLE_ID);
+		rerender(screenOf(TABLE_ID));
+		expect(recipients()).toHaveTextContent(/^Para: Ana$/);
 	});
 });
 
