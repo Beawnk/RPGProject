@@ -1,4 +1,11 @@
-import type { Chapter, FeedPage, Seat, TableEvent } from "@rpg/core";
+import {
+	isOverheard,
+	type Chapter,
+	type FeedPage,
+	type Seat,
+	type TableEvent,
+	type Viewer,
+} from "@rpg/core";
 import { dayLabel } from "@/lib/format";
 import { strings } from "@/strings";
 
@@ -6,7 +13,20 @@ export type FeedRow =
 	| { kind: "day"; key: string; label: string }
 	/** Phase 2 UI-SPEC "Início e fim no feed": "Sessão {n} começou · {data}, {hora}". */
 	| { kind: "chapterStart"; key: string; number: number; openedAt: number }
-	| { kind: "event"; key: string; event: TableEvent; authorName: string };
+	| { kind: "event"; key: string; event: TableEvent; authorName: string }
+	/**
+	 * Whispers between the same players, side by side in the GM's "História", without their text.
+	 * `key` follows the newest of them: a page of older ones leaves it alone (the reading position
+	 * holds on to it), and a live one makes it a new last row ("Novas mensagens").
+	 */
+	| { kind: "whisperGroup"; key: string; names: string[]; count: number; seqs: number[] };
+
+/**
+ * Which rows of a window to draw. "all" is a player's story and the Conversa; the GM has "story",
+ * where whispers between players become compact lines, and "whispers", with the whispers alone.
+ * All three arrange what the server already sent to this seat.
+ */
+export type RowsView = { view: "all" } | { view: "story"; viewer: Viewer } | { view: "whispers" };
 
 const STORY_TYPES: ReadonlySet<TableEvent["type"]> = new Set(["narration", "action", "speech"]);
 
@@ -18,12 +38,17 @@ const STORY_TYPES: ReadonlySet<TableEvent["type"]> = new Set(["narration", "acti
  * name (D-07), "Alguém" when the seat is gone; inactive seats still name their old messages.
  * The Conversa uses the same rows with `chapter` null: it has no session lines (D-08).
  * `now` is passed in so "Hoje"/"Ontem" are testable.
+ *
+ * In "story" consecutive overheard whispers among the same people, whoever wrote, share one row;
+ * any other row between them, a day divider too, starts another. "whispers" keeps the session's
+ * start line and only the whispers, with their days.
  */
 export function buildFeedRows(
 	page: Pick<FeedPage, "events" | "hasMoreBefore">,
 	chapter: Pick<Chapter, "number" | "openedAt"> | null,
 	seats: readonly Seat[],
 	now: number,
+	options: RowsView = { view: "all" },
 ): FeedRow[] {
 	const names = new Map(seats.map((seat) => [seat.id, seat.displayName]));
 	const rows: FeedRow[] = [];
@@ -35,19 +60,48 @@ export function buildFeedRows(
 			openedAt: chapter.openedAt,
 		});
 	}
+	const nameOf = (id: string) => names.get(id) ?? strings.feed.unknownAuthor;
 	let currentDay: string | null = null;
+	/** The last compact line and who is in it. */
+	let group: { row: Extract<FeedRow, { kind: "whisperGroup" }>; people: string } | null = null;
 	for (const event of page.events) {
 		if (event.type === "chapter.opened") continue;
+		const { audience } = event;
+		if (options.view === "whispers" && audience.kind !== "whisper") continue;
 		const day = new Date(event.createdAt).toDateString();
 		if (day !== currentDay) {
 			currentDay = day;
 			rows.push({ kind: "day", key: `day-${day}`, label: dayLabel(event.createdAt, now) });
 		}
+		if (
+			options.view === "story" &&
+			audience.kind === "whisper" &&
+			isOverheard(event, options.viewer)
+		) {
+			const ids = [...new Set([event.seatId, ...audience.to])].sort();
+			const people = ids.join(" ");
+			if (group && group.row === rows[rows.length - 1] && group.people === people) {
+				group.row.seqs.push(event.seq);
+				group.row.count += 1;
+				group.row.key = `whispers-${event.seq}`;
+				continue;
+			}
+			const row = {
+				kind: "whisperGroup" as const,
+				key: `whispers-${event.seq}`,
+				names: ids.map(nameOf).sort((a, b) => a.localeCompare(b, "pt-BR")),
+				count: 1,
+				seqs: [event.seq],
+			};
+			group = { row, people };
+			rows.push(row);
+			continue;
+		}
 		rows.push({
 			kind: "event",
 			key: `event-${event.seq}`,
 			event,
-			authorName: names.get(event.seatId) ?? strings.feed.unknownAuthor,
+			authorName: nameOf(event.seatId),
 		});
 	}
 	return rows;
@@ -65,7 +119,7 @@ export function hasConversationMessages(
 	return conversation.hasMoreBefore || conversation.events.some((event) => event.type === "ooc");
 }
 
-/** The author of a row (null for a divider or start line): own rows always scroll to the end. */
+/** The author of a row (null for any other row): own rows always scroll to the end. */
 export function rowAuthor(row: FeedRow): string | null {
 	return row.kind === "event" ? row.event.seatId : null;
 }

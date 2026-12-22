@@ -1,4 +1,5 @@
 import { can } from "@rpg/core";
+import { cn } from "cn";
 import { useEffect } from "react";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -12,7 +13,19 @@ import { SystemLine } from "./SystemLine";
 import { formatDayMonthTime } from "@/lib/format";
 import { ROW_ATTRIBUTE, useFeedPaging } from "./useFeedPaging";
 import { useFeedScroll } from "./useFeedScroll";
+import { useJumpToMessage } from "./useJumpToMessage";
 import { useNow } from "./useNow";
+import { WhisperLine } from "./WhisperLine";
+
+/** How one of the GM's tabs draws the feed (StoryTabs); nothing of it for a player. */
+export interface FeedViewProps {
+	view?: "all" | "story" | "whispers";
+	/** "story": "Ver" of a compact line, with its first whisper. */
+	onViewWhisper?: (seq: number) => void;
+	/** "whispers": the whisper to open on, read when the list mounts. */
+	jumpTo?: number | null;
+	onJumped?: () => void;
+}
 
 /**
  * The feed column (UI-SPEC "Anatomia do feed"): its own scroll (useFeedScroll), the session on
@@ -20,16 +33,41 @@ import { useNow } from "./useNow";
  * table screen gives each session its own instance (key), so changing session never carries over
  * a scroll position. An old session chosen in the list opens at its beginning. What does not fit
  * in the window is loaded page by page (useFeedPaging), without moving the line being read.
+ * The GM's two views (Phase 2 UI-SPEC, rows.ts) share all of this; each has its own instance.
  */
-export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
+export function FeedList({
+	onOpenChapter,
+	view = "all",
+	onViewWhisper,
+	jumpTo = null,
+	onJumped,
+}: { onOpenChapter: () => void } & FeedViewProps) {
 	const { tableId, table, seats, mySeatId, feed, feedOpening } = useAppSelector(
 		(state) => state.table,
 	);
 	const { story } = feed;
 	const chapter = feed.chapters.find((item) => item.number === feed.viewedChapter);
 	const now = useNow();
+	const mySeat = seats.find((seat) => seat.id === mySeatId);
 
-	const rows = story && chapter ? buildFeedRows(story, chapter, seats, now) : [];
+	const rows =
+		story && chapter
+			? buildFeedRows(
+					story,
+					chapter,
+					seats,
+					now,
+					view === "story" && mySeat
+						? { view, viewer: mySeat }
+						: { view: view === "whispers" ? view : "all" },
+				)
+			: [];
+	/** UI-SPEC: said only once nothing before nor after could still hold a whisper. */
+	const noWhispers =
+		view === "whispers" &&
+		!story?.hasMoreBefore &&
+		!story?.hasMoreAfter &&
+		!rows.some((row) => row.kind === "event");
 	const last = rows[rows.length - 1];
 	const { scrollerRef, showNew, jumpToEnd, resumeGlide, scrollerProps } = useFeedScroll({
 		lastRowKey: last?.key ?? null,
@@ -38,6 +76,7 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 		initial: feed.openedFrom,
 		reachesEnd: !story?.hasMoreAfter,
 	});
+	const jump = useJumpToMessage(scrollerRef, jumpTo, onJumped);
 	const paging = useFeedPaging({ scrollerRef, channel: "story", resumeGlide });
 
 	// Whoever chose a session left the focus on the area where it loads (TableScreen's main): it
@@ -49,7 +88,6 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 		}
 	}, [scrollerRef]);
 
-	const mySeat = seats.find((seat) => seat.id === mySeatId);
 	const role = mySeat && can(mySeat, "chapter:manage") ? "gm" : "player";
 
 	return (
@@ -79,13 +117,39 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 								kind="chapterStart"
 								text={strings.feed.chapterStarted(row.number, formatDayMonthTime(row.openedAt))}
 							/>
+						) : row.kind === "whisperGroup" ? (
+							// The React key follows the first whisper (a live one keeps the focus on "Ver");
+							// the reading position follows the newest (see rows.ts).
+							<div key={`whispers-from-${row.seqs[0]}`} {...{ [ROW_ATTRIBUTE]: row.key }}>
+								<WhisperLine
+									names={row.names}
+									count={row.count}
+									onView={() => onViewWhisper?.(row.seqs[0]!)}
+								/>
+							</div>
 						) : (
-							<div key={row.key} {...{ [ROW_ATTRIBUTE]: row.key }}>
+							<div
+								key={row.key}
+								{...{ [ROW_ATTRIBUTE]: row.key }}
+								{...(row.event.seq === jump.target && {
+									tabIndex: -1,
+									className: cn(
+										"rounded-lg [&>article]:motion-safe:transition-colors [&>article]:motion-safe:duration-150",
+										jump.lit && "[&>article]:bg-accent",
+									),
+								})}
+							>
 								<FeedItem event={row.event} authorName={row.authorName} />
 							</div>
 						),
 					)}
-					{mySeat &&
+					{noWhispers && (
+						<p className="py-12 text-center text-sm text-muted-foreground">
+							{strings.whisper.noneInChapter}
+						</p>
+					)}
+					{view !== "whispers" &&
+						mySeat &&
 						(chapter === undefined ? (
 							role === "gm" ? (
 								<EmptyFeed

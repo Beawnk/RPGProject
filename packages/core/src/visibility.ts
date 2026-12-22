@@ -28,6 +28,19 @@ export function visibleTo(record: { seatId: string; audience: Audience }, viewer
 }
 
 /**
+ * FEED-04, D-01: a whisper the GM receives only because the GM reads everything, being neither its
+ * author nor one of its recipients. It arranges what a seat already got (the GM's "História" and
+ * "Sussurros" tabs) and never decides what a seat receives: that is visibleTo alone.
+ */
+export function isOverheard(
+	record: { seatId: string; audience: Audience },
+	viewer: Viewer,
+): boolean {
+	if (viewer.role !== "gm" || record.audience.kind !== "whisper") return false;
+	return record.seatId !== viewer.id && !record.audience.to.includes(viewer.id);
+}
+
+/**
  * Phase 2 D-01, D-02, D-25: turns the ids a client chose into the audience the event stores. An
  * empty list is the whole table. Anything else must be 1 to MAX_PLAYERS different active seats
  * of this table, without the author; the ids are untrusted, so one wrong id refuses the message

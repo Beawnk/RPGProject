@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	MAX_PLAYERS,
 	audienceSchema,
+	isOverheard,
 	validateRecipients,
 	visibleTo,
 	type Audience,
@@ -43,6 +44,39 @@ describe("visibleTo (Phase 2 D-01, D-25, ACCS-06)", () => {
 	it("hides a whisper from a third player", () => {
 		expect(visibleTo({ seatId: "ana", audience: toBia }, caio)).toBe(false);
 		expect(visibleTo({ seatId: "gm", audience: toBia }, caio)).toBe(false);
+	});
+});
+
+describe("isOverheard (FEED-04, D-01: the GM's two tabs)", () => {
+	const whisper = (seatId: string, ...to: string[]) => ({
+		seatId,
+		audience: { kind: "whisper" as const, to },
+	});
+
+	it("is false for a whisper the GM wrote", () => {
+		expect(isOverheard(whisper("gm", "bia"), gm)).toBe(false);
+	});
+
+	it("is false for a whisper that names the GM, alone or with others", () => {
+		expect(isOverheard(whisper("ana", "gm"), gm)).toBe(false);
+		expect(isOverheard(whisper("ana", "bia", "gm"), gm)).toBe(false);
+	});
+
+	it("is true for a whisper between players", () => {
+		expect(isOverheard(whisper("ana", "bia"), gm)).toBe(true);
+		expect(isOverheard(whisper("ana", "bia", "caio"), gm)).toBe(true);
+	});
+
+	it("is false for what was said to the whole table", () => {
+		expect(isOverheard({ seatId: "ana", audience: table }, gm)).toBe(false);
+	});
+
+	it("is false for any player, even one who is not in the whisper", () => {
+		expect([ana, bia, caio].map((viewer) => isOverheard(whisper("ana", "bia"), viewer))).toEqual([
+			false,
+			false,
+			false,
+		]);
 	});
 });
 

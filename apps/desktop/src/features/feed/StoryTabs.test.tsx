@@ -1,0 +1,275 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { FeedPage, Seat, TableEvent } from "@rpg/core";
+import { Provider } from "react-redux";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { getChapterPage } from "@/services/api";
+import { makeStore } from "@/store/store";
+import { eventsReceived, snapshotLoaded } from "@/store/tableSlice";
+import { FeedList } from "./FeedList";
+import { StoryTabs } from "./StoryTabs";
+import {
+	makeChapter,
+	makeChapterList,
+	makeEvent,
+	makePage,
+	makeSeat,
+	makeSeatList,
+	makeSnapshot,
+} from "@/test/fixtures";
+import { fakeListLayout, ROW } from "@/test/listLayout";
+
+vi.mock("@/services/api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/services/api")>();
+	return { ...actual, getChapterPage: vi.fn() };
+});
+
+const getChapterPageMock = vi.mocked(getChapterPage);
+
+const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
+const seats: Seat[] = [
+	makeSeat(),
+	makeSeat({ id: "lucas", role: "player", displayName: "Lucas", joinedAt: 2 }),
+	makeSeat({ id: "marina", role: "player", displayName: "Marina", joinedAt: 3 }),
+	makeSeat({ id: "bia", role: "player", displayName: "Bia", joinedAt: 4 }),
+];
+const today = new Date();
+const T0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+
+const said = (seq: number, body = `narração ${seq}`) =>
+	makeEvent({ seq, body, createdAt: T0 + seq * 1000 });
+const whisper = (seq: number, seatId: string, to: string[], body = `segredo ${seq}`) =>
+	makeEvent({
+		seq,
+		type: "speech",
+		seatId,
+		body,
+		createdAt: T0 + seq * 1000,
+		audience: { kind: "whisper", to },
+	});
+
+/** Lucas to Marina three times, Lucas to the GM, the GM to Bia. */
+const session: TableEvent[] = [
+	whisper(1, "lucas", ["marina"]),
+	whisper(2, "lucas", ["marina"]),
+	whisper(3, "marina", ["lucas"]),
+	whisper(4, "lucas", ["gm"]),
+	whisper(5, "gm", ["bia"]),
+];
+
+let layout: ReturnType<typeof fakeListLayout>;
+let fetchSpy: MockInstance<typeof fetch>;
+
+beforeEach(() => {
+	layout = fakeListLayout();
+	fetchSpy = vi.spyOn(globalThis, "fetch");
+	getChapterPageMock.mockReset();
+});
+
+afterEach(() => {
+	layout.restore();
+	vi.restoreAllMocks();
+	vi.useRealTimers();
+});
+
+function setup(
+	events: TableEvent[] = session,
+	{ mySeatId = "gm", page }: { mySeatId?: string; page?: Partial<FeedPage> } = {},
+) {
+	const store = makeStore();
+	store.dispatch(
+		snapshotLoaded(
+			makeSnapshot({
+				table: { id: TABLE_ID, name: "A Sala Escura", createdAt: T0 },
+				mySeatId,
+				seats: makeSeatList(seats),
+				chapters: makeChapterList([makeChapter({ openedAt: T0 })]),
+				headSeq: events.at(-1)?.seq ?? 0,
+				story: { chapterNumber: 1, page: makePage(events, page) },
+			}),
+		),
+	);
+	render(
+		<Provider store={store}>
+			<StoryTabs tableId={TABLE_ID}>
+				{(feed) => <FeedList key={feed.view} onOpenChapter={vi.fn()} {...feed} />}
+			</StoryTabs>
+		</Provider>,
+	);
+	return store;
+}
+
+const log = () => screen.getByRole("log", { name: "Mensagens da mesa" });
+const storyTab = () => screen.getByRole("tab", { name: /^História/ });
+const whispersTab = () => screen.getByRole("tab", { name: /^Sussurros/ });
+const viewButton = () => screen.getByRole("button", { name: "Ver sussurros de Lucas e Marina" });
+/** The compact line, as one sentence. */
+const line = () => viewButton().parentElement!;
+/** The row of a message, the one "Ver" focuses. */
+const rowOf = (body: string) => screen.getByText(body).closest("[data-feed-row]")!;
+const receive = (store: ReturnType<typeof makeStore>, ...events: TableEvent[]) =>
+	act(() => {
+		store.dispatch(eventsReceived({ tableId: TABLE_ID, events }));
+	});
+
+describe("StoryTabs, the GM's 'História' (UI-SPEC Abas História | Sussurros)", () => {
+	it("opens on 'História', with the start line in both tabs", async () => {
+		setup();
+		expect(storyTab()).toHaveAttribute("aria-selected", "true");
+		expect(whispersTab()).toHaveAttribute("aria-selected", "false");
+		expect(screen.getByText(/^Sessão 1 começou · /)).toBeInTheDocument();
+		await userEvent.setup().click(whispersTab());
+		expect(screen.getByText(/^Sessão 1 começou · /)).toBeInTheDocument();
+	});
+
+	it("shows one line for the whispers between players, without their text, and the GM's in place", () => {
+		setup();
+		expect(line()).toHaveTextContent("Lucas e Marina estão sussurrando (3) ·Ver");
+		for (const hidden of ["segredo 1", "segredo 2", "segredo 3"]) {
+			expect(screen.queryByText(hidden)).toBeNull();
+			expect(document.body).not.toHaveTextContent(hidden);
+		}
+		expect(rowOf("segredo 4").querySelector("article")).toHaveClass("border-dashed");
+		expect(screen.getByText("segredo 5")).toBeInTheDocument();
+	});
+
+	it("says no count for a single whisper", () => {
+		setup([whisper(1, "lucas", ["marina"])]);
+		expect(line()).toHaveTextContent("Lucas e Marina estão sussurrando ·Ver");
+	});
+
+	it("a whisper that joins the line counts, is news to whoever scrolled up, and keeps the focus on 'Ver'", () => {
+		const store = setup([
+			...Array.from({ length: 8 }, (_, i) => said(i + 1)),
+			whisper(9, "lucas", ["marina"]),
+		]);
+		viewButton().focus();
+		log().scrollTop = 0;
+		fireEvent.scroll(log());
+		receive(store, whisper(10, "marina", ["lucas"]));
+		expect(line()).toHaveTextContent("estão sussurrando (2)");
+		expect(screen.getByRole("button", { name: "Novas mensagens" })).toBeInTheDocument();
+		expect(viewButton()).toHaveFocus();
+		expect(document.body).not.toHaveTextContent("segredo 10");
+	});
+});
+
+describe("StoryTabs, 'Sussurros' and 'Ver'", () => {
+	it("shows the five whispers with their outline and 'Responder em sussurro', and no narration", async () => {
+		setup([said(0, "A porta range."), ...session]);
+		await userEvent.setup().click(whispersTab());
+		for (const seq of [1, 2, 3, 4, 5]) {
+			expect(rowOf(`segredo ${seq}`).querySelector("article")).toHaveClass("border-dashed");
+		}
+		expect(screen.queryByText("A porta range.")).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Ver sussurros/ })).toBeNull();
+		expect(screen.getAllByRole("button", { name: "Responder em sussurro" }).length).toBe(4);
+		expect(screen.getByText("Hoje")).toBeInTheDocument();
+	});
+
+	it("'Ver' changes the tab, scrolls to the first whisper of the line, focuses and highlights it for 2 s", () => {
+		vi.useFakeTimers();
+		setup();
+		fireEvent.click(viewButton());
+		expect(whispersTab()).toHaveAttribute("aria-selected", "true");
+		const row = rowOf("segredo 1");
+		expect(row).toHaveFocus();
+		expect(row).toHaveAttribute("tabindex", "-1");
+		// The start line and "Hoje" are above it.
+		expect(log().scrollTop).toBe(2 * ROW);
+		expect(row).toHaveClass("[&>article]:bg-accent");
+		act(() => vi.advanceTimersByTime(1999));
+		expect(row).toHaveClass("[&>article]:bg-accent");
+		act(() => vi.advanceTimersByTime(1));
+		expect(row).not.toHaveClass("[&>article]:bg-accent");
+		// The fade is motion, so it is off under prefers-reduced-motion.
+		expect(row).toHaveClass("[&>article]:motion-safe:transition-colors");
+		expect(row).toHaveFocus();
+		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+
+	it("jumps only once: coming back to the tab opens at the end, with nothing highlighted", async () => {
+		setup();
+		const user = userEvent.setup();
+		await user.click(viewButton());
+		await user.click(storyTab());
+		await user.click(whispersTab());
+		expect(rowOf("segredo 1")).not.toHaveAttribute("tabindex");
+		expect(rowOf("segredo 1")).not.toHaveClass("[&>article]:bg-accent");
+		// Start line, "Hoje" and five rows in a window of 400px.
+		expect(log().scrollTop).toBe(7 * ROW - 400);
+	});
+
+	it("remembers the tab of the table while the app is open", async () => {
+		const store = setup();
+		await userEvent.setup().click(whispersTab());
+		expect(store.getState().composer.storyTabByTable[TABLE_ID]).toBe("whispers");
+	});
+});
+
+describe("StoryTabs, 'Sussurros' with nothing to show", () => {
+	const EMPTY = "Nenhum sussurro nesta sessão.";
+	/** Enough narration that "História" asks for nothing by itself. */
+	const narrations = Array.from({ length: 8 }, (_, i) => said(101 + i));
+	let pages: ((page: FeedPage) => void)[];
+
+	beforeEach(() => {
+		pages = [];
+		getChapterPageMock.mockImplementation(() => new Promise((resolve) => pages.push(resolve)));
+	});
+	const answer = (page: FeedPage) => act(async () => pages.at(-1)!(page));
+
+	it("says it at once when the window holds the whole session", async () => {
+		setup(narrations);
+		await userEvent.setup().click(whispersTab());
+		expect(screen.getByText(EMPTY)).toBeInTheDocument();
+		expect(getChapterPageMock).not.toHaveBeenCalled();
+	});
+
+	it("asks for the older pages one at a time and shows the whispers found there", async () => {
+		setup(narrations, { page: { hasMoreBefore: true } });
+		expect(getChapterPageMock).not.toHaveBeenCalled();
+		await userEvent.setup().click(whispersTab());
+		expect(screen.queryByText(EMPTY)).toBeNull();
+		expect(screen.getByTestId("page-skeleton")).toBeInTheDocument();
+		expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 1, { before: 101 });
+
+		// A page with no whisper: still nothing to say, and the one before it is asked for.
+		await answer(makePage([said(51)], { hasMoreBefore: true, hasMoreAfter: true }));
+		expect(screen.queryByText(EMPTY)).toBeNull();
+		expect(getChapterPageMock).toHaveBeenLastCalledWith(TABLE_ID, 1, { before: 51 });
+
+		await answer(makePage([whisper(2, "lucas", ["marina"])], { hasMoreAfter: true }));
+		expect(screen.getByText("segredo 2")).toBeInTheDocument();
+		expect(screen.queryByText(EMPTY)).toBeNull();
+		expect(getChapterPageMock).toHaveBeenCalledTimes(2);
+	});
+
+	it("says it only after the last older page", async () => {
+		setup(narrations, { page: { hasMoreBefore: true } });
+		await userEvent.setup().click(whispersTab());
+		await answer(makePage([said(51)], { hasMoreAfter: true }));
+		expect(screen.getByText(EMPTY)).toBeInTheDocument();
+	});
+
+	it("keeps quiet while the session has newer messages to load", async () => {
+		setup(narrations, { page: { hasMoreAfter: true } });
+		await userEvent.setup().click(whispersTab());
+		expect(screen.queryByText(EMPTY)).toBeNull();
+		expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 1, { after: 108 });
+		await answer(makePage([said(109)], { hasMoreBefore: true }));
+		expect(screen.getByText(EMPTY)).toBeInTheDocument();
+	});
+});
+
+describe("StoryTabs for a player", () => {
+	it("has no tab bar, and the whispers the player received stay in place", () => {
+		setup(
+			session.filter((event) => event.seq <= 3),
+			{ mySeatId: "marina" },
+		);
+		expect(screen.queryByRole("tablist")).toBeNull();
+		expect(within(log()).getByText("segredo 1")).toBeInTheDocument();
+		expect(within(log()).queryByText(/estão sussurrando/)).toBeNull();
+	});
+});

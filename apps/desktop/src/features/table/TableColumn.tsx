@@ -4,13 +4,10 @@ import { ConversationName } from "@/features/conversation/ConversationName";
 import { ConversationPanel } from "@/features/conversation/ConversationPanel";
 import { countOnline } from "@/features/participants/order";
 import { ParticipantsPanel } from "@/features/participants/ParticipantsPanel";
+import { TAB_TRIGGER } from "@/lib/tabTrigger";
 import { tabChosen, type TableTab } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
-
-/** Selected: foreground with a 2px bottom rule, never the accent (UI-SPEC "Coluna da mesa"). */
-const TRIGGER =
-	"h-full gap-1 rounded-none text-muted-foreground focus-visible:ring-inset data-[state=active]:text-foreground group-data-[orientation=horizontal]/tabs:after:bottom-0";
 
 /**
  * Phase 2 D-06: the column beside the story, with the Conversa first and the participants
@@ -38,11 +35,11 @@ export function TableColumn({ tableId, inSheet = false }: { tableId: string; inS
 				<TabsTrigger
 					value="conversation"
 					aria-label={strings.conversation.name}
-					className={TRIGGER}
+					className={TAB_TRIGGER}
 				>
 					<ConversationName />
 				</TabsTrigger>
-				<TabsTrigger value="participants" className={TRIGGER}>
+				<TabsTrigger value="participants" className={TAB_TRIGGER}>
 					{strings.participants.tab(onlineCount)}
 				</TabsTrigger>
 			</TabsList>

@@ -7,6 +7,9 @@ export type PlayerMode = "action" | "speech";
 /** Phase 2 D-06: the two tabs of the column beside the story. */
 export type TableTab = "conversation" | "participants";
 
+/** UI-SPEC "Abas História | Sussurros": the GM's two views of the session on screen. */
+export type StoryTab = "story" | "whispers";
+
 export type SendState = "idle" | "sending" | "failed";
 
 /** What a person is writing in one composer of one table. */
@@ -41,6 +44,8 @@ export interface ComposerState {
 	 */
 	recipients: Record<string, Partial<Record<Channel, string[]>>>;
 	tabByTable: Record<string, TableTab>;
+	/** The GM's tab over the story, per table; missing is "História". */
+	storyTabByTable: Record<string, StoryTab>;
 	/** The closing each table's player already asked "Pedir a próxima sessão" about. */
 	askedNext: Record<string, ChapterClosing>;
 }
@@ -50,6 +55,7 @@ const initialState: ComposerState = {
 	drafts: {},
 	recipients: {},
 	tabByTable: {},
+	storyTabByTable: {},
 	askedNext: {},
 };
 
@@ -75,6 +81,9 @@ const composerSlice = createSlice({
 		},
 		tabChosen: (state, action: PayloadAction<{ tableId: string; tab: TableTab }>) => {
 			state.tabByTable[action.payload.tableId] = action.payload.tab;
+		},
+		storyTabChosen: (state, action: PayloadAction<{ tableId: string; tab: StoryTab }>) => {
+			state.storyTabByTable[action.payload.tableId] = action.payload.tab;
 		},
 		draftChanged: (state, action: PayloadAction<DraftKey & { text: string }>) => {
 			const draft = draftOf(state, action.payload);
@@ -121,6 +130,7 @@ export const {
 	modeChosen,
 	recipientsChosen,
 	tabChosen,
+	storyTabChosen,
 	draftChanged,
 	sendStarted,
 	sendSucceeded,

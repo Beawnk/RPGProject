@@ -13,7 +13,8 @@ import { storyNotice } from "@/features/chapters/labels";
 import { Composer } from "@/features/composer/Composer";
 import { ConversationName } from "@/features/conversation/ConversationName";
 import { ConnectionBanner } from "@/features/connection/ConnectionBanner";
-import { FeedList } from "@/features/feed/FeedList";
+import { FeedList, type FeedViewProps } from "@/features/feed/FeedList";
+import { StoryTabs } from "@/features/feed/StoryTabs";
 import { InviteDialog } from "@/features/invite/InviteDialog";
 import { countOnline } from "@/features/participants/order";
 import { TableColumn } from "@/features/table/TableColumn";
@@ -164,6 +165,19 @@ export function TableScreen() {
 	const failedChapter = feedLoading && feedError !== null ? feed.viewedChapter : null;
 	const onlineCount = countOnline(seats, online);
 
+	/** What fills the story's column, in each of the GM's tabs or alone for a player. */
+	function storyColumn(feedView: FeedViewProps) {
+		if (failedChapter !== null) return <StoryError onRetry={() => goToChapter(failedChapter)} />;
+		if (feedLoading) return <FeedSkeleton />;
+		return (
+			<FeedList
+				key={`${tableId}-${feed.viewedChapter ?? "none"}-${feedView.view ?? "all"}`}
+				onOpenChapter={openChapterDialog}
+				{...feedView}
+			/>
+		);
+	}
+
 	useEffect(() => {
 		void dispatch(openTable(tableId));
 	}, [dispatch, tableId]);
@@ -305,15 +319,8 @@ export function TableScreen() {
 										</div>
 									</div>
 								</div>
-							) : failedChapter !== null ? (
-								<StoryError onRetry={() => goToChapter(failedChapter)} />
-							) : feedLoading ? (
-								<FeedSkeleton />
 							) : (
-								<FeedList
-									key={`${tableId}-${feed.viewedChapter ?? "none"}`}
-									onOpenChapter={openChapterDialog}
-								/>
+								<StoryTabs tableId={tableId}>{storyColumn}</StoryTabs>
 							)}
 						</main>
 

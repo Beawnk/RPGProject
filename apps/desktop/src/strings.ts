@@ -164,6 +164,17 @@ export const strings = {
 		from: "Sussurro de ",
 		fromTo: " para ",
 		you: "você",
+		/** The GM's two tabs over the story (UI-SPEC "Abas História | Sussurros"). */
+		storyTab: "História",
+		whispersTab: "Sussurros",
+		/** After the names of a whisper between players: "Lucas e Marina estão sussurrando". */
+		whispering: " estão sussurrando",
+		/** " (3)", only from two whispers on. */
+		whisperingCount: (count: number) => ` (${count})`,
+		view: "Ver",
+		/** Accessible name of "Ver". `names` is the joined list. */
+		viewLabel: (names: string) => `Ver sussurros de ${names}`,
+		noneInChapter: "Nenhum sussurro nesta sessão.",
 	},
 	/** FEED-03: the chat outside the story. "OOC" shows only as a hint beside the name. */
 	conversation: {

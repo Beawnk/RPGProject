@@ -43,7 +43,9 @@ const view = (rows: FeedRow[]) =>
 			? row.label
 			: row.kind === "chapterStart"
 				? `start ${row.number}`
-				: row.event.seq,
+				: row.kind === "whisperGroup"
+					? `${row.names.join("+")} x${row.count} [${row.seqs.join(",")}]`
+					: row.event.seq,
 	);
 
 describe("buildFeedRows (day dividers, D-07)", () => {
@@ -144,6 +146,94 @@ describe("buildFeedRows for the Conversa (Phase 2 D-08)", () => {
 		]);
 		expect(view(buildFeedRows(page, null, seats, day))).toEqual(["Hoje", 1, 2]);
 		expect(buildFeedRows(makePage(), null, seats, day)).toEqual([]);
+	});
+});
+
+describe("buildFeedRows for the GM's tabs (UI-SPEC Abas História | Sussurros)", () => {
+	const day = at(2026, 12, 15, 21);
+	const chapter = makeChapter({ number: 1, openedAt: day });
+	const table: Seat[] = [
+		makeSeat(),
+		makeSeat({ id: "l", role: "player", displayName: "Lucas", joinedAt: 2 }),
+		makeSeat({ id: "m", role: "player", displayName: "Marina", joinedAt: 3 }),
+		makeSeat({ id: "b", role: "player", displayName: "Bia", joinedAt: 4 }),
+	];
+	const gm = table[0]!;
+	const whisper = (seq: number, seatId: string, to: string[], createdAt = day + seq) => ({
+		...event(seq, "speech", seatId, createdAt),
+		audience: { kind: "whisper" as const, to },
+	});
+	const said = (seq: number, createdAt = day + seq) => event(seq, "narration", "gm", createdAt);
+	/** The GM's "História" after the start line and the first day divider. */
+	const story = (events: TableEvent[]) =>
+		view(buildFeedRows(makePage(events), chapter, table, day, { view: "story", viewer: gm })).slice(
+			2,
+		);
+
+	const events = [
+		whisper(1, "l", ["m"]),
+		whisper(2, "l", ["m"]),
+		whisper(3, "m", ["l"]),
+		whisper(4, "l", ["gm"]),
+		whisper(5, "gm", ["b"]),
+	];
+
+	it("'story' joins whispers among the same people, whatever the direction, and keeps the GM's", () => {
+		expect(story(events)).toEqual(["Lucas+Marina x3 [1,2,3]", 4, 5]);
+	});
+
+	it("starts another line after a narration, and after a day divider", () => {
+		expect(story([whisper(1, "l", ["m"]), said(2), whisper(3, "l", ["m"])])).toEqual([
+			"Lucas+Marina x1 [1]",
+			2,
+			"Lucas+Marina x1 [3]",
+		]);
+		const tomorrow = at(2026, 12, 16, 1);
+		expect(story([whisper(1, "l", ["m"]), whisper(2, "l", ["m"], tomorrow)])).toEqual([
+			"Lucas+Marina x1 [1]",
+			expect.any(String),
+			"Lucas+Marina x1 [2]",
+		]);
+	});
+
+	it("starts another line when the set of people changes", () => {
+		expect(
+			story([whisper(1, "l", ["m"]), whisper(2, "l", ["b", "m"]), whisper(3, "l", ["m"])]),
+		).toEqual(["Lucas+Marina x1 [1]", "Bia+Lucas+Marina x1 [2]", "Lucas+Marina x1 [3]"]);
+	});
+
+	it("names the line by the newest whisper, and carries none of the text", () => {
+		const rows = buildFeedRows(makePage(events), chapter, table, day, {
+			view: "story",
+			viewer: gm,
+		});
+		const line = rows.find((row) => row.kind === "whisperGroup");
+		expect(line?.key).toBe("whispers-3");
+		expect(line && rowAuthor(line)).toBeNull();
+		expect(line).not.toHaveProperty("event");
+	});
+
+	it("'whispers' has the start line and every whisper, the GM's too, with their days", () => {
+		const page = makePage([
+			said(1),
+			whisper(2, "l", ["m"]),
+			event(3, "chapter.closed", "gm", day + 3),
+			whisper(4, "gm", ["b"], at(2026, 12, 16, 1)),
+		]);
+		const rows = buildFeedRows(page, chapter, table, at(2026, 12, 16, 10), { view: "whispers" });
+		expect(view(rows)).toEqual(["start 1", "Ontem", 2, "Hoje", 4]);
+	});
+
+	it("'all' (the default) leaves every whisper in place", () => {
+		expect(view(buildFeedRows(makePage(events), chapter, table, day))).toEqual([
+			"start 1",
+			"Hoje",
+			1,
+			2,
+			3,
+			4,
+			5,
+		]);
 	});
 });
 
