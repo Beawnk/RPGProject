@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-05-PLAN.md
-last_updated: "2026-12-22T13:52:11.844Z"
+stopped_at: Completed 02-06-PLAN.md
+last_updated: "2026-12-22T14:55:43.309Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 02 execution started
-state_head: 1d6c51842d7ca467c756a3b6cbd576731381cb14
+state_head: 9d78438b851ecab51803351457c04399b22fe5c7
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 16
+  completed_plans: 17
   percent: 13
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 6 of 16
+Plan: 7 of 16
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 02 execution started
 
@@ -74,6 +74,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P03 | 12min | 2 tasks | 48 files |
 | Phase 02 P04 | 16min | 2 tasks | 42 files |
 | Phase 02 P05 | 15min | 2 tasks | 26 files |
+| Phase 02 P06 | 15min | 2 tasks | 33 files |
 
 ## Accumulated Context
 
@@ -131,6 +132,10 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-05: the sync cursor moves by scannedThrough (catch-up) or by live frames only once the sync of the current socket opening finished; services/sync.ts owns snapshot, pages, reload and the 3 s retry
 - [Phase 02]: 02-05: codes that end the table's connection live in isFinalRefusal (services/sync.ts); 02-15 adds the seat-moved code there
 - [Phase 02]: 02-05: a frame other than 'ping' closes the socket with 1008 (IN-03 closed); 'ping' is answered without waking the room (RESEARCH A1 proven)
+- [Phase 02]: 02-06: closing and reopening a chapter are no-ops when the state is already the asked one (no clientCmdId, no event, no revision); a new chapter command goes through TableRoom.changeChapter
+- [Phase 02]: 02-06: storyNotice (features/chapters/labels.ts) alone picks the story footer's text and buttons; null means the composer shows
+- [Phase 02]: 02-06: 'Pedir a próxima sessão' is one Conversa message per click, tied to one closing (number and closedAt), in memory only
+- [Phase 02]: 02-06: AlertDialogAction/Cancel pass className to Button (merged, not joined); a test that only looks for the wanted class does not prove the color
 
 ### Pending Todos
 
@@ -170,6 +175,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T13:52:11.585Z
-Stopped at: Completed 02-05-PLAN.md
+Last session: 2026-12-22T14:55:43.062Z
+Stopped at: Completed 02-06-PLAN.md
 Resume file: None
