@@ -38,6 +38,9 @@ describe("an id that was never a table (CR-01)", () => {
 			[`/api/tables/${tableId}/chapters/1`, { ...json({ title: "A cripta" }), method: "PATCH" }],
 			[`/api/tables/${tableId}/chapters/1/events`, {}],
 			[`/api/tables/${tableId}/chapters/1/events?from=start`, {}],
+			[`/api/tables/${tableId}/chapters/1/events?before=9`, {}],
+			[`/api/tables/${tableId}/chapters/1/events?after=9`, {}],
+			[`/api/tables/${tableId}/conversation/events?before=9`, {}],
 			[`/api/tables/${tableId}/chapters/1/close`, { method: "POST" }],
 			[`/api/tables/${tableId}/chapters/1/reopen`, { method: "POST" }],
 		];

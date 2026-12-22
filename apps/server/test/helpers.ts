@@ -209,6 +209,15 @@ export function getChapterPage(
 	return call(`/api/tables/${tableId}/chapters/${number}/events${query}`, authed(token));
 }
 
+/** GET /conversation/events (FEED-03): the messages of the Conversa before a seq. */
+export function getConversationPage(
+	token: string,
+	tableId: string,
+	query: string,
+): Promise<Response> {
+	return call(`/api/tables/${tableId}/conversation/events${query}`, authed(token));
+}
+
 /** POST /messages with a story message (narration, action or speech) for the table, or `to` some. */
 export function postStory(
 	token: string,
@@ -450,6 +459,13 @@ export const READ_PATHS: ReadPath[] = [
 		covers: ({ channel }) => channel === "story",
 		expectedStatus: memberStatus,
 	})),
+	{
+		name: "GET /conversation/events?before=",
+		read: (token, tableId) =>
+			getConversationPage(token, tableId, `?before=${Number.MAX_SAFE_INTEGER}`),
+		covers: ({ channel }) => channel === "conversation",
+		expectedStatus: memberStatus,
+	},
 ];
 
 /**

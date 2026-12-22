@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FEED_PAGE_SIZE, type TableEvent } from "@rpg/core";
+import { FEED_PAGE_SIZE, feedPageSchema, type FeedPage, type TableEvent } from "@rpg/core";
 import {
 	cmdId,
 	connect,
 	createDevice,
+	getConversationPage,
+	insertEvents,
+	numbered,
 	openChapter,
 	postConversation,
 	postStory,
@@ -131,5 +134,91 @@ describe("Conversa: POST /messages with channel conversation (FEED-03, D-05, D-0
 		expect(conversation.hasMoreBefore).toBe(true);
 		expect(conversation.events[0]!.body).toBe("mensagem 2");
 		expect(conversation.events.at(-1)!.body).toBe(`mensagem ${FEED_PAGE_SIZE + 1}`);
+	});
+});
+
+describe("GET /conversation/events?before= (FEED-03, Phase 2 D-13)", () => {
+	async function pageOf(token: string, tableId: string, before: number | null): Promise<FeedPage> {
+		const response = await getConversationPage(token, tableId, `?before=${before}`);
+		expect(response.status).toBe(200);
+		return feedPageSchema.parse(await response.json());
+	}
+
+	it("goes back to 'criou a mesa', every message once and in order", async () => {
+		const { gm, tableId } = await tableWith([], { chapter: true });
+		const seatId = await seatIdOf(gm.token, tableId);
+		// The story of the same table never shows here.
+		await insertEvents(tableId, [
+			...numbered(seatId, 70, null),
+			{ seatId, body: "na história" },
+			...numbered(seatId, 50, null),
+		]);
+		const { conversation } = await snapshotOf(gm.token, tableId);
+		const pages = [conversation as FeedPage];
+		while (pages[0]!.hasMoreBefore) {
+			pages.unshift(await pageOf(gm.token, tableId, pages[0]!.beforeCursor));
+		}
+		// 120 messages and who created the table.
+		expect(pages.map((page) => page.events.length)).toEqual([21, 50, 50]);
+		const events = pages.flatMap((page) => page.events);
+		expect(events[0]!.type).toBe("table.created");
+		expect(bodies(events.slice(1))).toEqual([
+			...Array.from({ length: 70 }, (_, i) => `#${i + 1}`),
+			...Array.from({ length: 50 }, (_, i) => `#${i + 1}`),
+		]);
+		expect(events.every((event) => event.chapterNumber === null)).toBe(true);
+	});
+
+	it("with exactly 50 rows there is no older page; with 51 it has one row", async () => {
+		const { gm, tableId } = await tableWith([]);
+		const seatId = await seatIdOf(gm.token, tableId);
+		await insertEvents(tableId, numbered(seatId, 49, null));
+		expect((await snapshotOf(gm.token, tableId)).conversation).toMatchObject({
+			hasMoreBefore: false,
+		});
+		await insertEvents(tableId, numbered(seatId, 1, null));
+		const { conversation } = await snapshotOf(gm.token, tableId);
+		expect(conversation.hasMoreBefore).toBe(true);
+		const older = await pageOf(gm.token, tableId, conversation.beforeCursor);
+		expect(older.events.map((event) => event.type)).toEqual(["table.created"]);
+		expect(older.hasMoreBefore).toBe(false);
+	});
+
+	it("leaves out the whispers of others, and says nothing about them", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia"]);
+		const gmSeat = await seatIdOf(gm.token, tableId);
+		const to = [await seatIdOf(players[0]!.token, tableId)];
+		const secret = { seatId: gmSeat, body: "segredo", to, chapter: null };
+		await insertEvents(tableId, [
+			secret,
+			...numbered(gmSeat, 47, null),
+			...Array.from({ length: 10 }, () => secret),
+		]);
+		// For Bia: who created, who joined twice and 47 messages, exactly one page.
+		const forBia = await pageOf(players[1]!.token, tableId, Number.MAX_SAFE_INTEGER);
+		expect(forBia.events).toHaveLength(50);
+		expect(bodies(forBia.events)).not.toContain("segredo");
+		expect(forBia.hasMoreBefore).toBe(false);
+		const forAna = await pageOf(players[0]!.token, tableId, Number.MAX_SAFE_INTEGER);
+		expect(bodies(forAna.events)).toContain("segredo");
+		expect(forAna.hasMoreBefore).toBe(true);
+	});
+
+	it.each(["", "?before=", "?before=abc", "?before=-1", "?after=1"])(
+		"refuses '%s' with 400",
+		async (query) => {
+			const { gm, tableId } = await tableWith([]);
+			const response = await getConversationPage(gm.token, tableId, query);
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({ error: "invalid_input" });
+		},
+	);
+
+	it("answers 404 not_member to a device outside the table", async () => {
+		const { tableId } = await tableWith([]);
+		const stranger = await createDevice("Estranho");
+		const response = await getConversationPage(stranger.token, tableId, "?before=9");
+		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ error: "not_member" });
 	});
 });

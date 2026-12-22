@@ -5,7 +5,13 @@ import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, getChapterPage, getInvite } from "@/services/api";
 import { makeStore, type AppStore } from "@/store/store";
-import { eventsReceived, feedReloadStarted, showChapter, snapshotLoaded } from "@/store/tableSlice";
+import {
+	chaptersUpdated,
+	eventsReceived,
+	feedReloadStarted,
+	showChapter,
+	snapshotLoaded,
+} from "@/store/tableSlice";
 import { FeedList } from "./FeedList";
 import {
 	makeChapter,
@@ -545,6 +551,246 @@ describe("FeedList older messages (UI-SPEC Paginação)", () => {
 		// The page asked for the old window would leave a gap in the new one.
 		await answer(makePage(story(51, 100), { hasMoreBefore: true, hasMoreAfter: true }));
 		expect(screen.queryByText("mensagem 51")).toBeNull();
+	});
+});
+
+describe("FeedList next messages of an old session (UI-SPEC Paginação)", () => {
+	const LOADING = "Carregando mais mensagens…";
+	const FAILED = "Não foi possível carregar as próximas mensagens.";
+	const story = (from: number, to: number, seatId = "gm") =>
+		Array.from({ length: to - from + 1 }, (_, i) => event(from + i, "narration", seatId));
+	const closing = (seq: number) => event(seq, "chapter.closed", "gm");
+	/** scrollTop at the end of a list with this many rows. */
+	const endOf = (rows: number) => rows * ROW - VIEWPORT;
+
+	let layout: ReturnType<typeof fakeListLayout>;
+	let pages: { resolve: (page: FeedPage) => void; reject: (error: unknown) => void }[];
+	/** What the lists asked a ResizeObserver to call. */
+	let resized: (() => void)[];
+
+	beforeEach(() => {
+		layout = fakeListLayout();
+		pages = [];
+		resized = [];
+		vi.stubGlobal(
+			"ResizeObserver",
+			class {
+				constructor(callback: () => void) {
+					resized.push(callback);
+				}
+				observe() {}
+				unobserve() {}
+				disconnect() {}
+			},
+		);
+		getChapterPageMock.mockReset();
+		getChapterPageMock.mockImplementation(
+			() => new Promise((resolve, reject) => pages.push({ resolve, reject })),
+		);
+	});
+	afterEach(() => layout.restore());
+
+	const frame = () =>
+		act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+	const answer = async (page: FeedPage) => {
+		await act(async () => pages.at(-1)!.resolve(page));
+		await frame();
+	};
+	const fail = () => act(async () => pages.at(-1)!.reject(new ApiError("network")));
+
+	/** Ana reads Sessão 1, closed, from its beginning. */
+	async function setupStart(first: TableEvent[], hasMoreAfter = true) {
+		const store = makeStore();
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({
+					table: { id: TABLE_ID, name: "A Sala Escura", createdAt: T0 },
+					mySeatId: "p1",
+					seats: makeSeatList(seats),
+					chapters: makeChapterList([makeChapter({ openedAt: T0, closedAt: T0 + 9000 })], 2),
+					headSeq: 300,
+				}),
+			),
+		);
+		const chosen = { tableId: TABLE_ID, number: 1 };
+		store.dispatch(showChapter.pending("request", chosen));
+		store.dispatch(showChapter.fulfilled(makePage(first, { hasMoreAfter }), "request", chosen));
+		render(
+			<Provider store={store}>
+				<FeedList onOpenChapter={onOpenChapter} />
+			</Provider>,
+		);
+		await frame();
+		return store;
+	}
+
+	// The start line, "Hoje" and 50 messages.
+	const ROWS = 52;
+
+	it("asks once within 200px of the end, for what comes after; at 201px it does not", async () => {
+		await setupStart(story(1, 50));
+		expect(log().scrollTop).toBe(0);
+		scrollReaderTo(endOf(ROWS) - 201);
+		expect(getChapterPageMock).not.toHaveBeenCalled();
+		scrollReaderTo(endOf(ROWS) - 200);
+		expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 1, { after: 50 });
+
+		const blocks = screen.getByTestId("page-skeleton");
+		expect(log().firstElementChild?.lastElementChild).toBe(blocks);
+		expect(blocks.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(2);
+		expect(screen.getByText(LOADING)).toHaveClass("sr-only");
+		scrollReaderTo(endOf(ROWS));
+		expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("scrolling up from the first line asks for nothing", async () => {
+		await setupStart(story(1, 50));
+		scrollReaderTo(150);
+		scrollReaderTo(0);
+		expect(getChapterPageMock).not.toHaveBeenCalled();
+	});
+
+	it("the reader stays where they are, even at the very end and with their own message last", async () => {
+		await setupStart(story(1, 50));
+		scrollReaderTo(endOf(ROWS));
+		const at = log().scrollTop;
+		await answer(makePage(story(51, 100, "p1"), { hasMoreBefore: true, hasMoreAfter: true }));
+		expect(log().scrollTop).toBe(at);
+		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
+		expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+		scrollReaderTo(endOf(ROWS + 50));
+		expect(getChapterPageMock).toHaveBeenLastCalledWith(TABLE_ID, 1, { after: 100 });
+	});
+
+	it("the last page brings the end line, and nothing more is asked for", async () => {
+		await setupStart(story(1, 50));
+		expect(screen.queryByText(/^Sessão 1 encerrada/)).toBeNull();
+		scrollReaderTo(endOf(ROWS));
+		await answer(makePage([event(51, "speech", "p1"), closing(52)], { hasMoreBefore: true }));
+		expect(log().firstElementChild?.lastElementChild).toHaveTextContent(/^Sessão 1 encerrada · /);
+		scrollReaderTo(endOf(ROWS + 2));
+		expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("reopened: live messages wait for the last page, then follow the older ones, each once", async () => {
+		const store = await setupStart(story(1, 50));
+		act(() => {
+			store.dispatch(
+				chaptersUpdated({
+					tableId: TABLE_ID,
+					chapters: makeChapterList([makeChapter({ openedAt: T0 })], 3),
+				}),
+			);
+		});
+		receive(store, event(301, "chapter.reopened", "gm"), event(302, "narration", "gm"));
+		expect(screen.queryByText("mensagem 302")).toBeNull();
+		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
+
+		scrollReaderTo(endOf(ROWS));
+		const at = log().scrollTop;
+		await answer(
+			makePage([...story(51, 60), closing(61), event(301, "chapter.reopened", "gm")], {
+				hasMoreBefore: true,
+			}),
+		);
+		const shown = screen.getAllByText(/^mensagem \d+$/).map((node) => node.textContent);
+		expect(shown.slice(-2)).toEqual(["mensagem 60", "mensagem 302"]);
+		expect(screen.getAllByText(/reabriu a sessão/)).toHaveLength(1);
+		expect(log().scrollTop).toBe(at);
+
+		// From here on it is a session like any other: the end is far, so the button offers it.
+		receive(store, event(303, "narration", "gm"));
+		expect(log().scrollTop).toBe(at);
+		expect(screen.getByRole("button", { name: NEW_MESSAGES })).toBeInTheDocument();
+	});
+
+	it("whoever is at the real end follows the next live message", async () => {
+		const store = await setupStart(story(1, 50));
+		scrollReaderTo(endOf(ROWS));
+		await answer(makePage([event(51, "speech", "gm")], { hasMoreBefore: true }));
+		scrollReaderTo(endOf(ROWS + 1));
+		receive(store, event(301, "chapter.reopened", "gm"));
+		expect(log().scrollTop).toBe(endOf(ROWS + 2));
+	});
+
+	it("a failure is told at the end, waits for 'Tentar de novo', and keeps what was loaded", async () => {
+		await setupStart(story(1, 50));
+		scrollReaderTo(endOf(ROWS) - 100);
+		await fail();
+		expect(log().firstElementChild?.lastElementChild).toHaveTextContent(FAILED);
+		scrollReaderTo(endOf(ROWS));
+		expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+		expect(screen.getByText("mensagem 50")).toBeInTheDocument();
+
+		await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de novo" }));
+		expect(getChapterPageMock).toHaveBeenCalledTimes(2);
+		expect(screen.queryByText(FAILED)).toBeNull();
+		expect(log()).toHaveFocus();
+		await answer(makePage([event(51, "speech", "gm")], { hasMoreBefore: true }));
+		expect(screen.getByText("mensagem 51")).toBeInTheDocument();
+	});
+
+	describe("a window shorter than the screen", () => {
+		it("asks for the next page by itself, one at a time, until the screen is full", async () => {
+			// Start line, "Hoje" and one message: 300px of 400.
+			await setupStart(story(1, 1));
+			expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 1, { after: 1 });
+			await answer(makePage(story(2, 2), { hasMoreBefore: true, hasMoreAfter: true }));
+			expect(getChapterPageMock).toHaveBeenCalledTimes(2);
+			expect(getChapterPageMock).toHaveBeenLastCalledWith(TABLE_ID, 1, { after: 2 });
+			await answer(makePage(story(3, 20), { hasMoreBefore: true, hasMoreAfter: true }));
+			expect(getChapterPageMock).toHaveBeenCalledTimes(2);
+			expect(log().scrollTop).toBe(0);
+		});
+
+		it("stops at the end of the session", async () => {
+			await setupStart(story(1, 1));
+			await answer(makePage([closing(2)], { hasMoreBefore: true }));
+			expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+		});
+
+		it("stops at a failure until 'Tentar de novo'", async () => {
+			await setupStart(story(1, 1));
+			await fail();
+			await frame();
+			expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+			await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de novo" }));
+			await answer(makePage(story(2, 2), { hasMoreBefore: true, hasMoreAfter: true }));
+			expect(getChapterPageMock).toHaveBeenCalledTimes(3);
+		});
+
+		it("does the same upwards, and stays at the end", async () => {
+			const store = makeStore();
+			store.dispatch(
+				snapshotLoaded(
+					makeSnapshot({
+						mySeatId: "p1",
+						seats: makeSeatList(seats),
+						chapters: makeChapterList([makeChapter({ openedAt: T0 })]),
+						headSeq: 150,
+						story: { chapterNumber: 1, page: makePage(story(150, 150), { hasMoreBefore: true }) },
+					}),
+				),
+			);
+			render(
+				<Provider store={store}>
+					<FeedList onOpenChapter={onOpenChapter} />
+				</Provider>,
+			);
+			expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 1, { before: 150 });
+			await answer(makePage(story(100, 149), { hasMoreBefore: true, hasMoreAfter: true }));
+			expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+			expect(log().scrollTop).toBe(endOf(52));
+		});
+
+		it("asks when the window grew and no longer needs to scroll", async () => {
+			await setupStart(story(1, 50));
+			expect(getChapterPageMock).not.toHaveBeenCalled();
+			layout.restore();
+			layout = fakeListLayout(ROWS * ROW + 100);
+			act(() => resized.forEach((callback) => callback()));
+			expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 1, { after: 50 });
+		});
 	});
 });
 

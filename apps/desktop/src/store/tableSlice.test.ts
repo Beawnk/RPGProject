@@ -1,6 +1,6 @@
 import type { ChapterList, FeedPage, Seat, Snapshot, TableEvent } from "@rpg/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, getChapterPage, getSnapshot } from "@/services/api";
+import { ApiError, getChapterPage, getConversationPage, getSnapshot } from "@/services/api";
 import { getLastTableId } from "@/services/prefs";
 import { makeStore } from "./store";
 import {
@@ -32,11 +32,12 @@ import {
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
-	return { ...actual, getSnapshot: vi.fn(), getChapterPage: vi.fn() };
+	return { ...actual, getSnapshot: vi.fn(), getChapterPage: vi.fn(), getConversationPage: vi.fn() };
 });
 
 const getSnapshotMock = vi.mocked(getSnapshot);
 const getChapterPageMock = vi.mocked(getChapterPage);
+const getConversationPageMock = vi.mocked(getConversationPage);
 
 const A = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const B = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -624,5 +625,88 @@ describe("loadPage thunk (Phase 2 D-13, UI-SPEC Paginação)", () => {
 		waiting[0]!.resolve(makePage([in2(20)], { hasMoreAfter: true }));
 		await first;
 		expect(seqsOf(state())).toEqual([20, 60, 61, 62]);
+	});
+
+	describe("the pages after a session read from its beginning", () => {
+		const newer = () =>
+			loadPage({ tableId: A, channel: "story", chapterNumber: 1, direction: "newer" });
+
+		async function readOne() {
+			const { store, state } = openLong();
+			const shown = store.dispatch(showChapter({ tableId: A, number: 1 }));
+			waiting[0]!.resolve(makePage([event(2), event(3)], { hasMoreAfter: true }));
+			await shown;
+			return { store, state };
+		}
+
+		it("asks after the window, one request at a time, and puts the page there", async () => {
+			const { store, state } = await readOne();
+			const first = store.dispatch(newer());
+			void store.dispatch(newer());
+			expect(getChapterPageMock).toHaveBeenCalledTimes(2);
+			expect(getChapterPageMock).toHaveBeenLastCalledWith(A, 1, { after: 3 });
+			expect(state().paging.story).toEqual({ older: "idle", newer: "loading" });
+			waiting[1]!.resolve(makePage([event(4)], { hasMoreBefore: true }));
+			await first;
+			expect(seqsOf(state())).toEqual([2, 3, 4]);
+			expect(state().paging.story.newer).toBe("idle");
+			await store.dispatch(newer());
+			expect(getChapterPageMock).toHaveBeenCalledTimes(2);
+		});
+
+		it("a failure is of that side only", async () => {
+			const { store, state } = await readOne();
+			const first = store.dispatch(newer());
+			waiting[1]!.reject(new ApiError("network"));
+			await first;
+			expect(state().paging.story).toEqual({ older: "idle", newer: "failed" });
+			expect(seqsOf(state())).toEqual([2, 3]);
+		});
+
+		it("drops the answer for a session the person left", async () => {
+			const { store, state } = await readOne();
+			const first = store.dispatch(newer());
+			void store.dispatch(showChapter({ tableId: A, number: 2 }));
+			expect(state().paging.story.newer).toBe("idle");
+			waiting[1]!.resolve(makePage([event(4)]));
+			await first;
+			expect(state().feed.story).toBeNull();
+		});
+	});
+
+	it("the Conversa has its own pages, whatever session is on screen", async () => {
+		getConversationPageMock.mockReset();
+		const outside = (seq: number) => ({ ...event(seq), type: "ooc" as const, chapterNumber: null });
+		const store = makeStore();
+		store.dispatch(
+			snapshotLoaded({
+				...longSnapshot(A, [60, 61]),
+				conversation: makePage([outside(50)], { hasMoreBefore: true }),
+			}),
+		);
+		const state = () => store.getState().table;
+		const olderConversation = () =>
+			loadPage({
+				tableId: A,
+				channel: "conversation",
+				chapterNumber: null,
+				direction: "older",
+			});
+		getConversationPageMock.mockRejectedValueOnce(new ApiError("network"));
+		await store.dispatch(olderConversation());
+		expect(getConversationPageMock).toHaveBeenLastCalledWith(A, 50);
+		expect(state().paging).toEqual({
+			story: { older: "idle", newer: "idle" },
+			conversation: { older: "failed" },
+		});
+
+		getConversationPageMock.mockResolvedValueOnce(makePage([outside(1)], { hasMoreAfter: true }));
+		const again = store.dispatch(olderConversation());
+		// Changing session in the meantime has nothing to do with it.
+		void store.dispatch(showChapter({ tableId: A, number: 1 }));
+		await again;
+		expect(state().feed.conversation?.events.map((e) => e.seq)).toEqual([1, 50]);
+		expect(state().paging.conversation.older).toBe("idle");
+		expect(getChapterPageMock).toHaveBeenCalledTimes(1);
 	});
 });

@@ -3,6 +3,7 @@ import {
 	advanceCursor,
 	applyCatchUp,
 	applyChapters,
+	applyNewerPage,
 	applyOlderPage,
 	applySnapshot,
 	beginReload,
@@ -734,6 +735,76 @@ describe("older pages (Phase 2 D-13)", () => {
 	});
 });
 
+describe("newer pages of a session read from its beginning (Phase 2 D-13)", () => {
+	const reopened = list(2, open(1));
+	/** Sessão 1 read from its beginning: rows 2 and 3 on screen, more to come. */
+	const start = () => {
+		const chosen = requestChapter(opened({ chapters: list(1, closed(1)), story: null }), 1);
+		return chapterLoaded(chosen, 1, page([event(2), event(3)], { hasMoreAfter: true }));
+	};
+
+	it("go after the window, which now ends at their last row", () => {
+		const next = page([event(4), event(5)], { hasMoreBefore: true, hasMoreAfter: true });
+		const state = applyNewerPage(start(), 1, next);
+		expect(seqs(state.story)).toEqual([2, 3, 4, 5]);
+		expect(state.story).toMatchObject({
+			hasMoreBefore: false,
+			hasMoreAfter: true,
+			beforeCursor: 2,
+			afterCursor: 5,
+		});
+		expect(state.syncedThrough).toBe(100);
+		expect(pageCursor(state, "story", 1, "newer")).toBe(5);
+	});
+
+	it("live events wait for the last page, and then follow the older ones, each once", () => {
+		const live = receiveEvents(applyChapters(start(), reopened), [event(101), event(102)]);
+		expect(seqs(live.story)).toEqual([2, 3]);
+
+		const middle = applyNewerPage(live, 1, page([event(4)], { hasMoreAfter: true }));
+		expect(seqs(middle.story)).toEqual([2, 3, 4]);
+		expect(pendingSeqs(middle)).toEqual([101, 102]);
+
+		// The last page was read after 101 was written: it has it too.
+		const state = applyNewerPage(middle, 1, page([event(5), event(101)]));
+		expect(seqs(state.story)).toEqual([2, 3, 4, 5, 101, 102]);
+		expect(state.pending).toEqual([]);
+		expect(pageCursor(state, "story", 1, "newer")).toBeNull();
+		expect(seqs(receiveEvents(state, [event(103)]).story).at(-1)).toBe(103);
+	});
+
+	it("keep waiting what belongs to a chapter the client does not know yet", () => {
+		const live = receiveEvents(start(), [event(101, 2)]);
+		expect(pendingSeqs(applyNewerPage(live, 1, page([event(4)])))).toEqual([101]);
+	});
+
+	it("an empty last one ends the search", () => {
+		const state = applyNewerPage(start(), 1, page([]));
+		expect(state.story).toMatchObject({ hasMoreAfter: false, afterCursor: 3 });
+	});
+
+	it("of another chapter, or for a window that reaches the end, change nothing", () => {
+		const state = start();
+		expect(applyNewerPage(state, 2, page([event(4, 2)]))).toBe(state);
+		const whole = opened();
+		expect(applyNewerPage(whole, 1, page([event(101)]))).toBe(whole);
+	});
+});
+
+describe("older pages of the Conversa (FEED-03, Phase 2 D-13)", () => {
+	it("go before its window and leave the story alone, whatever session is on screen", () => {
+		const start = opened({
+			conversation: page([event(60, null), event(61, null)], { hasMoreBefore: true }),
+		});
+		expect(pageCursor(start, "conversation", null, "older")).toBe(60);
+		expect(pageCursor(start, "conversation", null, "newer")).toBeNull();
+		const state = applyOlderPage(start, "conversation", null, page([event(1, null)]));
+		expect(seqs(state.conversation)).toEqual([1, 60, 61]);
+		expect(state.conversation?.hasMoreBefore).toBe(false);
+		expect(state.story).toEqual(start.story);
+	});
+});
+
 describe("pageQuerySchema", () => {
 	it("takes nothing, from=start, or one seq to go on from", () => {
 		expect(pageQuerySchema.parse({})).toEqual({});
@@ -775,6 +846,11 @@ describe("the pure functions never change their input", () => {
 			const window = page([event(99)], { hasMoreBefore: true });
 			const cut = deepFreeze(opened({ story: { chapterNumber: 1, page: window } }));
 			applyOlderPage(cut, "story", 1, deepFreeze(page([event(98)])));
+			const fromStart = page([event(2)], { hasMoreAfter: true });
+			const waiting = deepFreeze(
+				receiveEvents(opened({ story: { chapterNumber: 1, page: fromStart } }), [event(101)]),
+			);
+			applyNewerPage(waiting, 1, deepFreeze(page([event(3)])));
 		}).not.toThrow();
 	});
 });

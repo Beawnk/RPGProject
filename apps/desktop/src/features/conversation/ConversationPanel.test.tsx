@@ -1,9 +1,11 @@
-import { act, render, screen, within } from "@testing-library/react";
-import type { Seat, TableEvent } from "@rpg/core";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { FeedPage, Seat, TableEvent } from "@rpg/core";
 import { Provider } from "react-redux";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FeedList } from "@/features/feed/FeedList";
+import { ApiError, getConversationPage } from "@/services/api";
 import { makeStore, type AppStore } from "@/store/store";
 import { eventsReceived, snapshotLoaded } from "@/store/tableSlice";
 import {
@@ -14,7 +16,24 @@ import {
 	makeSeatList,
 	makeSnapshot,
 } from "@/test/fixtures";
+import { fakeListLayout, ROW, VIEWPORT } from "@/test/listLayout";
 import { ConversationPanel } from "./ConversationPanel";
+
+vi.mock("@/services/api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/services/api")>();
+	return { ...actual, getConversationPage: vi.fn() };
+});
+
+const getConversationPageMock = vi.mocked(getConversationPage);
+/** Page requests the test answers by hand, in the order they were made. */
+let pages: { resolve: (page: FeedPage) => void; reject: (error: unknown) => void }[] = [];
+beforeEach(() => {
+	pages = [];
+	getConversationPageMock.mockReset();
+	getConversationPageMock.mockImplementation(
+		() => new Promise((resolve, reject) => pages.push({ resolve, reject })),
+	);
+});
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const EMPTY_TITLE = "Conversa da mesa";
@@ -130,6 +149,100 @@ describe("ConversationPanel (FEED-03, UI-SPEC Conversa)", () => {
 			</Provider>,
 		);
 		expect(screen.queryByRole("heading", { name: EMPTY_TITLE })).toBeNull();
+	});
+});
+
+describe("older messages of the Conversa (UI-SPEC Paginação)", () => {
+	const messages = (from: number, to: number) =>
+		Array.from({ length: to - from + 1 }, (_, i) =>
+			outside(from + i, "ooc", "p1", `conversa ${from + i}`),
+		);
+	let layout: ReturnType<typeof fakeListLayout>;
+	beforeEach(() => {
+		layout = fakeListLayout();
+	});
+	afterEach(() => layout.restore());
+
+	function setupLong(events = messages(101, 150)) {
+		const store = makeStore();
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({
+					table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+					seats: makeSeatList(seats),
+					chapters: makeChapterList([], 0),
+					headSeq: 150,
+					conversation: makePage(events, { hasMoreBefore: true }),
+				}),
+			),
+		);
+		render(
+			<Provider store={store}>
+				<TooltipProvider>
+					<ConversationPanel tableId={TABLE_ID} />
+				</TooltipProvider>
+			</Provider>,
+		);
+	}
+	const scrollTo = (top: number) => {
+		conversation().scrollTop = top;
+		fireEvent.scroll(conversation());
+	};
+	const offsetOf = (seq: number) =>
+		screen.getByText(`conversa ${seq}`).closest("[data-feed-row]")!.getBoundingClientRect().top;
+	const answer = (page: FeedPage) => act(async () => pages.at(-1)!.resolve(page));
+
+	it("opens at the end; asks within 200px of the top and keeps the line being read", async () => {
+		setupLong();
+		expect(conversation().scrollTop).toBe(51 * ROW - VIEWPORT);
+		expect(conversation()).toHaveClass("[overflow-anchor:none]");
+		scrollTo(201);
+		expect(getConversationPageMock).not.toHaveBeenCalled();
+		scrollTo(200);
+		expect(getConversationPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 101);
+		expect(screen.getByTestId("page-skeleton")).toHaveTextContent(
+			"Carregando mensagens anteriores…",
+		);
+		expect(offsetOf(102)).toBe(0);
+		await answer(makePage(messages(51, 100), { hasMoreBefore: true, hasMoreAfter: true }));
+		expect(offsetOf(102)).toBe(0);
+		expect(screen.getByText("conversa 51")).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Novas mensagens" })).toBeNull();
+	});
+
+	it("the beginning is 'Bea criou a mesa.', and nothing more is asked for", async () => {
+		setupLong();
+		scrollTo(0);
+		await answer(makePage([created, joined], { hasMoreAfter: true }));
+		const [first] = conversation().querySelectorAll("[data-feed-row]");
+		expect(first).toHaveTextContent("Bea criou a mesa.");
+		scrollTo(0);
+		expect(getConversationPageMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("a failure is told in place and waits for 'Tentar de novo'", async () => {
+		setupLong();
+		scrollTo(100);
+		await act(async () => pages.at(-1)!.reject(new ApiError("network")));
+		expect(
+			screen.getByText("Não foi possível carregar as mensagens anteriores."),
+		).toBeInTheDocument();
+		scrollTo(0);
+		expect(getConversationPageMock).toHaveBeenCalledTimes(1);
+		await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de novo" }));
+		expect(getConversationPageMock).toHaveBeenCalledTimes(2);
+		expect(conversation()).toHaveFocus();
+		await answer(makePage([created], { hasMoreAfter: true }));
+		expect(conversation()).toHaveTextContent("Bea criou a mesa.");
+		expect(screen.getByText("conversa 150")).toBeInTheDocument();
+	});
+
+	it("shorter than the screen, it asks for more by itself", async () => {
+		setupLong([joined]);
+		expect(getConversationPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 2);
+		await answer(makePage([created], { hasMoreAfter: true }));
+		expect(getConversationPageMock).toHaveBeenCalledTimes(1);
+		expect(screen.getByRole("heading", { name: EMPTY_TITLE })).toBeInTheDocument();
 	});
 });
 
