@@ -5,7 +5,7 @@ import { MAX_MESSAGE_CHARS, MESSAGE_COUNTER_FROM, MESSAGE_COUNTER_LIVE_FROM } fr
 import type { SeatAction } from "./seats";
 import { countChars, normalizeText } from "./text";
 
-/** D-08, D-09: the three kinds of feed message a seat can post. */
+/** D-08, D-09: the three kinds of story message a seat can post. */
 export const messageTypeSchema = z.enum(["narration", "action", "speech"]);
 
 /**
@@ -20,15 +20,27 @@ export const messageTextSchema = z
 		return length >= 1 && length <= MAX_MESSAGE_CHARS;
 	});
 
-/** Body of POST /api/tables/:tableId/messages. Any other field is rejected. */
-export const postMessageSchema = z
-	.object({
-		channel: z.literal("story"),
-		type: messageTypeSchema,
-		text: messageTextSchema,
-		clientCmdId: clientCmdIdSchema,
-	})
-	.strict();
+/**
+ * Body of POST /api/tables/:tableId/messages, one shape per channel (any other field is
+ * rejected). FEED-03, Phase 2 D-05: a Conversa message has no type, it is always `ooc`.
+ */
+export const postMessageSchema = z.discriminatedUnion("channel", [
+	z
+		.object({
+			channel: z.literal("story"),
+			type: messageTypeSchema,
+			text: messageTextSchema,
+			clientCmdId: clientCmdIdSchema,
+		})
+		.strict(),
+	z
+		.object({
+			channel: z.literal("conversation"),
+			text: messageTextSchema,
+			clientCmdId: clientCmdIdSchema,
+		})
+		.strict(),
+]);
 
 /** 201 answer of POST /messages: the stored event (the same one on an idempotent retry). */
 export const postedMessageSchema = z.object({ event: tableEventSchema });
@@ -37,16 +49,26 @@ export const wsTicketSchema = z.object({ ticket: z.string() });
 
 export type MessageType = z.infer<typeof messageTypeSchema>;
 export type PostMessageInput = z.infer<typeof postMessageSchema>;
+/** Where a message goes: the story of the open chapter, or the table's Conversa. */
+export type Channel = PostMessageInput["channel"];
+/** The event types a posted message can be stored as. */
+export type PostedEventType = MessageType | "ooc";
 export type PostedMessage = z.infer<typeof postedMessageSchema>;
 
-const ACTION_FOR: Record<MessageType, SeatAction> = {
+const ACTION_FOR: Record<PostedEventType, SeatAction> = {
 	narration: "post:narration",
 	action: "post:action",
 	speech: "post:speech",
+	ooc: "post:ooc",
 };
 
+/** The event type a post is stored as: its own type in the story, `ooc` in the Conversa. */
+export function postedEventType(input: PostMessageInput): PostedEventType {
+	return input.channel === "story" ? input.type : "ooc";
+}
+
 /** The seat permission (core `can`) that posting this message type needs. */
-export function actionForMessageType(type: MessageType): SeatAction {
+export function actionForMessageType(type: PostedEventType): SeatAction {
 	return ACTION_FOR[type];
 }
 

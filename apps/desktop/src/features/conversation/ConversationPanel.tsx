@@ -1,0 +1,74 @@
+import { Skeleton } from "@/components/ui/skeleton";
+import { DayDivider } from "@/features/feed/DayDivider";
+import { NewMessagesButton } from "@/features/feed/NewMessagesButton";
+import { buildFeedRows, hasConversationMessages, rowAuthor } from "@/features/feed/rows";
+import { useFeedScroll } from "@/features/feed/useFeedScroll";
+import { useNow } from "@/features/feed/useNow";
+import { useAppSelector } from "@/store/hooks";
+import { strings } from "@/strings";
+import { ConversationComposer } from "./ConversationComposer";
+import { ConversationItem } from "./ConversationItem";
+
+const s = strings.conversation;
+
+/**
+ * FEED-03, Phase 2 D-05: the table's chat outside the story, with its own scroll and composer.
+ * It has no sessions, so no session lines either (D-08).
+ */
+export function ConversationPanel({ tableId }: { tableId: string }) {
+	const { seats, mySeatId, feed } = useAppSelector((state) => state.table);
+	const { conversation } = feed;
+	const now = useNow();
+	const rows = conversation ? buildFeedRows(conversation, null, seats, now) : [];
+	const last = rows.at(-1);
+	const { scrollerRef, showNew, jumpToEnd, scrollerProps } = useFeedScroll({
+		lastRowKey: last?.key ?? null,
+		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
+	});
+
+	return (
+		<div className="flex min-h-0 flex-1 flex-col">
+			<div className="relative min-h-0 flex-1">
+				<div
+					ref={scrollerRef}
+					role="log"
+					aria-live="polite"
+					aria-label={s.listLabel}
+					{...scrollerProps}
+					className="h-full overflow-y-auto"
+				>
+					<div className="flex flex-col gap-2 p-4">
+						{conversation === null && <ConversationSkeleton />}
+						{rows.map((row) =>
+							row.kind === "day" ? (
+								<DayDivider key={row.key} label={row.label} />
+							) : row.kind === "event" ? (
+								<ConversationItem key={row.key} event={row.event} authorName={row.authorName} />
+							) : null,
+						)}
+						{conversation && !hasConversationMessages(conversation) && (
+							<section className="flex flex-col items-center gap-4 py-12 text-center">
+								<h2 className="text-xl font-semibold">{s.emptyTitle}</h2>
+								<p className="text-muted-foreground">{s.emptyBody}</p>
+							</section>
+						)}
+					</div>
+				</div>
+				{showNew && <NewMessagesButton onClick={jumpToEnd} />}
+			</div>
+			<div className="shrink-0 border-t border-sidebar-border bg-sidebar p-4">
+				<ConversationComposer tableId={tableId} />
+			</div>
+		</div>
+	);
+}
+
+/** Two 56px blocks while the table opens (UI-SPEC "Conversa e participantes ao abrir a mesa"). */
+function ConversationSkeleton() {
+	return (
+		<div className="flex flex-col gap-2" data-testid="conversation-skeleton">
+			<Skeleton className="h-14 w-full" />
+			<Skeleton className="h-14 w-full" />
+		</div>
+	);
+}

@@ -16,17 +16,18 @@ const STORY_TYPES: ReadonlySet<TableEvent["type"]> = new Set(["narration", "acti
  * chapter, and `chapter.opened` never becomes a row. A day row goes before the first event and
  * wherever the device's local calendar day changes. Every author is the seat's current display
  * name (D-07), "Alguém" when the seat is gone; inactive seats still name their old messages.
+ * The Conversa uses the same rows with `chapter` null: it has no session lines (D-08).
  * `now` is passed in so "Hoje"/"Ontem" are testable.
  */
 export function buildFeedRows(
-	story: Pick<FeedPage, "events" | "hasMoreBefore">,
-	chapter: Pick<Chapter, "number" | "openedAt">,
+	page: Pick<FeedPage, "events" | "hasMoreBefore">,
+	chapter: Pick<Chapter, "number" | "openedAt"> | null,
 	seats: readonly Seat[],
 	now: number,
 ): FeedRow[] {
 	const names = new Map(seats.map((seat) => [seat.id, seat.displayName]));
 	const rows: FeedRow[] = [];
-	if (!story.hasMoreBefore) {
+	if (chapter && !page.hasMoreBefore) {
 		rows.push({
 			kind: "chapterStart",
 			key: `chapter-${chapter.number}`,
@@ -35,7 +36,7 @@ export function buildFeedRows(
 		});
 	}
 	let currentDay: string | null = null;
-	for (const event of story.events) {
+	for (const event of page.events) {
 		if (event.type === "chapter.opened") continue;
 		const day = new Date(event.createdAt).toDateString();
 		if (day !== currentDay) {
@@ -55,6 +56,13 @@ export function buildFeedRows(
 /** True once the session has any narration, action or speech (otherwise its empty state shows). */
 export function hasStoryMessages(story: Pick<FeedPage, "events" | "hasMoreBefore">): boolean {
 	return story.hasMoreBefore || story.events.some((event) => STORY_TYPES.has(event.type));
+}
+
+/** True once somebody wrote in the Conversa (the table's own lines do not count). */
+export function hasConversationMessages(
+	conversation: Pick<FeedPage, "events" | "hasMoreBefore">,
+): boolean {
+	return conversation.hasMoreBefore || conversation.events.some((event) => event.type === "ooc");
 }
 
 /** The author of a row (null for a divider or start line): own rows always scroll to the end. */

@@ -1,6 +1,12 @@
 import type { Seat, TableEvent } from "@rpg/core";
 import { describe, expect, it } from "vitest";
-import { buildFeedRows, hasStoryMessages, rowAuthor, type FeedRow } from "./rows";
+import {
+	buildFeedRows,
+	hasConversationMessages,
+	hasStoryMessages,
+	rowAuthor,
+	type FeedRow,
+} from "./rows";
 import { isNearBottom } from "./scroll";
 import { makeChapter, makeEvent, makePage, makeSeat } from "@/test/fixtures";
 
@@ -114,6 +120,27 @@ describe("buildFeedRows (session lines, FEED-06)", () => {
 	it("gives the author of each row to the follow-scroll (null for a divider or start line)", () => {
 		const page = makePage([event(5, "action", "p1", day, 2)]);
 		expect(buildFeedRows(page, chapter, seats, day).map(rowAuthor)).toEqual([null, null, "p1"]);
+	});
+});
+
+describe("buildFeedRows for the Conversa (Phase 2 D-08)", () => {
+	it("has day rows and events, and no session line", () => {
+		const day = at(2026, 12, 12, 20);
+		const page = makePage([
+			{ ...event(1, "table.created", "gm", day), chapterNumber: null },
+			{ ...event(2, "ooc", "p1", day + 1), chapterNumber: null },
+		]);
+		expect(view(buildFeedRows(page, null, seats, day))).toEqual(["Hoje", 1, 2]);
+		expect(buildFeedRows(makePage(), null, seats, day)).toEqual([]);
+	});
+});
+
+describe("hasConversationMessages", () => {
+	it("counts what people wrote, not the table's own lines", () => {
+		const lines = [event(1, "table.created", "gm", 1), event(2, "member.joined", "p1", 2)];
+		expect(hasConversationMessages(makePage(lines))).toBe(false);
+		expect(hasConversationMessages(makePage([...lines, event(3, "ooc", "p1", 3)]))).toBe(true);
+		expect(hasConversationMessages(makePage(lines, { hasMoreBefore: true }))).toBe(true);
 	});
 });
 

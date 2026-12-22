@@ -6,15 +6,15 @@ import { SystemLine } from "./SystemLine";
 
 /**
  * One feed row. `authorName` is the seat's current display name, resolved by buildFeedRows
- * (D-07, D-16), so a rename shows on every past message too. `chapter.opened` never reaches
- * here (buildFeedRows turns it into the session's start line).
+ * (D-07, D-16), so a rename shows on every past message too. What does not belong to the story
+ * draws nothing: the table's own lines and `ooc` live in the Conversa (FEED-03, Phase 2 D-34),
+ * and `chapter.opened` is the session's start line (buildFeedRows).
  */
 export function FeedItem({ event, authorName }: { event: TableEvent; authorName: string }) {
 	switch (event.type) {
 		case "table.created":
-			return <SystemLine kind="created" text={strings.feed.created(authorName)} />;
 		case "member.joined":
-			return <SystemLine kind="joined" text={strings.feed.joined(authorName)} />;
+		case "ooc":
 		case "chapter.opened":
 			return null;
 		case "chapter.closed":

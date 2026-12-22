@@ -31,8 +31,11 @@ describe("FeedItem (D-10)", () => {
 		expect(screen.getByText("Ana")).toBeInTheDocument();
 	});
 
-	it("keeps system lines for table.created and member.joined", () => {
-		render(<FeedItem event={event("member.joined", "")} authorName="Ana" />);
-		expect(screen.getByText("Ana entrou na mesa.")).toBeInTheDocument();
-	});
+	it.each(["table.created", "member.joined", "ooc", "chapter.opened"] as const)(
+		"draws nothing for %s: it is not part of the story (FEED-03, Phase 2 D-34)",
+		(type) => {
+			const { container } = render(<FeedItem event={event(type, "oi")} authorName="Ana" />);
+			expect(container).toBeEmptyDOMElement();
+		},
+	);
 });

@@ -242,6 +242,21 @@ describe("Composer sending (D-12, T-06-07)", () => {
 		expect(screen.queryByText(SEND_ERROR)).toBeNull();
 	});
 
+	it("a failed action sent as speech is another message: no error left and a new clientCmdId", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockRejectedValueOnce(new ApiError("network"));
+		await user.type(screen.getByPlaceholderText(ACTION_PLACEHOLDER), "Corro!{Enter}");
+		expect(await screen.findByText(SEND_ERROR)).toBeInTheDocument();
+
+		await user.click(screen.getByRole("radio", { name: "Fala" }));
+		expect(screen.queryByText(SEND_ERROR)).toBeNull();
+		postMessageMock.mockResolvedValueOnce({ event: eventFor("speech", "Corro!") });
+		await user.click(sendButton());
+		const [first, second] = postMessageMock.mock.calls;
+		expect(second![1]).toMatchObject({ type: "speech", text: "Corro!" });
+		expect(second![1].clientCmdId).not.toBe(first![1].clientCmdId);
+	});
+
 	it("uses a new clientCmdId for the next message after a success", async () => {
 		const { user } = setup("gm");
 		postMessageMock.mockResolvedValue({ event: eventFor("narration", "x") });

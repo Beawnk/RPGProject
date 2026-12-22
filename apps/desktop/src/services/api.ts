@@ -21,8 +21,8 @@ import {
 	type InviteState,
 	type JoinResult,
 	type MyTables,
-	type MessageType,
 	type OpenedChapter,
+	type PostMessageInput,
 	type PostedMessage,
 	type RevokeResult,
 	type Schema,
@@ -178,16 +178,16 @@ export function joinInvite(code: string): Promise<JoinResult> {
 	return apiFetch("POST", `/api/invites/${encodeURIComponent(code)}/join`, joinResultSchema);
 }
 
-/** FEED-01, FEED-02: posts a story message; a retry with the same clientCmdId returns the same event. */
-export function postMessage(
-	tableId: string,
-	body: { type: MessageType; text: string; clientCmdId: string },
-): Promise<PostedMessage> {
+/**
+ * FEED-01 to FEED-03: posts a message to the story or to the Conversa; a retry with the same
+ * clientCmdId returns the same event.
+ */
+export function postMessage(tableId: string, body: PostMessageInput): Promise<PostedMessage> {
 	return apiFetch(
 		"POST",
 		`/api/tables/${encodeURIComponent(tableId)}/messages`,
 		postedMessageSchema,
-		{ channel: "story", ...body },
+		body,
 	);
 }
 

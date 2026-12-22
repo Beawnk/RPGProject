@@ -14,6 +14,7 @@ import {
 	fail,
 	nextSweepAt,
 	postMessageSchema,
+	postedEventType,
 	randomBase64Url,
 	inviteStatus,
 	ok,
@@ -356,7 +357,8 @@ export class TableRoom extends DurableObject<Env> {
 	}
 
 	/**
-	 * FEED-01, FEED-02 (D-08, D-09, D-12): stores one feed message. The seat comes from the
+	 * FEED-01 to FEED-03 (D-08, D-09, D-12): stores one message, of the story or of the Conversa
+	 * (type `ooc`, no chapter, accepted with or without an open one). The seat comes from the
 	 * authenticated device, the role check uses core `can` (T-06-01), and a repeated clientCmdId
 	 * returns the stored event instead of writing a second row (T-06-07). The insert happens
 	 * before the broadcast, so nobody sees a message the table does not have.
@@ -364,7 +366,8 @@ export class TableRoom extends DurableObject<Env> {
 	postMessage(deviceId: string, raw: unknown, now: number): Result<TableEvent> {
 		const parsed = postMessageSchema.safeParse(raw);
 		if (!parsed.success) return fail("invalid_input");
-		const { type, text, clientCmdId } = parsed.data;
+		const { channel, text, clientCmdId } = parsed.data;
+		const type = postedEventType(parsed.data);
 
 		if (!this.meta()) return fail("table_not_found");
 		const seat = this.memberOf(deviceId);
@@ -380,9 +383,13 @@ export class TableRoom extends DurableObject<Env> {
 				: fail("invalid_input");
 		}
 
-		// Phase 2 D-15: story messages only while a chapter is open.
-		const open = openChapterOf(this.chapterRows());
-		if (!open) return fail("no_open_chapter");
+		// Phase 2 D-15: story messages only while a chapter is open. D-08: the Conversa has none.
+		let chapterNumber: number | null = null;
+		if (channel === "story") {
+			const open = openChapterOf(this.chapterRows());
+			if (!open) return fail("no_open_chapter");
+			chapterNumber = open.number;
+		}
 
 		const row = this.sql
 			.exec<EventRow>(
@@ -392,7 +399,7 @@ export class TableRoom extends DurableObject<Env> {
 				text,
 				clientCmdId,
 				now,
-				open.number,
+				chapterNumber,
 			)
 			.one();
 		this.fanOutEvents([toEvent(row)]);

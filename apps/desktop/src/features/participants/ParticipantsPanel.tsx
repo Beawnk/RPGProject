@@ -24,8 +24,8 @@ function RowSkeletons() {
 
 /**
  * D-14/D-15: who sits at the table and who has it open right now, Discord style: the GM, then
- * the players (online first, then by name). The same content fills the 280px sidebar and the
- * Sheet on narrow windows; `titleAs` lets the Sheet use its own accessible title.
+ * the players (online first, then by name). The same content fills the tab of the table's column and
+ * the Sheet on narrow windows; `titleAs` lets the Sheet use its own accessible title.
  */
 export function ParticipantsPanel({ titleAs: Title = "h2" }: { titleAs?: ElementType }) {
 	const { seats, online, mySeatId, status } = useAppSelector((state) => state.table);

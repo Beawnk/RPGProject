@@ -167,6 +167,18 @@ export function postStory(
 	);
 }
 
+/** POST /messages with a Conversa message (FEED-03). */
+export function postConversation(
+	token: string,
+	tableId: string,
+	body: { text: string; clientCmdId?: string },
+): Promise<Response> {
+	return call(
+		`/api/tables/${tableId}/messages`,
+		authed(token, json({ channel: "conversation", clientCmdId: cmdId(), ...body })),
+	);
+}
+
 export async function snapshotOf(token: string, tableId: string): Promise<Snapshot> {
 	const response = await call(`/api/tables/${tableId}/snapshot`, authed(token));
 	expect(response.status).toBe(200);

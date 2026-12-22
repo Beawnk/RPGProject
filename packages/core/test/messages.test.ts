@@ -4,6 +4,7 @@ import {
 	actionForMessageType,
 	messageCounter,
 	postMessageSchema,
+	postedEventType,
 } from "../src/index";
 
 const CMD = "cmd_0123456789abcdef";
@@ -58,10 +59,32 @@ describe("postMessageSchema (D-12)", () => {
 describe("postMessageSchema channel (Phase 2, wire version 2)", () => {
 	const body = { type: "action", text: "oi", clientCmdId: CMD };
 
-	it("needs the story channel", () => {
+	it("needs a known channel", () => {
 		expect(postMessageSchema.safeParse({ channel: "story", ...body }).success).toBe(true);
 		expect(postMessageSchema.safeParse(body).success).toBe(false);
 		expect(postMessageSchema.safeParse({ channel: "outro", ...body }).success).toBe(false);
+	});
+
+	it("takes a Conversa message as text only, with the same text rules (FEED-03)", () => {
+		const conversation = (fields: object) =>
+			postMessageSchema.safeParse({
+				channel: "conversation",
+				text: "oi",
+				clientCmdId: CMD,
+				...fields,
+			}).success;
+		expect(conversation({})).toBe(true);
+		expect(conversation({ text: "  \n " })).toBe(false);
+		expect(conversation({ text: "a".repeat(MAX_MESSAGE_CHARS + 1) })).toBe(false);
+		expect(conversation({ type: "action" })).toBe(false);
+		expect(conversation({ chapterNumber: 1 })).toBe(false);
+	});
+
+	it("stores a Conversa message as ooc and a story message as its own type", () => {
+		expect(postedEventType({ channel: "conversation", text: "oi", clientCmdId: CMD })).toBe("ooc");
+		expect(
+			postedEventType({ channel: "story", type: "speech", text: "oi", clientCmdId: CMD }),
+		).toBe("speech");
 	});
 });
 
@@ -70,6 +93,7 @@ describe("actionForMessageType (D-09)", () => {
 		expect(actionForMessageType("narration")).toBe("post:narration");
 		expect(actionForMessageType("action")).toBe("post:action");
 		expect(actionForMessageType("speech")).toBe("post:speech");
+		expect(actionForMessageType("ooc")).toBe("post:ooc");
 	});
 });
 

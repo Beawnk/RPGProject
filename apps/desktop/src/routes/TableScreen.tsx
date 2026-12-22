@@ -14,12 +14,17 @@ import { FeedList } from "@/features/feed/FeedList";
 import { InviteDialog } from "@/features/invite/InviteDialog";
 import { ParticipantsPanel } from "@/features/participants/ParticipantsPanel";
 import { countOnline } from "@/features/participants/order";
+import { TableColumn } from "@/features/table/TableColumn";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { clearLastTableId } from "@/services/prefs";
 import { connectTable, reconnectNow } from "@/services/socket";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { openTable } from "@/store/tableSlice";
 import { strings } from "@/strings";
 import { openErrorKind } from "./openErrorKind";
+
+/** Tailwind's `lg`: from here on the table's column sits beside the story. */
+const WIDE = "(min-width: 64rem)";
 
 /** Navigation state StartGate sets when it reopens the last table on its own (D-13). */
 function cameFromStart(state: unknown): boolean {
@@ -95,8 +100,8 @@ function FeedSkeleton() {
 }
 
 /**
- * S5 Mesa: header, connection band, the feed column (FeedList + composer) and the participants
- * list (280px sidebar from 1024px; a Sheet opened from the header below that). A failed open
+ * S5 Mesa: header, connection band, the feed column (FeedList + composer) and the table's column
+ * (TableColumn, 320px from 1024px; a Sheet opened from the header below that). A failed open
  * shows "Não foi possível abrir a mesa" (retry) or "Mesa não encontrada", both with the way
  * back; a table gone while reopening it from the start sends the person to S4.
  */
@@ -113,6 +118,8 @@ export function TableScreen() {
 	const [inviteOpen, setInviteOpen] = useState(false);
 	const [chapterDialogOpen, setChapterDialogOpen] = useState(false);
 	const [participantsOpen, setParticipantsOpen] = useState(false);
+	// Mounted only when it is on screen: a hidden list cannot open at its end.
+	const wide = useMediaQuery(WIDE, true);
 	const mySeat = seats.find((seat) => seat.id === mySeatId);
 	const canInvite = mySeat !== undefined && can(mySeat, "invite:manage");
 	const canManageChapters = mySeat !== undefined && can(mySeat, "chapter:manage");
@@ -144,8 +151,8 @@ export function TableScreen() {
 	}, [leaveForList, navigate]);
 
 	return (
-		<div className="flex h-svh flex-col">
-			<TooltipProvider>
+		<TooltipProvider>
+			<div className="flex h-svh flex-col">
 				<header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
 					{/* D-13: the way back to the list, always visible. */}
 					<HeaderButton
@@ -180,96 +187,96 @@ export function TableScreen() {
 						/>
 					)}
 				</header>
-			</TooltipProvider>
-			{canInvite && (
-				<InviteDialog
-					tableId={tableId}
-					tableName={table?.name ?? ""}
-					open={inviteOpen}
-					onOpenChange={setInviteOpen}
-				/>
-			)}
-			{/* D4: one instance for the whole screen, so it survives the state that opened it. */}
-			{canManageChapters && (
-				<OpenChapterDialog
-					tableId={tableId}
-					number={nextChapterNumber(chapters)}
-					open={chapterDialogOpen}
-					onOpenChange={setChapterDialogOpen}
-				/>
-			)}
-			{tableShown && (
-				<Sheet open={participantsOpen} onOpenChange={setParticipantsOpen}>
-					<SheetContent
-						side="right"
-						aria-describedby={undefined}
-						className="w-[280px] overflow-y-auto border-sidebar-border bg-sidebar p-4 text-sidebar-foreground"
-					>
-						<ParticipantsPanel titleAs={SheetTitle} />
-					</SheetContent>
-				</Sheet>
-			)}
+				{canInvite && (
+					<InviteDialog
+						tableId={tableId}
+						tableName={table?.name ?? ""}
+						open={inviteOpen}
+						onOpenChange={setInviteOpen}
+					/>
+				)}
+				{/* D4: one instance for the whole screen, so it survives the state that opened it. */}
+				{canManageChapters && (
+					<OpenChapterDialog
+						tableId={tableId}
+						number={nextChapterNumber(chapters)}
+						open={chapterDialogOpen}
+						onOpenChange={setChapterDialogOpen}
+					/>
+				)}
+				{tableShown && (
+					<Sheet open={participantsOpen} onOpenChange={setParticipantsOpen}>
+						<SheetContent
+							side="right"
+							aria-describedby={undefined}
+							className="w-[280px] overflow-y-auto border-sidebar-border bg-sidebar p-4 text-sidebar-foreground"
+						>
+							<ParticipantsPanel titleAs={SheetTitle} />
+						</SheetContent>
+					</Sheet>
+				)}
 
-			{tableShown && <ConnectionBanner onRetry={reconnectNow} />}
+				{tableShown && <ConnectionBanner onRetry={reconnectNow} />}
 
-			<div className="flex min-h-0 flex-1">
-				<div className="flex min-w-0 flex-1 flex-col">
-					<main className="flex min-h-0 flex-1 flex-col">
-						{leaveForList ? null : errorKind ? (
-							<div className="min-h-0 flex-1 overflow-y-auto">
-								<div className="mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 px-4 pt-12 text-center">
-									<h2 className="text-xl font-semibold">
-										{notFound ? strings.table.notFoundTitle : strings.table.openErrorTitle}
-									</h2>
-									<p className="text-muted-foreground">
-										{notFound ? strings.table.notFoundBody : strings.table.openErrorBody}
-									</p>
-									<div className="flex flex-wrap justify-center gap-2">
-										{!notFound && (
-											<Button onClick={() => void dispatch(openTable(tableId))}>
-												{strings.table.retry}
+				<div className="flex min-h-0 flex-1">
+					<div className="flex min-w-0 flex-1 flex-col">
+						<main className="flex min-h-0 flex-1 flex-col">
+							{leaveForList ? null : errorKind ? (
+								<div className="min-h-0 flex-1 overflow-y-auto">
+									<div className="mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 px-4 pt-12 text-center">
+										<h2 className="text-xl font-semibold">
+											{notFound ? strings.table.notFoundTitle : strings.table.openErrorTitle}
+										</h2>
+										<p className="text-muted-foreground">
+											{notFound ? strings.table.notFoundBody : strings.table.openErrorBody}
+										</p>
+										<div className="flex flex-wrap justify-center gap-2">
+											{!notFound && (
+												<Button onClick={() => void dispatch(openTable(tableId))}>
+													{strings.table.retry}
+												</Button>
+											)}
+											<Button asChild variant="outline">
+												<Link to="/mesas">{strings.table.backToTablesLong}</Link>
 											</Button>
-										)}
-										<Button asChild variant="outline">
-											<Link to="/mesas">{strings.table.backToTablesLong}</Link>
-										</Button>
+										</div>
 									</div>
 								</div>
-							</div>
-						) : feedLoading ? (
-							<FeedSkeleton />
-						) : (
-							<FeedList
-								key={`${tableId}-${feed.viewedChapter ?? "none"}`}
-								onOpenChapter={() => setChapterDialogOpen(true)}
-							/>
-						)}
-					</main>
+							) : feedLoading ? (
+								<FeedSkeleton />
+							) : (
+								<FeedList
+									key={`${tableId}-${feed.viewedChapter ?? "none"}`}
+									onOpenChapter={() => setChapterDialogOpen(true)}
+								/>
+							)}
+						</main>
 
-					{tableShown && (
-						<footer className="shrink-0 border-t bg-card p-4">
-							<div className="mx-auto w-full max-w-[720px]">
-								{storyClosed ? (
-									<StoryNotice
-										role={canManageChapters ? "gm" : "player"}
-										chapters={chapters}
-										onOpenChapter={() => setChapterDialogOpen(true)}
-									/>
-								) : (
-									<Composer tableId={tableId} />
-								)}
-							</div>
-						</footer>
+						{tableShown && (
+							<footer className="shrink-0 border-t bg-card p-4">
+								<div className="mx-auto w-full max-w-[720px]">
+									{storyClosed ? (
+										<StoryNotice
+											role={canManageChapters ? "gm" : "player"}
+											chapters={chapters}
+											onOpenChapter={() => setChapterDialogOpen(true)}
+										/>
+									) : (
+										<Composer tableId={tableId} />
+									)}
+								</div>
+							</footer>
+						)}
+					</div>
+
+					{/* Phase 2 D-06: >= 1024px, the table's column (Conversa and participants) in sight. */}
+					{tableShown && wide && (
+						<aside className="w-[320px] shrink-0 border-l border-sidebar-border bg-sidebar text-sidebar-foreground">
+							<TableColumn key={tableId} tableId={tableId} />
+						</aside>
 					)}
 				</div>
-
-				{/* D-14/D-15: >= 1024px, a fixed 280px sidebar that scrolls on its own when short. */}
-				{tableShown && (
-					<aside className="hidden w-[280px] shrink-0 overflow-y-auto border-l border-sidebar-border bg-sidebar p-4 text-sidebar-foreground lg:block">
-						<ParticipantsPanel />
-					</aside>
-				)}
 			</div>
-		</div>
+		</TooltipProvider>
 	);
 }

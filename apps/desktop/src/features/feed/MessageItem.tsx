@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { initials } from "@/lib/initials";
 import { strings } from "@/strings";
+import { AuthorName, HeaderDot, MessageHeader } from "./MessageHeader";
 import { MessageTime } from "./MessageTime";
 
 type MessageEvent = TableEvent & { type: "narration" | "action" | "speech" };
@@ -13,17 +14,6 @@ type MessageEvent = TableEvent & { type: "narration" | "action" | "speech" };
  * breaks kept, and `overflow-wrap: anywhere` so a long word or URL wraps inside the column.
  */
 const BODY = "text-base whitespace-pre-wrap wrap-anywhere text-foreground";
-
-/** A name without spaces wraps inside the header instead of pushing the time out. */
-const NAME = "min-w-0 font-semibold text-foreground wrap-anywhere";
-
-function Dot() {
-	return (
-		<span className="text-muted-foreground" aria-hidden="true">
-			·
-		</span>
-	);
-}
 
 /** Icon + written label: the type is never told by color alone (UI-SPEC). */
 function TypeLabel({
@@ -40,12 +30,6 @@ function TypeLabel({
 			<Icon className="size-4 shrink-0" aria-hidden="true" />
 			<span>{label}</span>
 		</span>
-	);
-}
-
-function Header({ children }: { children: ReactNode }) {
-	return (
-		<header className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm">{children}</header>
 	);
 }
 
@@ -74,47 +58,47 @@ export function MessageItem({ event, authorName }: { event: MessageEvent; author
 		case "narration":
 			return (
 				<article className="flex flex-col gap-1 rounded-lg bg-card px-6 py-4">
-					<Header>
+					<MessageHeader>
 						<TypeLabel
 							icon={ScrollText}
 							label={strings.feed.narration}
 							className="font-semibold text-feed-narration"
 						/>
-						<Dot />
-						<span className={NAME}>{authorName}</span>
-						<Dot />
+						<HeaderDot />
+						<AuthorName name={authorName} />
+						<HeaderDot />
 						<MessageTime createdAt={event.createdAt} />
-					</Header>
+					</MessageHeader>
 					<p className={`font-narration ${BODY}`}>{event.body}</p>
 				</article>
 			);
 		case "action":
 			return (
 				<PlayerRow authorName={authorName}>
-					<Header>
-						<span className={NAME}>{authorName}</span>
-						<Dot />
+					<MessageHeader>
+						<AuthorName name={authorName} />
+						<HeaderDot />
 						<TypeLabel icon={Footprints} label={strings.feed.action} className="text-feed-action" />
-						<Dot />
+						<HeaderDot />
 						<MessageTime createdAt={event.createdAt} />
-					</Header>
+					</MessageHeader>
 					<p className={`border-l-2 border-feed-action pl-2 italic ${BODY}`}>{event.body}</p>
 				</PlayerRow>
 			);
 		case "speech":
 			return (
 				<PlayerRow authorName={authorName}>
-					<Header>
-						<span className={NAME}>{authorName}</span>
-						<Dot />
+					<MessageHeader>
+						<AuthorName name={authorName} />
+						<HeaderDot />
 						<TypeLabel
 							icon={MessageCircle}
 							label={strings.feed.speech}
 							className="text-feed-speech"
 						/>
-						<Dot />
+						<HeaderDot />
 						<MessageTime createdAt={event.createdAt} />
-					</Header>
+					</MessageHeader>
 					{/* Curly quotes come from CSS and are never part of the stored text (UI-SPEC). */}
 					<p
 						className={`w-fit max-w-full rounded-lg bg-secondary px-4 py-2 before:content-['“'] after:content-['”'] ${BODY}`}

@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import {
+	composerReducer,
+	draftChanged,
+	sendFailed,
+	sendStarted,
+	sendSucceeded,
+	tabChosen,
+	type ComposerState,
+} from "./composerSlice";
+
+const TABLE = "t1";
+const conversation = { tableId: TABLE, channel: "conversation" as const };
+const story = { tableId: TABLE, channel: "story" as const };
+
+type Action = Parameters<typeof composerReducer>[1];
+const run = (...actions: Action[]): ComposerState =>
+	actions.reduce(composerReducer, composerReducer(undefined, { type: "init" }));
+
+describe("composerSlice drafts", () => {
+	it("keeps one draft per table and per channel", () => {
+		const { drafts } = run(
+			draftChanged({ ...conversation, text: "fora" }),
+			draftChanged({ ...story, text: "dentro" }),
+			draftChanged({ tableId: "t2", channel: "story", text: "outra mesa" }),
+		);
+		expect(drafts[TABLE]?.conversation?.text).toBe("fora");
+		expect(drafts[TABLE]?.story?.text).toBe("dentro");
+		expect(drafts["t2"]?.story?.text).toBe("outra mesa");
+		expect(drafts["t2"]?.conversation).toBeUndefined();
+	});
+
+	it("keeps text and pending id after a failure, and clears the failure when the text changes", () => {
+		const failed = run(
+			draftChanged({ ...conversation, text: "oi" }),
+			sendStarted({ ...conversation, cmdId: "a", signature: "s" }),
+			sendFailed({ ...conversation, cmdId: "a" }),
+		);
+		expect(failed.drafts[TABLE]?.conversation).toEqual({
+			text: "oi",
+			pending: { cmdId: "a", signature: "s" },
+			sendState: "failed",
+		});
+		const edited = composerReducer(failed, draftChanged({ ...conversation, text: "oi!" }));
+		expect(edited.drafts[TABLE]?.conversation?.sendState).toBe("idle");
+	});
+
+	it("empties only the draft that was sent", () => {
+		const { drafts } = run(
+			draftChanged({ ...story, text: "dentro" }),
+			draftChanged({ ...conversation, text: "oi" }),
+			sendStarted({ ...conversation, cmdId: "a", signature: "s" }),
+			sendSucceeded({ ...conversation, cmdId: "a" }),
+		);
+		expect(drafts[TABLE]?.conversation).toEqual({ text: "", pending: null, sendState: "idle" });
+		expect(drafts[TABLE]?.story?.text).toBe("dentro");
+	});
+
+	it("ignores the answer of a send that is no longer the pending one", () => {
+		const started = run(
+			draftChanged({ ...conversation, text: "novo" }),
+			sendStarted({ ...conversation, cmdId: "b", signature: "s2" }),
+		);
+		expect(composerReducer(started, sendSucceeded({ ...conversation, cmdId: "a" }))).toEqual(
+			started,
+		);
+		expect(composerReducer(started, sendFailed({ ...conversation, cmdId: "a" }))).toEqual(started);
+	});
+});
+
+describe("composerSlice tabs", () => {
+	it("remembers the last tab of each table", () => {
+		const { tabByTable } = run(tabChosen({ tableId: TABLE, tab: "participants" }));
+		expect(tabByTable).toEqual({ [TABLE]: "participants" });
+	});
+});

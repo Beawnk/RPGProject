@@ -37,6 +37,12 @@ const snapshot: Snapshot = makeSnapshot({
 	chapters: makeChapterList([makeChapter({ openedAt: 2 })]),
 });
 
+/** The story composer's box (the Conversa has its own box beside it). */
+const storyBox = () =>
+	screen.queryByRole("textbox", {
+		name: new RegExp(`${strings.composer.gmPlaceholder}|${strings.composer.connecting}`),
+	});
+
 type Answer = { status: number; body: unknown } | "offline";
 
 /** Mocks the global fetch (not the api module): apiFetch → ApiError → openTable → screen. */
@@ -166,7 +172,7 @@ describe("TableScreen open errors (UI-SPEC Estados de conexão)", () => {
 });
 
 describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
-	it("while the table opens shows the feed and participant skeletons and a disabled composer", async () => {
+	it("while the table opens shows the feed and Conversa skeletons and disabled composers", async () => {
 		let release: (response: Response) => void = () => {};
 		vi.spyOn(globalThis, "fetch").mockImplementation(
 			() => new Promise<Response>((resolve) => (release = resolve)),
@@ -174,10 +180,11 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		renderTable();
 
 		expect(await screen.findByTestId("feed-skeleton")).toBeInTheDocument();
-		expect(screen.getByTestId("participants-skeleton")).toBeInTheDocument();
-		const box = screen.getByRole("textbox");
-		expect(box).toBeDisabled();
-		expect(box).toHaveAttribute("placeholder", strings.composer.connecting);
+		expect(screen.getByTestId("conversation-skeleton")).toBeInTheDocument();
+		for (const box of screen.getAllByRole("textbox")) {
+			expect(box).toBeDisabled();
+			expect(box).toHaveAttribute("placeholder", strings.composer.connecting);
+		}
 
 		release(
 			new Response(JSON.stringify(snapshot), {
@@ -232,14 +239,19 @@ describe("TableScreen story footer (Phase 2 D-15)", () => {
 		expect(
 			await screen.findByText("A história começa quando você abrir a Sessão 1."),
 		).toBeInTheDocument();
-		expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+		expect(storyBox()).not.toBeInTheDocument();
+		// D-08: the Conversa does not depend on a session.
+		expect(screen.getByRole("textbox", { name: "Mensagem na Conversa" })).toBeInTheDocument();
+		expect(screen.getByRole("log", { name: "Conversa da mesa" })).toHaveTextContent(
+			"Bea criou a mesa.",
+		);
 	});
 
 	it("shows the composer when a session is open", async () => {
 		answerSnapshot({ status: 200, body: snapshot });
 		renderTable();
 		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
-		expect(screen.getByRole("textbox")).toBeInTheDocument();
+		expect(storyBox()).toBeInTheDocument();
 		expect(
 			screen.queryByText("A história começa quando você abrir a Sessão 1."),
 		).not.toBeInTheDocument();

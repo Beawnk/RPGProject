@@ -9,6 +9,8 @@ export const eventTypeSchema = z.enum([
 	"narration",
 	"action",
 	"speech",
+	// FEED-03, Phase 2 D-05: a message of the Conversa, outside the story. Never has a chapter.
+	"ooc",
 	// FEED-06: chapter lifecycle. chapter.opened stays in the log (history, idempotency) but is
 	// never a feed row; closed and reopened are drawn as system lines at their seq.
 	"chapter.opened",

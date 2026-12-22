@@ -5,19 +5,20 @@ const ACTIONS: SeatAction[] = [
 	"post:narration",
 	"post:action",
 	"post:speech",
+	"post:ooc",
 	"invite:manage",
 	"chapter:manage",
 ];
 
 describe("can (D-09, Phase 2 D-19)", () => {
-	it("lets the GM narrate, manage invites and manage chapters, nothing else", () => {
+	it("lets the GM narrate, write in the Conversa, manage invites and manage chapters, nothing else", () => {
 		const allowed = ACTIONS.filter((action) => can({ role: "gm" }, action));
-		expect(allowed).toEqual(["post:narration", "invite:manage", "chapter:manage"]);
+		expect(allowed).toEqual(["post:narration", "post:ooc", "invite:manage", "chapter:manage"]);
 	});
 
-	it("lets a player post actions and speech, nothing else", () => {
+	it("lets a player post actions, speech and in the Conversa, nothing else", () => {
 		const allowed = ACTIONS.filter((action) => can({ role: "player" }, action));
-		expect(allowed).toEqual(["post:action", "post:speech"]);
+		expect(allowed).toEqual(["post:action", "post:speech", "post:ooc"]);
 	});
 });
 

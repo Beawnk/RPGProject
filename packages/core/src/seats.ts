@@ -32,13 +32,19 @@ export type Seat = z.infer<typeof seatSchema>;
 export type SeatList = z.infer<typeof seatListSchema>;
 
 export type SeatAction =
-	"post:narration" | "post:action" | "post:speech" | "invite:manage" | "chapter:manage";
+	| "post:narration"
+	| "post:action"
+	| "post:speech"
+	| "post:ooc"
+	| "invite:manage"
+	| "chapter:manage";
 
 const ALLOWED: Record<Role, readonly SeatAction[]> = {
 	// Phase 2 D-19: opening, closing, reopening and titling chapters is a command of the gm role,
-	// not of a screen, so a seat with kind "ai" can call it too.
-	gm: ["post:narration", "invite:manage", "chapter:manage"],
-	player: ["post:action", "post:speech"],
+	// not of a screen, so a seat with kind "ai" can call it too. D-05: everyone writes in the
+	// Conversa.
+	gm: ["post:narration", "post:ooc", "invite:manage", "chapter:manage"],
+	player: ["post:action", "post:speech", "post:ooc"],
 };
 
 /** D-09: what each seat may do. The server is the only place where this decides anything. */

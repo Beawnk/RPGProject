@@ -1,14 +1,44 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import type { Channel } from "@rpg/core";
 
 /** D-08: the two kinds of message a player chooses between. */
 export type PlayerMode = "action" | "speech";
 
-export interface ComposerState {
-	/** Last choice per table, kept only while the app is open (UI-SPEC, not persisted). */
-	modeByTable: Record<string, PlayerMode>;
+/** Phase 2 D-06: the two tabs of the column beside the story. */
+export type TableTab = "conversation" | "participants";
+
+export type SendState = "idle" | "sending" | "failed";
+
+/** What a person is writing in one composer of one table. */
+export interface Draft {
+	text: string;
+	/**
+	 * The last send that has no answer yet or failed. `signature` is the JSON of everything that
+	 * was sent except the id, so the same content reuses the id and any change gets a new one.
+	 */
+	pending: { cmdId: string; signature: string } | null;
+	sendState: SendState;
 }
 
-const initialState: ComposerState = { modeByTable: {} };
+/** Kept only while the app is open (UI-SPEC, not persisted). */
+export interface ComposerState {
+	/** Last choice per table. */
+	modeByTable: Record<string, PlayerMode>;
+	/** The text lives here, not in the box, so closing a tab or the Sheet never loses it. */
+	drafts: Record<string, Partial<Record<Channel, Draft>>>;
+	tabByTable: Record<string, TableTab>;
+}
+
+const initialState: ComposerState = { modeByTable: {}, drafts: {}, tabByTable: {} };
+
+export const emptyDraft: Draft = { text: "", pending: null, sendState: "idle" };
+
+type DraftKey = { tableId: string; channel: Channel };
+
+function draftOf(state: ComposerState, { tableId, channel }: DraftKey): Draft {
+	const drafts = (state.drafts[tableId] ??= {});
+	return (drafts[channel] ??= { ...emptyDraft });
+}
 
 const composerSlice = createSlice({
 	name: "composer",
@@ -17,8 +47,36 @@ const composerSlice = createSlice({
 		modeChosen: (state, action: PayloadAction<{ tableId: string; mode: PlayerMode }>) => {
 			state.modeByTable[action.payload.tableId] = action.payload.mode;
 		},
+		tabChosen: (state, action: PayloadAction<{ tableId: string; tab: TableTab }>) => {
+			state.tabByTable[action.payload.tableId] = action.payload.tab;
+		},
+		draftChanged: (state, action: PayloadAction<DraftKey & { text: string }>) => {
+			const draft = draftOf(state, action.payload);
+			draft.text = action.payload.text;
+			if (draft.sendState === "failed") draft.sendState = "idle";
+		},
+		sendStarted: (
+			state,
+			action: PayloadAction<DraftKey & { cmdId: string; signature: string }>,
+		) => {
+			const draft = draftOf(state, action.payload);
+			draft.pending = { cmdId: action.payload.cmdId, signature: action.payload.signature };
+			draft.sendState = "sending";
+		},
+		/** The answers below count only for the send still pending. */
+		sendSucceeded: (state, action: PayloadAction<DraftKey & { cmdId: string }>) => {
+			const { tableId, channel, cmdId } = action.payload;
+			if (draftOf(state, action.payload).pending?.cmdId !== cmdId) return;
+			state.drafts[tableId]![channel] = { ...emptyDraft };
+		},
+		/** Text and id stay, for "Tentar de novo". */
+		sendFailed: (state, action: PayloadAction<DraftKey & { cmdId: string }>) => {
+			const draft = draftOf(state, action.payload);
+			if (draft.pending?.cmdId === action.payload.cmdId) draft.sendState = "failed";
+		},
 	},
 });
 
-export const { modeChosen } = composerSlice.actions;
+export const { modeChosen, tabChosen, draftChanged, sendStarted, sendSucceeded, sendFailed } =
+	composerSlice.actions;
 export const composerReducer = composerSlice.reducer;

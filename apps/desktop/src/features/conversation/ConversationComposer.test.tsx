@@ -1,0 +1,145 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { TableEvent } from "@rpg/core";
+import { Provider } from "react-redux";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Composer } from "@/features/composer/Composer";
+import { ApiError, postMessage } from "@/services/api";
+import { connectionChanged } from "@/store/connectionSlice";
+import { makeStore } from "@/store/store";
+import { snapshotLoaded } from "@/store/tableSlice";
+import { makeChapterList, makeEvent, makeSnapshot } from "@/test/fixtures";
+import { ConversationComposer } from "./ConversationComposer";
+
+vi.mock("@/services/api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/services/api")>();
+	return { ...actual, postMessage: vi.fn() };
+});
+
+const postMessageMock = vi.mocked(postMessage);
+const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
+const SEND_ERROR = "Não foi possível enviar. Seu texto continua aqui.";
+const ooc = (body: string): TableEvent =>
+	makeEvent({ seq: 9, type: "ooc", body, chapterNumber: null });
+
+function setup({ withStory = false } = {}) {
+	const store = makeStore();
+	// D-08: no session is open, and the Conversa works all the same.
+	store.dispatch(
+		snapshotLoaded(
+			makeSnapshot({
+				table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+				chapters: makeChapterList([], 0),
+			}),
+		),
+	);
+	store.dispatch(connectionChanged("open"));
+	render(
+		<Provider store={store}>
+			<TooltipProvider>
+				{withStory && <Composer tableId={TABLE_ID} />}
+				<ConversationComposer tableId={TABLE_ID} />
+			</TooltipProvider>
+		</Provider>,
+	);
+	return { store, user: userEvent.setup() };
+}
+
+const box = () => screen.getByRole("textbox", { name: "Mensagem na Conversa" });
+const sendButton = () => screen.getByRole("button", { name: "Enviar na Conversa" });
+
+beforeEach(() => {
+	postMessageMock.mockReset();
+});
+
+describe("ConversationComposer (UI-SPEC Compositor da Conversa)", () => {
+	it("posts to the conversation channel, adds the event and clears the box", async () => {
+		const { store, user } = setup();
+		const event = ooc("Oi, gente");
+		postMessageMock.mockResolvedValue({ event });
+		expect(box()).toHaveAttribute("placeholder", "Escreva para a mesa…");
+		expect(screen.queryByText("Enter envia · Shift+Enter pula linha")).toBeNull();
+
+		await user.type(box(), "Oi, gente");
+		await user.click(sendButton());
+
+		expect(postMessageMock).toHaveBeenCalledWith(TABLE_ID, {
+			channel: "conversation",
+			text: "Oi, gente",
+			clientCmdId: expect.any(String),
+		});
+		expect(store.getState().table.feed.conversation?.events).toContainEqual(event);
+		expect(box()).toHaveValue("");
+		expect(box()).toHaveFocus();
+	});
+
+	it("sends on Enter, breaks the line on Shift+Enter and ignores the Enter of an IME", async () => {
+		const { user } = setup();
+		postMessageMock.mockResolvedValue({ event: ooc("a\nb") });
+		await user.type(box(), "a{Shift>}{Enter}{/Shift}b");
+		expect(box()).toHaveValue("a\nb");
+		fireEvent.keyDown(box(), { key: "Enter", isComposing: true });
+		expect(postMessageMock).not.toHaveBeenCalled();
+		await user.type(box(), "{Enter}");
+		expect(postMessageMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("a failed send keeps the text and 'Tentar de novo' sends the same clientCmdId", async () => {
+		const { user } = setup();
+		postMessageMock.mockRejectedValueOnce(new ApiError("network"));
+		await user.type(box(), "Não se perca.{Enter}");
+		expect(await screen.findByRole("alert")).toHaveTextContent(SEND_ERROR);
+		expect(box()).toHaveValue("Não se perca.");
+
+		postMessageMock.mockResolvedValueOnce({ event: ooc("Não se perca.") });
+		await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+		const [first, second] = postMessageMock.mock.calls;
+		expect(second![1].clientCmdId).toBe(first![1].clientCmdId);
+		expect(box()).toHaveValue("");
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("changed text after a failure is a new message, with a new clientCmdId", async () => {
+		const { user } = setup();
+		postMessageMock.mockRejectedValueOnce(new ApiError("network"));
+		await user.type(box(), "um{Enter}");
+		await screen.findByRole("alert");
+		await user.type(box(), " dois");
+		expect(screen.queryByRole("alert")).toBeNull();
+		postMessageMock.mockResolvedValueOnce({ event: ooc("um dois") });
+		await user.type(box(), "{Enter}");
+		const [first, second] = postMessageMock.mock.calls;
+		expect(second![1].clientCmdId).not.toBe(first![1].clientCmdId);
+	});
+
+	it("shows the counter near the limit and refuses to send above it", () => {
+		setup();
+		fireEvent.change(box(), { target: { value: "a".repeat(8100) } });
+		expect(screen.getByText("8.100 / 8.000 · 100 acima do limite")).toBeInTheDocument();
+		expect(box()).toHaveAttribute("aria-invalid", "true");
+		expect(sendButton()).toBeDisabled();
+	});
+
+	it("without connection the text stays and the button turns off", async () => {
+		const { store, user } = setup();
+		await user.type(box(), "guardado");
+		act(() => {
+			store.dispatch(connectionChanged("reconnecting"));
+		});
+		expect(sendButton()).toBeDisabled();
+		expect(box()).toHaveValue("guardado");
+	});
+
+	it("a slow answer never pulls the focus out of the story's box", async () => {
+		const { user } = setup({ withStory: true });
+		let resolve: (value: { event: TableEvent }) => void = () => {};
+		postMessageMock.mockReturnValue(new Promise((r) => (resolve = r)));
+		await user.type(box(), "oi{Enter}");
+		const storyBox = screen.getByRole("textbox", { name: "Narre o que acontece…" });
+		await user.click(storyBox);
+		await act(async () => resolve({ event: ooc("oi") }));
+		expect(storyBox).toHaveFocus();
+		expect(box()).toHaveValue("");
+	});
+});

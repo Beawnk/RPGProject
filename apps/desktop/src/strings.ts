@@ -129,8 +129,25 @@ export const strings = {
 		retryNow: "Tentar agora",
 		reconnected: "Conectado de novo.",
 	},
+	/** FEED-03: the chat outside the story. "OOC" shows only as a hint beside the name. */
+	conversation: {
+		/** Tab and header button: label plus hint, two strings because the styles differ. */
+		label: "Conversa",
+		hint: "(OOC)",
+		/** Accessible name and Tooltip. */
+		name: "Conversa (OOC)",
+		listLabel: "Conversa da mesa",
+		emptyTitle: "Conversa da mesa",
+		emptyBody:
+			"Aqui é a conversa fora da história: dúvidas de regra, combinados, horários. O que vai aqui não entra na história.",
+		placeholder: "Escreva para a mesa…",
+		boxLabel: "Mensagem na Conversa",
+		sendLabel: "Enviar na Conversa",
+	},
 	participants: {
 		title: "Participantes",
+		/** Tab of the table column: "Participantes · 3" (how many are online). */
+		tab: (online: number) => `Participantes · ${online}`,
 		/** "2 de 3 online" */
 		summary: (online: number, total: number) => `${online} de ${total} online`,
 		/** Header button count: "1 online" / "2 online" (invariable). */
