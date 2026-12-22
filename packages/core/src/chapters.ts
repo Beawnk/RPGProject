@@ -35,6 +35,9 @@ export const openChapterSchema = z
 	})
 	.strict();
 
+/** Body of PATCH /api/tables/:tableId/chapters/:number (Phase 2 D-35): the title, "" for none. */
+export const renameChapterSchema = z.object({ title: chapterTitleSchema }).strict();
+
 /** A chapter number written in a path (`/chapters/3/close`): plain digits, from 1 up. */
 export const chapterNumberSchema = z
 	.string()

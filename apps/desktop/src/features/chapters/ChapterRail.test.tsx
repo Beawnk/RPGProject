@@ -290,7 +290,8 @@ describe("ChapterRail: dialogs opened from the list", () => {
 		await user.hover(rail());
 		wait(300);
 		await user.click(screen.getByRole("button", { name: "Trocar título da Sessão 1" }));
-		expect(isOpen()).toBe(false);
+		// The dialog hides the rest of the page from roles, so the list is looked up by its tag.
+		expect(document.querySelector("nav")).toBeNull();
 		expect(screen.getByRole("textbox", { name: "Título" })).toHaveValue("O porão");
 		await user.click(screen.getByRole("button", { name: "Manter título" }));
 		wait(1);

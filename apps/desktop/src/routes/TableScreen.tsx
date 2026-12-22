@@ -1,4 +1,4 @@
-import { can, nextChapterNumber, storyMissing } from "@rpg/core";
+import { can, storyMissing } from "@rpg/core";
 import { ArrowLeft, MessagesSquare, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -137,7 +137,10 @@ export function TableScreen() {
 	const mainRef = useRef<HTMLElement>(null);
 	const { chapters } = feed;
 	const [inviteOpen, setInviteOpen] = useState(false);
-	const [chapterDialogOpen, setChapterDialogOpen] = useState(false);
+	/** D4, and whether it was opened from the list of sessions (which closes under it). */
+	const [chapterDialog, setChapterDialog] = useState({ open: false, fromList: false });
+	const openChapterDialog = () => setChapterDialog({ open: true, fromList: false });
+	const railButtonRef = useRef<HTMLButtonElement>(null);
 	const [columnOpen, setColumnOpen] = useState(false);
 	const tab = useAppSelector((state) => state.composer.tabByTable[tableId] ?? "conversation");
 	// Mounted only when it is on screen: a hidden list cannot open at its end.
@@ -244,9 +247,11 @@ export function TableScreen() {
 				{canManageChapters && (
 					<OpenChapterDialog
 						tableId={tableId}
-						number={nextChapterNumber(chapters)}
-						open={chapterDialogOpen}
-						onOpenChange={setChapterDialogOpen}
+						open={chapterDialog.open}
+						onOpenChange={(open) => setChapterDialog((current) => ({ ...current, open }))}
+						onCancelled={() => {
+							if (chapterDialog.fromList) railButtonRef.current?.focus();
+						}}
 					/>
 				)}
 				{/* Phase 2 D-06: < 1024px, the same column opens over the feed, on the button's tab. */}
@@ -270,7 +275,12 @@ export function TableScreen() {
 				<div className="flex min-h-0 flex-1">
 					{/* Also when the table did not open for lack of connection: its list says so. */}
 					{(tableShown || errorKind === "offline") && (
-						<ChapterRail tableId={tableId} onShowChapter={goToChapter} />
+						<ChapterRail
+							tableId={tableId}
+							buttonRef={railButtonRef}
+							onShowChapter={goToChapter}
+							onOpenNext={() => setChapterDialog({ open: true, fromList: true })}
+						/>
 					)}
 					<div className="flex min-w-0 flex-1 flex-col">
 						<main ref={mainRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
@@ -302,7 +312,7 @@ export function TableScreen() {
 							) : (
 								<FeedList
 									key={`${tableId}-${feed.viewedChapter ?? "none"}`}
-									onOpenChapter={() => setChapterDialogOpen(true)}
+									onOpenChapter={openChapterDialog}
 								/>
 							)}
 						</main>
@@ -315,7 +325,7 @@ export function TableScreen() {
 											tableId={tableId}
 											notice={notice}
 											onShowChapter={goToChapter}
-											onOpenChapter={() => setChapterDialogOpen(true)}
+											onOpenChapter={openChapterDialog}
 										/>
 									) : (
 										<Composer tableId={tableId} />

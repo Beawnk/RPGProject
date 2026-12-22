@@ -18,6 +18,7 @@ import {
 	postMessageSchema,
 	postedEventType,
 	randomBase64Url,
+	renameChapterSchema,
 	inviteStatus,
 	ok,
 	validateRecipients,
@@ -163,7 +164,7 @@ const toChapter = (row: ChapterRow): Chapter => ({
 
 /** What openChapter answers: the chapter opened (the same one on a retry) and the whole list. */
 export type OpenedChapterOutcome = { number: number; chapters: ChapterList };
-/** What closeChapter and reopenChapter answer: the whole list, as it is now. */
+/** What closing, reopening and renaming answer: the whole list, as it is now. */
 export type ChaptersOutcome = { chapters: ChapterList };
 
 /**
@@ -488,7 +489,7 @@ export class TableRoom extends DurableObject<Env> {
 		return this.changeChapter(deviceId, number, (chapter, seatId) => {
 			if (chapter.closedAt !== null) return ok(null);
 			this.sql.exec("UPDATE chapters SET closed_at = ? WHERE number = ?", now, number);
-			return ok(this.appendChapterEvent("chapter.closed", seatId, number, now));
+			return ok([this.appendChapterEvent("chapter.closed", seatId, number, now)]);
 		});
 	}
 
@@ -502,25 +503,42 @@ export class TableRoom extends DurableObject<Env> {
 			if (chapter.closedAt === null) return ok(null);
 			if (!canReopen(items, number)) return fail("chapter_not_reopenable");
 			this.sql.exec("UPDATE chapters SET closed_at = NULL WHERE number = ?", number);
-			return ok(this.appendChapterEvent("chapter.reopened", seatId, number, now));
+			return ok([this.appendChapterEvent("chapter.reopened", seatId, number, now)]);
 		});
 	}
 
 	/**
-	 * What closing and reopening share. In one transaction: member, permission, existence, then
-	 * `change`, which runs its own checks before it writes and answers the event it wrote, or null
-	 * when there was nothing to do (no event, no new revision). The pushes go out after the commit,
-	 * `chapters` first, like in openChapter. No clientCmdId: asking twice leaves the same state.
+	 * Phase 2 D-14, D-19, D-35: the GM changes the title of any chapter, open or closed. A title is
+	 * a label, not something that happened: no event, only the row and the revision that orders the
+	 * new list against late reads. The title it already has is a no-op.
+	 */
+	renameChapter(deviceId: string, number: number, raw: unknown): Result<ChaptersOutcome> {
+		const parsed = renameChapterSchema.safeParse(raw);
+		if (!parsed.success) return fail("invalid_input");
+		const { title } = parsed.data;
+		return this.changeChapter(deviceId, number, (chapter) => {
+			if (chapter.title === title) return ok(null);
+			this.sql.exec("UPDATE chapters SET title = ? WHERE number = ?", title, number);
+			return ok([]);
+		});
+	}
+
+	/**
+	 * What closing, reopening and renaming share. In one transaction: member, permission, existence,
+	 * then `change`, which runs its own checks before it writes and answers the events it wrote, or
+	 * null when there was nothing to do (no event, no new revision). The pushes go out after the
+	 * commit, `chapters` first, like in openChapter. No clientCmdId: asking twice leaves the same
+	 * state.
 	 */
 	private changeChapter(
 		deviceId: string,
 		number: number,
-		change: (chapter: Chapter, seatId: string, items: Chapter[]) => Result<TableEvent | null>,
+		change: (chapter: Chapter, seatId: string, items: Chapter[]) => Result<TableEvent[] | null>,
 	): Result<ChaptersOutcome> {
 		// CR-01: an id that was never a table writes nothing.
 		if (!this.hasSchema) return fail("table_not_found");
 
-		let written: TableEvent | null = null;
+		let written: TableEvent[] | null = null;
 		const result = this.ctx.storage.transactionSync((): Result<ChaptersOutcome> => {
 			const seat = this.checkSeatAction(deviceId, "chapter:manage");
 			if (!seat.ok) return seat;
@@ -537,7 +555,7 @@ export class TableRoom extends DurableObject<Env> {
 
 		if (result.ok && written) {
 			this.broadcast({ v: 2, type: "chapters", chapters: result.value.chapters });
-			this.fanOutEvents([written]);
+			this.fanOutEvents(written);
 		}
 		return result;
 	}

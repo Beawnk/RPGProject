@@ -126,24 +126,6 @@ function takeSeats(state: TableState, incoming: SeatList): void {
 }
 
 /**
- * D4 (FEED-06): the GM opens the next session. The answer's list goes through the same revision
- * rule as the pushes. Rejects with the ApiError code; resolves with the session number.
- */
-export const openNextChapter = createAsyncThunk<
-	number,
-	{ tableId: string; title: string; clientCmdId: string },
-	{ rejectValue: ApiError["code"] }
->("table/openChapter", async ({ tableId, title, clientCmdId }, { dispatch, rejectWithValue }) => {
-	try {
-		const opened = await openChapter(tableId, { title, clientCmdId });
-		dispatch(chaptersUpdated({ tableId, chapters: opened.chapters }));
-		return opened.number;
-	} catch (error) {
-		return rejectWithValue(error instanceof ApiError ? error.code : "internal");
-	}
-});
-
-/**
  * FEED-06, Phase 2 D-13: puts a session on screen and reads it, a closed one from its beginning
  * and the open one from its end (core requestChapter decides). Also how a session whose messages
  * are missing gets them. Only the answer of the last request counts, and only while that session
@@ -170,6 +152,32 @@ export const showChapter = createAsyncThunk<
 				isCurrent(table, tableId) && table.feed.chapters.some((item) => item.number === number)
 			);
 		},
+	},
+);
+
+/**
+ * D4 (FEED-06): the GM opens the next session. The answer's list goes through the same revision
+ * rule as the pushes, and takes along whoever was on the current session; a GM who was rereading
+ * an old one goes too, because they asked for it. Rejects with the ApiError code; resolves with
+ * the session number.
+ */
+export const openNextChapter = createAsyncThunk<
+	number,
+	{ tableId: string; title: string; clientCmdId: string },
+	{ rejectValue: ApiError["code"]; state: { table: TableState } }
+>(
+	"table/openChapter",
+	async ({ tableId, title, clientCmdId }, { dispatch, getState, rejectWithValue }) => {
+		try {
+			const { number, chapters } = await openChapter(tableId, { title, clientCmdId });
+			dispatch(chaptersUpdated({ tableId, chapters }));
+			if (getState().table.feed.viewedChapter !== number) {
+				void dispatch(showChapter({ tableId, number }));
+			}
+			return number;
+		} catch (error) {
+			return rejectWithValue(error instanceof ApiError ? error.code : "internal");
+		}
 	},
 );
 

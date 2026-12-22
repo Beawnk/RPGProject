@@ -262,6 +262,24 @@ export function reopenChapter(tableId: string, number: number): Promise<ChapterL
 	return changeChapter(tableId, number, "reopen");
 }
 
+/**
+ * Phase 2 D-35: the GM's new title for a session, open or closed ("" takes it away). Answers the
+ * whole list. Asking again changes nothing, so a retry needs no clientCmdId.
+ */
+export async function renameChapter(
+	tableId: string,
+	number: number,
+	title: string,
+): Promise<ChapterList> {
+	const { chapters } = await apiFetch(
+		"PATCH",
+		`/api/tables/${encodeURIComponent(tableId)}/chapters/${number}`,
+		chaptersResultSchema,
+		{ title },
+	);
+	return chapters;
+}
+
 /** A one-time, 60-second ticket for opening the table's WebSocket (the token never goes in a URL). */
 export async function wsTicket(tableId: string): Promise<string> {
 	const { ticket } = await apiFetch(

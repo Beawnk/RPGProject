@@ -255,12 +255,18 @@ export const strings = {
 		nameWithTitle: (n: number, title: string) => `Sessão ${n}: ${title}`,
 		/** "Abrir Sessão 1" (primary CTA of the phase). */
 		open: (n: number) => `Abrir Sessão ${n}`,
-		/** D4 Abrir a Sessão {n}, variant without an open session. */
+		/** D4 Abrir a Sessão {n}: without a session open, then with one. */
 		dialogTitle: (n: number) => `Abrir a Sessão ${n}`,
 		titleLabel: "Título da sessão (opcional)",
 		titlePlaceholder: "Ex.: O porão",
 		titleHelper: (n: number) => `Aparece como “Sessão ${n}: O porão”. Dá para trocar depois.`,
 		cancel: "Voltar sem abrir",
+		closingDialogTitle: (n: number) => `Abrir Sessão ${n}?`,
+		/** `name` is "Sessão 3: O porão" (or "Sessão 3"). */
+		closingWarning: (name: string) =>
+			`A ${name} vai ser encerrada. Depois disso, ela não pode ser reaberta.`,
+		stay: (n: number) => `Continuar na Sessão ${n}`,
+		closeAndOpen: (n: number) => `Encerrar e abrir a Sessão ${n}`,
 		opening: "Abrindo…",
 		openError: "Não foi possível abrir a sessão. Tente de novo.",
 		/** Item of the "⋯" menu, and its confirmation. */
@@ -272,6 +278,9 @@ export const strings = {
 		confirmClose: "Encerrar sessão",
 		reopen: (n: number) => `Reabrir Sessão ${n}`,
 		goTo: (n: number) => `Ir para a Sessão ${n}`,
+		/** The pencil of a row in the list, and its Tooltip. */
+		editTitle: (n: number) => `Trocar título da Sessão ${n}`,
+		editTitleTooltip: "Trocar título",
 		/** Closing or reopening failed. */
 		changeError: "Não foi possível mudar a sessão. Tente de novo.",
 		/** A player's button in the notice, and the message it sends to the Conversa in their name. */
@@ -280,6 +289,16 @@ export const strings = {
 		askNextSending: "Enviando…",
 		askNextSent: "Pedido enviado",
 		askNextError: "Não foi possível enviar o pedido. Tente de novo.",
+	},
+	/** D5 Título da sessão (Phase 2 D-35). */
+	chapterTitle: {
+		dialogTitle: (n: number) => `Título da Sessão ${n}`,
+		label: "Título",
+		helper: (n: number) => `Deixe vazio para ficar só “Sessão ${n}”.`,
+		keep: "Manter título",
+		save: "Salvar título",
+		saving: "Salvando…",
+		saveError: "Não foi possível salvar o título. Tente de novo.",
 	},
 	/** The rail on the left edge and the list of sessions it opens (Phase 2 D-13). */
 	chapterList: {

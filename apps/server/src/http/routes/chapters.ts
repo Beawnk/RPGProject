@@ -1,5 +1,11 @@
 import { Hono, type Context } from "hono";
-import { chapterNumberSchema, openChapterSchema, pageQuerySchema, uuidSchema } from "@rpg/core";
+import {
+	chapterNumberSchema,
+	openChapterSchema,
+	pageQuerySchema,
+	renameChapterSchema,
+	uuidSchema,
+} from "@rpg/core";
 import type { AppEnv } from "../app";
 import { errorResponse, readJson, respond } from "../errors";
 import { limitReadsByDevice, limitWritesByDevice } from "../ratelimit";
@@ -39,6 +45,22 @@ chapters.get("/:tableId/chapters/:number/events", limitReadsByDevice, async (c) 
 
 	const room = c.env.TABLE_ROOM.getByName(tableId.data);
 	return respond(c, await room.chapterPage(c.var.device.deviceId, number.data, query.data));
+});
+
+/**
+ * Phase 2 D-14, D-35: the GM changes the title of any chapter ("" takes it away). 200
+ * `{ chapters }`; 403 for a player, 404 not_found for a number the table does not have.
+ */
+chapters.patch("/:tableId/chapters/:number", limitWritesByDevice, async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+	const number = chapterNumberSchema.safeParse(c.req.param("number"));
+	if (!number.success) return errorResponse(c, "not_found");
+	const parsed = renameChapterSchema.safeParse(await readJson(c));
+	if (!parsed.success) return errorResponse(c, "invalid_input");
+
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	return respond(c, await room.renameChapter(c.var.device.deviceId, number.data, parsed.data));
 });
 
 /**

@@ -13,7 +13,15 @@ const s = strings.chapters;
  * "Reabrir Sessão {n}" (Phase 2 D-16), with its own error above it. No confirmation: it is the way
  * back from closing. Only for the last closed session while none is open; the server checks too.
  */
-export function ReopenButton({ tableId, number }: { tableId: string; number: number }) {
+export function ReopenButton({
+	tableId,
+	number,
+	className,
+}: {
+	tableId: string;
+	number: number;
+	className?: string;
+}) {
 	const dispatch = useAppDispatch();
 	const [pending, setPending] = useState(false);
 	const [failed, setFailed] = useState(false);
@@ -37,7 +45,12 @@ export function ReopenButton({ tableId, number }: { tableId: string; number: num
 			{failed && (
 				<SendError error={s.changeError} disabled={pending} onRetry={() => void reopen()} />
 			)}
-			<Button variant="outline" disabled={pending} onClick={() => void reopen()}>
+			<Button
+				variant="outline"
+				className={className}
+				disabled={pending}
+				onClick={() => void reopen()}
+			>
 				{pending ? (
 					<Loader2 className="animate-spin" aria-hidden="true" />
 				) : (

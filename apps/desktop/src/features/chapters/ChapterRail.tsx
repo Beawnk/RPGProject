@@ -1,13 +1,15 @@
+import type { Chapter } from "@rpg/core";
 import { cn } from "cn";
 import { BookOpen } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
-import { useRef } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import { ChapterList } from "./ChapterList";
+import { ChapterTitleDialog } from "./ChapterTitleDialog";
 import { chapterListState, chapterName } from "./labels";
 import { useHoverOpen } from "./useHoverOpen";
 
@@ -32,19 +34,26 @@ function focusRow(list: HTMLElement | null): boolean {
  */
 export function ChapterRail({
 	tableId,
+	buttonRef,
 	onShowChapter,
+	onOpenNext,
 }: {
 	tableId: string;
+	/** The rail's button: where the focus goes back to when a dialog opened from the list closes. */
+	buttonRef: RefObject<HTMLButtonElement | null>;
 	/** Puts a session on screen (owned by the table screen, which moves the focus too). */
 	onShowChapter: (number: number) => void;
+	/** Opens D4 (owned by the table screen). */
+	onOpenNext: () => void;
 }) {
 	const feed = useAppSelector((state) => state.table.feed);
 	const listState = useAppSelector((state) => chapterListState(state.table));
 	const hover = useHoverOpen({ openDelay: 300, closeDelay: 500 });
 	const open = hover.openedBy !== null;
-	const buttonRef = useRef<HTMLButtonElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
 	const layerRef = useRef<HTMLDivElement>(null);
+	/** D5: the session it is about, which stays while the dialog fades out. */
+	const [editing, setEditing] = useState<{ chapter: Chapter; open: boolean } | null>(null);
 
 	const viewed =
 		listState === "ready"
@@ -56,9 +65,14 @@ export function ChapterRail({
 			? s.readingNone
 			: s.title;
 
-	/** Closes the list. A focus that was inside it goes back to the button. */
+	/**
+	 * Closes the list. A focus that was inside it goes back to the button, and so does one that got
+	 * lost with a control that went away ("Reabrir Sessão {n}") in a list opened by a command.
+	 */
 	function close() {
-		if (listRef.current?.contains(document.activeElement)) buttonRef.current?.focus();
+		const focused = document.activeElement;
+		const lost = hover.openedBy === "command" && focused === document.body;
+		if (lost || listRef.current?.contains(focused)) buttonRef.current?.focus();
 		hover.close();
 	}
 
@@ -158,9 +172,26 @@ export function ChapterRail({
 							hover.close();
 							onShowChapter(number);
 						}}
+						onOpenNext={() => {
+							hover.close();
+							onOpenNext();
+						}}
+						onEditTitle={(chapter) => {
+							hover.close();
+							setEditing({ chapter, open: true });
+						}}
 					/>
 				</PopoverPrimitive.Content>
 			</div>
+			{editing && (
+				<ChapterTitleDialog
+					tableId={tableId}
+					chapter={editing.chapter}
+					open={editing.open}
+					onOpenChange={(isOpen) => setEditing({ ...editing, open: isOpen })}
+					onClosed={() => buttonRef.current?.focus()}
+				/>
+			)}
 		</Popover>
 	);
 }
