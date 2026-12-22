@@ -107,6 +107,21 @@ export function buildFeedRows(
 	return rows;
 }
 
+/**
+ * UI-SPEC "Contador na aba": the whispers between players, among the loaded messages, that are
+ * neither up to `through` nor one of the `seqs` already seen.
+ */
+export function countUnseenWhispers(
+	events: readonly TableEvent[],
+	viewer: Viewer,
+	seen: { through: number; seqs: readonly number[] },
+): number {
+	return events.filter(
+		(event) =>
+			event.seq > seen.through && !seen.seqs.includes(event.seq) && isOverheard(event, viewer),
+	).length;
+}
+
 /** True once the session has any narration, action or speech (otherwise its empty state shows). */
 export function hasStoryMessages(story: Pick<FeedPage, "events" | "hasMoreBefore">): boolean {
 	return story.hasMoreBefore || story.events.some((event) => STORY_TYPES.has(event.type));

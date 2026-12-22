@@ -11,10 +11,12 @@ import { PageEdge } from "./PageEdge";
 import { buildFeedRows, hasStoryMessages, rowAuthor } from "./rows";
 import { SystemLine } from "./SystemLine";
 import { formatDayMonthTime } from "@/lib/format";
+import type { SeenAddition } from "@/services/prefs";
 import { ROW_ATTRIBUTE, useFeedPaging } from "./useFeedPaging";
 import { useFeedScroll } from "./useFeedScroll";
 import { useJumpToMessage } from "./useJumpToMessage";
 import { useNow } from "./useNow";
+import { useMarkSeenAtEnd } from "./useSeenWhispers";
 import { WhisperLine } from "./WhisperLine";
 
 /** How one of the GM's tabs draws the feed (StoryTabs); nothing of it for a player. */
@@ -25,6 +27,8 @@ export interface FeedViewProps {
 	/** "whispers": the whisper to open on, read when the list mounts. */
 	jumpTo?: number | null;
 	onJumped?: () => void;
+	/** "whispers": what the reader has now seen. */
+	onSeen?: (added: SeenAddition) => void;
 }
 
 /**
@@ -41,6 +45,7 @@ export function FeedList({
 	onViewWhisper,
 	jumpTo = null,
 	onJumped,
+	onSeen,
 }: { onOpenChapter: () => void } & FeedViewProps) {
 	const { tableId, table, seats, mySeatId, feed, feedOpening } = useAppSelector(
 		(state) => state.table,
@@ -78,6 +83,11 @@ export function FeedList({
 	});
 	const jump = useJumpToMessage(scrollerRef, jumpTo, onJumped);
 	const paging = useFeedPaging({ scrollerRef, channel: "story", resumeGlide });
+	const markIfAtEnd = useMarkSeenAtEnd(
+		scrollerRef,
+		last?.kind === "event" ? last.event.seq : null,
+		onSeen,
+	);
 
 	// Whoever chose a session left the focus on the area where it loads (TableScreen's main): it
 	// goes on to the messages, unless the person moved it meanwhile.
@@ -102,6 +112,7 @@ export function FeedList({
 				onScroll={() => {
 					scrollerProps.onScroll();
 					paging.handleScroll();
+					markIfAtEnd();
 				}}
 				// overflow-anchor off: useFeedPaging keeps the position, and the browser would move it again.
 				className="h-full overflow-y-auto -outline-offset-2 [overflow-anchor:none]"

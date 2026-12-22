@@ -5,6 +5,7 @@ import { storyTabChosen, type StoryTab } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import type { FeedViewProps } from "./FeedList";
+import { useSeenWhispers } from "./useSeenWhispers";
 
 const TRIGGER = `${TAB_TRIGGER} px-4`;
 
@@ -27,6 +28,7 @@ export function StoryTabs({
 	const tab = useAppSelector((state) => state.composer.storyTabByTable[tableId] ?? "story");
 	/** The whisper "Ver" asked for, until the list of whispers reaches it. */
 	const [jumpTo, setJumpTo] = useState<number | null>(null);
+	const { unseen, markSeen } = useSeenWhispers();
 
 	if (!isGm) return children({ view: "all" });
 
@@ -50,8 +52,18 @@ export function StoryTabs({
 						<TabsTrigger value="story" className={TRIGGER}>
 							{strings.whisper.storyTab}
 						</TabsTrigger>
-						<TabsTrigger value="whispers" className={TRIGGER}>
+						<TabsTrigger
+							value="whispers"
+							aria-label={unseen > 0 ? strings.whisper.unseenLabel(unseen) : undefined}
+							className={TRIGGER}
+						>
 							{strings.whisper.whispersTab}
+							{/* Neutral, not the accent: these are not for the GM and ask for nothing. */}
+							{unseen > 0 && (
+								<span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary px-1.5 text-sm font-semibold text-foreground">
+									{strings.whisper.unseenPill(unseen)}
+								</span>
+							)}
 						</TabsTrigger>
 					</TabsList>
 				</div>
@@ -66,7 +78,16 @@ export function StoryTabs({
 				})}
 			</TabsContent>
 			<TabsContent value="whispers" className="flex min-h-0 flex-col">
-				{children({ view: "whispers", jumpTo, onJumped: () => setJumpTo(null) })}
+				{children({
+					view: "whispers",
+					jumpTo,
+					onJumped: () => {
+						// Reached by "Ver": seen, even when the end of the list is further down.
+						if (jumpTo !== null) markSeen({ seqs: [jumpTo] });
+						setJumpTo(null);
+					},
+					onSeen: markSeen,
+				})}
 			</TabsContent>
 		</Tabs>
 	);

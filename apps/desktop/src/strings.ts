@@ -175,6 +175,11 @@ export const strings = {
 		/** Accessible name of "Ver". `names` is the joined list. */
 		viewLabel: (names: string) => `Ver sussurros de ${names}`,
 		noneInChapter: "Nenhum sussurro nesta sessão.",
+		/** The neutral pill of the tab: "1" to "9", then "9+". */
+		unseenPill: (count: number) => (count > 9 ? "9+" : `${count}`),
+		/** Accessible name of the tab while there is a pill. */
+		unseenLabel: (count: number) =>
+			count === 1 ? "Sussurros, 1 novo" : `Sussurros, ${count} novos`,
 	},
 	/** FEED-03: the chat outside the story. "OOC" shows only as a hint beside the name. */
 	conversation: {

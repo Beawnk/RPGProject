@@ -46,3 +46,74 @@ export function markOpened(tableId: string, now: number): void {
 	localStorage.setItem(lastOpenedKey(), JSON.stringify(map));
 	setLastTableId(tableId);
 }
+
+/** UI-SPEC "Contador na aba": the GM's seen whispers, per table and session, on this device only. */
+function seenWhispersKey(): string {
+	return `rpg.seenWhispers@${platform.serverHost()}`;
+}
+
+/**
+ * What was seen of one session's whispers: every seq up to `through` (the list was read to its
+ * end), and above it the `seqs` reached one by one with "Ver". Only numbers, never text.
+ */
+export interface SeenWhispers {
+	through: number;
+	seqs: number[];
+}
+
+export type SeenAddition = { through?: number; seqs?: readonly number[] };
+
+export const NOTHING_SEEN: SeenWhispers = { through: 0, seqs: [] };
+
+/** `seen` plus what was just seen; the same object when that adds nothing. */
+export function addSeen(seen: SeenWhispers, { through = 0, seqs = [] }: SeenAddition) {
+	const last = Math.max(seen.through, through);
+	const added = seqs.filter((seq) => seq > last && !seen.seqs.includes(seq));
+	if (last === seen.through && added.length === 0) return seen;
+	const above = [...new Set([...seen.seqs, ...added])].filter((seq) => seq > last);
+	return { through: last, seqs: above.sort((a, b) => a - b) };
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isSeq = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0;
+
+/** The stored tables, or none when the entry is missing, damaged or out of reach. */
+function readSeenTables(): Record<string, unknown> {
+	try {
+		const parsed: unknown = JSON.parse(localStorage.getItem(seenWhispersKey()) ?? "{}");
+		return isRecord(parsed) ? parsed : {};
+	} catch {
+		return {};
+	}
+}
+
+/** Never throws: what cannot be read counts as not seen. */
+export function getSeenWhispers(tableId: string, chapterNumber: number): SeenWhispers {
+	const table = readSeenTables()[tableId];
+	const record = isRecord(table) ? table[String(chapterNumber)] : null;
+	if (!isRecord(record)) return NOTHING_SEEN;
+	const through = isSeq(record.through) ? record.through : 0;
+	const seqs = Array.isArray(record.seqs) ? record.seqs.filter(isSeq) : [];
+	return addSeen({ through, seqs: [] }, { seqs });
+}
+
+/** Best effort: a full or blocked storage keeps nothing and says nothing. */
+export function markWhispersSeen(
+	tableId: string,
+	chapterNumber: number,
+	added: SeenAddition,
+): void {
+	const tables = readSeenTables();
+	const table = tables[tableId];
+	tables[tableId] = {
+		...(isRecord(table) ? table : {}),
+		[chapterNumber]: addSeen(getSeenWhispers(tableId, chapterNumber), added),
+	};
+	try {
+		localStorage.setItem(seenWhispersKey(), JSON.stringify(tables));
+	} catch {
+		// The counter on screen does not depend on the write.
+	}
+}
