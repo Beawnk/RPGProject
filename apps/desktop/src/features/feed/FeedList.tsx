@@ -18,7 +18,9 @@ import { useNow } from "./useNow";
  * a scroll position.
  */
 export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
-	const { tableId, table, seats, mySeatId, feed } = useAppSelector((state) => state.table);
+	const { tableId, table, seats, mySeatId, feed, feedOpening } = useAppSelector(
+		(state) => state.table,
+	);
 	const { story } = feed;
 	const chapter = feed.chapters.find((item) => item.number === feed.viewedChapter);
 	const now = useNow();
@@ -28,6 +30,7 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 	const { scrollerRef, showNew, jumpToEnd, scrollerProps } = useFeedScroll({
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
+		opening: feedOpening,
 	});
 
 	const mySeat = seats.find((seat) => seat.id === mySeatId);

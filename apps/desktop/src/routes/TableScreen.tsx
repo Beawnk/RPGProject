@@ -118,7 +118,7 @@ export function TableScreen() {
 	const { table, seats, feed, status, loadError, mySeatId, online } = useAppSelector(
 		(state) => state.table,
 	);
-	const { chapters, chaptersRevision } = feed;
+	const { chapters } = feed;
 	const [inviteOpen, setInviteOpen] = useState(false);
 	const [chapterDialogOpen, setChapterDialogOpen] = useState(false);
 	const [columnOpen, setColumnOpen] = useState(false);
@@ -130,12 +130,14 @@ export function TableScreen() {
 	const mySeat = seats.find((seat) => seat.id === mySeatId);
 	const canInvite = mySeat !== undefined && can(mySeat, "invite:manage");
 	const canManageChapters = mySeat !== undefined && can(mySeat, "chapter:manage");
-	// Phase 2 D-15: the story takes messages only inside an open session. Until the seat and the
-	// chapter list are known the composer shows its "Conectando…" state (no notice flash).
-	const storyClosed =
-		mySeat !== undefined && chaptersRevision !== null && openChapterOf(chapters) === null;
-	/** Nothing to draw yet: no snapshot arrived, or the session on screen is still loading. */
-	const feedLoading = feed.syncedThrough === null || storyMissing(feed);
+	// Phase 2 D-15: the story takes messages only inside an open session. Until the snapshot brings
+	// the seat and the chapters, the composer shows its "Conectando…" state (no notice flash).
+	const storyClosed = mySeat !== undefined && openChapterOf(chapters) === null;
+	/**
+	 * Nothing to draw yet: no snapshot arrived, or the session on screen is still loading. A
+	 * reload (Phase 2 D-33) keeps the old windows, so the feed stays until the new ones arrive.
+	 */
+	const feedLoading = feed.conversation === null || storyMissing(feed);
 	const onlineCount = countOnline(seats, online);
 
 	useEffect(() => {

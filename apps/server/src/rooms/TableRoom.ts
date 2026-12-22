@@ -582,6 +582,19 @@ export class TableRoom extends DurableObject<Env> {
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
+	/**
+	 * IN-03, Phase 2 D-28: commands go over HTTP, and the auto-response answers "ping" without
+	 * calling this. Any other frame closes its socket, so a member cannot keep the room awake by
+	 * sending them.
+	 */
+	webSocketMessage(ws: WebSocket): void {
+		try {
+			ws.close(1008, "commands go over HTTP");
+		} catch {
+			// Already closed.
+		}
+	}
+
 	/** Answers the peer's close frame (sockets accepted with the Hibernation API). */
 	webSocketClose(ws: WebSocket, code: number, reason: string): void {
 		try {

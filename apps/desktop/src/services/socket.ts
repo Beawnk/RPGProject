@@ -7,9 +7,9 @@ import {
 } from "@rpg/core";
 import ReconnectingWebSocket from "partysocket/ws";
 import { platform } from "@/platform";
-import { wsTicket } from "@/services/api";
+import { ApiError, wsTicket } from "@/services/api";
 import { heartbeatStep } from "@/services/heartbeat";
-import { startSync, type Sync } from "@/services/sync";
+import { isFinalRefusal, startSync, type Sync } from "@/services/sync";
 import {
 	connectionChanged,
 	connectionLost,
@@ -23,6 +23,7 @@ import {
 	presenceChanged,
 	seatsUpdated,
 	syncAdvanced,
+	tableRefused,
 } from "@/store/tableSlice";
 
 /** What "Tentar agora" needs from the open table's connection (one table at a time). */
@@ -78,7 +79,27 @@ export function connectTable(tableId: string): () => void {
 	};
 	const beginSync = () => {
 		stopSync();
-		sync = startSync({ tableId, dispatch, getState: store.getState });
+		sync = startSync({ tableId, dispatch, getState: store.getState, onRefused: refuse });
+	};
+
+	/** Ends the connection for good: from here on every listener is silent (`stopped`). */
+	const finish = (reason: string) => {
+		stopped = true;
+		stopHeartbeat();
+		stopSync();
+		if (activeConnection === connection) activeConnection = null;
+		// close() also turns off partysocket's own reconnection.
+		ws.close(1000, reason);
+	};
+
+	/**
+	 * T-02-05-04: the table does not know this device (any more). Trying again would only burn
+	 * tickets, so the connection ends and the table screen explains it.
+	 */
+	const refuse = (code: ApiError["code"]) => {
+		if (stopped) return;
+		finish("refused");
+		dispatch(tableRefused({ tableId, code }));
 	};
 
 	/**
@@ -94,7 +115,16 @@ export function connectTable(tableId: string): () => void {
 	const open = (): ReconnectingWebSocket => {
 		const socket = new ReconnectingWebSocket(
 			async () => {
-				const ticket = await wsTicket(tableId);
+				let ticket: string;
+				try {
+					ticket = await wsTicket(tableId);
+				} catch (error) {
+					if (current() && error instanceof ApiError && isFinalRefusal(error.code)) {
+						refuse(error.code);
+					}
+					// partysocket tries again by itself, unless refuse() closed it.
+					throw error;
+				}
 				return `${platform.wsBase()}/api/tables/${encodeURIComponent(tableId)}/ws?t=${encodeURIComponent(ticket)}`;
 			},
 			undefined,
@@ -194,10 +224,6 @@ export function connectTable(tableId: string): () => void {
 	activeConnection = connection;
 
 	return () => {
-		stopped = true;
-		stopHeartbeat();
-		stopSync();
-		if (activeConnection === connection) activeConnection = null;
-		ws.close(1000, "leave");
+		if (!stopped) finish("leave");
 	};
 }

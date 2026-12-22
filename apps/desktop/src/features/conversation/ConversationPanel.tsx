@@ -16,7 +16,7 @@ const s = strings.conversation;
  * It has no sessions, so no session lines either (D-08).
  */
 export function ConversationPanel({ tableId }: { tableId: string }) {
-	const { seats, mySeatId, feed } = useAppSelector((state) => state.table);
+	const { seats, mySeatId, feed, feedOpening } = useAppSelector((state) => state.table);
 	const { conversation } = feed;
 	const now = useNow();
 	const rows = conversation ? buildFeedRows(conversation, null, seats, now) : [];
@@ -24,6 +24,7 @@ export function ConversationPanel({ tableId }: { tableId: string }) {
 	const { scrollerRef, showNew, jumpToEnd, scrollerProps } = useFeedScroll({
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
+		opening: feedOpening,
 	});
 
 	return (

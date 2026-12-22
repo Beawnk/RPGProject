@@ -32,8 +32,13 @@ export interface TableState {
 	seatsRevision: number | null;
 	/** Phase 2 D-13: chapters, the two windows and what still waits. Core sync.ts owns its rules. */
 	feed: FeedState;
+	/**
+	 * How many times the feed was loaded from nothing: the first opening and each reload of Phase 2
+	 * D-33. The lists go back to their end when it changes.
+	 */
+	feedOpening: number;
 	status: TableStatus;
-	/** The ApiError code of the last rejected openTable (cleared on pending and on success). */
+	/** Why the table cannot be shown: a rejected openTable or tableRefused (cleared on success). */
 	loadError: ApiError["code"] | null;
 	/** D-14: seat ids with the table open right now (pushed by the room, never stored). */
 	online: string[];
@@ -46,6 +51,7 @@ const initialState: TableState = {
 	seats: [],
 	seatsRevision: null,
 	feed: emptyFeedState,
+	feedOpening: 0,
 	status: "idle",
 	loadError: null,
 	online: [],
@@ -128,6 +134,7 @@ const tableSlice = createSlice({
 				state.mySeatId = mySeatId;
 			}
 			takeSeats(state, seats);
+			if (state.feed.syncedThrough === null) state.feedOpening += 1;
 			state.feed = applySnapshot(state.feed, action.payload);
 			state.status = "ready";
 			state.loadError = null;
@@ -159,6 +166,12 @@ const tableSlice = createSlice({
 			if (!isCurrent(state, action.payload.tableId)) return;
 			state.seatsRevision = null;
 			state.feed = beginReload(state.feed);
+		},
+		/** T-02-05-04: the table refused this device while it was open; the screen shows why. */
+		tableRefused: (state, action: PayloadAction<{ tableId: string; code: ApiError["code"] }>) => {
+			if (!isCurrent(state, action.payload.tableId)) return;
+			state.status = "error";
+			state.loadError = action.payload.code;
 		},
 		/** FEED-06: a `chapters` push or a command answer; ordered by revision (core applyChapters). */
 		chaptersUpdated: (state, action: PayloadAction<{ tableId: string; chapters: ChapterList }>) => {
@@ -204,6 +217,7 @@ export const {
 	catchUpApplied,
 	syncAdvanced,
 	feedReloadStarted,
+	tableRefused,
 	chaptersUpdated,
 	seatsUpdated,
 	presenceChanged,

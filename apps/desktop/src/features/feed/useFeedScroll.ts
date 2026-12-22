@@ -8,27 +8,37 @@ import { isNearBottom, scrollBehaviorFor } from "./scroll";
  * glides to the end (instant under reduced motion) and in-between positions of that glide never
  * count as "scrolled up".
  *
- * `lastRowKey` is the key of the last visible row (null when there is none).
+ * `lastRowKey` is the key of the last visible row (null when there is none). `opening` changes when
+ * the whole list was loaded again (Phase 2 D-33): it goes to the end, like a list just opened.
  */
 export function useFeedScroll({
 	lastRowKey,
 	ownLast,
+	opening,
 }: {
 	lastRowKey: string | null;
 	ownLast: boolean;
+	opening: number;
 }) {
 	const scrollerRef = useRef<HTMLDivElement>(null);
 	const [trackedKey, setTrackedKey] = useState(lastRowKey);
+	const [trackedOpening, setTrackedOpening] = useState(opening);
 	/** Whether the reader was within 80px of the end at the last scroll (before new rows). */
 	const [atBottom, setAtBottom] = useState(true);
 	const [showNew, setShowNew] = useState(false);
 	/** The last row the view already followed to the end (undefined until the first follow). */
-	const followedKeyRef = useRef<string | null | undefined>(undefined);
+	const followedKeyRef = useRef<string | undefined>(undefined);
+	const followKey = `${opening}:${lastRowKey ?? ""}`;
 	/** A smooth glide from the button is in flight: its in-between frames are not the reader's. */
 	const glidingRef = useRef(false);
 
 	// New rows arrived: decide here, during render, from the position before they were added.
-	if (lastRowKey !== trackedKey) {
+	if (opening !== trackedOpening) {
+		setTrackedOpening(opening);
+		setTrackedKey(lastRowKey);
+		setAtBottom(true);
+		setShowNew(false);
+	} else if (lastRowKey !== trackedKey) {
 		setTrackedKey(lastRowKey);
 		setShowNew(trackedKey !== null && !atBottom && !ownLast);
 	}
@@ -37,11 +47,11 @@ export function useFeedScroll({
 	// already followed, so the run caused by the button hiding never cancels its glide.
 	useLayoutEffect(() => {
 		const scroller = scrollerRef.current;
-		if (showNew || !scroller || followedKeyRef.current === lastRowKey) return;
-		followedKeyRef.current = lastRowKey;
+		if (showNew || !scroller || followedKeyRef.current === followKey) return;
+		followedKeyRef.current = followKey;
 		glidingRef.current = false;
 		scroller.scrollTop = scroller.scrollHeight;
-	}, [lastRowKey, showNew]);
+	}, [followKey, showNew]);
 
 	function handleScroll() {
 		const scroller = scrollerRef.current;
@@ -76,7 +86,7 @@ export function useFeedScroll({
 			glidingRef.current = behavior === "smooth" && !near;
 			scroller.scrollTo({ top: scroller.scrollHeight, behavior });
 		}
-		followedKeyRef.current = lastRowKey;
+		followedKeyRef.current = followKey;
 		setAtBottom(true);
 		setShowNew(false);
 	}
