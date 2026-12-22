@@ -1,5 +1,5 @@
 import type { Channel, PageDirection } from "@rpg/core";
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { loadPage } from "@/store/tableSlice";
 import { anchoredScrollTop, isNearEdge } from "./scroll";
@@ -31,9 +31,10 @@ function restoreAnchor(scroller: HTMLElement, { key, offset }: Anchor): void {
 }
 
 /**
- * UI-SPEC "Paginação": asks for the messages before the window when the reader gets near its top,
- * one request at a time, and keeps the line being read in place when something appears or goes away
- * above it. Call it after useFeedScroll, whose decisions about the end come first; `resumeGlide`
+ * UI-SPEC "Paginação", shared by the story and the Conversa: asks for the messages next to the
+ * window when the reader gets near that edge, one request per edge at a time, and keeps the line
+ * being read in place when something appears or goes away above it. A window shorter than the
+ * screen is near its edges without any scrolling, so it goes on asking until it fills it. Call it after useFeedScroll, whose decisions about the end come first; `resumeGlide`
  * comes from there.
  */
 export function useFeedPaging({
@@ -49,6 +50,8 @@ export function useFeedPaging({
 	const { tableId, feed, feedOpening, paging } = useAppSelector((state) => state.table);
 	const window = channel === "story" ? feed.story : feed.conversation;
 	const older = paging[channel].older;
+	/** Only a session opened at its beginning grows this way. */
+	const newer = channel === "story" ? paging.story.newer : "idle";
 	const anchorRef = useRef<Anchor | null>(null);
 	/** What sits above the messages, as of the last commit. */
 	const above = `${window?.beforeCursor ?? ""}:${older}`;
@@ -73,14 +76,32 @@ export function useFeedPaging({
 		void dispatch(loadPage({ tableId, channel, chapterNumber, direction }));
 	}
 
+	/** Asks for what is missing near the reader; a failed edge waits for "Tentar de novo". */
+	function askNearEdges() {
+		const scroller = scrollerRef.current;
+		if (!scroller || !window) return;
+		const { scrollTop, clientHeight, scrollHeight } = scroller;
+		if (older === "idle" && window.hasMoreBefore && isNearEdge(scrollTop)) load("older");
+		const below = scrollHeight - clientHeight - scrollTop;
+		if (newer === "idle" && window.hasMoreAfter && isNearEdge(below)) load("newer");
+	}
+
 	function handleScroll() {
+		if (scrollerRef.current) anchorRef.current = readAnchor(scrollerRef.current);
+		askNearEdges();
+	}
+
+	// No scroll event says that a list is short, that it is still short after a page, or that the
+	// screen grew.
+	const ask = useEffectEvent(askNearEdges);
+	useEffect(() => ask(), [window?.beforeCursor, window?.afterCursor, older, newer]);
+	useEffect(() => {
 		const scroller = scrollerRef.current;
 		if (!scroller) return;
-		anchorRef.current = readAnchor(scroller);
-		if (older === "idle" && window?.hasMoreBefore && isNearEdge(scroller.scrollTop)) {
-			load("older");
-		}
-	}
+		const observer = new ResizeObserver(() => ask());
+		observer.observe(scroller);
+		return () => observer.disconnect();
+	}, [scrollerRef]);
 
 	/** "Tentar de novo" goes away with the click, so the focus stays on the list. */
 	function retry(direction: PageDirection) {
@@ -88,5 +109,11 @@ export function useFeedPaging({
 		load(direction);
 	}
 
-	return { older, handleScroll, retryOlder: () => retry("older") };
+	return {
+		older,
+		newer,
+		handleScroll,
+		retryOlder: () => retry("older"),
+		retryNewer: () => retry("newer"),
+	};
 }

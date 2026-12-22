@@ -83,6 +83,21 @@ tables.get("/:tableId/events", limitReadsByDevice, async (c) => {
 	return respond(c, await room.catchUp(c.var.device.deviceId, after.data));
 });
 
+/**
+ * FEED-03, Phase 2 D-13: the messages of the Conversa right before the seq in `before`, for every
+ * member, filtered for the caller's seat. Without a seq there is nothing to read here (400): the
+ * end of the Conversa is in the snapshot.
+ */
+tables.get("/:tableId/conversation/events", limitReadsByDevice, async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+	const before = seqQuerySchema.safeParse(c.req.query("before"));
+	if (!before.success) return errorResponse(c, "invalid_input");
+
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	return respond(c, await room.conversationPage(c.var.device.deviceId, { before: before.data }));
+});
+
 /** D1: the GM reads the table's invite state (players get 403 forbidden). */
 tables.get("/:tableId/invite", async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));

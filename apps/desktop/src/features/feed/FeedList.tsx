@@ -36,6 +36,7 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
 		opening: feedOpening,
 		initial: feed.openedFrom,
+		reachesEnd: !story?.hasMoreAfter,
 	});
 	const paging = useFeedPaging({ scrollerRef, channel: "story", resumeGlide });
 
@@ -68,7 +69,7 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 				className="h-full overflow-y-auto -outline-offset-2 [overflow-anchor:none]"
 			>
 				<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">
-					<PageEdge status={paging.older} onRetry={paging.retryOlder} />
+					<PageEdge direction="older" status={paging.older} onRetry={paging.retryOlder} />
 					{rows.map((row) =>
 						row.kind === "day" ? (
 							<DayDivider key={row.key} label={row.label} />
@@ -108,6 +109,7 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 								</p>
 							))
 						))}
+					<PageEdge direction="newer" status={paging.newer} onRetry={paging.retryNewer} />
 				</div>
 			</div>
 			{showNew && <NewMessagesButton onClick={jumpToEnd} />}

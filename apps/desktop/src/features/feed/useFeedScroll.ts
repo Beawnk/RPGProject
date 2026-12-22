@@ -11,21 +11,28 @@ import { isNearBottom, scrollBehaviorFor } from "./scroll";
  * `lastRowKey` is the key of the last visible row (null when there is none). `opening` changes when
  * the whole list was loaded again (Phase 2 D-33): it goes to the end, like a list just opened.
  * `initial` "start" opens at the top instead (an old session, reread from its beginning).
+ * While `reachesEnd` is false the list has more messages after its last row, so the next last row
+ * is a page the reader asked for, not news: the position stays and nothing is announced.
  */
 export function useFeedScroll({
 	lastRowKey,
 	ownLast,
 	opening,
 	initial = "end",
+	reachesEnd = true,
 }: {
 	lastRowKey: string | null;
 	ownLast: boolean;
 	opening: number;
 	initial?: "start" | "end";
+	reachesEnd?: boolean;
 }) {
 	const scrollerRef = useRef<HTMLDivElement>(null);
 	const [trackedKey, setTrackedKey] = useState(lastRowKey);
 	const [trackedOpening, setTrackedOpening] = useState(opening);
+	const [trackedReachesEnd, setTrackedReachesEnd] = useState(reachesEnd);
+	/** The last row that came with a page: the view does not follow to it. */
+	const [pagedKey, setPagedKey] = useState<string | null>(null);
 	/** Whether the reader was within 80px of the end at the last scroll (before new rows). */
 	const [atBottom, setAtBottom] = useState(initial === "end");
 	const [showNew, setShowNew] = useState(false);
@@ -39,6 +46,7 @@ export function useFeedScroll({
 	const glidingRef = useRef(false);
 
 	// New rows arrived: decide here, during render, from the position before they were added.
+	if (reachesEnd !== trackedReachesEnd) setTrackedReachesEnd(reachesEnd);
 	if (opening !== trackedOpening) {
 		setTrackedOpening(opening);
 		setTrackedKey(lastRowKey);
@@ -46,7 +54,13 @@ export function useFeedScroll({
 		setShowNew(false);
 	} else if (lastRowKey !== trackedKey) {
 		setTrackedKey(lastRowKey);
-		setShowNew(trackedKey !== null && !atBottom && !ownLast);
+		if (trackedReachesEnd) {
+			setShowNew(trackedKey !== null && !atBottom && !ownLast);
+		} else {
+			// The end moved away from the reader; the effect below measures by how much.
+			setPagedKey(followKey);
+			setAtBottom(false);
+		}
 	}
 
 	// Follow to the end on open and whenever the decision above was to follow. Skipped for a row
@@ -55,17 +69,19 @@ export function useFeedScroll({
 		const scroller = scrollerRef.current;
 		if (showNew || !scroller || followedKeyRef.current === followKey) return;
 		followedKeyRef.current = followKey;
+		if (pagedKey === followKey) return;
 		glidingRef.current = false;
 		scroller.scrollTop = scroller.scrollHeight;
-	}, [followKey, showNew]);
+	}, [followKey, showNew, pagedKey]);
 
 	const readPosition = useEffectEvent(handleScroll);
-	// A list opened at its start may fit whole on the screen: its reader is already at the end.
+	// A list opened at its start, or the page that entered after it, may fit whole on the screen: its
+	// reader is already at the end, and no scroll event says so.
 	useEffect(() => {
 		if (initial === "end") return;
 		const frame = requestAnimationFrame(() => readPosition());
 		return () => cancelAnimationFrame(frame);
-	}, [initial]);
+	}, [initial, pagedKey]);
 
 	function handleScroll() {
 		const scroller = scrollerRef.current;

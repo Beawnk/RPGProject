@@ -3,6 +3,7 @@ import {
 	advanceCursor,
 	applyCatchUp,
 	applyChapters,
+	applyNewerPage,
 	applyOlderPage,
 	applySnapshot,
 	beginReload,
@@ -25,7 +26,13 @@ import {
 	type Snapshot,
 	type TableEvent,
 } from "@rpg/core";
-import { ApiError, getChapterPage, getSnapshot, openChapter } from "@/services/api";
+import {
+	ApiError,
+	getChapterPage,
+	getConversationPage,
+	getSnapshot,
+	openChapter,
+} from "@/services/api";
 import { markOpened } from "@/services/prefs";
 
 export type TableStatus = "idle" | "loading" | "ready" | "error";
@@ -123,6 +130,9 @@ function takeFeed(state: TableState, feed: FeedState): void {
 	if (!sameChapter || feed.story?.beforeCursor !== story?.beforeCursor) {
 		setPage(state, "story", "older", "idle");
 	}
+	if (!sameChapter || feed.story?.afterCursor !== story?.afterCursor) {
+		setPage(state, "story", "newer", "idle");
+	}
 	if (feed.conversation?.beforeCursor !== conversation?.beforeCursor) {
 		setPage(state, "conversation", "older", "idle");
 	}
@@ -206,8 +216,8 @@ type PageArg = {
 };
 
 /**
- * Phase 2 D-13, UI-SPEC "Paginação": the messages right before the window on screen. Asks
- * nothing when there is nothing to ask (core pageCursor) or while that side already waits for an
+ * Phase 2 D-13, UI-SPEC "Paginação": the messages right before or after a window on screen.
+ * Asks nothing when there is nothing to ask (core pageCursor) or while that side already waits for an
  * answer. Like showChapter, a failure is not repeated by itself.
  */
 export const loadPage = createAsyncThunk<
@@ -218,9 +228,12 @@ export const loadPage = createAsyncThunk<
 	"table/loadPage",
 	async ({ tableId, channel, chapterNumber, direction }, { getState, rejectWithValue }) => {
 		const cursor = pageCursor(getState().table.feed, channel, chapterNumber, direction);
-		if (cursor === null || chapterNumber === null) return rejectWithValue("internal");
+		if (cursor === null) return rejectWithValue("internal");
 		try {
-			return await getChapterPage(tableId, chapterNumber, { before: cursor });
+			// The Conversa is the window without a session.
+			if (chapterNumber === null) return await getConversationPage(tableId, cursor);
+			const query = direction === "older" ? { before: cursor } : { after: cursor };
+			return await getChapterPage(tableId, chapterNumber, query);
 		} catch (error) {
 			return rejectWithValue(error instanceof ApiError ? error.code : "internal");
 		}
@@ -379,7 +392,12 @@ const tableSlice = createSlice({
 				const { channel, chapterNumber, direction } = action.meta.arg;
 				if (state.pageRequests[`${channel}.${direction}`] !== action.meta.requestId) return;
 				setPage(state, channel, direction, "idle");
-				takeFeed(state, applyOlderPage(state.feed, channel, chapterNumber, action.payload));
+				takeFeed(
+					state,
+					direction === "older"
+						? applyOlderPage(state.feed, channel, chapterNumber, action.payload)
+						: applyNewerPage(state.feed, chapterNumber, action.payload),
+				);
 			})
 			.addCase(loadPage.rejected, (state, action) => {
 				const { channel, direction } = action.meta.arg;

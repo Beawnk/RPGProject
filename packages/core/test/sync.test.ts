@@ -770,7 +770,7 @@ describe("newer pages of a session read from its beginning (Phase 2 D-13)", () =
 		expect(seqs(state.story)).toEqual([2, 3, 4, 5, 101, 102]);
 		expect(state.pending).toEqual([]);
 		expect(pageCursor(state, "story", 1, "newer")).toBeNull();
-		expect(seqs(receiveEvents(state, [event(103)]).story).at(-1)).toBe(103);
+		expect(seqs(receiveEvents(state, [event(103)]).story)?.at(-1)).toBe(103);
 	});
 
 	it("keep waiting what belongs to a chapter the client does not know yet", () => {

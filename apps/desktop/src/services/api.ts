@@ -189,6 +189,15 @@ export function getChapterPage(
 	);
 }
 
+/** FEED-03, Phase 2 D-13: the messages of the Conversa right before a seq. */
+export function getConversationPage(tableId: string, before: number): Promise<FeedPage> {
+	return apiFetch(
+		"GET",
+		`/api/tables/${encodeURIComponent(tableId)}/conversation/events?before=${before}`,
+		feedPageSchema,
+	);
+}
+
 /** D1: the GM's view of the table invite (players get forbidden). */
 export function getInvite(tableId: string): Promise<InviteState> {
 	return apiFetch("GET", `/api/tables/${encodeURIComponent(tableId)}/invite`, inviteStateSchema);

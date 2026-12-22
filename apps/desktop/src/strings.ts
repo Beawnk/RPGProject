@@ -235,9 +235,11 @@ export const strings = {
 		loadErrorTitle: "Não foi possível carregar esta sessão",
 		loadErrorBody: "Verifique sua internet e tente de novo.",
 		retry: "Tentar de novo",
-		/** UI-SPEC "Paginação": older messages. The first text is for screen readers only. */
+		/** UI-SPEC "Paginação". The two "Carregando" texts are for screen readers only. */
 		loadingOlder: "Carregando mensagens anteriores…",
+		loadingNewer: "Carregando mais mensagens…",
 		olderError: "Não foi possível carregar as mensagens anteriores.",
+		newerError: "Não foi possível carregar as próximas mensagens.",
 	},
 	/** Phase 2 D-15: the story footer while nobody can write in the session on screen. */
 	storyNotice: {

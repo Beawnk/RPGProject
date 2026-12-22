@@ -789,6 +789,17 @@ export class TableRoom extends DurableObject<Env> {
 	}
 
 	/**
+	 * FEED-03, Phase 2 D-13: the Conversa right before a seq, whispers filtered like everything
+	 * else. Its end comes with the snapshot. Rows of a chapter are never part of it (D-08).
+	 */
+	conversationPage(deviceId: string, { before }: { before: number }): Result<FeedPage> {
+		if (!this.meta()) return fail("table_not_found");
+		const seat = this.memberOf(deviceId);
+		if (!seat.ok) return seat;
+		return ok(this.feedPage(seat.value, "chapter_number IS NULL", [], { before }));
+	}
+
+	/**
 	 * FEED-08, Phase 2 D-27: what a seat missed after `after`. Looks at up to CATCH_UP_PAGE rows in
 	 * order, visible or not, and answers the visible ones with the last seq it looked at, so the
 	 * client's cursor passes over hidden events (D-04) without asking for them again. The lists

@@ -1,7 +1,9 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { DayDivider } from "@/features/feed/DayDivider";
 import { NewMessagesButton } from "@/features/feed/NewMessagesButton";
+import { PageEdge } from "@/features/feed/PageEdge";
 import { buildFeedRows, hasConversationMessages, rowAuthor } from "@/features/feed/rows";
+import { ROW_ATTRIBUTE, useFeedPaging } from "@/features/feed/useFeedPaging";
 import { useFeedScroll } from "@/features/feed/useFeedScroll";
 import { useNow } from "@/features/feed/useNow";
 import { useAppSelector } from "@/store/hooks";
@@ -13,7 +15,7 @@ const s = strings.conversation;
 
 /**
  * FEED-03, Phase 2 D-05: the table's chat outside the story, with its own scroll and composer.
- * It has no sessions, so no session lines either (D-08).
+ * It has no sessions, so no session lines either (D-08): its beginning is who created the table.
  */
 export function ConversationPanel({ tableId }: { tableId: string }) {
 	const { seats, mySeatId, feed, feedOpening } = useAppSelector((state) => state.table);
@@ -21,11 +23,12 @@ export function ConversationPanel({ tableId }: { tableId: string }) {
 	const now = useNow();
 	const rows = conversation ? buildFeedRows(conversation, null, seats, now) : [];
 	const last = rows.at(-1);
-	const { scrollerRef, showNew, jumpToEnd, scrollerProps } = useFeedScroll({
+	const { scrollerRef, showNew, jumpToEnd, resumeGlide, scrollerProps } = useFeedScroll({
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
 		opening: feedOpening,
 	});
+	const paging = useFeedPaging({ scrollerRef, channel: "conversation", resumeGlide });
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
@@ -35,16 +38,25 @@ export function ConversationPanel({ tableId }: { tableId: string }) {
 					role="log"
 					aria-live="polite"
 					aria-label={s.listLabel}
+					tabIndex={0}
 					{...scrollerProps}
-					className="h-full overflow-y-auto"
+					onScroll={() => {
+						scrollerProps.onScroll();
+						paging.handleScroll();
+					}}
+					// overflow-anchor off: useFeedPaging keeps the position, and the browser would move it again.
+					className="h-full overflow-y-auto -outline-offset-2 [overflow-anchor:none]"
 				>
 					<div className="flex flex-col gap-2 p-4">
 						{conversation === null && <ConversationSkeleton />}
+						<PageEdge direction="older" status={paging.older} onRetry={paging.retryOlder} />
 						{rows.map((row) =>
 							row.kind === "day" ? (
 								<DayDivider key={row.key} label={row.label} />
 							) : row.kind === "event" ? (
-								<ConversationItem key={row.key} event={row.event} authorName={row.authorName} />
+								<div key={row.key} {...{ [ROW_ATTRIBUTE]: row.key }}>
+									<ConversationItem event={row.event} authorName={row.authorName} />
+								</div>
 							) : null,
 						)}
 						{conversation && !hasConversationMessages(conversation) && (

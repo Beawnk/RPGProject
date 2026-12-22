@@ -221,6 +221,27 @@ export function applyOlderPage(
 }
 
 /**
+ * Phase 2 D-13: the page right after the window of a session read from its beginning. The live
+ * events that waited follow it once the window reaches the end of the session, and go on waiting
+ * until then, so nothing is ever drawn out of order (RESEARCH Pitfall 3).
+ */
+export function applyNewerPage(
+	state: FeedState,
+	chapterNumber: number | null,
+	page: FeedPage,
+): FeedState {
+	const window = windowOf(state, "story", chapterNumber);
+	if (window === null || !window.hasMoreAfter) return state;
+	const story: FeedPage = {
+		...window,
+		events: mergeEvents(window.events, page.events),
+		hasMoreAfter: page.hasMoreAfter,
+		afterCursor: page.afterCursor ?? window.afterCursor,
+	};
+	return receiveEvents({ ...state, story, pending: [] }, state.pending);
+}
+
+/**
  * True for a snapshot read before the one already applied (its answer took longer). Whatever it
  * says about the feed or the reader's own seat is older than what is on screen.
  */

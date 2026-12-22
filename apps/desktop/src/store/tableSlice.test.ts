@@ -708,5 +708,19 @@ describe("loadPage thunk (Phase 2 D-13, UI-SPEC Paginação)", () => {
 		expect(state().feed.conversation?.events.map((e) => e.seq)).toEqual([1, 50]);
 		expect(state().paging.conversation.older).toBe("idle");
 		expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+
+		// A page asked for a window of the Conversa that a reload replaced is dropped too.
+		const window = (seq: number) => makePage([outside(seq)], { hasMoreBefore: true });
+		store.dispatch(feedReloadStarted({ tableId: A }));
+		store.dispatch(snapshotLoaded({ ...longSnapshot(A, [60, 61]), conversation: window(59) }));
+		let resolve: (page: FeedPage) => void = () => {};
+		getConversationPageMock.mockReturnValueOnce(new Promise((done) => (resolve = done)));
+		const late = store.dispatch(olderConversation());
+		store.dispatch(feedReloadStarted({ tableId: A }));
+		store.dispatch(snapshotLoaded({ ...longSnapshot(A, [2000]), conversation: window(1999) }));
+		expect(state().paging.conversation.older).toBe("idle");
+		resolve(makePage([outside(1)], { hasMoreAfter: true }));
+		await late;
+		expect(state().feed.conversation?.events.map((e) => e.seq)).toEqual([1999]);
 	});
 });

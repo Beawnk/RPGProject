@@ -565,7 +565,7 @@ describe("FeedList next messages of an old session (UI-SPEC Paginação)", () =>
 
 	let layout: ReturnType<typeof fakeListLayout>;
 	let pages: { resolve: (page: FeedPage) => void; reject: (error: unknown) => void }[];
-	/** What the lists asked a ResizeObserver to call. */
+	/** What calls back when the list changes size. */
 	let resized: (() => void)[];
 
 	beforeEach(() => {
@@ -575,10 +575,10 @@ describe("FeedList next messages of an old session (UI-SPEC Paginação)", () =>
 		vi.stubGlobal(
 			"ResizeObserver",
 			class {
-				constructor(callback: () => void) {
-					resized.push(callback);
+				constructor(private callback: () => void) {}
+				observe() {
+					resized.push(this.callback);
 				}
-				observe() {}
 				unobserve() {}
 				disconnect() {}
 			},
@@ -713,6 +713,17 @@ describe("FeedList next messages of an old session (UI-SPEC Paginação)", () =>
 		expect(log().scrollTop).toBe(endOf(ROWS + 2));
 	});
 
+	it("a live message right behind the last page does not carry the reader past it", async () => {
+		const store = await setupStart(story(1, 50));
+		scrollReaderTo(endOf(ROWS));
+		const at = log().scrollTop;
+		// No frame in between: the position was not measured yet.
+		await act(async () => pages.at(-1)!.resolve(makePage(story(51, 90), { hasMoreBefore: true })));
+		receive(store, event(301, "chapter.reopened", "gm"));
+		expect(log().scrollTop).toBe(at);
+		expect(screen.getByRole("button", { name: NEW_MESSAGES })).toBeInTheDocument();
+	});
+
 	it("a failure is told at the end, waits for 'Tentar de novo', and keeps what was loaded", async () => {
 		await setupStart(story(1, 50));
 		scrollReaderTo(endOf(ROWS) - 100);
@@ -747,6 +758,14 @@ describe("FeedList next messages of an old session (UI-SPEC Paginação)", () =>
 			await setupStart(story(1, 1));
 			await answer(makePage([closing(2)], { hasMoreBefore: true }));
 			expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+		});
+
+		it("complete and still short, it is read to its end: the next live message is no news", async () => {
+			const store = await setupStart(story(1, 1));
+			await answer(makePage([closing(2)], { hasMoreBefore: true }));
+			receive(store, event(301, "chapter.reopened", "gm"));
+			expect(log().scrollTop).toBe(endOf(5));
+			expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
 		});
 
 		it("stops at a failure until 'Tentar de novo'", async () => {
