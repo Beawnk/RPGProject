@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-07-PLAN.md
-last_updated: "2026-12-22T15:34:48.794Z"
+stopped_at: Completed 02-08-PLAN.md
+last_updated: "2026-12-22T18:11:15.541Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 02 execution started
-state_head: 23377b0d6ab506953382d92c3ab4a361d988713b
+state_head: 8782d1a64ce873fed9c80d0842bf9bfd34c56517
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 18
+  completed_plans: 19
   percent: 13
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 8 of 16
+Plan: 9 of 16
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 02 execution started
 
@@ -76,6 +76,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P05 | 15min | 2 tasks | 26 files |
 | Phase 02 P06 | 15min | 2 tasks | 33 files |
 | Phase 02 P07 | 34min | 3 tasks | 38 files |
+| Phase 02 P08 | 45min | 2 tasks | 23 files |
 
 ## Accumulated Context
 
@@ -141,6 +142,11 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-07: FeedState.openedFrom ('start' only for a closed session somebody chose) decides the page asked for and where the feed opens; a second snapshot keeps that session, reopening the table does not
 - [Phase 02]: 02-07: the list of sessions opens by hover (useHoverOpen) or by command, drawn in place for the Tab order; a layer over the whole window swallows the first click outside (author observes it in the UAT)
 - [Phase 02]: 02-07: a title change writes no event, only the row and chapters.revision; changeChapter takes [] for 'changed without an event' and null for a no-op
+- [Phase 02]: 02-08: loadPage (tableSlice) is the only way to grow a window of the feed; a page belongs to the window it was asked for, and takeFeed drops the request when that window's cursor changes, so no gap is hidden
+- [Phase 02]: 02-08: useFeedPaging owns the trigger (200px), the reading anchor (data-feed-row, never a day divider) and the retry for both lists; the browser's overflow-anchor is off, and it is called after useFeedScroll
+- [Phase 02]: 02-08: while a window does not reach its end (reachesEnd false) a new last row is a page, not news: no follow and no 'Novas mensagens'; live messages, the reader's own too, wait for the last page
+- [Phase 02]: 02-08: hasMore is information only on the side a page grows to (visible rows only); on the cursor's side the server always answers true
+- [Phase 02]: 02-08: browser checks run Edge with --inprivate --disable-extensions --disable-sync: a fresh profile signs in with the Windows account, and the synced extensions' tabs hide the test page, which then draws no frames
 
 ### Pending Todos
 
@@ -180,6 +186,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T15:34:48.550Z
-Stopped at: Completed 02-07-PLAN.md
+Last session: 2026-12-22T18:11:15.281Z
+Stopped at: Completed 02-08-PLAN.md
 Resume file: None

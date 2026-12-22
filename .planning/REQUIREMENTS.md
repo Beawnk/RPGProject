@@ -27,7 +27,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **FEED-03**: Qualquer participante escreve fora da personagem (OOC), com visual mais discreto e fora do diário
 - [ ] **FEED-04**: Qualquer participante sussurra para um ou mais participantes; só eles e o mestre veem a mensagem (ampliado pela autora na discussão da Fase 2, 2026-12-17; antes: só mestre para um jogador)
 - [ ] **FEED-05**: Autor edita a própria mensagem de texto, que fica marcada como editada; rolagens não podem ser editadas nem apagadas
-- [ ] **FEED-06**: Mestre abre e encerra sessões (capítulos), que podem durar vários dias
+- [x] **FEED-06**: Mestre abre e encerra sessões (capítulos), que podem durar vários dias
 - [x] **FEED-07**: Mensagens novas aparecem para todos os conectados sem recarregar
 - [ ] **FEED-08**: Ao reconectar, o app recupera tudo o que perdeu, sem duplicar nem pular eventos
 
@@ -163,7 +163,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FEED-03 | Phase 2 | Pending |
 | FEED-04 | Phase 2 | Pending |
 | FEED-05 | Phase 2 | Pending |
-| FEED-06 | Phase 2 | Pending |
+| FEED-06 | Phase 2 | Complete |
 | FEED-07 | Phase 1 | Complete |
 | FEED-08 | Phase 2 | Pending |
 | DICE-01 | Phase 3 | Pending |
