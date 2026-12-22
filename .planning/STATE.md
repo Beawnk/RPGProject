@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-04-PLAN.md
-last_updated: "2026-12-22T13:19:03.900Z"
-last_activity: 2026-12-21
+stopped_at: Completed 02-05-PLAN.md
+last_updated: "2026-12-22T13:52:11.844Z"
+last_activity: 2026-12-22
 last_activity_desc: Phase 02 execution started
-state_head: e00ac4e932309f9e0625f093a85f573c800282b2
+state_head: 1d6c51842d7ca467c756a3b6cbd576731381cb14
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 15
+  completed_plans: 16
   percent: 13
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 5 of 16
+Plan: 6 of 16
 Status: Ready to execute
-Last activity: 2026-12-21 — Phase 02 execution started
+Last activity: 2026-12-22 — Phase 02 execution started
 
 Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of the planned phases)
 
@@ -73,6 +73,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P02 | 14min | 2 tasks | 48 files |
 | Phase 02 P03 | 12min | 2 tasks | 48 files |
 | Phase 02 P04 | 16min | 2 tasks | 42 files |
+| Phase 02 P05 | 15min | 2 tasks | 26 files |
 
 ## Accumulated Context
 
@@ -127,6 +128,9 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-04: `to` is a required field of postMessage ([] = whole table); without it the server answers 400, so a client bug never publishes a secret
 - [Phase 02]: 02-04: a whisper stores only whom the author chose; the GM reads it through visibleTo and is never added to the recipients
 - [Phase 02]: 02-04: every new HTTP read that answers with events gets an entry in READ_PATHS (apps/server/test/helpers.ts), so the leak matrix covers it
+- [Phase 02]: 02-05: the sync cursor moves by scannedThrough (catch-up) or by live frames only once the sync of the current socket opening finished; services/sync.ts owns snapshot, pages, reload and the 3 s retry
+- [Phase 02]: 02-05: codes that end the table's connection live in isFinalRefusal (services/sync.ts); 02-15 adds the seat-moved code there
+- [Phase 02]: 02-05: a frame other than 'ping' closes the socket with 1008 (IN-03 closed); 'ping' is answered without waking the room (RESEARCH A1 proven)
 
 ### Pending Todos
 
@@ -134,7 +138,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 2]: Socket protocol work should add an inbound-frame handler/limit (REVIEW IN-03: a seated member can keep the room awake) and revisit the open IN-* review findings that touch the feed.
+- [Phase 2]: REVIEW IN-03 (inbound frames) is closed by 02-05; revisit any other open IN-* finding that touches the feed before the phase ends.
 - [Phase 2]: Reconnect tuning (2 missed pongs + 3 s grace) is unobserved on a flaky network with a second player; check it in the next two-person test.
 - [Phase 3]: Smart App Control / Kaspersky behavior on friends' machines is only known at the install rehearsal (on the author's machine Kaspersky put the exe in its restricted group until marked trusted; the friend played through the web build, so no friend has installed yet); the updater private key + password must be backed up outside the repo and the vaults.
 - [Phase 4]: Template schema + safe evaluator need the two-system spike (Ordem Paranormal + generic as JSON) before any sheet UI.
@@ -166,6 +170,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T13:19:03.646Z
-Stopped at: Completed 02-04-PLAN.md
+Last session: 2026-12-22T13:52:11.585Z
+Stopped at: Completed 02-05-PLAN.md
 Resume file: None
