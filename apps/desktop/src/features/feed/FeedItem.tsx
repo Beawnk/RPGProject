@@ -31,7 +31,8 @@ export function FeedItem({ event, authorName }: { event: TableEvent; authorName:
 			return (
 				<SystemLine
 					kind="chapterReopened"
-					text={strings.feed.chapterReopened(authorName, formatDayMonthTime(event.createdAt))}
+					name={authorName}
+					text={strings.feed.chapterReopened(formatDayMonthTime(event.createdAt))}
 				/>
 			);
 		case "narration":

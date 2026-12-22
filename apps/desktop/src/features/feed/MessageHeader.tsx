@@ -15,7 +15,10 @@ export function HeaderDot() {
 	);
 }
 
-/** A name without spaces wraps inside the header instead of pushing the time out. */
+/**
+ * A name without spaces wraps inside the header instead of pushing the time out. `bdi` keeps a
+ * right-to-left name from moving what comes after it (IN-01).
+ */
 export function AuthorName({ name }: { name: string }) {
-	return <span className="min-w-0 font-semibold text-foreground wrap-anywhere">{name}</span>;
+	return <bdi className="min-w-0 font-semibold text-foreground wrap-anywhere">{name}</bdi>;
 }

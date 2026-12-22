@@ -1,5 +1,5 @@
 import { can, nextChapterNumber, openChapterOf, storyMissing } from "@rpg/core";
-import { ArrowLeft, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, MessagesSquare, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -9,15 +9,16 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { OpenChapterDialog } from "@/features/chapters/OpenChapterDialog";
 import { StoryNotice } from "@/features/chapters/StoryNotice";
 import { Composer } from "@/features/composer/Composer";
+import { ConversationName } from "@/features/conversation/ConversationName";
 import { ConnectionBanner } from "@/features/connection/ConnectionBanner";
 import { FeedList } from "@/features/feed/FeedList";
 import { InviteDialog } from "@/features/invite/InviteDialog";
-import { ParticipantsPanel } from "@/features/participants/ParticipantsPanel";
 import { countOnline } from "@/features/participants/order";
 import { TableColumn } from "@/features/table/TableColumn";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { clearLastTableId } from "@/services/prefs";
 import { connectTable, reconnectNow } from "@/services/socket";
+import { tabChosen, type TableTab } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { openTable } from "@/store/tableSlice";
 import { strings } from "@/strings";
@@ -36,11 +37,13 @@ function cameFromStart(state: unknown): boolean {
 /**
  * A header control (UI-SPEC S5 < 640px): below 640px only the icon shows, with the aria-label
  * and a Tooltip carrying the name; from 640px on, the text is visible and the Tooltip is off.
+ * `content` draws the visible text when it is more than the plain label.
  */
 function HeaderButton({
 	icon: Icon,
 	label,
 	ariaLabel = label,
+	content = label,
 	children,
 	variant,
 	className,
@@ -50,16 +53,17 @@ function HeaderButton({
 	icon: LucideIcon;
 	label: string;
 	ariaLabel?: string;
+	content?: ReactNode;
 	children?: ReactNode;
 	variant: "ghost" | "outline";
 	className?: string;
 	to?: string;
 	onClick?: () => void;
 }) {
-	const content = (
+	const inner = (
 		<>
 			<Icon aria-hidden="true" />
-			<span className="hidden sm:inline">{label}</span>
+			<span className="hidden sm:inline">{content}</span>
 			{children}
 		</>
 	);
@@ -68,11 +72,11 @@ function HeaderButton({
 			<TooltipTrigger asChild>
 				{to ? (
 					<Button asChild variant={variant} className={className} aria-label={ariaLabel}>
-						<Link to={to}>{content}</Link>
+						<Link to={to}>{inner}</Link>
 					</Button>
 				) : (
 					<Button variant={variant} className={className} aria-label={ariaLabel} onClick={onClick}>
-						{content}
+						{inner}
 					</Button>
 				)}
 			</TooltipTrigger>
@@ -117,9 +121,12 @@ export function TableScreen() {
 	const { chapters, chaptersRevision } = feed;
 	const [inviteOpen, setInviteOpen] = useState(false);
 	const [chapterDialogOpen, setChapterDialogOpen] = useState(false);
-	const [participantsOpen, setParticipantsOpen] = useState(false);
+	const [columnOpen, setColumnOpen] = useState(false);
+	const tab = useAppSelector((state) => state.composer.tabByTable[tableId] ?? "conversation");
 	// Mounted only when it is on screen: a hidden list cannot open at its end.
 	const wide = useMediaQuery(WIDE, true);
+	// The column took its place beside the story: the Sheet has nothing left to show.
+	if (wide && columnOpen) setColumnOpen(false);
 	const mySeat = seats.find((seat) => seat.id === mySeatId);
 	const canInvite = mySeat !== undefined && can(mySeat, "invite:manage");
 	const canManageChapters = mySeat !== undefined && can(mySeat, "chapter:manage");
@@ -137,6 +144,11 @@ export function TableScreen() {
 
 	// FEED-07: live connection while the table is on screen (reloads the snapshot on every open).
 	useEffect(() => connectTable(tableId), [tableId]);
+
+	function openColumn(chosen: TableTab) {
+		dispatch(tabChosen({ tableId, tab: chosen }));
+		setColumnOpen(true);
+	}
 
 	const errorKind = status === "error" && loadError ? openErrorKind(loadError) : null;
 	const notFound = errorKind === "notFound";
@@ -164,19 +176,27 @@ export function TableScreen() {
 					<h1 className="min-w-0 flex-1 truncate text-xl font-semibold" title={table?.name}>
 						{table?.name}
 					</h1>
-					{tableShown && (
-						<HeaderButton
-							icon={Users}
-							label={strings.participants.title}
-							ariaLabel={strings.participants.openLabel(onlineCount)}
-							variant="outline"
-							className="lg:hidden"
-							onClick={() => setParticipantsOpen(true)}
-						>
-							<span className="hidden text-muted-foreground sm:inline">
-								{strings.participants.onlineCount(onlineCount)}
-							</span>
-						</HeaderButton>
+					{tableShown && !wide && (
+						<>
+							<HeaderButton
+								icon={MessagesSquare}
+								label={strings.conversation.name}
+								content={<ConversationName />}
+								variant="outline"
+								onClick={() => openColumn("conversation")}
+							/>
+							<HeaderButton
+								icon={Users}
+								label={strings.participants.title}
+								ariaLabel={strings.participants.openLabel(onlineCount)}
+								variant="outline"
+								onClick={() => openColumn("participants")}
+							>
+								<span className="hidden text-muted-foreground sm:inline">
+									{strings.participants.onlineCount(onlineCount)}
+								</span>
+							</HeaderButton>
+						</>
 					)}
 					{canInvite && (
 						<HeaderButton
@@ -204,14 +224,18 @@ export function TableScreen() {
 						onOpenChange={setChapterDialogOpen}
 					/>
 				)}
+				{/* Phase 2 D-06: < 1024px, the same column opens over the feed, on the button's tab. */}
 				{tableShown && (
-					<Sheet open={participantsOpen} onOpenChange={setParticipantsOpen}>
+					<Sheet open={columnOpen} onOpenChange={setColumnOpen}>
 						<SheetContent
 							side="right"
 							aria-describedby={undefined}
-							className="w-[280px] overflow-y-auto border-sidebar-border bg-sidebar p-4 text-sidebar-foreground"
+							className="w-[320px] max-w-full gap-0 border-sidebar-border bg-sidebar text-sidebar-foreground"
 						>
-							<ParticipantsPanel titleAs={SheetTitle} />
+							<SheetTitle className="sr-only">
+								{tab === "conversation" ? strings.conversation.name : strings.participants.title}
+							</SheetTitle>
+							<TableColumn key={tableId} tableId={tableId} inSheet />
 						</SheetContent>
 					</Sheet>
 				)}

@@ -300,7 +300,7 @@ describe("FeedList empty states (Phase 2 UI-SPEC)", () => {
 		expect(
 			screen.getByRole("heading", { name: "A história ainda não começou" }),
 		).toBeInTheDocument();
-		expect(screen.queryByText("Ana entrou na mesa.")).toBeNull();
+		expect(log()).not.toHaveTextContent("Ana entrou na mesa.");
 		expect(
 			screen.getByText(
 				"Quando o mestre abrir a Sessão 1, a história aparece aqui. Enquanto isso, dá para conversar com o grupo na Conversa.",

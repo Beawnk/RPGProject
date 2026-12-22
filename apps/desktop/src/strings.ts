@@ -165,8 +165,9 @@ export const strings = {
 			`${name}, ${role === "gm" ? "mestre" : "jogador"}, ${online ? "online" : "offline"}`,
 	},
 	feed: {
-		created: (name: string) => `${name} criou a mesa.`,
-		joined: (name: string) => `${name} entrou na mesa.`,
+		/** The part after the name: "**{nome}** criou a mesa." (the name is drawn in a bdi). */
+		created: " criou a mesa.",
+		joined: " entrou na mesa.",
 		today: "Hoje",
 		yesterday: "Ontem",
 		narration: "Narração",
@@ -190,7 +191,8 @@ export const strings = {
 		/** Session lines (UI-SPEC "Início e fim no feed"); `when` is "12 de dezembro, 20:00". */
 		chapterStarted: (n: number, when: string) => `Sessão ${n} começou · ${when}`,
 		chapterClosed: (n: number, when: string) => `Sessão ${n} encerrada · ${when}`,
-		chapterReopened: (gm: string, when: string) => `${gm} reabriu a sessão · ${when}`,
+		/** The part after the GM's name. */
+		chapterReopened: (when: string) => ` reabriu a sessão · ${when}`,
 	},
 	/** Phase 2 D-15: the story footer while no session is open (UI-SPEC, first four rows). */
 	storyNotice: {

@@ -12,9 +12,9 @@ import { strings } from "@/strings";
 export function ConversationItem({ event, authorName }: { event: TableEvent; authorName: string }) {
 	switch (event.type) {
 		case "table.created":
-			return <SystemLine kind="created" text={strings.feed.created(authorName)} />;
+			return <SystemLine kind="created" name={authorName} text={strings.feed.created} />;
 		case "member.joined":
-			return <SystemLine kind="joined" text={strings.feed.joined(authorName)} />;
+			return <SystemLine kind="joined" name={authorName} text={strings.feed.joined} />;
 		case "ooc":
 			return (
 				<article className="flex flex-col gap-1">

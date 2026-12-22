@@ -44,7 +44,7 @@ export function ParticipantRow({ participant }: { participant: ParticipantView }
 				)}
 				title={displayName}
 			>
-				{displayName}
+				<bdi>{displayName}</bdi>
 				{isMe && <span className="text-muted-foreground">{s.you}</span>}
 			</span>
 		</li>

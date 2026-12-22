@@ -1,4 +1,3 @@
-import type { ElementType } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -24,10 +23,9 @@ function RowSkeletons() {
 
 /**
  * D-14/D-15: who sits at the table and who has it open right now, Discord style: the GM, then
- * the players (online first, then by name). The same content fills the tab of the table's column and
- * the Sheet on narrow windows; `titleAs` lets the Sheet use its own accessible title.
+ * the players (online first, then by name). Second tab of the table's column (TableColumn).
  */
-export function ParticipantsPanel({ titleAs: Title = "h2" }: { titleAs?: ElementType }) {
+export function ParticipantsPanel() {
 	const { seats, online, mySeatId, status } = useAppSelector((state) => state.table);
 	const loading = seats.length === 0 && status !== "ready";
 	const { gm, players } = groupSeats(seats, online, mySeatId);
@@ -36,7 +34,7 @@ export function ParticipantsPanel({ titleAs: Title = "h2" }: { titleAs?: Element
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="flex flex-col gap-1">
-				<Title className="text-sm font-semibold text-foreground">{s.title}</Title>
+				<h2 className="text-sm font-semibold text-foreground">{s.title}</h2>
 				{!loading && (
 					<p className="text-sm text-muted-foreground">
 						{s.summary(countOnline(seats, online), seats.length)}

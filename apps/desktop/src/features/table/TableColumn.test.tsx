@@ -49,7 +49,7 @@ describe("TableColumn (Phase 2 D-06)", () => {
 	it("opens on 'Conversa (OOC)', with who is online in the other tab's label", () => {
 		renderColumn(openStore());
 		expect(screen.getAllByRole("tab").map((item) => item.textContent)).toEqual([
-			"Conversa(OOC)",
+			"Conversa (OOC)",
 			"Participantes · 1",
 		]);
 		expect(tab("Conversa (OOC)")).toHaveAttribute("aria-selected", "true");

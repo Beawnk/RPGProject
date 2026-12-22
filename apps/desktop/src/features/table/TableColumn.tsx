@@ -1,4 +1,6 @@
+import { cn } from "cn";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ConversationName } from "@/features/conversation/ConversationName";
 import { ConversationPanel } from "@/features/conversation/ConversationPanel";
 import { countOnline } from "@/features/participants/order";
 import { ParticipantsPanel } from "@/features/participants/ParticipantsPanel";
@@ -13,8 +15,9 @@ const TRIGGER =
 /**
  * Phase 2 D-06: the column beside the story, with the Conversa first and the participants
  * second. The last tab is remembered per table while the app is open. Each panel scrolls alone.
+ * `inSheet` leaves the corner of the tab row free for the Sheet's close button.
  */
-export function TableColumn({ tableId }: { tableId: string }) {
+export function TableColumn({ tableId, inSheet = false }: { tableId: string; inSheet?: boolean }) {
 	const dispatch = useAppDispatch();
 	const tab = useAppSelector((state) => state.composer.tabByTable[tableId] ?? "conversation");
 	const onlineCount = useAppSelector(({ table }) => countOnline(table.seats, table.online));
@@ -27,15 +30,17 @@ export function TableColumn({ tableId }: { tableId: string }) {
 		>
 			<TabsList
 				variant="line"
-				className="w-full shrink-0 gap-0 border-b border-sidebar-border p-0 group-data-[orientation=horizontal]/tabs:h-12"
+				className={cn(
+					"w-full shrink-0 gap-0 border-b border-sidebar-border p-0 group-data-[orientation=horizontal]/tabs:h-12",
+					inSheet && "pr-12",
+				)}
 			>
 				<TabsTrigger
 					value="conversation"
 					aria-label={strings.conversation.name}
 					className={TRIGGER}
 				>
-					{strings.conversation.label}
-					<span className="font-normal text-muted-foreground">{strings.conversation.hint}</span>
+					<ConversationName />
 				</TabsTrigger>
 				<TabsTrigger value="participants" className={TRIGGER}>
 					{strings.participants.tab(onlineCount)}
