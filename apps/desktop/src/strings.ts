@@ -134,6 +134,8 @@ export const strings = {
 		/** "Para: Marina e Bia" = prefix + names (each name is drawn in a bdi). */
 		toPrefix: "Para: ",
 		everyone: "Todos",
+		/** In place of the names while everybody chosen left (never "Todos"). */
+		chooseSomeone: "escolha alguém",
 		/** "Para: Marina" + " +2" */
 		more: (count: number) => ` +${count}`,
 		/** Tooltip and accessible name of the button, with everybody listed. */
@@ -148,6 +150,10 @@ export const strings = {
 		hintPlayer: "Sussurro: só os selecionados e o mestre veem.",
 		hintOnlyGm: "Sussurro: só o mestre vê.",
 		hintGm: "Sussurro: só os selecionados veem.",
+		/** D-23: below the box while everybody chosen left. `names` is the joined list. */
+		gone: (names: string, count: number) =>
+			`${names} ${count === 1 ? "não está" : "não estão"} mais na mesa. Escolha para quem vai o sussurro ou volte para Todos.`,
+		reply: "Responder em sussurro",
 		sendLabel: "Enviar sussurro",
 		/** "Seu sussurro para " + names */
 		mine: "Seu sussurro para ",

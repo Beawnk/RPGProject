@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useAppSelector } from "@/store/hooks";
 import { partsText, whisperSentence } from "./labels";
 import { TextParts } from "./TextParts";
+import { WhisperReply } from "./WhisperReply";
 
 /**
  * D-03: the look of a whisper around any message, which keeps its own anatomy inside: a dashed
@@ -42,6 +43,7 @@ export function WhisperFrame({
 						<TextParts parts={sentence} />
 					</span>
 				</p>
+				<WhisperReply event={event} />
 			</div>
 			{children}
 		</article>

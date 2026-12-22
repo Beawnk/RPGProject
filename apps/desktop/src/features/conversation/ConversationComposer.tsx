@@ -4,10 +4,12 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { COMPOSER_IDS } from "@/features/composer/ids";
 import { MessageCounter } from "@/features/composer/MessageCounter";
 import { SendError } from "@/features/composer/SendError";
 import { useMessageSender } from "@/features/composer/useMessageSender";
 import { RecipientPicker } from "@/features/whisper/RecipientPicker";
+import { WhisperBlocked } from "@/features/whisper/WhisperBlocked";
 import { WhisperHint } from "@/features/whisper/WhisperHint";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -30,7 +32,8 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 	const seated = useAppSelector(({ table }) =>
 		table.seats.some((seat) => seat.id === table.mySeatId),
 	);
-	const hintId = useId();
+	// The hint above the box and the "left the table" sentence below it never show together.
+	const destinationId = useId();
 	const sending = sendState === "sending";
 
 	return (
@@ -42,17 +45,18 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 			}}
 		>
 			{seated && <RecipientPicker tableId={tableId} channel="conversation" />}
-			<WhisperHint id={hintId} destination={destination} />
+			<WhisperHint id={destinationId} destination={destination} />
 			<div className="flex items-end gap-2">
 				<Textarea
 					ref={boxRef}
+					id={COMPOSER_IDS.conversation}
 					rows={1}
 					value={text}
 					onChange={(event) => setText(event.target.value)}
 					onKeyDown={onKeyDown}
 					placeholder={opening ? strings.composer.connecting : s.placeholder}
 					aria-label={s.boxLabel}
-					aria-describedby={destination.kind === "whisper" ? hintId : undefined}
+					aria-describedby={whispering ? destinationId : undefined}
 					aria-invalid={counter.over || undefined}
 					readOnly={sending}
 					disabled={opening}
@@ -82,6 +86,7 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 				</Tooltip>
 			</div>
 			<MessageCounter counter={counter} />
+			{seated && <WhisperBlocked id={destinationId} destination={destination} />}
 			{error && <SendError error={error} disabled={!connected} onRetry={() => void send()} />}
 		</form>
 	);

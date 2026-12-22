@@ -1,4 +1,5 @@
 import type { Channel } from "@rpg/core";
+import { cn } from "cn";
 import { Check, ChevronDown, Eye, Lock, Users, X } from "lucide-react";
 import { useRef } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -31,9 +32,14 @@ export function RecipientPicker({ tableId, channel }: { tableId: string; channel
 	const isGm = seats.find((seat) => seat.id === mySeatId)?.role === "gm";
 	const to = destination.kind === "whisper" ? destination.to : [];
 	const everyone = destination.kind === "table";
+	const blocked = destination.kind === "blocked";
 	const names = seatNames(to, seats);
-	const label = recipientButtonLabel(names);
-	const fullLabel = s.buttonLabel(names.length === 0 ? s.everyone : formatNameList(names));
+	const label = blocked
+		? { who: [s.toPrefix, s.chooseSomeone], more: "" }
+		: recipientButtonLabel(names);
+	const fullLabel = s.buttonLabel(
+		blocked ? s.chooseSomeone : everyone ? s.everyone : formatNameList(names),
+	);
 	const Icon = everyone ? Users : Lock;
 
 	const face = (
@@ -84,7 +90,7 @@ export function RecipientPicker({ tableId, channel }: { tableId: string; channel
 								ref={buttonRef}
 								type="button"
 								variant={everyone ? "outline" : "secondary"}
-								className="h-11 min-w-0 shrink"
+								className={cn("h-11 min-w-0 shrink", blocked && "border border-destructive")}
 								aria-label={fullLabel}
 							>
 								{face}

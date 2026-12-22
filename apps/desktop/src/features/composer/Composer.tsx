@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { RecipientPicker } from "@/features/whisper/RecipientPicker";
+import { WhisperBlocked } from "@/features/whisper/WhisperBlocked";
 import { WhisperHint } from "@/features/whisper/WhisperHint";
 import { modeChosen, type PlayerMode } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -24,7 +25,8 @@ const PLAYER_COPY: Record<PlayerMode, { helper: string; placeholder: string }> =
 
 /**
  * The composer at the bottom of S5 (UI-SPEC "Compositor"). The GM narrates (D-09); a player
- * picks action or speech (D-08), and both choose who receives it (FEED-04). Draft, counter, send and retry come from useMessageSender.
+ * picks action or speech (D-08), and both choose who receives it (FEED-04). Draft, counter, send
+ * and retry come from useMessageSender.
  */
 export function Composer({ tableId }: { tableId: string }) {
 	const dispatch = useAppDispatch();
@@ -40,7 +42,8 @@ export function Composer({ tableId }: { tableId: string }) {
 	const { text, setText, sendState, error, canSend, send, counter, connected, opening } = sender;
 	const { boxRef, onKeyDown, destination } = sender;
 	const whispering = destination.kind !== "table";
-	const hintId = useId();
+	// The hint above the box and the "left the table" sentence below it never show together.
+	const destinationId = useId();
 	const sending = sendState === "sending";
 	const placeholder = opening
 		? s.connecting
@@ -97,7 +100,7 @@ export function Composer({ tableId }: { tableId: string }) {
 				</div>
 			)}
 
-			<WhisperHint id={hintId} destination={destination} />
+			<WhisperHint id={destinationId} destination={destination} />
 
 			<div className="flex items-end gap-2">
 				<Textarea
@@ -109,7 +112,7 @@ export function Composer({ tableId }: { tableId: string }) {
 					onKeyDown={onKeyDown}
 					placeholder={placeholder}
 					aria-label={placeholder}
-					aria-describedby={destination.kind === "whisper" ? hintId : undefined}
+					aria-describedby={whispering ? destinationId : undefined}
 					aria-invalid={counter.over || undefined}
 					readOnly={sending}
 					disabled={opening}
@@ -138,6 +141,7 @@ export function Composer({ tableId }: { tableId: string }) {
 				<MessageCounter counter={counter} />
 			</div>
 
+			{myRole !== undefined && <WhisperBlocked id={destinationId} destination={destination} />}
 			{error && <SendError error={error} disabled={!connected} onRetry={() => void send()} />}
 		</form>
 	);

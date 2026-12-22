@@ -53,6 +53,20 @@ export function resolveRecipients(
 	return { kind: "blocked", missing: selected.map((id) => nameOf(seats, id)) };
 }
 
+/**
+ * "Responder em sussurro": the author, then the other recipients, minus me and minus who left.
+ * Empty (nothing to offer) for my own whispers and when nobody of them is at the table.
+ */
+export function replyRecipients(
+	{ seatId, audience }: Pick<TableEvent, "seatId" | "audience">,
+	seats: readonly Seat[],
+	mySeatId: string | null,
+): string[] {
+	if (audience.kind !== "whisper" || mySeatId === null || seatId === mySeatId) return [];
+	const destination = resolveRecipients([seatId, ...audience.to], seats, mySeatId);
+	return destination.kind === "whisper" ? destination.to : [];
+}
+
 /** Names of the seats, in the order given. */
 export function seatNames(ids: readonly string[], seats: readonly Seat[]): string[] {
 	return ids.map((id) => nameOf(seats, id));
