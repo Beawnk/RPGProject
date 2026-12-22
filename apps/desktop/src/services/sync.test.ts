@@ -20,7 +20,7 @@ import {
 	makeSeatList,
 	makeSnapshot,
 } from "@/test/fixtures";
-import { startSync, type Sync } from "./sync";
+import { isFinalRefusal, startSync, type Sync } from "./sync";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -44,11 +44,13 @@ function deferred<T>() {
 	return {
 		request: () => new Promise<T>((resolve, reject) => waiting.push({ resolve, reject })),
 		answer: (index: number, value: T) => waiting[index]!.resolve(value),
+		refuse: (index: number, error: unknown) => waiting[index]!.reject(error),
 	};
 }
 
 let store: AppStore;
 let syncs: Sync[] = [];
+const onRefused = vi.fn();
 
 const table = () => store.getState().table;
 const storySeqs = () => table().feed.story?.events.map((e) => e.seq);
@@ -57,7 +59,8 @@ const connection = () => store.getState().connection;
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
 function start(): Sync {
-	const sync = startSync({ tableId: A, dispatch: store.dispatch, getState: store.getState });
+	const { dispatch, getState } = store;
+	const sync = startSync({ tableId: A, dispatch, getState, onRefused });
 	syncs.push(sync);
 	return sync;
 }
@@ -73,6 +76,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	getSnapshotMock.mockReset();
 	catchUpMock.mockReset();
+	onRefused.mockReset();
 	store = makeStore();
 	store.dispatch(openTable.pending("request", A));
 });
@@ -256,7 +260,138 @@ describe("stop() is final", () => {
 	});
 });
 
+describe("a refusal that will not change", () => {
+	it("knows which codes end the connection", () => {
+		expect(isFinalRefusal("not_member")).toBe(true);
+		expect(isFinalRefusal("table_not_found")).toBe(true);
+		for (const code of ["network", "internal", "rate_limited", "unauthorized"] as const) {
+			expect(isFinalRefusal(code), code).toBe(false);
+		}
+	});
+
+	it.each(["not_member", "table_not_found"] as const)(
+		"a page refused with %s is reported once and never asked again",
+		async (code) => {
+			openThenDrop();
+			catchUpMock.mockRejectedValue(new ApiError(code));
+			const sync = start();
+			await vi.advanceTimersByTimeAsync(CATCH_UP_RETRY_MS * 5);
+			expect(onRefused.mock.calls).toEqual([[code]]);
+			expect(catchUpMock).toHaveBeenCalledTimes(1);
+			expect(sync.live()).toBe(false);
+			expect(vi.getTimerCount()).toBe(0);
+		},
+	);
+
+	it("a refused snapshot too", async () => {
+		getSnapshotMock.mockRejectedValue(new ApiError("not_member"));
+		start();
+		await vi.advanceTimersByTimeAsync(CATCH_UP_RETRY_MS * 5);
+		expect(onRefused.mock.calls).toEqual([["not_member"]]);
+		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("a stopped sync reports nothing", async () => {
+		openThenDrop();
+		const pages = deferred<CatchUpPage>();
+		catchUpMock.mockImplementation(pages.request);
+		const sync = start();
+		await flush();
+		sync.stop();
+		pages.refuse(0, new ApiError("not_member"));
+		await flush();
+		expect(onRefused).not.toHaveBeenCalled();
+	});
+});
+
 describe("reload instead of catching up (Phase 2 D-33)", () => {
+	it("exactly 1,000 missing events are caught up, 1,001 reload", async () => {
+		openThenDrop();
+		catchUpMock.mockResolvedValueOnce(pageOf([], { scannedThrough: 300, headSeq: 1100 }));
+		catchUpMock.mockResolvedValueOnce(pageOf([event(1100)]));
+		start();
+		await flush();
+		expect(getSnapshotMock).not.toHaveBeenCalled();
+		expect(cursor()).toBe(1100);
+
+		catchUpMock.mockResolvedValueOnce(pageOf([], { scannedThrough: 1300, headSeq: 2101 }));
+		getSnapshotMock.mockResolvedValue(makeSnapshot({ events: [event(2101)] }));
+		start();
+		await flush();
+		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+		expect(storySeqs()).toEqual([2101]);
+	});
+
+	it("a long absence: one page, one snapshot, and what arrives meanwhile shows once", async () => {
+		openThenDrop();
+		catchUpMock.mockResolvedValue(pageOf([event(101)], { scannedThrough: 300, headSeq: 1500 }));
+		const snapshots = deferred<Snapshot>();
+		getSnapshotMock.mockImplementation(snapshots.request);
+		const sync = start();
+		store.dispatch(eventsReceived({ tableId: A, events: [event(1499)] }));
+		await flush();
+		// The old screen stays while the snapshot is on its way.
+		expect(storySeqs()).toEqual([99, 100, 1499]);
+		store.dispatch(
+			eventsReceived({
+				tableId: A,
+				events: [event(1500), event(1501, { chapterNumber: null, type: "ooc" }), event(1502)],
+			}),
+		);
+		snapshots.answer(
+			0,
+			makeSnapshot({
+				headSeq: 1500,
+				story: {
+					chapterNumber: 1,
+					page: makePage([event(1499), event(1500)], { hasMoreBefore: true }),
+				},
+				conversation: makePage([event(1400, { chapterNumber: null, type: "ooc" })]),
+			}),
+		);
+		await flush();
+		expect(storySeqs()).toEqual([1499, 1500, 1502]);
+		expect(table().feed.conversation?.events.map((e) => e.seq)).toEqual([1400, 1501]);
+		expect(table().feed.viewedChapter).toBe(1);
+		expect(cursor()).toBe(1500);
+		expect(catchUpMock).toHaveBeenCalledTimes(1);
+		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+		expect(sync.live()).toBe(true);
+		expect(connection().status).toBe("open");
+	});
+
+	it("a chapters push between the decision and the snapshot keeps the newest session", async () => {
+		openThenDrop();
+		catchUpMock.mockResolvedValue(pageOf([], { scannedThrough: 300, headSeq: 1500 }));
+		const snapshots = deferred<Snapshot>();
+		getSnapshotMock.mockImplementation(snapshots.request);
+		start();
+		await flush();
+		const chapters = makeChapterList(
+			[makeChapter({ closedAt: 5 }), makeChapter({ number: 2, openedAt: 5 })],
+			2,
+		);
+		store.dispatch(chaptersUpdated({ tableId: A, chapters }));
+		store.dispatch(eventsReceived({ tableId: A, events: [event(1502, { chapterNumber: 2 })] }));
+		snapshots.answer(0, makeSnapshot({ events: [event(1500)] }));
+		await flush();
+		expect(table().feed.viewedChapter).toBe(2);
+		expect(storySeqs()).toEqual([1502]);
+		expect(getSnapshotMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("a failed snapshot of a reload is asked again, not another page", async () => {
+		openThenDrop();
+		catchUpMock.mockResolvedValue(pageOf([], { scannedThrough: 300, headSeq: 1500 }));
+		getSnapshotMock.mockImplementationOnce(offline);
+		getSnapshotMock.mockResolvedValue(makeSnapshot({ events: [event(1500)] }));
+		start();
+		await vi.advanceTimersByTimeAsync(CATCH_UP_RETRY_MS);
+		expect(catchUpMock).toHaveBeenCalledTimes(1);
+		expect(getSnapshotMock).toHaveBeenCalledTimes(2);
+		expect(connection().status).toBe("open");
+	});
+
 	it("another seat in the page reloads the table with it", async () => {
 		openThenDrop();
 		catchUpMock.mockResolvedValue(pageOf([event(101)], { mySeatId: "p1" }));

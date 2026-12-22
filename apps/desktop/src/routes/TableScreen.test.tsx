@@ -7,8 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tokenKey } from "@/platform/browser";
 import { getLastTableId, setLastTableId } from "@/services/prefs";
 import { makeStore } from "@/store/store";
-import { connectionChanged } from "@/store/connectionSlice";
-import { chaptersUpdated } from "@/store/tableSlice";
+import { connectionChanged, connectionLost, connectionOpened } from "@/store/connectionSlice";
+import {
+	chaptersUpdated,
+	feedReloadStarted,
+	snapshotLoaded,
+	tableRefused,
+} from "@/store/tableSlice";
 import { strings } from "@/strings";
 import { TableScreen } from "./TableScreen";
 import {
@@ -365,5 +370,48 @@ describe("TableScreen when the GM opens the next session (Phase 2 D-13)", () => 
 			);
 		});
 		expect(screen.getByTestId("feed-skeleton")).toBeInTheDocument();
+	});
+});
+
+describe("TableScreen after a drop (FEED-08, Phase 2 D-33)", () => {
+	it("a refused device sees 'Mesa não encontrada' and no connection band", async () => {
+		const store = makeStore();
+		answerSnapshot({ status: 200, body: snapshot });
+		renderTable(undefined, store);
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		act(() => {
+			store.dispatch(connectionOpened(Date.now() - 60_000));
+			store.dispatch(connectionLost(Date.now() - 50_000));
+		});
+		expect(screen.getByTestId("connection-banner")).toBeInTheDocument();
+
+		act(() => {
+			store.dispatch(tableRefused({ tableId: TABLE_ID, code: "not_member" }));
+		});
+		await expectNotFound();
+		expect(screen.queryByTestId("connection-banner")).not.toBeInTheDocument();
+		expect(screen.queryByText(NARRATION)).not.toBeInTheDocument();
+	});
+
+	it("keeps the feed and the footer on screen while a reload waits for its snapshot", async () => {
+		const store = makeStore();
+		const closed = { ...snapshot, chapters: makeChapterList([makeChapter({ closedAt: 9 })]) };
+		answerSnapshot({ status: 200, body: closed });
+		renderTable(undefined, store);
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		expect(storyBox()).not.toBeInTheDocument();
+
+		act(() => {
+			store.dispatch(feedReloadStarted({ tableId: TABLE_ID }));
+		});
+		expect(screen.getByText(NARRATION)).toBeInTheDocument();
+		expect(screen.queryByTestId("feed-skeleton")).not.toBeInTheDocument();
+		expect(storyBox()).not.toBeInTheDocument();
+
+		act(() => {
+			store.dispatch(snapshotLoaded(makeSnapshot({ table: snapshot.table })));
+		});
+		expect(screen.queryByText(NARRATION)).not.toBeInTheDocument();
+		expect(storyBox()).toBeInTheDocument();
 	});
 });

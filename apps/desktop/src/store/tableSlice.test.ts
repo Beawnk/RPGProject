@@ -14,6 +14,7 @@ import {
 	snapshotLoaded,
 	syncAdvanced,
 	tableReducer,
+	tableRefused,
 	type TableState,
 } from "./tableSlice";
 import {
@@ -315,6 +316,22 @@ describe("tableSlice: catch-up (FEED-08, Phase 2 D-27, D-33)", () => {
 		);
 		expect(seqsOf(after)).toEqual([2]);
 		expect(after.seats[0]!.displayName).toBe("De novo");
+	});
+
+	it("counts an opening for the first snapshot and for each reload, not for later ones", () => {
+		const first = reduce(...loaded());
+		expect(first.feedOpening).toBe(1);
+		const again = tableReducer(first, snapshotLoaded(snapshotOf(A, [1, 2, 3, 4])));
+		expect(again.feedOpening).toBe(1);
+		const reloading = tableReducer(again, feedReloadStarted({ tableId: A }));
+		expect(tableReducer(reloading, snapshotLoaded(snapshotOf(A, [9]))).feedOpening).toBe(2);
+	});
+
+	it("tableRefused shows the table error, for the table on screen only", () => {
+		const before = reduce(...loaded());
+		const refused = tableReducer(before, tableRefused({ tableId: A, code: "not_member" }));
+		expect(refused).toMatchObject({ status: "error", loadError: "not_member" });
+		expect(tableReducer(before, tableRefused({ tableId: B, code: "not_member" }))).toBe(before);
 	});
 
 	it("ignores all of them for another table", () => {

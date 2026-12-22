@@ -5,7 +5,7 @@ import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getInvite } from "@/services/api";
 import { makeStore, type AppStore } from "@/store/store";
-import { eventsReceived, snapshotLoaded } from "@/store/tableSlice";
+import { eventsReceived, feedReloadStarted, snapshotLoaded } from "@/store/tableSlice";
 import { FeedList } from "./FeedList";
 import {
 	makeChapter,
@@ -205,6 +205,31 @@ describe("FeedList scrolling with 'Novas mensagens'", () => {
 		receive(store, event(5, "narration", "gm"));
 		expect(log().scrollTop).toBe(END);
 		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
+	});
+});
+
+describe("FeedList after a reload (Phase 2 D-33)", () => {
+	it("goes to the end like a table just opened, even if the reader had scrolled up", () => {
+		const store = setup("p1");
+		scrollReaderTo(100);
+		act(() => {
+			store.dispatch(feedReloadStarted({ tableId: TABLE_ID }));
+		});
+		expect(log().scrollTop).toBe(100);
+		act(() => {
+			store.dispatch(
+				snapshotLoaded(
+					makeSnapshot({
+						mySeatId: "p1",
+						seats: makeSeatList(seats, 2),
+						events: [event(1500, "narration", "gm")],
+						chapters: makeChapterList([makeChapter({ openedAt: T0 })], 2),
+					}),
+				),
+			);
+		});
+		expect(log().scrollTop).toBe(END);
+		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).not.toBeInTheDocument();
 	});
 });
 

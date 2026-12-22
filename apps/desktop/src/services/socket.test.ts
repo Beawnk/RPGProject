@@ -8,7 +8,7 @@ import {
 	WS_CONNECT_TIMEOUT_MS,
 } from "@rpg/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, catchUp, getSnapshot } from "@/services/api";
+import { ApiError, catchUp, getSnapshot, wsTicket } from "@/services/api";
 import { store } from "@/store/store";
 import { openTable } from "@/store/tableSlice";
 import { connectTable, reconnectNow } from "./socket";
@@ -33,9 +33,11 @@ const fake = vi.hoisted(() => {
 		reconnects = 0;
 		sent: unknown[] = [];
 		readonly options: unknown;
+		private readonly url: unknown;
 		private listeners = new Map<string, ((event: unknown) => void)[]>();
 
-		constructor(_url?: unknown, _protocols?: unknown, options?: unknown) {
+		constructor(url?: unknown, _protocols?: unknown, options?: unknown) {
+			this.url = url;
 			this.options = options;
 			FakeSocket.instances.push(this);
 		}
@@ -50,6 +52,15 @@ const fake = vi.hoisted(() => {
 			for (const listener of this.listeners.get(type) ?? []) listener(event);
 		}
 
+		/** One connection attempt as partysocket makes it: the URL provider, or an "error". */
+		async attempt() {
+			try {
+				await (this.url as () => Promise<string>)();
+			} catch {
+				this.emit("error");
+			}
+		}
+
 		send(data: unknown) {
 			this.sent.push(data);
 		}
@@ -62,10 +73,17 @@ const fake = vi.hoisted(() => {
 			this.closed = true;
 		}
 	}
-	return { FakeSocket };
+	type SocketClass = new (...args: unknown[]) => object;
+	/** The class connectTable gets; one test puts the real partysocket here. */
+	const using: { current: SocketClass } = { current: FakeSocket };
+	return { FakeSocket, using };
 });
 
-vi.mock("partysocket/ws", () => ({ default: fake.FakeSocket }));
+vi.mock("partysocket/ws", () => ({
+	default: function (...args: unknown[]) {
+		return new fake.using.current(...args);
+	},
+}));
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -79,6 +97,7 @@ vi.mock("@/services/api", async (importOriginal) => {
 
 const getSnapshotMock = vi.mocked(getSnapshot);
 const catchUpMock = vi.mocked(catchUp);
+const wsTicketMock = vi.mocked(wsTicket);
 
 const A = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const B = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -137,6 +156,9 @@ beforeEach(() => {
 	getSnapshotMock.mockReset();
 	catchUpMock.mockReset();
 	nothingMissed();
+	wsTicketMock.mockReset();
+	wsTicketMock.mockResolvedValue("ticket");
+	fake.using.current = fake.FakeSocket;
 	fake.FakeSocket.instances = [];
 	// The app store is shared by every test here: opening another table drops what the last left.
 	store.dispatch(openTable.pending("reset", crypto.randomUUID()));
@@ -451,6 +473,96 @@ describe("a drop and what was missed (FEED-08, Phase 2 D-27)", () => {
 		pages.answer(0, pageOf(story(5)));
 		await flush();
 		expect(store.getState()).toBe(before);
+	});
+});
+
+describe("the table refused this device (T-02-05-04)", () => {
+	const table = () => store.getState().table;
+
+	async function openTableA() {
+		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1, 2]));
+		await store.dispatch(openTable(A));
+		stops.push(connectTable(A));
+	}
+
+	it.each(["not_member", "table_not_found"] as const)(
+		"a ticket refused with %s closes the socket for good and shows the table error",
+		async (code) => {
+			await openTableA();
+			const socket = lastSocket();
+			wsTicketMock.mockRejectedValue(new ApiError(code));
+			await socket.attempt();
+
+			expect(table()).toMatchObject({ status: "error", loadError: code });
+			expect(socket.closed).toBe(true);
+			// Our own close and the failed attempt say nothing about the connection.
+			socket.emit("close");
+			expect(store.getState().connection).toMatchObject({ status: "connecting", lostAt: null });
+			reconnectNow();
+			expect(fake.FakeSocket.instances).toHaveLength(1);
+		},
+	);
+
+	it("a refused catch-up page does the same, with no new ticket", async () => {
+		await openTableA();
+		const socket = lastSocket();
+		await socket.attempt();
+		socket.emit("open");
+		await flush();
+		socket.emit("close");
+		catchUpMock.mockRejectedValue(new ApiError("not_member"));
+		wsTicketMock.mockClear();
+		socket.emit("open");
+		await flush();
+
+		expect(table()).toMatchObject({ status: "error", loadError: "not_member" });
+		expect(socket.closed).toBe(true);
+		expect(wsTicketMock).not.toHaveBeenCalled();
+		reconnectNow();
+		expect(fake.FakeSocket.instances).toHaveLength(1);
+	});
+
+	it.each(["network", "internal", "rate_limited", "unauthorized"] as const)(
+		"a ticket that failed with %s leaves the retries to partysocket",
+		async (code) => {
+			await openTableA();
+			const socket = lastSocket();
+			wsTicketMock.mockRejectedValueOnce(new ApiError(code));
+			await socket.attempt();
+			expect(socket.closed).toBe(false);
+			expect(table().status).toBe("ready");
+			expect(store.getState().connection.status).toBe("reconnecting");
+		},
+	);
+
+	it("a refusal that belongs to a table already left changes nothing", async () => {
+		await openTableA();
+		const socket = lastSocket();
+		wsTicketMock.mockRejectedValue(new ApiError("not_member"));
+		const attempt = socket.attempt();
+		for (const stop of stops) stop();
+		await attempt;
+		expect(table().status).toBe("ready");
+	});
+
+	it("the real partysocket makes no other attempt after a refusal, and goes on otherwise", async () => {
+		const real = await vi.importActual<{ default: typeof fake.using.current }>("partysocket/ws");
+		fake.using.current = real.default;
+		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1, 2]));
+		await store.dispatch(openTable(A));
+		vi.useFakeTimers();
+		try {
+			wsTicketMock.mockRejectedValueOnce(new ApiError("network"));
+			wsTicketMock.mockRejectedValueOnce(new ApiError("internal"));
+			wsTicketMock.mockRejectedValue(new ApiError("not_member"));
+			const stop = connectTable(A);
+			await vi.advanceTimersByTimeAsync(120_000);
+			expect(wsTicketMock).toHaveBeenCalledTimes(3);
+			expect(table()).toMatchObject({ status: "error", loadError: "not_member" });
+			stop();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 
