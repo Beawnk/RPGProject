@@ -2,6 +2,7 @@ import {
 	PING_INTERVAL_MS,
 	PONG_TIMEOUT_MS,
 	serverMessageSchema,
+	storyMissing,
 	WS_CONNECT_TIMEOUT_MS,
 } from "@rpg/core";
 import ReconnectingWebSocket from "partysocket/ws";
@@ -64,6 +65,41 @@ export function connectTable(tableId: string): () => void {
 		missedPongs = 0;
 	};
 
+	/** Snapshot reads in flight (a reconnection may start one while another still waits). */
+	let reads = 0;
+
+	/**
+	 * Reads the snapshot into the store. A failed read is not repeated here: the feed on screen
+	 * stays, and the next reconnection or push tries again.
+	 */
+	const readSnapshot = async (): Promise<void> => {
+		reads += 1;
+		let loaded = false;
+		try {
+			const snapshot = await getSnapshot(tableId);
+			if (!stopped) {
+				dispatch(snapshotLoaded(snapshot));
+				loaded = true;
+			}
+		} catch {
+			// Offline or refused: see above.
+		} finally {
+			reads -= 1;
+		}
+		if (loaded) loadMissingStory();
+	};
+
+	/**
+	 * Phase 2 D-13: the session on screen changed to one the client knew but has no messages of
+	 * (core storyMissing), so they are read, one read at a time. A read that comes back older than
+	 * the push that asked for it leaves the story missing, and then one more is made.
+	 */
+	const loadMissingStory = (): void => {
+		const { table } = store.getState();
+		if (stopped || reads > 0 || table.tableId !== tableId || !storyMissing(table.feed)) return;
+		void readSnapshot();
+	};
+
 	/** Builds one socket with its listeners; only the current socket of a live connection acts. */
 	const open = (): ReconnectingWebSocket => {
 		const socket = new ReconnectingWebSocket(
@@ -100,13 +136,7 @@ export function connectTable(tableId: string): () => void {
 			// Socket first, snapshot second, on the first open and after every reconnection: events
 			// pushed while the snapshot loads are placed by core applySnapshot, so whatever happened
 			// during a drop shows up, and nothing is lost or shown twice.
-			getSnapshot(tableId)
-				.then((snapshot) => {
-					if (!stopped) dispatch(snapshotLoaded(snapshot));
-				})
-				.catch(() => {
-					// The next reconnection reloads it; the feed already on screen stays.
-				});
+			void readSnapshot();
 		});
 
 		socket.addEventListener("message", (event) => {
@@ -133,6 +163,7 @@ export function connectTable(tableId: string): () => void {
 			else if (message.type === "chapters") {
 				dispatch(chaptersUpdated({ tableId, chapters: message.chapters }));
 			} else dispatch(presenceChanged({ tableId, online: message.online }));
+			if (message.type === "events" || message.type === "chapters") loadMissingStory();
 		});
 
 		socket.addEventListener("close", () => {

@@ -118,14 +118,22 @@ export function applyChapters(state: FeedState, list: ChapterList): FeedState {
 }
 
 /**
- * A snapshot. A late one (headSeq below the cursor) changes nothing in the feed. Otherwise its
+ * True for a snapshot read before the one already applied (its answer took longer). Whatever it
+ * says about the feed or the reader's own seat is older than what is on screen.
+ */
+export function isLateSnapshot(state: FeedState, snapshot: Snapshot): boolean {
+	return state.syncedThrough !== null && snapshot.headSeq < state.syncedThrough;
+}
+
+/**
+ * A snapshot. A late one (isLateSnapshot) changes nothing in the feed. Otherwise its
  * windows replace the held ones, a chapter list newer than the snapshot's is applied on top (the
  * push beat the snapshot), and the events above headSeq that arrived on the socket are placed
  * again. With the cursor reset to null, only `pending` counts as arrived: the old windows are
  * stale and may have a gap before the snapshot.
  */
 export function applySnapshot(state: FeedState, snapshot: Snapshot): FeedState {
-	if (state.syncedThrough !== null && snapshot.headSeq < state.syncedThrough) {
+	if (isLateSnapshot(state, snapshot)) {
 		return applyChapters(state, snapshot.chapters);
 	}
 

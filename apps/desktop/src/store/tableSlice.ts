@@ -3,6 +3,7 @@ import {
 	applyChapters,
 	applySnapshot,
 	emptyFeedState,
+	isLateSnapshot,
 	isNewerRevision,
 	receiveEvents,
 	type ChapterList,
@@ -111,14 +112,17 @@ const tableSlice = createSlice({
 	reducers: {
 		/**
 		 * CR-51, CR-52: a snapshot of another table (a late answer) is dropped. For the table on
-		 * screen, core applySnapshot places the events the socket pushed before it arrived.
+		 * screen, core applySnapshot places the events the socket pushed before it arrived. A late
+		 * snapshot (isLateSnapshot) only counts for lists whose revision is newer.
 		 */
 		snapshotLoaded: (state, action: PayloadAction<Snapshot>) => {
 			const { table, mySeatId, seats } = action.payload;
 			if (state.tableId === null) state.tableId = table.id;
 			else if (!isCurrent(state, table.id)) return;
-			state.table = table;
-			state.mySeatId = mySeatId;
+			if (!isLateSnapshot(state.feed, action.payload)) {
+				state.table = table;
+				state.mySeatId = mySeatId;
+			}
 			takeSeats(state, seats);
 			state.feed = applySnapshot(state.feed, action.payload);
 			state.status = "ready";
