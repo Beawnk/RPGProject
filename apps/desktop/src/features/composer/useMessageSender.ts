@@ -9,7 +9,7 @@ import { useRef, type KeyboardEvent, type RefObject } from "react";
 import { useConnectionView } from "@/features/connection/useConnectionView";
 import type { Destination } from "@/features/whisper/labels";
 import { useRecipients } from "@/features/whisper/useRecipients";
-import { postMessage } from "@/services/api";
+import { ApiError, postMessage } from "@/services/api";
 import {
 	draftChanged,
 	emptyDraft,
@@ -20,7 +20,7 @@ import {
 } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { eventsReceived } from "@/store/tableSlice";
-import { strings } from "@/strings";
+import { errorText, strings } from "@/strings";
 
 const fillRandom = (bytes: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(bytes);
 
@@ -86,6 +86,7 @@ export function useMessageSender<C extends Channel>({
 		table.seats.some((seat) => seat.id === table.mySeatId),
 	);
 	const draft = useAppSelector((state) => state.composer.drafts[tableId]?.[channel]) ?? emptyDraft;
+	const chaptersRevision = useAppSelector((state) => state.table.feed.chaptersRevision);
 	const boxRef = useRef<HTMLTextAreaElement>(null);
 
 	const { destination } = useRecipients(tableId, channel);
@@ -95,9 +96,12 @@ export function useMessageSender<C extends Channel>({
 	const { text, pending } = draft;
 	const content = { channel, ...body, text, to };
 	const signature = JSON.stringify(content);
-	// A failure belongs to the content that failed: another mode or text starts clean.
-	const sendState =
-		draft.sendState === "failed" && pending?.signature !== signature ? "idle" : draft.sendState;
+	const refused = draft.refusedRevision !== undefined;
+	// A failure belongs to the content that failed: another mode or text starts clean. A refusal for
+	// having no open session also ends with the next chapter list, which shows how things are now.
+	const failureIsOver =
+		pending?.signature !== signature || (refused && draft.refusedRevision !== chaptersRevision);
+	const sendState = draft.sendState === "failed" && failureIsOver ? "idle" : draft.sendState;
 	// UI-SPEC "Abrindo a mesa": until the socket first opens (or the seat is known) the box is
 	// disabled. A drop later never disables it.
 	const opening = status === "connecting" || !seated;
@@ -124,8 +128,10 @@ export function useMessageSender<C extends Channel>({
 			dispatch(eventsReceived({ tableId, events: [event] }));
 			dispatch(sendSucceeded(key));
 			refocus(boxRef.current);
-		} catch {
-			dispatch(sendFailed(key));
+		} catch (error) {
+			// Phase 2 D-15: the session closed before the message arrived. Its text and id stay too.
+			const noSession = error instanceof ApiError && error.code === "no_open_chapter";
+			dispatch(sendFailed(noSession ? { ...key, refusedRevision: chaptersRevision } : key));
 		}
 	}
 
@@ -140,7 +146,12 @@ export function useMessageSender<C extends Channel>({
 		destination,
 		setText: (value) => dispatch(draftChanged({ tableId, channel, text: value })),
 		sendState,
-		error: sendState === "failed" ? strings.composer.sendError : null,
+		error:
+			sendState !== "failed"
+				? null
+				: refused
+					? errorText.no_open_chapter()
+					: strings.composer.sendError,
 		canSend,
 		send,
 		counter,

@@ -1,4 +1,4 @@
-import { can, nextChapterNumber, openChapterOf, storyMissing } from "@rpg/core";
+import { can, nextChapterNumber, storyMissing } from "@rpg/core";
 import { ArrowLeft, MessagesSquare, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { OpenChapterDialog } from "@/features/chapters/OpenChapterDialog";
 import { StoryNotice } from "@/features/chapters/StoryNotice";
+import { storyNotice } from "@/features/chapters/labels";
 import { Composer } from "@/features/composer/Composer";
 import { ConversationName } from "@/features/conversation/ConversationName";
 import { ConnectionBanner } from "@/features/connection/ConnectionBanner";
@@ -133,7 +134,9 @@ export function TableScreen() {
 	const canManageChapters = mySeat !== undefined && can(mySeat, "chapter:manage");
 	// Phase 2 D-15: the story takes messages only inside an open session. Until the snapshot brings
 	// the seat and the chapters, the composer shows its "Conectando…" state (no notice flash).
-	const storyClosed = mySeat !== undefined && openChapterOf(chapters) === null;
+	const notice = mySeat
+		? storyNotice({ chapters, viewedChapter: feed.viewedChapter, role: mySeat.role })
+		: null;
 	/**
 	 * Nothing to draw yet: no snapshot arrived, or the session on screen is still loading. A
 	 * reload (Phase 2 D-33) keeps the old windows, so the feed stays until the new ones arrive.
@@ -275,11 +278,10 @@ export function TableScreen() {
 						{tableShown && (
 							<footer className="shrink-0 border-t bg-card p-4">
 								<div className="mx-auto w-full max-w-[720px]">
-									{storyClosed ? (
+									{notice ? (
 										<StoryNotice
 											tableId={tableId}
-											role={canManageChapters ? "gm" : "player"}
-											chapters={chapters}
+											notice={notice}
 											onOpenChapter={() => setChapterDialogOpen(true)}
 										/>
 									) : (

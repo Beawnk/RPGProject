@@ -224,6 +224,8 @@ export const strings = {
 		chapterOpenGmBody: "Escreva a primeira narração quando quiser.",
 		chapterOpenPlayerBody:
 			"Quando o mestre narrar, a história aparece aqui. Você já pode escrever o que sua personagem faz.",
+		/** A closed session nobody wrote in, below its start and end lines. */
+		chapterClosedEmpty: "Nenhuma mensagem nesta sessão.",
 		/** Session lines (UI-SPEC "Início e fim no feed"); `when` is "12 de dezembro, 20:00". */
 		chapterStarted: (n: number, when: string) => `Sessão ${n} começou · ${when}`,
 		chapterClosed: (n: number, when: string) => `Sessão ${n} encerrada · ${when}`,
@@ -265,6 +267,12 @@ export const strings = {
 		reopen: (n: number) => `Reabrir Sessão ${n}`,
 		/** Closing or reopening failed. */
 		changeError: "Não foi possível mudar a sessão. Tente de novo.",
+		/** A player's button in the notice, and the message it sends to the Conversa in their name. */
+		askNext: "Pedir a próxima sessão",
+		askNextMessage: "Estou disponível para jogar. Mestre, pode abrir a próxima sessão?",
+		askNextSending: "Enviando…",
+		askNextSent: "Pedido enviado",
+		askNextError: "Não foi possível enviar o pedido. Tente de novo.",
 	},
 	composer: {
 		typeLabel: "Tipo de mensagem",

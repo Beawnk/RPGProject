@@ -75,10 +75,14 @@ export function FeedList({ onOpenChapter }: { onOpenChapter: () => void }) {
 							)
 						) : (
 							story !== null &&
-							chapter.closedAt === null &&
-							!hasStoryMessages(story) && (
+							!hasStoryMessages(story) &&
+							(chapter.closedAt === null ? (
 								<EmptyFeed variant="chapterOpen" role={role} number={chapter.number} />
-							)
+							) : (
+								<p className="text-center text-sm text-muted-foreground">
+									{strings.feed.chapterClosedEmpty}
+								</p>
+							))
 						))}
 				</div>
 			</div>

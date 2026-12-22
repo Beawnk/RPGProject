@@ -18,7 +18,15 @@ export interface Draft {
 	 */
 	pending: { cmdId: string; signature: string } | null;
 	sendState: SendState;
+	/**
+	 * Set when the last send was refused because no session was open: the chapter revision the
+	 * sender held. The refusal is about that list only, so it is not shown over a newer one.
+	 */
+	refusedRevision?: number | null;
 }
+
+/** One closing of a session: reopening and closing it again is another one. */
+export type ChapterClosing = { number: number; closedAt: number };
 
 /** Kept only while the app is open (UI-SPEC, not persisted). */
 export interface ComposerState {
@@ -33,6 +41,8 @@ export interface ComposerState {
 	 */
 	recipients: Record<string, Partial<Record<Channel, string[]>>>;
 	tabByTable: Record<string, TableTab>;
+	/** The closing each table's player already asked "Pedir a próxima sessão" about. */
+	askedNext: Record<string, ChapterClosing>;
 }
 
 const initialState: ComposerState = {
@@ -40,6 +50,7 @@ const initialState: ComposerState = {
 	drafts: {},
 	recipients: {},
 	tabByTable: {},
+	askedNext: {},
 };
 
 export const emptyDraft: Draft = { text: "", pending: null, sendState: "idle" };
@@ -69,6 +80,7 @@ const composerSlice = createSlice({
 			const draft = draftOf(state, action.payload);
 			draft.text = action.payload.text;
 			if (draft.sendState === "failed") draft.sendState = "idle";
+			delete draft.refusedRevision;
 		},
 		sendStarted: (
 			state,
@@ -77,6 +89,7 @@ const composerSlice = createSlice({
 			const draft = draftOf(state, action.payload);
 			draft.pending = { cmdId: action.payload.cmdId, signature: action.payload.signature };
 			draft.sendState = "sending";
+			delete draft.refusedRevision;
 		},
 		/** The answers below count only for the send still pending. */
 		sendSucceeded: (state, action: PayloadAction<DraftKey & { cmdId: string }>) => {
@@ -85,9 +98,21 @@ const composerSlice = createSlice({
 			state.drafts[tableId]![channel] = { ...emptyDraft };
 		},
 		/** Text and id stay, for "Tentar de novo". */
-		sendFailed: (state, action: PayloadAction<DraftKey & { cmdId: string }>) => {
+		sendFailed: (
+			state,
+			action: PayloadAction<DraftKey & { cmdId: string; refusedRevision?: number | null }>,
+		) => {
 			const draft = draftOf(state, action.payload);
-			if (draft.pending?.cmdId === action.payload.cmdId) draft.sendState = "failed";
+			if (draft.pending?.cmdId !== action.payload.cmdId) return;
+			draft.sendState = "failed";
+			if (action.payload.refusedRevision !== undefined) {
+				draft.refusedRevision = action.payload.refusedRevision;
+			}
+		},
+		/** The request for the next session reached the Conversa. */
+		nextSessionAsked: (state, action: PayloadAction<ChapterClosing & { tableId: string }>) => {
+			const { tableId, number, closedAt } = action.payload;
+			state.askedNext[tableId] = { number, closedAt };
 		},
 	},
 });
@@ -100,5 +125,6 @@ export const {
 	sendStarted,
 	sendSucceeded,
 	sendFailed,
+	nextSessionAsked,
 } = composerSlice.actions;
 export const composerReducer = composerSlice.reducer;
