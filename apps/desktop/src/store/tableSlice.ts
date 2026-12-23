@@ -304,13 +304,18 @@ const tableSlice = createSlice({
 		},
 		/**
 		 * FEED-08, Phase 2 D-27: a page of what was missed. Core applyCatchUp places it; both lists
-		 * count only when their revision is newer than the one held.
+		 * count only when their revision is newer than the one held. The table answered and is loaded,
+		 * so a failed openTable of a return visit, before or after it, does not matter (WR-02).
 		 */
 		catchUpApplied: (state, action: PayloadAction<{ tableId: string; page: CatchUpPage }>) => {
 			const { tableId, page } = action.payload;
 			if (!isCurrent(state, tableId)) return;
 			takeSeats(state, page.seats);
 			takeFeed(state, applyCatchUp(state.feed, page));
+			if (state.feed.syncedThrough !== null) {
+				state.status = "ready";
+				state.loadError = null;
+			}
 		},
 		/** A live frame arrived in sync: the cursor follows it (`through`: its last seq). */
 		syncAdvanced: (state, action: PayloadAction<{ tableId: string; through: number }>) => {

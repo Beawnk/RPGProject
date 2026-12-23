@@ -140,6 +140,32 @@ describe("a failed openTable after the socket loaded the table (WR-55)", () => {
 		expect(state.loadError).toBeNull();
 		expect(seqsOf(state)).toEqual([1, 2]);
 	});
+
+	const failed = openTable.rejected(null, "request", A, "network");
+	const caughtUp = catchUpApplied({
+		tableId: A,
+		page: makeCatchUpPage({ events: [event(3)], mySeatId: "gm-a" }),
+	});
+	it.each([
+		["after", [caughtUp, failed]],
+		["before", [failed, caughtUp]],
+	])(
+		"on a return visit, a failure %s the catch-up keeps the table too (WR-02)",
+		(_when, answers) => {
+			const state = reduce(
+				pending(A),
+				snapshotLoaded(snapshotOf(A, [1, 2])),
+				pending(A),
+				...answers,
+			);
+			expect(state).toMatchObject({ status: "ready", loadError: null });
+			expect(seqsOf(state)).toEqual([1, 2, 3]);
+		},
+	);
+
+	it("a catch-up page with no snapshot under it does not make the table ready (WR-02)", () => {
+		expect(reduce(pending(A), caughtUp).status).toBe("loading");
+	});
 });
 
 describe("openTable thunk (CR-51, D-13)", () => {
