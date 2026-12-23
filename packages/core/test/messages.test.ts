@@ -3,6 +3,7 @@ import {
 	MAX_MESSAGE_CHARS,
 	MAX_PLAYERS,
 	actionForMessageType,
+	isSameMessage,
 	messageCounter,
 	postMessageSchema,
 	postedEventType,
@@ -153,5 +154,46 @@ describe("messageCounter (D-12)", () => {
 		expect(messageCounter("").sendable).toBe(false);
 		expect(messageCounter(" \r\n ").sendable).toBe(false);
 		expect(messageCounter(" \r\n ").count).toBe(0);
+	});
+
+	it("is not sendable for a text nobody could see, which the schema refuses too (IN-01)", () => {
+		expect(messageCounter("\u200b").sendable).toBe(false);
+		expect(post("\u200b").success).toBe(false);
+	});
+});
+
+describe("isSameMessage (IN-03)", () => {
+	const [ana, bia] = [
+		"00000000-0000-4000-8000-00000000000a",
+		"00000000-0000-4000-8000-00000000000b",
+	];
+	const input = (overrides = {}) => ({
+		channel: "story" as const,
+		type: "speech" as const,
+		text: "Oi",
+		to: [bia, ana],
+		clientCmdId: CMD,
+		...overrides,
+	});
+	const stored = {
+		type: "speech" as const,
+		body: "Oi",
+		audience: { kind: "whisper" as const, to: [ana, bia] },
+	};
+
+	it("is the same with the same type, text and people, in any order", () => {
+		expect(isSameMessage(stored, input())).toBe(true);
+		const toTable = { ...stored, audience: { kind: "table" as const } };
+		expect(isSameMessage(toTable, input({ to: [] }))).toBe(true);
+	});
+
+	it.each([
+		["type", { type: "action" }],
+		["text", { text: "Olá" }],
+		["people", { to: [ana] }],
+		["people, one of them twice", { to: [ana, ana] }],
+		["destination, now the whole table", { to: [] }],
+	])("is another one with another %s", (_what, change) => {
+		expect(isSameMessage(stored, input(change))).toBe(false);
 	});
 });

@@ -266,6 +266,35 @@ describe("POST /api/tables/:tableId/messages — recipients (FEED-04, D-01, D-02
 		]);
 	});
 
+	it("refuses a repeated clientCmdId with another text or other people, and stores nothing (IN-03)", async () => {
+		const { gm, tableId, anaSeat, biaSeat } = await whisperTable();
+		const clientCmdId = cmdId();
+		const send = (text: string, to: string[]) =>
+			post(gm.token, tableId, { type: "narration", text, to, clientCmdId });
+		expect((await send("Só para Ana.", [anaSeat])).status).toBe(201);
+		await expectError(await send("Outro texto.", [anaSeat]), 400, "invalid_input");
+		await expectError(await send("Só para Ana.", [biaSeat]), 400, "invalid_input");
+		await expectError(await send("Só para Ana.", []), 400, "invalid_input");
+		expect(await storedMessages(tableId)).toHaveLength(1);
+	});
+
+	it("a retry still gets its whisper back after the recipient left the table", async () => {
+		const { gm, tableId, anaSeat } = await whisperTable();
+		const body = {
+			type: "narration" as const,
+			text: "Corra.",
+			to: [anaSeat],
+			clientCmdId: cmdId(),
+		};
+		const first = await (await post(gm.token, tableId, body)).json<{ event: TableEvent }>();
+		await runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) => {
+			state.storage.sql.exec("UPDATE seats SET status = 'inactive' WHERE id = ?", anaSeat);
+		});
+		const again = await post(gm.token, tableId, body);
+		expect(again.status).toBe(201);
+		expect((await again.json<{ event: TableEvent }>()).event.seq).toBe(first.event.seq);
+	});
+
 	it("an empty list is the whole table, stored without recipients", async () => {
 		const { gm, tableId } = await whisperTable();
 		const response = await post(gm.token, tableId, { type: "narration", text: "Oi", to: [] });

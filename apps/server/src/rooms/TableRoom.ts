@@ -20,6 +20,7 @@ import {
 	randomBase64Url,
 	renameChapterSchema,
 	inviteStatus,
+	isSameMessage,
 	ok,
 	validateRecipients,
 	visibleTo,
@@ -387,10 +388,11 @@ export class TableRoom extends DurableObject<Env> {
 		if (!can(seat.value, actionForMessageType(type))) return fail("forbidden");
 
 		// Idempotency comes before the chapter check, so a retry that arrives after the session
-		// closed still gets the stored event back.
+		// closed still gets the stored event back. The same id with other content is not a retry:
+		// answering it with the stored event would hide that the new content was dropped (IN-03).
 		const existing = this.eventByCommand(seat.value.id, clientCmdId);
 		if (existing) {
-			return existing.type === type
+			return isSameMessage(toEvent(existing), parsed.data)
 				? this.readEvent(seat.value, existing.seq)
 				: fail("invalid_input");
 		}

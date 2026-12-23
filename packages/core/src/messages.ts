@@ -1,6 +1,6 @@
 import { z } from "./zod";
 import { clientCmdIdSchema, uuidSchema } from "./commands";
-import { tableEventSchema } from "./events";
+import { tableEventSchema, type TableEvent } from "./events";
 import {
 	MAX_MESSAGE_CHARS,
 	MAX_PLAYERS,
@@ -79,6 +79,24 @@ const ACTION_FOR: Record<PostedEventType, SeatAction> = {
 /** The event type a post is stored as: its own type in the story, `ooc` in the Conversa. */
 export function postedEventType(input: PostMessageInput): PostedEventType {
 	return input.channel === "story" ? input.type : "ooc";
+}
+
+/**
+ * IN-03: whether a repeated clientCmdId is a retry of the stored message (same type, text and
+ * people, in any order). `stored` is the row as it was first written, so a later edit does not
+ * turn a retry into another message.
+ */
+export function isSameMessage(
+	stored: Pick<TableEvent, "type" | "body" | "audience">,
+	input: PostMessageInput,
+): boolean {
+	const people = (ids: readonly string[]) => JSON.stringify([...ids].sort());
+	const storedTo = stored.audience.kind === "whisper" ? stored.audience.to : [];
+	return (
+		stored.type === postedEventType(input) &&
+		stored.body === input.text &&
+		people(storedTo) === people(input.to)
+	);
 }
 
 /** The seat permission (core `can`) that posting this message type needs. */
