@@ -30,6 +30,14 @@ describe("normalizeText", () => {
 		expect(normalizeText(`oi ${FAMILY}`)).toBe(`oi ${FAMILY}`);
 	});
 
+	it.each(["\u200b", "\u200d", " \ufeff \n\u2060", "\ufe0f", "\u3164", "\u2800"])(
+		"turns a text made only of invisible characters into nothing (IN-01)",
+		(text) => {
+			expect(normalizeText(text)).toBe("");
+			expect(countChars(text)).toBe(0);
+		},
+	);
+
 	it("trims what a removed character was hiding, so a second pass changes nothing", () => {
 		const once = normalizeText("\u202e  oi \u0000");
 		expect(once).toBe("oi");
@@ -75,8 +83,29 @@ describe("normalizeName", () => {
 		expect(normalizeName(`An${char}a`)).toBe("Ana");
 	});
 
-	it("keeps U+200D, so a joined emoji stays whole", () => {
-		expect(normalizeName(`Ana ${FAMILY}`)).toBe(`Ana ${FAMILY}`);
+	it.each([
+		["a zero-width joiner", "\u200d"],
+		["a variation selector", "\ufe0f"],
+		["a Hangul filler", "\u3164"],
+		["a combining grapheme joiner", "\u034f"],
+	])("removes %s outside an emoji (IN-01)", (_name, char) => {
+		expect(normalizeName(`An${char}a${char}`)).toBe("Ana");
+		expect(normalizeName(`Ana 2${char}`)).toBe("Ana 2");
+	});
+
+	it.each([
+		["joined", FAMILY],
+		["with a skin tone", "\u{1F469}\u{1F3FD}\u200d\u{1F4BB}"],
+		["with a variation selector", "\u2764\ufe0f\u200d\u{1F525}"],
+		["a flag", "\u{1F3F3}\ufe0f\u200d\u{1F308}"],
+		["a keycap", "1\ufe0f\u20e3"],
+	])("keeps an emoji %s whole", (_name, emoji) => {
+		expect(normalizeName(`Ana ${emoji}`)).toBe(`Ana ${emoji}`);
+	});
+
+	it("a second pass changes nothing", () => {
+		const once = normalizeName("\u{1F469}\u200b\u200d\u{1F4BB} A\u200d\ufe0f 1\u200b\ufe0f\u20e3");
+		expect(normalizeName(once)).toBe(once);
 	});
 
 	it.each(["\u200b", "\u202e\u2066", "\u200d", " \u200d \u200b", "\u3164"])(
