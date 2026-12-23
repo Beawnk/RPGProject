@@ -35,6 +35,14 @@ export function createApp() {
 	// First middleware: preflights are answered here, before the auth gate in index.ts.
 	app.use("/api/*", corsMiddleware);
 
+	// T-02-15-02: nothing of a table stays in the browser's own cache. It is also what lets a device
+	// that lost its seat join again: Chromium keeps a 410 for good unless the answer says not to, so
+	// the old "seat_moved" would come back without asking the server. (A 101 has no body to keep.)
+	app.use("/api/*", async (c, next) => {
+		await next();
+		if (c.res.status !== 101) c.header("Cache-Control", "no-store");
+	});
+
 	// WR-03: no API body is ever near this size (a full 8,000-character message is far below
 	// it); anything bigger is refused before it is parsed or forwarded to a room.
 	app.use(
