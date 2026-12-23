@@ -16,6 +16,7 @@ import { FeedList } from "./FeedList";
 import {
 	makeChapter,
 	makeChapterList,
+	makeEdit,
 	makeEvent,
 	makePage,
 	makeSeat,
@@ -213,6 +214,20 @@ describe("FeedList scrolling with 'Novas mensagens'", () => {
 		scrollReaderTo(100);
 		receive(store, event(5, "narration", "gm"));
 		expect(log().scrollTop).toBe(END);
+		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
+	});
+});
+
+describe("FeedList when somebody edits a message (UI-SPEC Edição chegando ao vivo)", () => {
+	it("changes the text in its place: same position, no 'Novas mensagens' (backstop)", () => {
+		const store = setup("p1");
+		scrollReaderTo(250);
+		receive(store, makeEdit(5, story[2]!, "A porta bate."));
+		expect(screen.getByText("A porta bate.")).toBeInTheDocument();
+		expect(screen.queryByText("mensagem 3")).toBeNull();
+		expect(screen.getAllByRole("article")).toHaveLength(2);
+		expect(screen.getAllByRole("article")[0]).toHaveTextContent("A porta bate.");
+		expect(log().scrollTop).toBe(250);
 		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
 	});
 });

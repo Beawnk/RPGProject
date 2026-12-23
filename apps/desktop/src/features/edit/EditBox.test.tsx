@@ -10,9 +10,17 @@ import { ConversationPanel } from "@/features/conversation/ConversationPanel";
 import { StoryTabs } from "@/features/feed/StoryTabs";
 import { connectionChanged, connectionLost } from "@/store/connectionSlice";
 import { makeStore } from "@/store/store";
-import { eventsReceived, snapshotLoaded } from "@/store/tableSlice";
+import { chaptersUpdated, eventsReceived, snapshotLoaded } from "@/store/tableSlice";
 import { fakeListLayout, ROW, VIEWPORT } from "@/test/listLayout";
-import { makeEdit, makeEvent, makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
+import {
+	makeChapter,
+	makeChapterList,
+	makeEdit,
+	makeEvent,
+	makeSeat,
+	makeSeatList,
+	makeSnapshot,
+} from "@/test/fixtures";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -63,7 +71,13 @@ function setup(events: TableEvent[] = [mine, other], mySeatId = "ana") {
 		act(() => {
 			store.dispatch(eventsReceived({ tableId, events: received }));
 		});
-	return { store, tableId, receive, user: userEvent.setup() };
+	/** The list the room pushes when the session closes (`closedAt`) or reopens (null). */
+	const pushSession = (revision: number, closedAt: number | null) =>
+		act(() => {
+			const chapters = makeChapterList([makeChapter({ closedAt })], revision);
+			store.dispatch(chaptersUpdated({ tableId, chapters }));
+		});
+	return { store, tableId, receive, pushSession, user: userEvent.setup() };
 }
 
 const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Texto da mensagem" });
@@ -125,18 +139,6 @@ describe("editing a message in its place (FEED-05, UI-SPEC Edição no lugar)", 
 		expect(new Set(sentIds()).size).toBe(1);
 		await act(async () => saves[1]!.resolve({ event: makeEdit(5, mine, "Abro a prota.!") }));
 		noBox();
-	});
-
-	it("says why when the session closed before the save arrived", async () => {
-		const { user } = setup();
-		await user.click(pencils()[0]!);
-		await user.type(box(), "!");
-		await user.click(button("Salvar edição"));
-		await act(async () => saves[0]!.reject(new ApiError("chapter_closed")));
-		expect(screen.getByRole("alert")).toHaveTextContent(
-			"A sessão foi encerrada e a mensagem não pode mais ser editada.",
-		);
-		expect(box()).toHaveValue("Abro a prota.!");
 	});
 
 	it("'Descartar edição' goes back to the message as it was, and sends nothing", async () => {
@@ -483,5 +485,134 @@ describe("messages that arrive during an edit (UI-SPEC Rolagem)", () => {
 		expect(story().scrollTop).toBe(700);
 		expect(screen.queryByRole("button", { name: "Novas mensagens" })).toBeNull();
 		expect(conversation()).toBeInTheDocument();
+	});
+});
+
+const CLOSED = "A sessão foi encerrada e a mensagem não pode mais ser editada.";
+
+/** The typed text is only there to be copied, with the reason and one way out. */
+function expectReadOnly(text: string) {
+	expect(box()).toHaveValue(text);
+	expect(box()).toHaveAttribute("readonly");
+	expect(box()).toHaveAccessibleDescription(CLOSED);
+	expect(screen.getByRole("alert")).toHaveTextContent(CLOSED);
+	expect(screen.getByText(CLOSED)).toHaveClass("text-muted-foreground");
+	expect(button("Fechar edição")).toBeEnabled();
+	for (const name of ["Salvar edição", "Descartar edição", "Tentar de novo"]) {
+		expect(screen.queryByRole("button", { name })).toBeNull();
+	}
+}
+
+describe("the session closes with an edit open (UI-SPEC Sessão encerrada não aceita edição)", () => {
+	it("with a new text: it stays to be copied, says why, and 'Fechar edição' gives it up", async () => {
+		const { pushSession, user } = setup();
+		await user.click(pencils()[0]!);
+		await user.type(box(), " Devagar.");
+		pushSession(2, NOW);
+		expectReadOnly("Abro a prota. Devagar.");
+		expect(box()).toHaveFocus();
+		await user.keyboard("x{Enter}");
+		expect(box()).toHaveValue("Abro a prota. Devagar.");
+		expect(editMessageMock).not.toHaveBeenCalled();
+
+		await user.click(button("Fechar edição"));
+		noBox();
+		expect(screen.getByText("Abro a prota.")).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Editar mensagem" })).toBeNull();
+		expect(story()).toHaveFocus();
+	});
+
+	it.each(["Abro a prota.", "  Abro a prota.\n", ""])(
+		"with nothing to copy (%j) the box just closes, and stays closed when the session reopens",
+		async (text) => {
+			const { pushSession, store, user } = setup();
+			await user.click(pencils()[0]!);
+			fill(text);
+			pushSession(2, NOW);
+			noBox();
+			expect(screen.queryByText(CLOSED)).toBeNull();
+			expect(screen.getByText("Abro a prota.")).toBeInTheDocument();
+			expect(story()).toHaveFocus();
+			expect(store.getState().composer.editing).toBeNull();
+			pushSession(3, null);
+			noBox();
+			expect(pencils()).toHaveLength(1);
+		},
+	);
+
+	it("takes no focus from where the person is", async () => {
+		const { pushSession, user } = setup();
+		await user.click(pencils()[0]!);
+		const composer = screen.getByRole("textbox", { name: "Mensagem na Conversa" });
+		await user.click(composer);
+		pushSession(2, NOW);
+		noBox();
+		expect(composer).toHaveFocus();
+	});
+
+	it("reopened, the same text can be edited and saved again", async () => {
+		const { pushSession, user } = setup();
+		await user.click(pencils()[0]!);
+		await user.type(box(), "!");
+		pushSession(2, NOW);
+		pushSession(3, null);
+		expect(screen.queryByText(CLOSED)).toBeNull();
+		expect(box()).not.toHaveAttribute("readonly");
+		expect(pencils()).toHaveLength(1);
+		await user.click(save());
+		expect(editMessageMock.mock.calls[0]?.[2].text).toBe("Abro a prota.!");
+	});
+
+	it("a save answered 409 ends the same, before the new list arrives and after it", async () => {
+		const { pushSession, user } = setup();
+		await user.click(pencils()[0]!);
+		await user.type(box(), "!");
+		await user.click(save());
+		await act(async () => saves[0]!.reject(new ApiError("chapter_closed")));
+		expectReadOnly("Abro a prota.!");
+		pushSession(2, NOW);
+		expectReadOnly("Abro a prota.!");
+
+		// The refusal was about that closing: once reopened nothing of it is left, and the same text
+		// goes with the same id.
+		pushSession(3, null);
+		expect(screen.queryByRole("alert")).toBeNull();
+		await user.click(save());
+		expect(sentIds()[1]).toBe(sentIds()[0]);
+	});
+
+	it("a save on its way when it closes waits for its answer: saved, the box goes away", async () => {
+		const { pushSession, user } = setup();
+		await user.click(pencils()[0]!);
+		await user.type(box(), "!");
+		await user.click(save());
+		pushSession(2, NOW);
+		expect(button("Salvando…")).toBeInTheDocument();
+		expect(screen.queryByText(CLOSED)).toBeNull();
+		await act(async () => saves[0]!.resolve({ event: makeEdit(5, mine, "Abro a prota.!") }));
+		noBox();
+		expect(screen.getByText("Abro a prota.!")).toBeInTheDocument();
+	});
+
+	it("the answer was lost but the edit arrived: there is nothing left to copy", async () => {
+		const { pushSession, receive, user } = setup();
+		await user.click(pencils()[0]!);
+		await user.type(box(), "!");
+		await user.click(save());
+		receive(makeEdit(5, mine, "Abro a prota.!"));
+		pushSession(2, NOW);
+		await act(async () => saves[0]!.reject(new ApiError("network")));
+		noBox();
+		expect(screen.getByText("Abro a prota.!")).toBeInTheDocument();
+	});
+
+	it("an edit in the Conversa goes on: it has no session (D-08)", async () => {
+		const talk = said(6, "Já volto.", { type: "ooc", chapterNumber: null });
+		const { pushSession, user } = setup([mine, talk]);
+		await user.click(pencilOf("Já volto."));
+		await user.type(box(), "!");
+		pushSession(2, NOW);
+		expect(box()).not.toHaveAttribute("readonly");
+		expect(save()).toBeEnabled();
 	});
 });

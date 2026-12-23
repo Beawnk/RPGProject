@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Chapter, Snapshot } from "@rpg/core";
 import { Provider } from "react-redux";
@@ -6,10 +6,12 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tokenKey } from "@/platform/browser";
 import { getLastTableId, setLastTableId } from "@/services/prefs";
+import { startSync } from "@/services/sync";
 import { makeStore } from "@/store/store";
 import { connectionChanged, connectionLost, connectionOpened } from "@/store/connectionSlice";
 import {
 	chaptersUpdated,
+	eventsReceived,
 	feedReloadStarted,
 	snapshotLoaded,
 	tableRefused,
@@ -19,12 +21,14 @@ import { TableScreen } from "./TableScreen";
 import {
 	makeChapter,
 	makeChapterList,
+	makeEdit,
 	makeEvent,
 	makePage,
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
 } from "@/test/fixtures";
+import { AWAY_SEATS, fakeRoom, playBefore, playWhileAway, type FakeRoom } from "@/test/fakeRoom";
 import { stubNarrowWindow } from "@/test/window";
 
 // The live connection is plan 01-06's; these cases exercise the HTTP open path only.
@@ -265,6 +269,28 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	});
 
+	it("narrow window: Esc closes the versions of a message and leaves the Sheet open (FEED-05)", async () => {
+		stubNarrowWindow();
+		const talk = makeEvent({ seq: 4, type: "ooc", body: "Já vlto.", chapterNumber: null });
+		const events = [talk, makeEdit(5, talk, "Já volto.")];
+		const versions = events.map(({ seq, body, createdAt }) => ({ seq, text: body, createdAt }));
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = input instanceof Request ? input.url : String(input);
+			if (url.endsWith("/messages/4/versions")) return Response.json({ versions });
+			return Response.json({ ...snapshot, conversation: makePage(events), headSeq: 5 });
+		});
+		renderTable();
+		await userEvent.click(await screen.findByRole("button", { name: "Conversa (OOC)" }));
+		const sheet = await screen.findByRole("dialog", { name: "Conversa (OOC)" });
+		await userEvent.click(within(sheet).getByRole("button", { name: strings.edit.markLabel }));
+		const dialog = await screen.findByRole("dialog", { name: strings.versions.title });
+		expect(await within(dialog).findByText("Já vlto.")).toBeInTheDocument();
+		await userEvent.keyboard("{Escape}");
+		expect(screen.queryByRole("dialog", { name: strings.versions.title })).toBeNull();
+		expect(screen.getByRole("dialog", { name: "Conversa (OOC)" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: strings.edit.markLabel })).toHaveFocus();
+	});
+
 	it("narrow window: 'Participantes' opens the same Sheet on its tab", async () => {
 		stubNarrowWindow();
 		answerSnapshot({ status: 200, body: snapshot });
@@ -428,6 +454,41 @@ describe("TableScreen keeps the draft when the session closes (Phase 2 D-15)", (
 	});
 });
 
+describe("TableScreen when the session closes with an edit open (UI-SPEC Edição)", () => {
+	it("the footer and the box both say it, and reopening gives both back", async () => {
+		const store = makeStore();
+		store.dispatch(connectionChanged("open"));
+		answerSnapshot({ status: 200, body: snapshot });
+		renderTable(undefined, store);
+		const push = (revision: number, closedAt: number | null) =>
+			act(() => {
+				const chapters = makeChapterList([makeChapter({ openedAt: 2, closedAt })], revision);
+				store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters }));
+			});
+		const box = () => screen.getByRole("textbox", { name: strings.edit.boxLabel });
+		const { edit } = strings;
+
+		await userEvent.click(await screen.findByRole("button", { name: edit.button }));
+		await userEvent.type(box(), " Nada.");
+		push(2, 9);
+		expect(screen.getByText(/^A Sessão 1 foi encerrada\./)).toBeInTheDocument();
+		expect(box()).toHaveValue(`${NARRATION} Nada.`);
+		expect(box()).toHaveAttribute("readonly");
+		expect(screen.queryByRole("button", { name: edit.button })).toBeNull();
+
+		push(3, null);
+		expect(storyBox()).toBeInTheDocument();
+		expect(box()).not.toHaveAttribute("readonly");
+		expect(screen.getByRole("button", { name: edit.save })).toBeEnabled();
+
+		push(4, 10);
+		await userEvent.click(screen.getByRole("button", { name: "Fechar edição" }));
+		expect(screen.getByText(NARRATION)).toBeInTheDocument();
+		push(5, null);
+		expect(screen.getByRole("button", { name: edit.button })).toBeInTheDocument();
+	});
+});
+
 describe("TableScreen when the GM opens the next session (Phase 2 D-13)", () => {
 	const next = makeChapterList(
 		[makeChapter({ openedAt: 2, closedAt: 9 }), makeChapter({ number: 2, openedAt: 9 })],
@@ -514,6 +575,82 @@ describe("TableScreen after a drop (FEED-08, Phase 2 D-33)", () => {
 		expect(screen.queryByText(NARRATION)).not.toBeInTheDocument();
 		expect(storyBox()).toBeInTheDocument();
 	});
+});
+
+describe("TableScreen of who dropped and of who did not (FEED-08 backstop)", () => {
+	const lists = () => screen.getAllByRole("log").map((log) => log.innerHTML);
+	const ana = AWAY_SEATS.find((seat) => seat.id === "ana")!;
+
+	/** Ana's screen before the drop, and the room with everything that happens after it. */
+	async function openBefore(ending: "reopened" | "next") {
+		const room = fakeRoom({ seats: AWAY_SEATS, viewer: ana, pageSize: 5 });
+		const before = playBefore(room);
+		const body = { ...room.snapshot(), table: snapshot.table };
+		const headSeq = room.headSeq();
+		const store = makeStore();
+		store.dispatch(connectionOpened(Date.now()));
+		answerSnapshot({ status: 200, body });
+		renderTable(undefined, store);
+		expect(await screen.findByText("A porta range.")).toBeInTheDocument();
+		room.pushes.length = 0;
+		playWhileAway(room, before, ending);
+		return { room, store, headSeq };
+	}
+
+	/** Pages the test lets go one by one. */
+	function holdPages(room: FakeRoom) {
+		const held: (() => void)[] = [];
+		vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+			const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+			if (!url.pathname.endsWith("/events")) throw new Error(`unexpected request ${url.href}`);
+			const page = room.catchUp(Number(url.searchParams.get("after")));
+			return new Promise((resolve) => held.push(() => resolve(Response.json(page))));
+		});
+		return held;
+	}
+
+	it.each(["reopened", "next"] as const)(
+		"session %s: the same messages, and 'Conectado de novo.' only after the last page",
+		async (ending) => {
+			// The same instant for both screens, so the times they write are the same.
+			vi.spyOn(Date, "now").mockReturnValue(Date.now());
+			const stayed = await openBefore(ending);
+			for (const push of stayed.room.pushes) {
+				act(() => {
+					stayed.store.dispatch(
+						push.type === "chapters"
+							? chaptersUpdated({ tableId: TABLE_ID, chapters: push.chapters })
+							: eventsReceived({ tableId: TABLE_ID, events: push.events }),
+					);
+				});
+			}
+			const expected = lists();
+			expect(expected).toHaveLength(2);
+			expect(expected[0]).toContain("Amanhece.");
+			cleanup();
+
+			const consoleError = vi.spyOn(console, "error");
+			const { room, store, headSeq } = await openBefore(ending);
+			act(() => void store.dispatch(connectionLost(Date.now() - 10_000)));
+			const held = holdPages(room);
+			const { dispatch, getState } = store;
+			const sync = startSync({ tableId: TABLE_ID, dispatch, getState, onRefused: vi.fn() });
+			const pages = Math.ceil((room.headSeq() - headSeq) / 5);
+			expect(pages).toBeGreaterThan(2);
+			for (let i = 0; i < pages; i++) {
+				await waitFor(() => expect(held).toHaveLength(i + 1));
+				expect(screen.getByTestId("connection-banner")).toHaveTextContent(
+					strings.connection.reconnecting,
+				);
+				await act(async () => held[i]!());
+			}
+			expect(await screen.findByText(strings.connection.reconnected)).toBeInTheDocument();
+			expect(lists()).toEqual(expected);
+			// React says it here when two rows have the same key.
+			expect(consoleError).not.toHaveBeenCalled();
+			sync.stop();
+		},
+	);
 });
 
 describe("TableScreen: the GM opens the next session from the list (Phase 2 D-16)", () => {

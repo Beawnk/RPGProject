@@ -26,6 +26,8 @@ import {
 	makeSeatList,
 	makeSnapshot,
 } from "@/test/fixtures";
+import { AWAY_SEATS, fakeRoom, playBefore, playWhileAway, type Push } from "@/test/fakeRoom";
+import { buildFeedRows } from "@/features/feed/rows";
 import { isFinalRefusal, startSync, type Sync } from "./sync";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -252,6 +254,98 @@ describe("startSync after a drop (FEED-08, Phase 2 D-27)", () => {
 		expect(table().feedError).toBe(works ? null : "story");
 		expect(connection().status).toBe("open");
 		expect(getSnapshotMock).not.toHaveBeenCalled();
+	});
+});
+
+describe("the one who dropped ends like the one who did not (FEED-08 backstop, Phase 2 D-27)", () => {
+	/** What services/socket.ts does with a frame of a live connection. */
+	function takeLive(client: AppStore, push: Push): void {
+		if (push.type === "chapters") {
+			client.dispatch(chaptersUpdated({ tableId: A, chapters: push.chapters }));
+			return;
+		}
+		client.dispatch(eventsReceived({ tableId: A, events: push.events }));
+		const through = Math.max(...push.events.map((item) => item.seq));
+		client.dispatch(syncAdvanced({ tableId: A, through }));
+	}
+
+	function drawnRows(client: AppStore) {
+		const { feed, seats } = client.getState().table;
+		const chapter = feed.chapters.find((item) => item.number === feed.viewedChapter)!;
+		return [
+			buildFeedRows(feed.story!, chapter, seats, Date.now()),
+			buildFeedRows(feed.conversation!, null, seats, Date.now()),
+		];
+	}
+
+	it.each([
+		{ ending: "reopened", viewer: "ana", pageSize: 200 },
+		{ ending: "reopened", viewer: "ana", pageSize: 4 },
+		{ ending: "reopened", viewer: "gm", pageSize: 3 },
+		{ ending: "next", viewer: "ana", pageSize: 200 },
+		{ ending: "next", viewer: "ana", pageSize: 4 },
+		{ ending: "next", viewer: "gm", pageSize: 3 },
+	] as const)("$viewer, session $ending, $pageSize rows a page", async (scenario) => {
+		const viewer = AWAY_SEATS.find((seat) => seat.id === scenario.viewer)!;
+		const room = fakeRoom({ seats: AWAY_SEATS, viewer, pageSize: scenario.pageSize });
+		const before = playBefore(room);
+		const stayed = makeStore();
+		stayed.dispatch(openTable.pending("request", A));
+		for (const client of [stayed, store]) client.dispatch(snapshotLoaded(room.snapshot()));
+		store.dispatch(connectionOpened(Date.now()));
+		store.dispatch(connectionLost(Date.now()));
+
+		const atDrop = room.headSeq();
+		room.pushes.length = 0;
+		playWhileAway(room, before, scenario.ending);
+		for (const push of room.pushes) takeLive(stayed, push);
+
+		// One page at a time: the connection is not said to be back before the last one.
+		const answers = deferred<CatchUpPage>();
+		catchUpMock.mockImplementation(answers.request);
+		start();
+		const pages = Math.ceil((room.headSeq() - atDrop) / scenario.pageSize);
+		for (let i = 0; i < pages; i++) {
+			await flush();
+			expect(catchUpMock).toHaveBeenCalledTimes(i + 1);
+			expect(connection().status).toBe("reconnecting");
+			expect(connection().reconnectedAt).toBeNull();
+			answers.answer(i, room.catchUp(catchUpMock.mock.calls[i]![1]));
+		}
+		await flush();
+		expect(connection()).toMatchObject({ status: "open", lostAt: null });
+		expect(connection().reconnectedAt).not.toBeNull();
+		expect(catchUpMock).toHaveBeenCalledTimes(pages);
+		expect(getSnapshotMock).not.toHaveBeenCalled();
+		expect(getChapterPageMock).not.toHaveBeenCalled();
+
+		expect(store.getState().table.feed).toEqual(stayed.getState().table.feed);
+		expect(drawnRows(store)).toEqual(drawnRows(stayed));
+		for (const rows of drawnRows(store)) {
+			const keys = rows.map((row) => row.key);
+			expect(new Set(keys).size).toBe(keys.length);
+		}
+		// And it is what the table says now, not two clients wrong in the same way.
+		const bodies = drawnRows(store).map((rows) =>
+			rows.flatMap((row) => (row.kind === "event" && row.event.body ? [row.event.body] : [])),
+		);
+		const whisper = scenario.viewer === "gm" ? ["psiu!"] : [];
+		expect(bodies).toEqual([
+			scenario.ending === "next"
+				? ["Amanhece."]
+				: [
+						"A porta bate.",
+						"Abro a porta.",
+						"O vento para.",
+						"Só você escuta.",
+						...whisper,
+						"Olá!",
+						"Amanhece.",
+					],
+			["Vamos começar?", "A Ana caiu"],
+		]);
+		expect(table().feed.chapters[0]!.title).toBe("O porão");
+		if (scenario.viewer === "ana") expect(JSON.stringify(store.getState())).not.toContain("psiu");
 	});
 });
 
