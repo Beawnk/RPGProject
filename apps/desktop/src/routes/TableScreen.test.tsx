@@ -260,7 +260,8 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		await userEvent.type(box, " Não.{Escape}");
 		expect(within(sheet).queryByRole("textbox", { name: strings.edit.boxLabel })).toBeNull();
 		expect(within(sheet).getByText("Já vlto.")).toBeInTheDocument();
-		await userEvent.keyboard("{Escape}");
+		// Outside the box Esc is the Sheet's again (the first one closes the Tooltip of the pencil).
+		await userEvent.keyboard("{Escape}{Escape}");
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	});
 

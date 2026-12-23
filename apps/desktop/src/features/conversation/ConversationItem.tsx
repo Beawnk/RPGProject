@@ -1,4 +1,7 @@
 import type { CurrentEvent } from "@rpg/core";
+import { EditButton } from "@/features/edit/EditButton";
+import { EditedMark } from "@/features/edit/EditedMark";
+import { MessageText } from "@/features/edit/MessageText";
 import { AuthorName, HeaderDot, MessageHeader } from "@/features/feed/MessageHeader";
 import { MessageTime } from "@/features/feed/MessageTime";
 import { SystemLine } from "@/features/feed/SystemLine";
@@ -9,7 +12,7 @@ import { strings } from "@/strings";
  * One row of the Conversa (FEED-03, UI-SPEC "Conversa"): quieter than the story on purpose, with
  * no avatar, type label or balloon and the text at 14/20. The table's own lines ("Ana entrou na
  * mesa.") live here and never in a session (Phase 2 D-34). A whisper is the same message inside
- * the dashed outline (D-03).
+ * the dashed outline (D-03). My own messages can always be edited here, with any session closed.
  */
 export function ConversationItem({
 	event,
@@ -30,9 +33,10 @@ export function ConversationItem({
 						<AuthorName name={authorName} />
 						<HeaderDot />
 						<MessageTime createdAt={event.createdAt} />
+						<EditedMark editedAt={event.editedAt} />
+						<EditButton event={event} />
 					</MessageHeader>
-					{/* D-10: a text node, never HTML. */}
-					<p className="text-sm whitespace-pre-wrap wrap-anywhere text-foreground">{event.body}</p>
+					<MessageText event={event} className="text-sm" />
 				</>
 			);
 			return event.audience.kind === "whisper" ? (

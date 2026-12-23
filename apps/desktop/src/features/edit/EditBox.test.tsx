@@ -84,7 +84,7 @@ describe("editing a message in its place (FEED-05, UI-SPEC Edição no lugar)", 
 		// The header of the message stays; only its text gave way to the box.
 		const article = box().closest("article")!;
 		expect(within(article).getByText("ação")).toBeInTheDocument();
-		expect(article.querySelector("p")).toBeNull();
+		expect(within(article).queryByText("Abro a prota.", { selector: "p" })).toBeNull();
 	});
 
 	it("saves: 'Salvando…', then the new text with the mark, and the box is gone", async () => {
@@ -260,7 +260,7 @@ describe("when 'Salvar edição' is off (UI-SPEC Edição no lugar)", () => {
 		expect(save()).toBeEnabled();
 		act(() => {
 			store.dispatch(connectionChanged("connecting"));
-			store.dispatch(connectionLost(Date.now() - 3001));
+			store.dispatch(connectionLost(Date.now() - 10_000));
 		});
 		expect(save()).toBeDisabled();
 		expect(screen.getByText("Sem conexão. Seu texto fica guardado aqui.")).toBeInTheDocument();
@@ -457,6 +457,21 @@ describe("messages that arrive during an edit (UI-SPEC Rolagem)", () => {
 		await user.click(pencilOf("mensagem 20"));
 		receive(said(21, "Corro."));
 		expect(story().scrollTop).toBe(story().scrollHeight - VIEWPORT);
+	});
+
+	it("an edit that changes the height of a message above keeps the line being read in place", () => {
+		const taller = (row: Element) => (row.textContent?.includes("bem maior") ? 3 * ROW : null);
+		layout.restore();
+		layout = fakeListLayout(VIEWPORT, taller);
+		const { receive } = setup(many.map((event) => ({ ...event, seatId: "bia" })));
+		story().scrollTop = 1000;
+		fireEvent.scroll(story());
+		receive(makeEdit(21, many[1]!, "um texto bem maior"));
+		expect(story().scrollTop).toBe(1000 + 2 * ROW);
+		// Below the line being read, nothing to make up for.
+		receive(makeEdit(22, many[18]!, "outro bem maior"));
+		expect(story().scrollTop).toBe(1000 + 2 * ROW);
+		expect(screen.queryByRole("button", { name: "Novas mensagens" })).toBeNull();
 	});
 
 	it("an edit of somebody else moves nothing and is no news", () => {

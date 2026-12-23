@@ -1,3 +1,5 @@
+import { normalizeText } from "@rpg/core";
+import type { FeedRow } from "@/features/feed/rows";
 import type { Editing } from "@/store/composerSlice";
 import { useAppSelector } from "@/store/hooks";
 
@@ -7,10 +9,22 @@ export const EDIT_BOX_ID = "edit-box";
 /** "Editar mensagem" of a message: where the focus goes back to when its edit ends. */
 export const editButtonId = (seq: number) => `edit-message-${seq}`;
 
+/** Whether saving would change the message (the server trims and normalizes the text). */
+export const isChanged = ({ original, text }: Pick<Editing, "original" | "text">): boolean =>
+	normalizeText(text) !== original;
+
 /** The open edit of this message, or null when its text is just shown. */
 export function useEditingOf(seq: number): Editing | null {
 	return useAppSelector(({ composer, table }) => {
 		const { editing } = composer;
 		return editing?.seq === seq && editing.tableId === table.tableId ? editing : null;
 	});
+}
+
+/** Whether the open edit is of a message of this list. */
+export function useIsEditingIn(rows: readonly FeedRow[]): boolean {
+	const seq = useAppSelector(({ composer, table }) =>
+		composer.editing?.tableId === table.tableId ? composer.editing?.seq : undefined,
+	);
+	return seq !== undefined && rows.some((row) => row.kind === "event" && row.event.seq === seq);
 }

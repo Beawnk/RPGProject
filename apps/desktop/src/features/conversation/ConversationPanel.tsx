@@ -1,4 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { useIsEditingIn } from "@/features/edit/editing";
 import { DayDivider } from "@/features/feed/DayDivider";
 import { NewMessagesButton } from "@/features/feed/NewMessagesButton";
 import { PageEdge } from "@/features/feed/PageEdge";
@@ -27,6 +28,7 @@ export function ConversationPanel({ tableId }: { tableId: string }) {
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
 		opening: feedOpening,
+		editing: useIsEditingIn(rows),
 	});
 	const paging = useFeedPaging({ scrollerRef, channel: "conversation", resumeGlide });
 

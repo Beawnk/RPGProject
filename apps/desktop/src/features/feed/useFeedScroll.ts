@@ -13,6 +13,8 @@ import { isNearBottom, scrollBehaviorFor } from "./scroll";
  * `initial` "start" opens at the top instead (an old session, reread from its beginning).
  * While `reachesEnd` is false the list has more messages after its last row, so the next last row
  * is a page the reader asked for, not news: the position stays and nothing is announced.
+ * With an edit open in the list (`editing`) somebody else's new row never moves it, not even from
+ * the end: the box being typed in would run away. "Novas mensagens" tells instead.
  */
 export function useFeedScroll({
 	lastRowKey,
@@ -20,12 +22,14 @@ export function useFeedScroll({
 	opening,
 	initial = "end",
 	reachesEnd = true,
+	editing = false,
 }: {
 	lastRowKey: string | null;
 	ownLast: boolean;
 	opening: number;
 	initial?: "start" | "end";
 	reachesEnd?: boolean;
+	editing?: boolean;
 }) {
 	const scrollerRef = useRef<HTMLDivElement>(null);
 	const [trackedKey, setTrackedKey] = useState(lastRowKey);
@@ -55,7 +59,9 @@ export function useFeedScroll({
 	} else if (lastRowKey !== trackedKey) {
 		setTrackedKey(lastRowKey);
 		if (trackedReachesEnd) {
-			setShowNew(trackedKey !== null && !atBottom && !ownLast);
+			const held = editing && !ownLast;
+			setShowNew(trackedKey !== null && !ownLast && (held || !atBottom));
+			if (held) setAtBottom(false);
 		} else {
 			// The end moved away from the reader; the effect below measures by how much.
 			setPagedKey(followKey);

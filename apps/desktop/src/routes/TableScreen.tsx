@@ -17,6 +17,7 @@ import { FeedList, type FeedViewProps } from "@/features/feed/FeedList";
 import { StoryTabs } from "@/features/feed/StoryTabs";
 import { InviteDialog } from "@/features/invite/InviteDialog";
 import { countOnline } from "@/features/participants/order";
+import { EDIT_BOX_ID } from "@/features/edit/editing";
 import { TableColumn } from "@/features/table/TableColumn";
 import { TableMenu } from "@/features/table/TableMenu";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -274,6 +275,10 @@ export function TableScreen() {
 						<SheetContent
 							side="right"
 							aria-describedby={undefined}
+							// Esc in the box of an edit discards the edit (EditBox), not the column around it.
+							onEscapeKeyDown={(event) => {
+								if ((event.target as Element | null)?.id === EDIT_BOX_ID) event.preventDefault();
+							}}
 							className="w-[320px] max-w-full gap-0 border-sidebar-border bg-sidebar text-sidebar-foreground"
 						>
 							<SheetTitle className="sr-only">

@@ -369,6 +369,9 @@ export const strings = {
 		button: "Editar mensagem",
 		buttonTooltip: "Editar",
 		boxLabel: "Texto da mensagem",
+		keyHint: "Enter salva · Esc descarta",
+		/** Below the box, instead of a dead button with no reason. */
+		empty: "A mensagem não pode ficar vazia. Para desistir, use Descartar edição.",
 		discard: "Descartar edição",
 		save: "Salvar edição",
 		saving: "Salvando…",

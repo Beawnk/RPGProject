@@ -8,7 +8,7 @@ export const VIEWPORT = 400;
 export const ROW = 100;
 export const SKELETON = 120;
 
-const heightOf = (child: Element) =>
+const defaultHeight = (child: Element) =>
 	child.getAttribute("data-testid") === "page-skeleton" ? SKELETON : ROW;
 
 const childrenOf = (list: Element) => [...(list.firstElementChild?.children ?? [])];
@@ -21,8 +21,15 @@ const PATCHED = [
 	"getBoundingClientRect",
 ] as const;
 
-/** Installs the layout and returns the options of every scrollTo, and how to remove it all. */
-export function fakeListLayout(viewport = VIEWPORT) {
+/**
+ * Installs the layout and returns the options of every scrollTo, and how to remove it all.
+ * `special` gives another height to some of the children (null: the usual one).
+ */
+export function fakeListLayout(
+	viewport = VIEWPORT,
+	special: (child: Element) => number | null = () => null,
+) {
+	const heightOf = (child: Element) => special(child) ?? defaultHeight(child);
 	const tops = new WeakMap<Element, number>();
 	const scrollToCalls: ScrollToOptions[] = [];
 	const isList = (element: Element) => element.getAttribute("role") === "log";

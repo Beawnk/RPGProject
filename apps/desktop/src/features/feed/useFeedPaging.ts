@@ -1,4 +1,4 @@
-import type { Channel, PageDirection } from "@rpg/core";
+import { isEdit, type Channel, type PageDirection } from "@rpg/core";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { loadPage } from "@/store/tableSlice";
@@ -53,8 +53,12 @@ export function useFeedPaging({
 	/** Only a session opened at its beginning grows this way. */
 	const newer = channel === "story" ? paging.story.newer : "idle";
 	const anchorRef = useRef<Anchor | null>(null);
-	/** What sits above the messages, as of the last commit. */
-	const above = `${window?.beforeCursor ?? ""}:${older}`;
+	/**
+	 * What can change the height above the line being read, as of the last commit: the edges, and an
+	 * edit, which gives another size to a message already there (FEED-05).
+	 */
+	const lastEdit = window?.events.filter(isEdit).at(-1)?.seq ?? "";
+	const above = `${window?.beforeCursor ?? ""}:${older}:${lastEdit}`;
 	const drawnRef = useRef({ above, opening: feedOpening });
 
 	// A list loaded again (`feedOpening`) went to its end: there is no position to keep.

@@ -11,6 +11,7 @@ import { PageEdge } from "./PageEdge";
 import { buildFeedRows, hasStoryMessages, rowAuthor } from "./rows";
 import { SystemLine } from "./SystemLine";
 import { formatDayMonthTime } from "@/lib/format";
+import { useIsEditingIn } from "@/features/edit/editing";
 import type { SeenAddition } from "@/services/prefs";
 import { ROW_ATTRIBUTE, useFeedPaging } from "./useFeedPaging";
 import { useFeedScroll } from "./useFeedScroll";
@@ -80,6 +81,7 @@ export function FeedList({
 		opening: feedOpening,
 		initial: feed.openedFrom,
 		reachesEnd: !story?.hasMoreAfter,
+		editing: useIsEditingIn(rows),
 	});
 	const jump = useJumpToMessage(scrollerRef, jumpTo, onJumped);
 	const paging = useFeedPaging({ scrollerRef, channel: "story", resumeGlide });
