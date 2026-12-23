@@ -5,10 +5,16 @@ import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FeedList } from "@/features/feed/FeedList";
-import { ApiError, editMessage, getConversationPage } from "@/services/api";
+import { ApiError, editMessage, getConversationPage, markConversationRead } from "@/services/api";
 import { makeStore, type AppStore } from "@/store/store";
 import { connectionChanged } from "@/store/connectionSlice";
-import { chaptersUpdated, eventsReceived, snapshotLoaded } from "@/store/tableSlice";
+import {
+	chaptersUpdated,
+	conversationUnreadLabel,
+	eventsReceived,
+	snapshotLoaded,
+	syncAdvanced,
+} from "@/store/tableSlice";
 import {
 	makeChapter,
 	makeChapterList,
@@ -20,18 +26,27 @@ import {
 	makeSnapshot,
 } from "@/test/fixtures";
 import { fakeListLayout, ROW, VIEWPORT } from "@/test/listLayout";
+import { stubWindowFocus } from "@/test/window";
 import { ConversationPanel } from "./ConversationPanel";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
-	return { ...actual, editMessage: vi.fn(), getConversationPage: vi.fn() };
+	return {
+		...actual,
+		editMessage: vi.fn(),
+		getConversationPage: vi.fn(),
+		markConversationRead: vi.fn(),
+	};
 });
 
 const getConversationPageMock = vi.mocked(getConversationPage);
+const markReadMock = vi.mocked(markConversationRead);
 /** Page requests the test answers by hand, in the order they were made. */
 let pages: { resolve: (page: FeedPage) => void; reject: (error: unknown) => void }[] = [];
 beforeEach(() => {
 	pages = [];
+	markReadMock.mockReset();
+	markReadMock.mockImplementation(async (_, seq) => ({ seq }));
 	getConversationPageMock.mockReset();
 	getConversationPageMock.mockImplementation(
 		() => new Promise((resolve, reject) => pages.push({ resolve, reject })),
@@ -69,7 +84,7 @@ function setup(events: TableEvent[] | null, withStory = false): AppStore {
 		<Provider store={store}>
 			<TooltipProvider>
 				{withStory && <FeedList onOpenChapter={() => {}} />}
-				<ConversationPanel tableId={TABLE_ID} />
+				<ConversationPanel tableId={TABLE_ID} shown />
 			</TooltipProvider>
 		</Provider>,
 	);
@@ -147,7 +162,7 @@ describe("ConversationPanel (FEED-03, UI-SPEC Conversa)", () => {
 		render(
 			<Provider store={store}>
 				<TooltipProvider>
-					<ConversationPanel tableId={TABLE_ID} />
+					<ConversationPanel tableId={TABLE_ID} shown />
 				</TooltipProvider>
 			</Provider>,
 		);
@@ -182,7 +197,7 @@ describe("older messages of the Conversa (UI-SPEC Paginação)", () => {
 		render(
 			<Provider store={store}>
 				<TooltipProvider>
-					<ConversationPanel tableId={TABLE_ID} />
+					<ConversationPanel tableId={TABLE_ID} shown />
 				</TooltipProvider>
 			</Provider>,
 		);
@@ -320,5 +335,162 @@ describe("the two channels never mix (FEED-03, D-34)", () => {
 		expect(story).not.toHaveTextContent("Bea criou a mesa.");
 		expect(conversation()).toHaveTextContent("fora da história");
 		expect(conversation()).not.toHaveTextContent("dentro da história");
+	});
+});
+
+describe("when the Conversa counts as read (FEED-03, UI-SPEC Não lidas)", () => {
+	let layout: ReturnType<typeof fakeListLayout>;
+	beforeEach(() => {
+		layout = fakeListLayout();
+		vi.useFakeTimers();
+		stubWindowFocus(true);
+	});
+	afterEach(() => {
+		layout.restore();
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	/** Ten messages already read: a list longer than the screen, open at its end. */
+	const HEAD = 10;
+	function open(shown = true) {
+		const store = makeStore();
+		const events = Array.from({ length: HEAD }, (_, i) => outside(i + 1, "ooc", "p1", `m${i + 1}`));
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({
+					table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+					seats: makeSeatList(seats),
+					events,
+					conversationCursor: HEAD,
+				}),
+			),
+		);
+		const panel = (isShown: boolean) => (
+			<Provider store={store}>
+				<TooltipProvider>
+					<ConversationPanel tableId={TABLE_ID} shown={isShown} />
+				</TooltipProvider>
+			</Provider>
+		);
+		const { rerender, unmount } = render(panel(shown));
+		return {
+			store,
+			unmount,
+			show: (isShown: boolean) => rerender(panel(isShown)),
+			unread: () => conversationUnreadLabel(store.getState().table),
+			arrive: (...seqs: number[]) =>
+				act(() => {
+					const events = seqs.map((seq) => outside(seq, "ooc", "p1", `m${seq}`));
+					store.dispatch(eventsReceived({ tableId: TABLE_ID, events }));
+					store.dispatch(syncAdvanced({ tableId: TABLE_ID, through: seqs.at(-1)! }));
+				}),
+		};
+	}
+	const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+	const focus = (...args: Parameters<typeof stubWindowFocus>) =>
+		act(() => stubWindowFocus(...args));
+	const scrollTo = (top: number) => {
+		conversation().scrollTop = top;
+		fireEvent.scroll(conversation());
+	};
+
+	it("five messages in two seconds make one request, 2 s after the last, with the highest seq", async () => {
+		const { arrive, unread } = open();
+		for (const seq of [11, 12, 13, 14, 15]) {
+			arrive(seq);
+			// On the screen each one is read at once; only the server waits.
+			expect(unread()).toBeNull();
+			await wait(400);
+		}
+		await wait(1599);
+		expect(markReadMock).not.toHaveBeenCalled();
+		await wait(1);
+		expect(markReadMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 15);
+		await wait(10_000);
+		expect(markReadMock).toHaveBeenCalledTimes(1);
+	});
+
+	it.each<[string, Parameters<typeof stubWindowFocus>]>([
+		["without focus", [false]],
+		["hidden", [false, "hidden"]],
+		["hidden, though it still says it has the focus", [true, "hidden"]],
+	])("window %s: nothing is read until it is back, then one request", async (_, away) => {
+		const { arrive, unread } = open();
+		focus(...away);
+		arrive(11);
+		arrive(12, 13);
+		await wait(10_000);
+		expect(unread()).toBe("3");
+		expect(markReadMock).not.toHaveBeenCalled();
+		focus(true);
+		expect(unread()).toBeNull();
+		await wait(2000);
+		expect(markReadMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 13);
+	});
+
+	it("200px above the end nothing is read; back at the end it is", async () => {
+		const { arrive, unread } = open();
+		scrollTo(HEAD * ROW - VIEWPORT - 200);
+		arrive(11);
+		await wait(10_000);
+		expect(unread()).toBe("1");
+		expect(screen.getByRole("button", { name: "Novas mensagens" })).toBeInTheDocument();
+		expect(markReadMock).not.toHaveBeenCalled();
+		scrollTo(12 * ROW);
+		expect(unread()).toBeNull();
+		await wait(2000);
+		expect(markReadMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 11);
+	});
+
+	it("mounted but not shown (a Sheet that is closing) nothing is read", async () => {
+		const { arrive, unread, show } = open(false);
+		arrive(11);
+		await wait(10_000);
+		expect(unread()).toBe("1");
+		expect(markReadMock).not.toHaveBeenCalled();
+		show(true);
+		expect(unread()).toBeNull();
+		await wait(2000);
+		expect(markReadMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 11);
+	});
+
+	it("leaving sends what was waiting, once; with nothing waiting it sends nothing", async () => {
+		const { arrive, unmount } = open();
+		arrive(11, 12);
+		await wait(500);
+		expect(markReadMock).not.toHaveBeenCalled();
+		unmount();
+		expect(markReadMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 12);
+		await wait(10_000);
+		expect(markReadMock).toHaveBeenCalledTimes(1);
+		open().unmount();
+		expect(markReadMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("a failed request changes nothing on the screen, and the next read sends the newer seq", async () => {
+		const { arrive, unread } = open();
+		markReadMock.mockRejectedValueOnce(new ApiError("network"));
+		arrive(11);
+		await wait(2000);
+		expect(markReadMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 11);
+		expect(unread()).toBeNull();
+		expect(screen.queryByRole("alert")).toBeNull();
+		await wait(10_000);
+		expect(markReadMock).toHaveBeenCalledTimes(1);
+		arrive(12);
+		await wait(2000);
+		expect(markReadMock).toHaveBeenLastCalledWith(TABLE_ID, 12);
+	});
+
+	it("my own message asks for nothing", async () => {
+		const { store } = open();
+		act(() => {
+			const events = [outside(11, "ooc", "gm", "minha")];
+			store.dispatch(eventsReceived({ tableId: TABLE_ID, events }));
+			store.dispatch(syncAdvanced({ tableId: TABLE_ID, through: 11 }));
+		});
+		await wait(10_000);
+		expect(markReadMock).not.toHaveBeenCalled();
 	});
 });

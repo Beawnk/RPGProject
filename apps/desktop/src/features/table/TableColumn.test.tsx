@@ -1,8 +1,8 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PostedMessage } from "@rpg/core";
 import { Provider } from "react-redux";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError, markConversationRead, postMessage } from "@/services/api";
 import { tabChosen } from "@/store/composerSlice";
@@ -10,6 +10,8 @@ import { connectionChanged } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
 import { eventsReceived, presenceChanged, snapshotLoaded, syncAdvanced } from "@/store/tableSlice";
 import { makeEvent, makeSnapshot } from "@/test/fixtures";
+import { fakeListLayout, ROW } from "@/test/listLayout";
+import { stubWindowFocus } from "@/test/window";
 import { TableColumn } from "./TableColumn";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -35,7 +37,7 @@ const renderColumn = (store: AppStore) =>
 	render(
 		<Provider store={store}>
 			<TooltipProvider>
-				<TableColumn tableId={TABLE_ID} />
+				<TableColumn tableId={TABLE_ID} shown />
 			</TooltipProvider>
 		</Provider>,
 	);
@@ -47,7 +49,9 @@ beforeEach(() => {
 	postMessageMock.mockReset();
 	markReadMock.mockReset();
 	markReadMock.mockImplementation(async (_, seq) => ({ seq }));
+	stubWindowFocus(true);
 });
+afterEach(() => vi.restoreAllMocks());
 
 describe("TableColumn (Phase 2 D-06)", () => {
 	it("opens on 'Conversa (OOC)', with who is online in the other tab's label", () => {
@@ -102,7 +106,7 @@ describe("TableColumn (Phase 2 D-06)", () => {
 		render(
 			<Provider store={store}>
 				<TooltipProvider>
-					<TableColumn tableId={TABLE_ID} inSheet />
+					<TableColumn tableId={TABLE_ID} shown inSheet />
 				</TooltipProvider>
 			</Provider>,
 		);
@@ -159,6 +163,9 @@ describe("the unread pill of the Conversa (FEED-03, UI-SPEC Não lidas)", () => 
 		arrive(store, 1, 2, 3);
 		await userEvent.click(tab("Conversa (OOC), 3 mensagens novas"));
 		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC)");
+		// Leaving the tab sends what was waiting to be sent.
+		expect(markReadMock).not.toHaveBeenCalled();
+		await userEvent.click(tab("Participantes · 1"));
 		expect(markReadMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 3);
 	});
 
@@ -179,5 +186,40 @@ describe("the unread pill of the Conversa (FEED-03, UI-SPEC Não lidas)", () => 
 		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC), 4 mensagens novas");
 		arrive(store, 301);
 		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC), 5 mensagens novas");
+	});
+
+	it("at the end of the Conversa it never shows, even without the focus; elsewhere it does", async () => {
+		const store = openStore();
+		renderColumn(store);
+		act(() => stubWindowFocus(false));
+		arrive(store, 1, 2);
+		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC)");
+		expect(screen.queryByText("2")).toBeNull();
+		// Not read, only not announced: from the other tab it is news.
+		await userEvent.click(tab("Participantes · 1"));
+		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC), 2 mensagens novas");
+		expect(markReadMock).not.toHaveBeenCalled();
+	});
+
+	it("shows to a reader 200px above the end, with 'Novas mensagens', until they get there", () => {
+		const layout = fakeListLayout();
+		try {
+			const store = openStore();
+			renderColumn(store);
+			arrive(store, 1, 2, 3, 4, 5, 6, 7, 8);
+			const list = screen.getByRole("log");
+			list.scrollTop = 200;
+			fireEvent.scroll(list);
+			expect(conversationTab()).toHaveAccessibleName("Conversa (OOC)");
+			arrive(store, 9);
+			expect(conversationTab()).toHaveAccessibleName("Conversa (OOC), 1 mensagem nova");
+			expect(screen.getByRole("button", { name: "Novas mensagens" })).toBeInTheDocument();
+			list.scrollTop = 20 * ROW;
+			fireEvent.scroll(list);
+			expect(conversationTab()).toHaveAccessibleName("Conversa (OOC)");
+			expect(screen.queryByRole("button", { name: "Novas mensagens" })).toBeNull();
+		} finally {
+			layout.restore();
+		}
 	});
 });

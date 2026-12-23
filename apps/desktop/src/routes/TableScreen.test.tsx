@@ -14,6 +14,7 @@ import {
 	eventsReceived,
 	feedReloadStarted,
 	snapshotLoaded,
+	syncAdvanced,
 	tableRefused,
 } from "@/store/tableSlice";
 import { strings } from "@/strings";
@@ -29,7 +30,7 @@ import {
 	makeSnapshot,
 } from "@/test/fixtures";
 import { AWAY_SEATS, fakeRoom, playBefore, playWhileAway, type FakeRoom } from "@/test/fakeRoom";
-import { stubNarrowWindow } from "@/test/window";
+import { stubNarrowWindow, stubWindowFocus } from "@/test/window";
 
 // The live connection is plan 01-06's; these cases exercise the HTTP open path only.
 vi.mock("@/services/socket", () => ({ connectTable: () => () => {}, reconnectNow: () => {} }));
@@ -342,6 +343,89 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		await userEvent.click(within(header).getByRole("button", { name: "Mais opções da mesa" }));
 		await userEvent.click(await screen.findByRole("menuitem", { name: "Convidar" }));
 		expect(await screen.findByRole("dialog", { name: "Convidar para a mesa" })).toBeInTheDocument();
+	});
+});
+
+describe("TableScreen: what is new in the Conversa (FEED-03, UI-SPEC Não lidas)", () => {
+	/** The bodies of every POST /read-cursor. */
+	let cursors: unknown[] = [];
+	beforeEach(() => {
+		cursors = [];
+		stubWindowFocus(true);
+	});
+
+	async function open() {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const url = input instanceof Request ? input.url : String(input);
+			if (!url.endsWith("/read-cursor")) return Response.json(snapshot);
+			const body = JSON.parse(init!.body as string) as { seq: number };
+			cursors.push(body);
+			return Response.json({ seq: body.seq });
+		});
+		const store = makeStore();
+		renderTable(undefined, store);
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		return store;
+	}
+	const arrive = (store: ReturnType<typeof makeStore>, ...seqs: number[]) =>
+		act(() => {
+			const events = seqs.map((seq) =>
+				makeEvent({ seq, type: "ooc", seatId: "p1", body: `m${seq}`, chapterNumber: null }),
+			);
+			store.dispatch(eventsReceived({ tableId: TABLE_ID, events }));
+			store.dispatch(syncAdvanced({ tableId: TABLE_ID, through: seqs.at(-1)! }));
+		});
+
+	it("narrow window: with the Sheet closed nothing is read, and the header button says it", async () => {
+		stubNarrowWindow();
+		const store = await open();
+		arrive(store, 4);
+		const button = screen.getByRole("button", { name: "Conversa (OOC), 1 mensagem nova" });
+		const pill = within(button).getByText("1");
+		// Below 640px the pill stays, over the icon; from 640px on it follows the name.
+		expect(pill).toHaveClass("bg-primary", "absolute", "sm:static");
+		expect(pill).not.toHaveClass("hidden");
+		expect(button).toHaveClass("relative");
+		arrive(store, 5, 6);
+		expect(button).toHaveAccessibleName("Conversa (OOC), 3 mensagens novas");
+		expect(cursors).toEqual([]);
+	});
+
+	it("narrow window: the Sheet on 'Participantes' reads nothing; on the Conversa it does, until it closes", async () => {
+		stubNarrowWindow();
+		const store = await open();
+		arrive(store, 4);
+		await userEvent.click(screen.getByRole("button", { name: "Participantes, 0 online" }));
+		let sheet = await screen.findByRole("dialog", { name: strings.participants.title });
+		const inSheet = () => within(sheet).getAllByRole("tab")[0]!;
+		expect(inSheet()).toHaveAccessibleName("Conversa (OOC), 1 mensagem nova");
+		await userEvent.click(within(sheet).getByRole("button", { name: strings.common.close }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(cursors).toEqual([]);
+
+		await userEvent.click(screen.getByRole("button", { name: "Conversa (OOC), 1 mensagem nova" }));
+		sheet = await screen.findByRole("dialog", { name: "Conversa (OOC)" });
+		expect(inSheet()).toHaveAccessibleName("Conversa (OOC)");
+		arrive(store, 5);
+		expect(inSheet()).toHaveAccessibleName("Conversa (OOC)");
+		await userEvent.click(within(sheet).getByRole("button", { name: strings.common.close }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		// Closing it sent what was waiting.
+		expect(cursors).toEqual([{ channel: "conversation", seq: 5 }]);
+		expect(screen.getByRole("button", { name: "Conversa (OOC)" })).toBeInTheDocument();
+		arrive(store, 6);
+		expect(
+			screen.getByRole("button", { name: "Conversa (OOC), 1 mensagem nova" }),
+		).toBeInTheDocument();
+	});
+
+	it("wide window: leaving the table sends what was waiting", async () => {
+		const store = await open();
+		arrive(store, 4, 5);
+		expect(screen.getByRole("tab", { name: "Conversa (OOC)" })).toBeInTheDocument();
+		expect(cursors).toEqual([]);
+		await userEvent.click(screen.getByRole("link", { name: strings.table.backToTables }));
+		await waitFor(() => expect(cursors).toEqual([{ channel: "conversation", seq: 5 }]));
 	});
 });
 
