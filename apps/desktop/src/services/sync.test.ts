@@ -6,7 +6,7 @@ import {
 	type TableEvent,
 } from "@rpg/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, catchUp, getChapterPage, getSnapshot } from "@/services/api";
+import { ApiError, catchUp, getChapterPage, getSnapshot, isFinalRefusal } from "@/services/api";
 import { connectionLost, connectionOpened } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
 import {
@@ -28,7 +28,7 @@ import {
 } from "@/test/fixtures";
 import { AWAY_SEATS, fakeRoom, playBefore, playWhileAway, type Push } from "@/test/fakeRoom";
 import { buildFeedRows } from "@/features/feed/rows";
-import { isFinalRefusal, startSync, type Sync } from "./sync";
+import { startSync, type Sync } from "./sync";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -391,12 +391,13 @@ describe("a refusal that will not change", () => {
 	it("knows which codes end the connection", () => {
 		expect(isFinalRefusal("not_member")).toBe(true);
 		expect(isFinalRefusal("table_not_found")).toBe(true);
+		expect(isFinalRefusal("seat_moved")).toBe(true);
 		for (const code of ["network", "internal", "rate_limited", "unauthorized"] as const) {
 			expect(isFinalRefusal(code), code).toBe(false);
 		}
 	});
 
-	it.each(["not_member", "table_not_found"] as const)(
+	it.each(["not_member", "table_not_found", "seat_moved"] as const)(
 		"a page refused with %s is reported once and never asked again",
 		async (code) => {
 			openThenDrop();

@@ -19,7 +19,7 @@ import {
 	type SendState,
 } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { eventsReceived, showChapterEnd } from "@/store/tableSlice";
+import { eventsReceived, reportRefusal, showChapterEnd } from "@/store/tableSlice";
 import { errorText, strings } from "@/strings";
 
 const fillRandom = (bytes: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(bytes);
@@ -134,6 +134,7 @@ export function useMessageSender<C extends Channel>({
 			// Phase 2 D-15: the session closed before the message arrived. Its text and id stay too.
 			const noSession = error instanceof ApiError && error.code === "no_open_chapter";
 			dispatch(sendFailed(noSession ? { ...key, refusedRevision: chaptersRevision } : key));
+			dispatch(reportRefusal(tableId, error));
 		}
 	}
 

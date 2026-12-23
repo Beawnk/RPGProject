@@ -30,7 +30,7 @@ import {
 	type Editing,
 } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { eventsReceived } from "@/store/tableSlice";
+import { eventsReceived, reportRefusal } from "@/store/tableSlice";
 import { errorText, strings } from "@/strings";
 import { EDIT_BOX_ID, editButtonId, isChanged } from "./editing";
 
@@ -130,6 +130,7 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 			dispatch(
 				editFailed({ cmdId, code, ...(noSession && { refusedRevision: chaptersRevision }) }),
 			);
+			dispatch(reportRefusal(tableId, error));
 		}
 	}
 

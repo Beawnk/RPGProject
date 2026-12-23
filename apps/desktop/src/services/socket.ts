@@ -1,14 +1,15 @@
 import {
 	PING_INTERVAL_MS,
 	PONG_TIMEOUT_MS,
+	SEAT_MOVED_CLOSE,
 	serverMessageSchema,
 	WS_CONNECT_TIMEOUT_MS,
 } from "@rpg/core";
 import ReconnectingWebSocket from "partysocket/ws";
 import { platform } from "@/platform";
-import { ApiError, wsTicket } from "@/services/api";
+import { ApiError, isFinalRefusal, wsTicket } from "@/services/api";
 import { heartbeatStep } from "@/services/heartbeat";
-import { isFinalRefusal, startSync, type Sync } from "@/services/sync";
+import { startSync, type Sync } from "@/services/sync";
 import {
 	connectionChanged,
 	connectionLost,
@@ -95,7 +96,8 @@ export function connectTable(tableId: string): () => void {
 
 	/**
 	 * T-02-05-04: the table does not know this device (any more). Trying again would only burn
-	 * tickets, so the connection ends and the table screen explains it.
+	 * tickets, so the connection ends and the table screen explains it. For a seat that moved
+	 * (Phase 2 D-22) the close code, the ticket or a read may bring the news: any of them is enough.
 	 */
 	const refuse = (code: ApiError["code"]) => {
 		if (stopped) return;
@@ -134,7 +136,13 @@ export function connectTable(tableId: string): () => void {
 			undefined,
 			// Commands go over HTTP: nothing is ever queued on the socket (T-06-06).
 			// connectionTimeout: see WS_CONNECT_TIMEOUT_MS (a slow handshake gets 10 s, not 4 s).
-			{ maxEnqueuedMessages: 0, connectionTimeout: WS_CONNECT_TIMEOUT_MS },
+			// shouldReconnectOnClose: partysocket starts the next attempt before any "close" listener
+			// runs, so refuse() alone would come after one more ticket.
+			{
+				maxEnqueuedMessages: 0,
+				connectionTimeout: WS_CONNECT_TIMEOUT_MS,
+				shouldReconnectOnClose: (event) => event.code !== SEAT_MOVED_CLOSE,
+			},
 		);
 		const current = () => !stopped && ws === socket;
 
@@ -197,8 +205,9 @@ export function connectTable(tableId: string): () => void {
 			if (message.type === "events" || message.type === "chapters") loadMissingStory();
 		});
 
-		socket.addEventListener("close", () => {
+		socket.addEventListener("close", (event) => {
 			if (!current()) return;
+			if (event.code === SEAT_MOVED_CLOSE) return refuse("seat_moved");
 			stopHeartbeat();
 			stopSync();
 			dispatch(connectionLost(Date.now()));

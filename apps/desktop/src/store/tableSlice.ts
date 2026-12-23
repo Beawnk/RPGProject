@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { createAsyncThunk, createSlice, type Dispatch, type PayloadAction } from "@reduxjs/toolkit";
 import {
 	advanceCursor,
 	applyCatchUp,
@@ -37,9 +37,11 @@ import {
 	getChapterPage,
 	getConversationPage,
 	getSnapshot,
+	isFinalRefusal,
 	openChapter,
 } from "@/services/api";
 import { withDistinctNames } from "@/lib/distinctNames";
+import { sameTableId } from "@/lib/sameTableId";
 import { markOpened } from "@/services/prefs";
 
 export type TableStatus = "idle" | "loading" | "ready" | "error";
@@ -80,6 +82,8 @@ export interface TableState extends ConversationReading {
 	status: TableStatus;
 	/** Why the table cannot be shown: a rejected openTable or tableRefused (cleared on success). */
 	loadError: ApiError["code"] | null;
+	/** Set by tableRefused: from then on nothing of this table comes in, until it is opened again. */
+	refused: boolean;
 	/** D-14: seat ids with the table open right now (pushed by the room, never stored). */
 	online: string[];
 }
@@ -100,16 +104,18 @@ const initialState: TableState = {
 	pageRequests: {},
 	status: "idle",
 	loadError: null,
+	refused: false,
 	online: [],
 	...nothingRead,
 };
 
 /**
- * CR-51: true when `tableId` is the table this slice holds (ids compared without case, the
- * server's are lower case). Every answer and push for another table is dropped with this.
+ * CR-51: true when `tableId` is the table this slice holds. Every answer and push for another
+ * table is dropped with this, and so is a late one for a table that refused this device: it was
+ * read with a seat that is not here any more (T-02-15-02).
  */
 function isCurrent(state: TableState, tableId: string): boolean {
-	return state.tableId !== null && state.tableId.toLowerCase() === tableId.toLowerCase();
+	return !state.refused && state.tableId !== null && sameTableId(state.tableId, tableId);
 }
 
 /** Where one side of a window stands; without a `request`, nothing is awaited for it any more. */
@@ -179,6 +185,17 @@ export function conversationToRead(table: TableState, tableId: string): number |
 	return seqToRead(table.feed, table, table.mySeatId);
 }
 
+/**
+ * For a request of this table that failed: a final refusal ends the table here, as the same one
+ * on the connection does (Phase 2 D-22). Any other failure stays with whoever made the request.
+ */
+export function reportRefusal(tableId: string, error: unknown) {
+	return (dispatch: Dispatch): void => {
+		if (!(error instanceof ApiError) || !isFinalRefusal(error.code)) return;
+		dispatch(tableRefused({ tableId, code: error.code }));
+	};
+}
+
 /** D-13: reads the table's snapshot, then remembers this table as the last one opened. */
 export const openTable = createAsyncThunk<
 	void,
@@ -189,6 +206,7 @@ export const openTable = createAsyncThunk<
 	try {
 		snapshot = await getSnapshot(tableId);
 	} catch (error) {
+		dispatch(reportRefusal(tableId, error));
 		return rejectWithValue(error instanceof ApiError ? error.code : "internal");
 	}
 	dispatch(snapshotLoaded(snapshot));
@@ -405,11 +423,20 @@ const tableSlice = createSlice({
 			if (!isCurrent(state, action.payload.tableId)) return;
 			takeReading(state, readThrough(state, action.payload.seq));
 		},
-		/** T-02-05-04: the table refused this device while it was open; the screen shows why. */
+		/**
+		 * T-02-05-04: the table refused this device; the screen shows why. Nothing the seat could read
+		 * stays (T-02-15-02), only the table's own name, which that explanation uses.
+		 */
 		tableRefused: (state, action: PayloadAction<{ tableId: string; code: ApiError["code"] }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
-			state.status = "error";
-			state.loadError = action.payload.code;
+			const { tableId, table } = state;
+			Object.assign(state, initialState, {
+				tableId,
+				table,
+				status: "error",
+				loadError: action.payload.code,
+				refused: true,
+			});
 		},
 		/** FEED-06: a `chapters` push or a command answer; ordered by revision (core applyChapters). */
 		chaptersUpdated: (state, action: PayloadAction<{ tableId: string; chapters: ChapterList }>) => {

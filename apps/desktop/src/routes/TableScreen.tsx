@@ -18,6 +18,7 @@ import { ConnectionBanner } from "@/features/connection/ConnectionBanner";
 import { FeedList, type FeedViewProps } from "@/features/feed/FeedList";
 import { StoryTabs } from "@/features/feed/StoryTabs";
 import { InviteDialog } from "@/features/invite/InviteDialog";
+import { SeatMoved } from "@/features/recovery/SeatMoved";
 import { countOnline } from "@/features/participants/order";
 import { EDIT_BOX_ID } from "@/features/edit/editing";
 import { TableColumn } from "@/features/table/TableColumn";
@@ -126,8 +127,9 @@ function StoryError({ onRetry }: { onRetry: () => void }) {
 /**
  * S5 Mesa: header, connection band, the rail of sessions (ChapterRail), the feed column (FeedList
  * + composer) and the table's column (TableColumn, 320px from 1024px; a Sheet opened from the header below that). A failed open
- * shows "Não foi possível abrir a mesa" (retry) or "Mesa não encontrada", both with the way
- * back; a table gone while reopening it from the start sends the person to S4.
+ * shows "Não foi possível abrir a mesa" (retry), "Mesa não encontrada" or, on the old device of a
+ * recovered seat, SeatMoved, all with the way back; a table gone while reopening it from the start
+ * sends the person to S4.
  */
 export function TableScreen() {
 	const { tableId = "" } = useParams();
@@ -135,9 +137,8 @@ export function TableScreen() {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const fromStart = cameFromStart(location.state);
-	const { table, seats, feed, feedError, status, loadError, mySeatId, online } = useAppSelector(
-		(state) => state.table,
-	);
+	const { table, seats, feed, feedError, status, loadError, refused, mySeatId, online } =
+		useAppSelector((state) => state.table);
 	const mainRef = useRef<HTMLElement>(null);
 	const { chapters } = feed;
 	const [inviteOpen, setInviteOpen] = useState(false);
@@ -186,8 +187,9 @@ export function TableScreen() {
 		void dispatch(openTable(tableId));
 	}, [dispatch, tableId]);
 
-	// FEED-07: live connection while the table is on screen (services/sync.ts brings it up to date on every open).
-	useEffect(() => connectTable(tableId), [tableId]);
+	// FEED-07: live connection while the table is on screen (services/sync.ts brings it up to date on
+	// every open). A refusal ends it, also one a command got while the socket was down: no more tickets.
+	useEffect(() => (refused ? undefined : connectTable(tableId)), [tableId, refused]);
 
 	/**
 	 * Phase 2 D-13: what was clicked (a row, "Ir para…", "Tentar de novo") goes away, so the focus
@@ -313,7 +315,9 @@ export function TableScreen() {
 					)}
 					<div className="flex min-w-0 flex-1 flex-col">
 						<main ref={mainRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
-							{leaveForList ? null : errorKind ? (
+							{leaveForList ? null : errorKind === "seatMoved" ? (
+								<SeatMoved tableName={table?.name} />
+							) : errorKind ? (
 								<div className="min-h-0 flex-1 overflow-y-auto">
 									<div className="mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 px-4 pt-12 text-center">
 										<h2 className="text-xl font-semibold">

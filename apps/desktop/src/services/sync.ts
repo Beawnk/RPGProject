@@ -1,5 +1,5 @@
 import { CATCH_UP_RETRY_MS, catchUpStep } from "@rpg/core";
-import { ApiError, catchUp, getSnapshot } from "@/services/api";
+import { ApiError, catchUp, getSnapshot, isFinalRefusal } from "@/services/api";
 import { connectionOpened } from "@/store/connectionSlice";
 import type { AppDispatch, RootState } from "@/store/store";
 import {
@@ -17,13 +17,6 @@ export type Sync = {
 	/** Final: clears the retry timer, and nothing of this sync reaches the store any more. */
 	stop(): void;
 };
-
-const FINAL_REFUSALS: ReadonlySet<ApiError["code"]> = new Set(["not_member", "table_not_found"]);
-
-/** Codes that asking again never changes: they end the table's connection (T-02-05-04). */
-export function isFinalRefusal(code: ApiError["code"]): boolean {
-	return FINAL_REFUSALS.has(code);
-}
 
 /**
  * FEED-08, Phase 2 D-27: brings the table on screen up to date after its socket opened. With a

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { postMessage } from "@/services/api";
 import { nextSessionAsked, type ChapterClosing, type SendState } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { eventsReceived } from "@/store/tableSlice";
+import { eventsReceived, reportRefusal } from "@/store/tableSlice";
 import { strings } from "@/strings";
 
 const s = strings.chapters;
@@ -44,8 +44,9 @@ export function AskNextSession({
 			dispatch(eventsReceived({ tableId, events: [event] }));
 			dispatch(nextSessionAsked({ tableId, number, closedAt }));
 			setSendState("idle");
-		} catch {
+		} catch (error) {
 			setSendState("failed");
+			dispatch(reportRefusal(tableId, error));
 		}
 	}
 

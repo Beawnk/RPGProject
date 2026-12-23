@@ -180,6 +180,10 @@ export const strings = {
 		notFoundTitle: "Mesa não encontrada",
 		notFoundBody: "Esta mesa não existe mais ou você não faz parte dela.",
 		backToTablesLong: "Voltar para minhas mesas",
+		/** Phase 2 D-22: before + " A Sala Escura" (in a bdi, when the name is known) + after. */
+		seatMovedTitle: "Seu lugar foi para outro aparelho",
+		seatMovedBefore: "Alguém usou um código de recuperação para levar seu lugar na mesa",
+		seatMovedAfter: " para outro aparelho. Se não foi você, fale com quem mestra a mesa.",
 		/** M1, the "⋯" menu of the header: accessible name and Tooltip. */
 		menuLabel: "Mais opções da mesa",
 		menuTooltip: "Mais opções",
@@ -499,7 +503,7 @@ export const errorText: Record<ErrorCode, (ctx?: ErrorContext) => string> = {
 	recovery_revoked: () =>
 		"Este código de recuperação foi cancelado. Peça um novo para quem mestra a mesa.",
 	seat_moved: (ctx) =>
-		`Alguém usou um código de recuperação para levar ${withName("seu lugar na mesa", ctx?.tableName)} para outro aparelho. Se não foi você, fale com quem mestra a mesa.`,
+		withName(strings.table.seatMovedBefore, ctx?.tableName) + strings.table.seatMovedAfter,
 	invite_not_found: (ctx) =>
 		`${withName("Não encontramos uma mesa com o código", ctx?.code)}. ${codeAlphabetHint}`,
 	not_member: () => "Esta mesa não existe mais ou você não faz parte dela.",

@@ -1,5 +1,7 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { Channel, ErrorCode } from "@rpg/core";
+import { sameTableId } from "@/lib/sameTableId";
+import { tableRefused } from "./tableSlice";
 
 /** D-08: the two kinds of message a player chooses between. */
 export type PlayerMode = "action" | "speech";
@@ -191,6 +193,22 @@ const composerSlice = createSlice({
 			if (action.payload && state.editing?.pending?.cmdId !== action.payload.cmdId) return;
 			state.editing = null;
 		},
+	},
+	extraReducers: (builder) => {
+		/**
+		 * T-02-15-02: once the seat is not this device's, nothing written with it stays here, a
+		 * whisper and its recipients above all. A table that is not found keeps the drafts.
+		 */
+		builder.addCase(tableRefused, (state, action) => {
+			const { tableId, code } = action.payload;
+			if (code !== "seat_moved" && code !== "not_member") return;
+			for (const byTable of [state.drafts, state.recipients, state.askedNext]) {
+				for (const id of Object.keys(byTable)) {
+					if (sameTableId(id, tableId)) delete byTable[id];
+				}
+			}
+			if (state.editing && sameTableId(state.editing.tableId, tableId)) state.editing = null;
+		});
 	},
 });
 

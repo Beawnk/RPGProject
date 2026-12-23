@@ -2,6 +2,7 @@ import {
 	CATCH_UP_RETRY_MS,
 	PING_INTERVAL_MS,
 	PONG_TIMEOUT_MS,
+	SEAT_MOVED_CLOSE,
 	type CatchUpPage,
 	type FeedPage,
 	type Snapshot,
@@ -33,13 +34,13 @@ const fake = vi.hoisted(() => {
 		closed = false;
 		reconnects = 0;
 		sent: unknown[] = [];
-		readonly options: unknown;
+		readonly options: { shouldReconnectOnClose?: (event: { code: number }) => boolean };
 		private readonly url: unknown;
 		private listeners = new Map<string, ((event: unknown) => void)[]>();
 
 		constructor(url?: unknown, _protocols?: unknown, options?: unknown) {
 			this.url = url;
-			this.options = options;
+			this.options = options as FakeSocket["options"];
 			FakeSocket.instances.push(this);
 		}
 
@@ -60,6 +61,16 @@ const fake = vi.hoisted(() => {
 			} catch {
 				this.emit("error");
 			}
+		}
+
+		/**
+		 * The server closes the socket with this code. As in partysocket, whether there is another
+		 * attempt is decided before the listeners run, by the option and by our own close().
+		 */
+		async closedByServer(code: number) {
+			const again = !this.closed && (this.options.shouldReconnectOnClose?.({ code }) ?? true);
+			this.emit("close", { code });
+			if (again) await this.attempt();
 		}
 
 		send(data: unknown) {
@@ -490,7 +501,7 @@ describe("the table refused this device (T-02-05-04)", () => {
 		stops.push(connectTable(A));
 	}
 
-	it.each(["not_member", "table_not_found"] as const)(
+	it.each(["not_member", "table_not_found", "seat_moved"] as const)(
 		"a ticket refused with %s closes the socket for good and shows the table error",
 		async (code) => {
 			await openTableA();
@@ -567,6 +578,147 @@ describe("the table refused this device (T-02-05-04)", () => {
 			stop();
 		} finally {
 			vi.useRealTimers();
+		}
+	});
+});
+
+describe("the seat went to another device (Phase 2 D-22, T-02-15-01)", () => {
+	const table = () => store.getState().table;
+
+	/** Every connection status the store went through since the call. */
+	function recordStatus() {
+		const seen = new Set<string>();
+		stops.push(store.subscribe(() => void seen.add(store.getState().connection.status)));
+		return seen;
+	}
+
+	/** Table A open and in sync, with the ticket of that opening already forgotten. */
+	async function openTableA() {
+		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1, 2]));
+		await store.dispatch(openTable(A));
+		stops.push(connectTable(A));
+		const socket = lastSocket();
+		await socket.attempt();
+		socket.emit("open");
+		await flush();
+		expect(store.getState().connection.status).toBe("open");
+		wsTicketMock.mockClear();
+		catchUpMock.mockClear();
+		return socket;
+	}
+
+	function expectMoved(socket: ReturnType<typeof lastSocket>) {
+		expect(table()).toMatchObject({ status: "error", loadError: "seat_moved", seats: [] });
+		expect(table().feed.story).toBeNull();
+		expect(socket.closed).toBe(true);
+		reconnectNow();
+		expect(fake.FakeSocket.instances).toHaveLength(1);
+	}
+
+	it("the close code alone is enough: no ticket, no read and no lost connection", async () => {
+		const socket = await openTableA();
+		const status = recordStatus();
+		await socket.closedByServer(SEAT_MOVED_CLOSE);
+		await flush();
+
+		expectMoved(socket);
+		expect(wsTicketMock).not.toHaveBeenCalled();
+		expect(catchUpMock).not.toHaveBeenCalled();
+		expect([...status]).toEqual(["open"]);
+	});
+
+	it("so is the ticket, when the close code was lost on the way: one is asked, and no other", async () => {
+		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1, 2]));
+		await store.dispatch(openTable(A));
+		stops.push(connectTable(A));
+		const status = recordStatus();
+		wsTicketMock.mockRejectedValue(new ApiError("seat_moved"));
+		await lastSocket().attempt();
+		await flush();
+
+		expectMoved(lastSocket());
+		expect(wsTicketMock).toHaveBeenCalledTimes(1);
+		expect([...status]).toEqual(["connecting"]);
+	});
+
+	it("so is the catch-up, for a move between the ticket and the read", async () => {
+		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1, 2]));
+		await store.dispatch(openTable(A));
+		stops.push(connectTable(A));
+		const status = recordStatus();
+		catchUpMock.mockRejectedValue(new ApiError("seat_moved"));
+		await lastSocket().attempt();
+		lastSocket().emit("open");
+		await flush();
+
+		expectMoved(lastSocket());
+		expect(wsTicketMock).toHaveBeenCalledTimes(1);
+		expect(catchUpMock).toHaveBeenCalledTimes(1);
+		expect([...status]).toEqual(["open"]);
+	});
+
+	it("any other close code is a drop: 1012 asks for a ticket and reloads as the recovered seat", async () => {
+		const socket = await openTableA();
+		const recovered = snapshotOf(A, [1, 2, 3]);
+		getSnapshotMock.mockResolvedValue({
+			...recovered,
+			mySeatId: "ana",
+			seats: makeSeatList(
+				[makeSeat({ id: "gm-6f1c" }), makeSeat({ id: "ana", role: "player" })],
+				9,
+			),
+		});
+		catchUpMock.mockImplementation(async (_tableId, after) =>
+			makeCatchUpPage({ headSeq: after, mySeatId: "ana" }),
+		);
+		await socket.closedByServer(1012);
+		expect(wsTicketMock).toHaveBeenCalledTimes(1);
+		expect(store.getState().connection.status).toBe("reconnecting");
+		socket.emit("open");
+		await flush();
+
+		expect(table()).toMatchObject({ status: "ready", mySeatId: "ana" });
+		expect(seqs()).toEqual([1, 2, 3]);
+		expect(store.getState().connection.status).toBe("open");
+	});
+
+	it("the real partysocket asks for no ticket after the close code, and does after another", async () => {
+		const real = await vi.importActual<{ default: typeof fake.using.current }>("partysocket/ws");
+		fake.using.current = real.default;
+		/** The browser's own socket, closed by the test the way a server would. */
+		class BrowserSocket extends EventTarget {
+			static last: BrowserSocket;
+			readyState = 1;
+			constructor() {
+				super();
+				BrowserSocket.last = this;
+			}
+			close() {
+				this.readyState = 3;
+			}
+			closedByServer(code: number) {
+				this.readyState = 3;
+				this.dispatchEvent(Object.assign(new Event("close"), { code, reason: "" }));
+			}
+		}
+		vi.stubGlobal("WebSocket", BrowserSocket);
+		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1, 2]));
+		await store.dispatch(openTable(A));
+		vi.useFakeTimers();
+		try {
+			stops.push(connectTable(A));
+			await vi.advanceTimersByTimeAsync(0);
+			BrowserSocket.last.closedByServer(1012);
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(wsTicketMock).toHaveBeenCalledTimes(2);
+
+			BrowserSocket.last.closedByServer(SEAT_MOVED_CLOSE);
+			await vi.advanceTimersByTimeAsync(120_000);
+			expect(wsTicketMock).toHaveBeenCalledTimes(2);
+			expect(table()).toMatchObject({ status: "error", loadError: "seat_moved" });
+		} finally {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
 		}
 	});
 });

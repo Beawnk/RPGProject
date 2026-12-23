@@ -5,6 +5,7 @@ import {
 	MAX_PLAYERS,
 	RECOVERY_TTL_MS,
 	isValidInviteCode,
+	type CatchUpPage,
 	type ErrorCode,
 	type MyTables,
 	type TableEvent,
@@ -279,6 +280,27 @@ describe("a device that already had a newer seat at the table (Phase 2 D-23)", (
 		const presence = socket.messages.filter((message) => message.type === "presence");
 		expect(presence.at(-1)).toMatchObject({ online: [anaSeat] });
 		socket.ws.close(1000, "done");
+	});
+
+	it("another window of that device comes back as the recovered seat (1012, not 4001)", async () => {
+		const { tableId, gm, anaSeat, second, secondSeat } = await sceneWithDuplicate();
+		const windows = [await connect(second.token, tableId), await connect(second.token, tableId)];
+		const seen = (await snapshotOf(second.token, tableId)).headSeq;
+		const { code } = await createRecovery(gm.token, tableId, anaSeat);
+		expect((await joinWith(second.token, code)).status).toBe(200);
+		await waitFor(() => windows.every((client) => client.closed.length > 0));
+		for (const client of windows) expect(client.closed).toEqual([1012]);
+
+		// What each window does next: a new ticket, and what it missed since its own cursor.
+		const again = await connect(second.token, tableId);
+		const response = await getEvents(second.token, tableId, seen);
+		expect(response.status).toBe(200);
+		const page = await response.json<CatchUpPage>();
+		expect(page.mySeatId).toBe(anaSeat);
+		expect(page.mySeatId).not.toBe(secondSeat);
+		expect(page.events.map((event) => event.type)).toContain("seat.recovered");
+		expect(again.closed).toEqual([]);
+		again.ws.close(1000, "done");
 	});
 
 	it("frees its place: 5 players plus an inactive seat take one more, 6 do not", async () => {

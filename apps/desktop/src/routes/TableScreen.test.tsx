@@ -33,7 +33,16 @@ import { AWAY_SEATS, fakeRoom, playBefore, playWhileAway, type FakeRoom } from "
 import { stubNarrowWindow, stubWindowFocus } from "@/test/window";
 
 // The live connection is plan 01-06's; these cases exercise the HTTP open path only.
-vi.mock("@/services/socket", () => ({ connectTable: () => () => {}, reconnectNow: () => {} }));
+const live = vi.hoisted(() => ({ open: 0 }));
+vi.mock("@/services/socket", () => ({
+	connectTable: () => {
+		live.open += 1;
+		return () => {
+			live.open -= 1;
+		};
+	},
+	reconnectNow: () => {},
+}));
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const SNAPSHOT_PATH = `/api/tables/${TABLE_ID}/snapshot`;
@@ -100,6 +109,31 @@ async function expectOffline() {
 		"href",
 		"/mesas",
 	);
+}
+
+/** Phase 2 D-22: the state of the old device, with the table's name when it is known. */
+async function expectSeatMoved(name?: string) {
+	expect(
+		await screen.findByRole("heading", { name: strings.table.seatMovedTitle }),
+	).toBeInTheDocument();
+	expect(screen.getByRole("alert")).toHaveTextContent(
+		`Alguém usou um código de recuperação para levar seu lugar na mesa${name ? ` ${name}` : ""} para outro aparelho. Se não foi você, fale com quem mestra a mesa.`,
+	);
+	expect(screen.getByRole("link", { name: strings.table.backToTablesLong })).toHaveAttribute(
+		"href",
+		"/mesas",
+	);
+	// Not a lost connection, not a missing table, and nothing of the table around it.
+	expect(screen.queryByRole("button", { name: strings.table.retry })).not.toBeInTheDocument();
+	expect(screen.queryByTestId("connection-banner")).not.toBeInTheDocument();
+	expect(screen.queryByText(strings.table.notFoundTitle)).not.toBeInTheDocument();
+	expect(screen.queryByRole("log")).not.toBeInTheDocument();
+	expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+	expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+	expect(screen.queryAllByRole("button")).toEqual([]);
+	expect(live.open).toBe(0);
+	// The device is still good for its other tables.
+	expect(localStorage.getItem(tokenKey(location.host))).toBe("stored-token");
 }
 
 async function expectNotFound() {
@@ -183,6 +217,92 @@ describe("TableScreen open errors (UI-SPEC Estados de conexão)", () => {
 			screen.queryByRole("heading", { name: strings.table.openErrorTitle }),
 		).not.toBeInTheDocument();
 		await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+	});
+});
+
+describe("TableScreen on the old device after a recovery (ACCS-05, Phase 2 D-22)", () => {
+	const WHISPER = "Só você viu a carta.";
+	const asPlayer: Snapshot = makeSnapshot({
+		table: snapshot.table,
+		chapters: snapshot.chapters,
+		mySeatId: "ana",
+		seats: makeSeatList([
+			makeSeat({ id: "gm" }),
+			makeSeat({ id: "ana", displayName: "Ana", role: "player" }),
+		]),
+		events: [
+			makeEvent({ seq: 2, type: "chapter.opened", createdAt: 2 }),
+			makeEvent({ seq: 3, type: "action", seatId: "ana", body: "Abro a porta.", createdAt: 2 }),
+			makeEvent({
+				seq: 4,
+				type: "narration",
+				body: WHISPER,
+				createdAt: 3,
+				audience: { kind: "whisper", to: ["ana"] },
+			}),
+		],
+	});
+
+	/** GET /snapshot answers; every command answers 410 seat_moved. */
+	function answerCommandsWithMoved() {
+		return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const moved = init?.method !== "GET" || !String(input).endsWith(SNAPSHOT_PATH);
+			return new Response(JSON.stringify(moved ? { error: "seat_moved" } : asPlayer), {
+				status: moved ? 410 : 200,
+				headers: { "Content-Type": "application/json" },
+			});
+		});
+	}
+
+	async function openAsPlayer(state?: unknown) {
+		const store = makeStore();
+		answerCommandsWithMoved();
+		renderTable(state, store);
+		expect(await screen.findByText(WHISPER)).toBeInTheDocument();
+		act(() => {
+			store.dispatch(connectionOpened(Date.now()));
+		});
+		expect(live.open).toBe(1);
+		return store;
+	}
+
+	it("with the table open, the state takes the place of the feed and of all around it", async () => {
+		const store = await openAsPlayer();
+		const box = screen.getByRole("textbox", { name: strings.composer.actionPlaceholder });
+		await userEvent.type(box, "sussurro pela metade");
+		act(() => {
+			store.dispatch(connectionLost(Date.now() - 50_000));
+		});
+		expect(screen.getByTestId("connection-banner")).toBeInTheDocument();
+
+		act(() => {
+			store.dispatch(tableRefused({ tableId: TABLE_ID, code: "seat_moved" }));
+		});
+		await expectSeatMoved("A Sala Escura");
+		expect(screen.getByRole("alert").querySelector("bdi")).toHaveTextContent("A Sala Escura");
+		const { table, composer } = store.getState();
+		expect(JSON.stringify({ table, composer })).not.toMatch(/Só você viu|pela metade/);
+	});
+
+	it("opening it later shows the same state, without the name when nobody knows it", async () => {
+		answerSnapshot({ status: 410, body: { error: "seat_moved" } });
+		renderTable();
+		await expectSeatMoved();
+	});
+
+	it("a message refused while the socket is down leads there too", async () => {
+		await openAsPlayer();
+		const box = screen.getByRole("textbox", { name: strings.composer.actionPlaceholder });
+		await userEvent.type(box, "Entro no corredor.{Enter}");
+		await expectSeatMoved("A Sala Escura");
+	});
+
+	it("and so does an edit", async () => {
+		await openAsPlayer();
+		await userEvent.click(screen.getByRole("button", { name: strings.edit.button }));
+		const box = screen.getByRole("textbox", { name: strings.edit.boxLabel });
+		await userEvent.type(box, " Devagar.{Enter}");
+		await expectSeatMoved("A Sala Escura");
 	});
 });
 

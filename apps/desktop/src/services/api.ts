@@ -56,6 +56,17 @@ export class ApiError extends Error {
 	}
 }
 
+const FINAL_REFUSALS: ReadonlySet<ApiError["code"]> = new Set([
+	"not_member",
+	"table_not_found",
+	"seat_moved",
+]);
+
+/** Codes that asking again never changes: they end the table's connection (T-02-05-04). */
+export function isFinalRefusal(code: ApiError["code"]): boolean {
+	return FINAL_REFUSALS.has(code);
+}
+
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 /** WR-58: how long a request may take before it counts as "no answer from the server". */

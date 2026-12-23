@@ -195,6 +195,21 @@ describe("openTable thunk (CR-51, D-13)", () => {
 		expect(getLastTableId()).toBe(B);
 	});
 
+	it("a final refusal ends the table like one on the socket; other failures do not", async () => {
+		const store = makeStore();
+		getSnapshotMock.mockResolvedValueOnce(snapshotOf(A, [1]));
+		await store.dispatch(openTable(A));
+		getSnapshotMock.mockRejectedValueOnce(new ApiError("internal"));
+		await store.dispatch(openTable(A));
+		expect(store.getState().table).toMatchObject({ loadError: "internal", refused: false });
+		expect(seqsOf(store.getState().table)).toEqual([1]);
+
+		getSnapshotMock.mockRejectedValueOnce(new ApiError("seat_moved"));
+		await store.dispatch(openTable(A));
+		expect(store.getState().table).toMatchObject({ loadError: "seat_moved", refused: true });
+		expect(seqsOf(store.getState().table)).toBeUndefined();
+	});
+
 	it("still opens the table when remembering it fails (WR-55)", async () => {
 		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1]));
 		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
@@ -404,6 +419,43 @@ describe("tableSlice: catch-up (FEED-08, Phase 2 D-27, D-33)", () => {
 		const refused = tableReducer(before, tableRefused({ tableId: A, code: "not_member" }));
 		expect(refused).toMatchObject({ status: "error", loadError: "not_member" });
 		expect(tableReducer(before, tableRefused({ tableId: B, code: "not_member" }))).toBe(before);
+	});
+
+	it("tableRefused leaves only the table's name: no message, seat or presence (T-02-15-02)", () => {
+		const refused = reduce(
+			...loaded(),
+			presenceChanged({ tableId: A, online: ["gm-a"] }),
+			tableRefused({ tableId: A, code: "seat_moved" }),
+		);
+		const { table, tableId, ...rest } = refused;
+		expect(table?.name).toBe(`Mesa ${A.slice(0, 4)}`);
+		expect(tableId).toBe(A);
+		const {
+			status,
+			loadError,
+			refused: flag,
+			...empty
+		} = tableReducer(undefined, { type: "init" });
+		expect([status, loadError, flag]).toEqual(["idle", null, false]);
+		expect(rest).toMatchObject({ status: "error", loadError: "seat_moved", refused: true });
+		expect(rest).toMatchObject({ feed: empty.feed, seats: [], online: [], mySeatId: null });
+	});
+
+	it("an answer read with the lost seat and late on its way brings nothing back", () => {
+		const refused = reduce(...loaded(), tableRefused({ tableId: A, code: "seat_moved" }));
+		const late = [
+			snapshotLoaded(snapshotOf(A, [1, 2, 3])),
+			catchUpApplied({ tableId: A, page: missed([4]) }),
+			eventsReceived({ tableId: A, events: [event(5)] }),
+			seatsUpdated({ tableId: A, seats: makeSeatList([seatA], 99) }),
+			openTable.rejected(null, "request", A, "network"),
+		].reduce(tableReducer, refused);
+		expect(late).toBe(refused);
+
+		// Opening it again is a fresh start: joining with the invite gives a new seat.
+		const again = [pending(A), snapshotLoaded(snapshotOf(A, [1]))].reduce(tableReducer, refused);
+		expect(again).toMatchObject({ status: "ready", loadError: null, refused: false });
+		expect(seqsOf(again)).toEqual([1]);
 	});
 
 	it("ignores all of them for another table", () => {

@@ -15,6 +15,7 @@ import {
 	tabChosen,
 	type ComposerState,
 } from "./composerSlice";
+import { tableRefused } from "./tableSlice";
 
 const TABLE = "t1";
 const conversation = { tableId: TABLE, channel: "conversation" as const };
@@ -198,5 +199,50 @@ describe("composerSlice editing (FEED-05)", () => {
 		]) {
 			expect(composerReducer(idle, action)).toEqual(idle);
 		}
+	});
+});
+
+describe("composerSlice when the table refuses this device (Phase 2 D-22, T-02-15-02)", () => {
+	const SECRET = "Não conta para ninguém.";
+	const secretEdit = editStarted({ tableId: TABLE, seq: 5, text: SECRET });
+	const written = [
+		draftChanged({ ...story, text: SECRET }),
+		recipientsChosen({ ...story, to: ["ana"] }),
+		draftChanged({ ...conversation, text: "fora" }),
+		nextSessionAsked({ tableId: TABLE, number: 1, closedAt: 5 }),
+		draftChanged({ tableId: "t2", channel: "story", text: "outra mesa" }),
+		recipientsChosen({ tableId: "t2", channel: "story", to: ["bia"] }),
+		nextSessionAsked({ tableId: "t2", number: 2, closedAt: 9 }),
+	];
+
+	it.each(["seat_moved", "not_member"] as const)(
+		"%s drops what was written there, in whatever case the id comes, and nothing of another table",
+		(code) => {
+			const state = run(
+				...written,
+				secretEdit,
+				tableRefused({ tableId: TABLE.toUpperCase(), code }),
+			);
+			expect(JSON.stringify(state)).not.toContain(SECRET);
+			expect(Object.keys(state.drafts)).toEqual(["t2"]);
+			expect(state.drafts["t2"]?.story?.text).toBe("outra mesa");
+			expect(state.recipients).toEqual({ t2: { story: ["bia"] } });
+			expect(state.askedNext).toEqual({ t2: { number: 2, closedAt: 9 } });
+			expect(state.editing).toBeNull();
+		},
+	);
+
+	it("keeps an open edit of another table", () => {
+		const state = run(
+			editStarted({ tableId: "t2", seq: 5, text: "oi" }),
+			tableRefused({ tableId: TABLE, code: "seat_moved" }),
+		);
+		expect(state.editing).toMatchObject({ tableId: "t2", seq: 5 });
+	});
+
+	it("a table that is not found changes nothing", () => {
+		const before = run(...written, secretEdit);
+		const refused = tableRefused({ tableId: TABLE, code: "table_not_found" });
+		expect(composerReducer(before, refused)).toBe(before);
 	});
 });
