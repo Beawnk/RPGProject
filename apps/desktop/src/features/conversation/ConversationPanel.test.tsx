@@ -114,6 +114,13 @@ describe("ConversationPanel (FEED-03, UI-SPEC Conversa)", () => {
 		expect(screen.getByRole("heading", { name: EMPTY_TITLE })).toBeInTheDocument();
 	});
 
+	it("a seat that came back on another device is told to everybody (Phase 2 D-34)", () => {
+		setup([created, joined, outside(3, "seat.recovered", "p1")]);
+		const line = screen.getByText(/voltou à mesa em outro aparelho\./);
+		expect(line).toHaveTextContent("Ana voltou à mesa em outro aparelho.");
+		expect(line.querySelector("bdi")).toHaveTextContent(/^Ana$/);
+	});
+
 	it("a message shows author, time and text at 14px, with no avatar or type label", () => {
 		setup([created, outside(3, "ooc", "p1", "Que horas\nhoje?")]);
 		expect(screen.queryByRole("heading", { name: EMPTY_TITLE })).toBeNull();

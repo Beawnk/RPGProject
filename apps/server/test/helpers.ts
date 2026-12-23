@@ -102,6 +102,32 @@ export function previewInvite(code: string, ip?: string): Promise<Response> {
 	);
 }
 
+/** The same preview with this device's token, as the app sends it once it has an identity. */
+export function previewAs(token: string, code: string): Promise<Response> {
+	return call(`/api/invites/${encodeURIComponent(code)}/preview`, authed(token));
+}
+
+/** GET, POST (new code) or DELETE (cancel) the recovery code of a seat (ACCS-05). */
+export function seatRecovery(
+	token: string,
+	tableId: string,
+	seatId: string,
+	method: "GET" | "POST" | "DELETE" = "GET",
+): Promise<Response> {
+	return call(`/api/tables/${tableId}/seats/${seatId}/recovery`, authed(token, { method }));
+}
+
+/** The GM makes a recovery code for this seat. It is redeemed with joinWith, like an invite. */
+export async function createRecovery(
+	gmToken: string,
+	tableId: string,
+	seatId: string,
+): Promise<CreatedInvite> {
+	const response = await seatRecovery(gmToken, tableId, seatId, "POST");
+	if (response.status !== 201) throw new Error(`createRecovery failed: ${response.status}`);
+	return response.json<CreatedInvite>();
+}
+
 export function ticketFor(token: string, tableId: string): Promise<Response> {
 	return call(`/api/tables/${tableId}/ws-ticket`, authed(token, { method: "POST" }));
 }
@@ -121,13 +147,15 @@ export function upgrade(tableId: string, ticket: string): Promise<Response> {
 /**
  * An accepted client socket plus every protocol message it has received so far. Plain-text
  * frames that are not JSON (the heartbeat's "pong") go to `texts`. `rawFrames` holds every frame
- * exactly as it arrived, for the leak test (Phase 2 D-26).
+ * exactly as it arrived, for the leak test (Phase 2 D-26), and `closed` the code of each close
+ * frame the server sent.
  */
 export type Client = {
 	ws: WebSocket;
 	messages: ServerMessage[];
 	texts: string[];
 	rawFrames: string[];
+	closed: number[];
 };
 
 /** Opens the table's live socket the way the app does (ticket, then upgrade; A8 holds). */
@@ -139,6 +167,10 @@ export async function connect(token: string, tableId: string): Promise<Client> {
 	const messages: ServerMessage[] = [];
 	const texts: string[] = [];
 	const rawFrames: string[] = [];
+	const closed: number[] = [];
+	ws.addEventListener("close", (event) => {
+		closed.push(event.code);
+	});
 	ws.addEventListener("message", (event) => {
 		const data = event.data as string;
 		rawFrames.push(data);
@@ -148,7 +180,7 @@ export async function connect(token: string, tableId: string): Promise<Client> {
 			texts.push(data);
 		}
 	});
-	return { ws, messages, texts, rawFrames };
+	return { ws, messages, texts, rawFrames, closed };
 }
 
 export async function waitFor(check: () => boolean, ms = 2000): Promise<void> {

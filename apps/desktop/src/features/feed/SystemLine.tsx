@@ -1,11 +1,20 @@
-import { BookCheck, BookOpen, LogIn, RotateCcw, Sparkles, type LucideIcon } from "lucide-react";
+import {
+	BookCheck,
+	BookOpen,
+	LogIn,
+	MonitorSmartphone,
+	RotateCcw,
+	Sparkles,
+	type LucideIcon,
+} from "lucide-react";
 
 export type SystemLineKind =
-	"created" | "joined" | "chapterStart" | "chapterClosed" | "chapterReopened";
+	"created" | "joined" | "recovered" | "chapterStart" | "chapterClosed" | "chapterReopened";
 
 const ICON: Record<SystemLineKind, LucideIcon> = {
 	created: Sparkles,
 	joined: LogIn,
+	recovered: MonitorSmartphone,
 	chapterStart: BookOpen,
 	chapterClosed: BookCheck,
 	chapterReopened: RotateCcw,

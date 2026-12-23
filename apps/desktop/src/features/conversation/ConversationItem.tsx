@@ -26,6 +26,8 @@ export function ConversationItem({
 			return <SystemLine kind="created" name={authorName} text={strings.feed.created} />;
 		case "member.joined":
 			return <SystemLine kind="joined" name={authorName} text={strings.feed.joined} />;
+		case "seat.recovered":
+			return <SystemLine kind="recovered" name={authorName} text={strings.feed.recovered} />;
 		case "ooc": {
 			const message = (
 				<>

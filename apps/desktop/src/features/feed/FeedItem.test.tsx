@@ -44,7 +44,14 @@ describe("FeedItem (D-10)", () => {
 		expect(container).toHaveTextContent(/^דנה reabriu a sessão · /);
 	});
 
-	it.each(["table.created", "member.joined", "ooc", "chapter.opened", "message.edited"] as const)(
+	it.each([
+		"table.created",
+		"member.joined",
+		"seat.recovered",
+		"ooc",
+		"chapter.opened",
+		"message.edited",
+	] as const)(
 		"draws nothing for %s: it is not part of the story (FEED-03, Phase 2 D-34)",
 		(type) => {
 			const { container } = render(<FeedItem event={event(type, "oi")} authorName="Ana" />);

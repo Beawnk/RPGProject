@@ -106,9 +106,10 @@ export class Directory extends DurableObject<Env> {
 		role: Role,
 		now: number,
 	): Result<{ tableId: string }> {
+		// moved_at = NULL: a device that sits here again has nothing left of an old move.
 		this.sql.exec(
 			`INSERT INTO memberships (device_id, table_id, table_name, role, joined_at) VALUES (?, ?, ?, ?, ?)
-			 ON CONFLICT (device_id, table_id) DO UPDATE SET table_name = excluded.table_name, role = excluded.role`,
+			 ON CONFLICT (device_id, table_id) DO UPDATE SET table_name = excluded.table_name, role = excluded.role, moved_at = NULL`,
 			deviceId,
 			tableId,
 			tableName,
@@ -118,11 +119,41 @@ export class Directory extends DurableObject<Env> {
 		return ok({ tableId });
 	}
 
-	/** D-06 / T-08-01: only this device's memberships, the most recent join first. */
+	/**
+	 * ACCS-05, Phase 2 D-22: the index follows a seat to its new device, for this one table (D-20).
+	 * The old device's row is marked, never deleted; without an old device (null) there is only the
+	 * new row to write. Idempotent, so a retried recovery repairs an index that missed the first one
+	 * and keeps the time of the move.
+	 */
+	moveMembership(
+		oldDeviceId: string | null,
+		newDeviceId: string,
+		tableId: string,
+		tableName: string,
+		role: Role,
+		now: number,
+	): Result<{ tableId: string }> {
+		return this.ctx.storage.transactionSync(() => {
+			if (oldDeviceId !== null) {
+				this.sql.exec(
+					"UPDATE memberships SET moved_at = IFNULL(moved_at, ?) WHERE device_id = ? AND table_id = ?",
+					now,
+					oldDeviceId,
+					tableId,
+				);
+			}
+			return this.upsertMembership(newDeviceId, tableId, tableName, role, now);
+		});
+	}
+
+	/**
+	 * D-06 / T-08-01: only this device's memberships, the most recent join first. A table whose seat
+	 * went to another device is not one of them.
+	 */
 	listTables(deviceId: string): Result<{ tables: MyTable[] }> {
 		const tables = this.sql
 			.exec<{ table_id: string; table_name: string; role: string; joined_at: number }>(
-				"SELECT table_id, table_name, role, joined_at FROM memberships WHERE device_id = ? ORDER BY joined_at DESC, table_id",
+				"SELECT table_id, table_name, role, joined_at FROM memberships WHERE device_id = ? AND moved_at IS NULL ORDER BY joined_at DESC, table_id",
 				deviceId,
 			)
 			.toArray()
@@ -144,7 +175,10 @@ export class Directory extends DurableObject<Env> {
 		);
 		if (cursor.rowsWritten === 0) return fail("unauthorized");
 		const tableIds = this.sql
-			.exec<{ table_id: string }>("SELECT table_id FROM memberships WHERE device_id = ?", deviceId)
+			.exec<{ table_id: string }>(
+				"SELECT table_id FROM memberships WHERE device_id = ? AND moved_at IS NULL",
+				deviceId,
+			)
 			.toArray()
 			.map((row) => row.table_id);
 		return ok({ tableIds });

@@ -152,10 +152,11 @@ describe("inviteStatus (D-18, D-19, D-22)", () => {
 });
 
 describe("invitePreviewSchema (ACCS-02)", () => {
-	it("has exactly tableName, gmName, status and expiresAt", () => {
+	it("has exactly the kind, tableName, gmName, status and expiresAt", () => {
 		expect(Object.keys(invitePreviewSchema.shape).sort()).toEqual([
 			"expiresAt",
 			"gmName",
+			"kind",
 			"status",
 			"tableName",
 		]);

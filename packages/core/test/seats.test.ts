@@ -7,13 +7,20 @@ const ACTIONS: SeatAction[] = [
 	"post:speech",
 	"post:ooc",
 	"invite:manage",
+	"seat:recover",
 	"chapter:manage",
 ];
 
 describe("can (D-09, Phase 2 D-19)", () => {
-	it("lets the GM narrate, write in the Conversa, manage invites and manage chapters, nothing else", () => {
+	it("lets the GM narrate, write in the Conversa, manage invites, give a seat back and manage chapters, nothing else", () => {
 		const allowed = ACTIONS.filter((action) => can({ role: "gm" }, action));
-		expect(allowed).toEqual(["post:narration", "post:ooc", "invite:manage", "chapter:manage"]);
+		expect(allowed).toEqual([
+			"post:narration",
+			"post:ooc",
+			"invite:manage",
+			"seat:recover",
+			"chapter:manage",
+		]);
 	});
 
 	it("lets a player post actions, speech and in the Conversa, nothing else", () => {

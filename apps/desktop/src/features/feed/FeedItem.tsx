@@ -14,6 +14,7 @@ export function FeedItem({ event, authorName }: { event: CurrentEvent; authorNam
 	switch (event.type) {
 		case "table.created":
 		case "member.joined":
+		case "seat.recovered":
 		case "ooc":
 		case "chapter.opened":
 		case "message.edited":

@@ -220,6 +220,7 @@ describe("NameLine (S2/S3 name)", () => {
 		localStorage.setItem(tokenKey(location.host), "stored-token");
 		getMeMock.mockResolvedValue({ deviceId: "dev-ana", displayName: "Ana" });
 		previewInviteMock.mockResolvedValue({
+			kind: "invite",
 			tableName: "A Sala Escura",
 			gmName: "Bea",
 			status: "ok",

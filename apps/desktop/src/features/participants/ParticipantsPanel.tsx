@@ -1,3 +1,4 @@
+import { can } from "@rpg/core";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -26,10 +27,12 @@ function RowSkeletons() {
  * the players (online first, then by name). Second tab of the table's column (TableColumn).
  */
 export function ParticipantsPanel() {
-	const { seats, online, mySeatId, status } = useAppSelector((state) => state.table);
+	const { tableId, seats, online, mySeatId, status } = useAppSelector((state) => state.table);
 	const loading = seats.length === 0 && status !== "ready";
 	const { gm, players } = groupSeats(seats, online, mySeatId);
 	const iAmGm = gm?.isMe === true;
+	const mySeat = seats.find((seat) => seat.id === mySeatId);
+	const recoverAt = mySeat !== undefined && can(mySeat, "seat:recover") ? tableId : null;
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -55,7 +58,7 @@ export function ParticipantsPanel() {
 						{players.length > 0 ? (
 							<ul className="flex flex-col">
 								{players.map((player) => (
-									<ParticipantRow key={player.id} participant={player} />
+									<ParticipantRow key={player.id} participant={player} recoverAt={recoverAt} />
 								))}
 							</ul>
 						) : (

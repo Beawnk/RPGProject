@@ -7,6 +7,9 @@ import { audienceSchema } from "./visibility";
 export const eventTypeSchema = z.enum([
 	"table.created",
 	"member.joined",
+	// ACCS-05, Phase 2 D-34: a recovery code took this seat to another device. A line of the
+	// Conversa for everybody, so a move is never silent. It says nothing about the devices.
+	"seat.recovered",
 	"narration",
 	"action",
 	"speech",

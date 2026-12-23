@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import type { OpenedChapter } from "@rpg/core";
-import { TABLE_ROOM_MIGRATIONS, runMigrations } from "../src/rooms/migrations";
+import type { Directory } from "../src/rooms/Directory";
+import {
+	DIRECTORY_MIGRATIONS,
+	TABLE_ROOM_MIGRATIONS,
+	runMigrations,
+} from "../src/rooms/migrations";
 import type { TableRoom } from "../src/rooms/TableRoom";
 import { createDevice, openChapter, postStory, snapshotOf, type CreatedDevice } from "./helpers";
 
@@ -185,5 +190,67 @@ describe("TableRoom migration v3 → v4 (Phase 2 D-18, D-31)", () => {
 		const second = await rawState(tableId);
 		expect(second.version).toBe("4");
 		expect(second).toEqual(first);
+	});
+});
+
+describe("Directory migration v2 → v3 (plan 02-13, Phase 2 D-22)", () => {
+	/** A Directory as Phase 1 left it (schema v2), with a device in two tables, then evicted. */
+	async function v2Directory() {
+		const stub = env.DIRECTORY.getByName(`v2-${crypto.randomUUID()}`);
+		await runInDurableObject(stub, async (_directory: Directory, state) => {
+			await state.storage.deleteAll();
+			runMigrations(state.storage, DIRECTORY_MIGRATIONS.slice(0, 2));
+			const sql = state.storage.sql;
+			sql.exec(
+				"INSERT INTO devices (id, token_hash, display_name, created_at) VALUES ('old', 'hash-old', 'Ana', 1), ('new', 'hash-new', 'Ana', 2)",
+			);
+			sql.exec(
+				"INSERT INTO memberships (device_id, table_id, table_name, role, joined_at) VALUES ('old', 't1', 'A Sala Escura', 'player', 10), ('old', 't2', 'Outra Mesa', 'gm', 20)",
+			);
+			sql.exec("INSERT INTO invite_codes (code, table_id, created_at) VALUES ('K7M3QX', 't1', 5)");
+			const columns = sql.exec<{ name: string }>("PRAGMA table_info(memberships)").toArray();
+			expect(columns.map((column) => column.name)).not.toContain("moved_at");
+		});
+		await evictDurableObject(stub);
+		return stub;
+	}
+	const versionOf = (stub: DurableObjectStub<Directory>) =>
+		runInDurableObject(
+			stub,
+			(_directory: Directory, state) =>
+				state.storage.sql
+					.exec<{ value: string }>("SELECT value FROM _meta WHERE key = 'schema_version'")
+					.one().value,
+		);
+	const tableIdsOf = async (stub: DurableObjectStub<Directory>, deviceId: string) => {
+		const result = await stub.listTables(deviceId);
+		return result.ok ? result.value.tables.map((table) => table.tableId) : [];
+	};
+
+	it("keeps every row, and nobody has moved", async () => {
+		const stub = await v2Directory();
+		expect(await tableIdsOf(stub, "old")).toEqual(["t2", "t1"]);
+		expect(await versionOf(stub)).toBe("3");
+		expect(await stub.deviceByTokenHash("hash-old")).toMatchObject({ ok: true });
+		expect(await stub.tableForCode("K7M3QX")).toEqual({ ok: true, value: { tableId: "t1" } });
+
+		await evictDurableObject(stub);
+		expect(await tableIdsOf(stub, "old")).toEqual(["t2", "t1"]);
+		expect(await versionOf(stub)).toBe("3");
+	});
+
+	it("moves a row that came from v2, in that table only, and a new join takes it back", async () => {
+		const stub = await v2Directory();
+		await stub.moveMembership("old", "new", "t1", "A Sala Escura", "player", 30);
+		expect(await tableIdsOf(stub, "old")).toEqual(["t2"]);
+		expect(await tableIdsOf(stub, "new")).toEqual(["t1"]);
+		// A rename of the old device no longer reaches the table it lost.
+		expect(await stub.renameDevice("old", "Aninha")).toEqual({
+			ok: true,
+			value: { tableIds: ["t2"] },
+		});
+
+		await stub.upsertMembership("old", "t1", "A Sala Escura", "player", 40);
+		expect(await tableIdsOf(stub, "old")).toEqual(["t2", "t1"]);
 	});
 });

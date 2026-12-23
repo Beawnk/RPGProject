@@ -11,6 +11,10 @@ export const ERROR_CODES = [
 	"invite_expired",
 	"invite_revoked",
 	"table_full",
+	"recovery_expired",
+	"recovery_used",
+	"recovery_revoked",
+	"seat_moved",
 	"rate_limited",
 	"ticket_invalid",
 	"no_open_chapter",
@@ -44,6 +48,15 @@ const HTTP_STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 410 | 429 | 5
 	invite_expired: 410,
 	invite_revoked: 410,
 	table_full: 409,
+	/** ACCS-05, Phase 2 D-21: a code that gives a seat back, no longer good. */
+	recovery_expired: 410,
+	recovery_used: 410,
+	recovery_revoked: 410,
+	/**
+	 * Phase 2 D-22: this device had a seat here and a recovery code took it to another device. Never
+	 * 401: the client would forget the device, which still has its other tables.
+	 */
+	seat_moved: 410,
 	rate_limited: 429,
 	internal: 500,
 };

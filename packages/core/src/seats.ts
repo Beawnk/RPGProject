@@ -37,13 +37,14 @@ export type SeatAction =
 	| "post:speech"
 	| "post:ooc"
 	| "invite:manage"
+	| "seat:recover"
 	| "chapter:manage";
 
 const ALLOWED: Record<Role, readonly SeatAction[]> = {
 	// Phase 2 D-19: opening, closing, reopening and titling chapters is a command of the gm role,
 	// not of a screen, so a seat with kind "ai" can call it too. D-05: everyone writes in the
-	// Conversa.
-	gm: ["post:narration", "post:ooc", "invite:manage", "chapter:manage"],
+	// Conversa. D-20: only the gm makes the code that gives a player's seat back.
+	gm: ["post:narration", "post:ooc", "invite:manage", "seat:recover", "chapter:manage"],
 	player: ["post:action", "post:speech", "post:ooc"],
 };
 

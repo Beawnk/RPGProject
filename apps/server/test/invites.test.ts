@@ -8,10 +8,14 @@ import {
 	createDevice,
 	createGmTable,
 	createInvite,
+	createRecovery,
 	joinWith,
 	json,
 	call,
+	previewAs,
 	previewInvite,
+	seatIdOf,
+	tableWith,
 } from "./helpers";
 
 /** Moves every invite of the table into the past (D-18 expiry) straight in the room's SQLite. */
@@ -31,20 +35,53 @@ async function seatPlayers(code: string, count: number) {
 }
 
 describe("GET /api/invites/:code/preview (ACCS-02)", () => {
-	it("answers without a token with exactly tableName, gmName, status and expiresAt", async () => {
+	it("answers without a token with exactly the kind, tableName, gmName, status and expiresAt", async () => {
 		const { gm, tableId } = await createGmTable("Bea", "A Sala Escura");
 		const invite = await createInvite(gm.token, tableId);
 
 		const response = await previewInvite(invite.code);
 		expect(response.status).toBe(200);
 		const body = await response.json<Record<string, unknown>>();
-		expect(Object.keys(body).sort()).toEqual(["expiresAt", "gmName", "status", "tableName"]);
+		expect(Object.keys(body).sort()).toEqual([
+			"expiresAt",
+			"gmName",
+			"kind",
+			"status",
+			"tableName",
+		]);
 		expect(body).toEqual({
+			kind: "invite",
 			tableName: "A Sala Escura",
 			gmName: "Bea",
 			status: "ok",
 			expiresAt: invite.expiresAt,
 		});
+	});
+
+	it("answers a recovery code with exactly the kind, the two names, status and expiry (T-02-13-06)", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana"]);
+		const ana = players[0]!;
+		const code = await createRecovery(gm.token, tableId, await seatIdOf(ana.token, tableId));
+
+		// The same words for somebody without a token, with one nobody knows and with a broken one.
+		const stranger = await createDevice("Ana");
+		const answers = [
+			await previewInvite(code.code),
+			await previewAs("token-que-ninguem-conhece-0123456789", code.code),
+			await previewAs("x", code.code),
+			await previewAs(stranger.token, code.code),
+		];
+		for (const response of answers) {
+			expect(response.status).toBe(200);
+			expect(await response.json()).toEqual({
+				kind: "recovery",
+				tableName: "A Sala Escura",
+				seatName: "Ana",
+				status: "ok",
+				expiresAt: code.expiresAt,
+				replacesSeatName: null,
+			});
+		}
 	});
 
 	it("accepts a lowercase code with a hyphen", async () => {

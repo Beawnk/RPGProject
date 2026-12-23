@@ -9,6 +9,8 @@ export const MESSAGE_COUNTER_LIVE_FROM = 7600;
 /** Default lifetime of an invite code, in days. */
 export const INVITE_TTL_DAYS = 7;
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Phase 2 D-21: lifetime of the code that gives one seat back, in milliseconds (24 hours). */
+export const RECOVERY_TTL_MS = 24 * 60 * 60 * 1000;
 /** Maximum characters (code points) of a display name. */
 export const MAX_DISPLAY_NAME_CHARS = 32;
 /** Maximum characters (code points) of a table name. */

@@ -75,6 +75,24 @@ export const ensureDevice = createAsyncThunk(
 	},
 );
 
+/**
+ * ACCS-05: the device that is getting a seat back. S2 asks no name for it, so one that has none yet
+ * is created with the seat's, and one the server knows keeps its own: nobody typed anything.
+ */
+export const ensureDeviceForSeat = createAsyncThunk(
+	"identity/ensureForSeat",
+	async (seatName: string, { getState }): Promise<DeviceIdentity> => {
+		const { identity } = getState() as { identity: IdentityState };
+		if (identity.status === "ready" && identity.deviceId && identity.displayName) {
+			return { deviceId: identity.deviceId, displayName: identity.displayName };
+		}
+		const existing = await identify();
+		if (existing) return existing;
+		const created = await createDevice(seatName);
+		return { deviceId: created.deviceId, displayName: created.displayName };
+	},
+);
+
 /** D-04 (D2, "Trocar nome"): renames this device everywhere; the server answers the new name. */
 export const renameDevice = createAsyncThunk("identity/rename", (displayName: string) =>
 	renameDeviceRequest(displayName),
@@ -129,6 +147,7 @@ const identitySlice = createSlice({
 				state.checked = true;
 			})
 			.addCase(ensureDevice.fulfilled, (state, action) => setIdentity(state, action.payload))
+			.addCase(ensureDeviceForSeat.fulfilled, (state, action) => setIdentity(state, action.payload))
 			.addCase(renameDevice.fulfilled, (state, action) => {
 				state.displayName = action.payload.displayName;
 			});

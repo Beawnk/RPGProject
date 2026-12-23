@@ -77,6 +77,35 @@ export const strings = {
 		previewBefore: "",
 		previewMiddle: " convidou você para a mesa ",
 		previewAfter: ".",
+		/** Phase 2 D-21: always below the code field, so nobody looks for another screen. */
+		recoveryHint: "Recebeu um código de recuperação? Use este mesmo campo.",
+		/** "Este código devolve o lugar de **{nome}** na mesa **{mesa}**." */
+		recoveryBefore: "Este código devolve o lugar de ",
+		recoveryMiddle: " na mesa ",
+		recoveryAfter: ".",
+		recover: "Recuperar meu lugar",
+		recovering: "Recuperando…",
+	},
+	/** D3 Código de recuperação (ACCS-05). Sentences are split around the name, drawn in a bdi. */
+	recovery: {
+		/** The "⋯" of a player's row: accessible name and Tooltip, then its one item. */
+		optionsLabel: (name: string) => `Opções de ${name}`,
+		optionsTooltip: "Opções",
+		open: "Gerar código de recuperação",
+		titleBefore: "Código de recuperação de ",
+		introBefore: "Use quando ",
+		introMiddle:
+			" trocar de computador ou perder o acesso. O código vale uma vez, por 24 horas, e só devolve o lugar de ",
+		introAfter: " nesta mesa.",
+		warningBefore: "No aparelho antigo, ",
+		warningAfter: " perde o lugar nesta mesa.",
+		generate: "Gerar código",
+		generating: "Gerando…",
+		codeLabel: "Código",
+		copyCode: "Copiar código",
+		updateError: "Não foi possível atualizar o código. Tente de novo.",
+		loadError: "Não foi possível carregar o código. Verifique sua internet e tente de novo.",
+		retryLoad: "Tentar de novo",
 	},
 	invite: {
 		open: "Convidar",
@@ -225,6 +254,7 @@ export const strings = {
 		/** The part after the name: "**{nome}** criou a mesa." (the name is drawn in a bdi). */
 		created: " criou a mesa.",
 		joined: " entrou na mesa.",
+		recovered: " voltou à mesa em outro aparelho.",
 		today: "Hoje",
 		yesterday: "Ontem",
 		narration: "Narração",
@@ -433,6 +463,14 @@ export const errorText: Record<ErrorCode, (ctx?: ErrorContext) => string> = {
 	invite_revoked: () => `Este convite foi cancelado. ${askNewCode}`,
 	table_full: (ctx) =>
 		`${withName("A mesa", ctx?.tableName)} já está cheia (6 jogadores). Fale com quem mestra a mesa.`,
+	recovery_expired: () =>
+		"Este código de recuperação venceu. Peça um novo para quem mestra a mesa.",
+	recovery_used: () =>
+		"Este código de recuperação já foi usado. Se não foi você, fale com quem mestra a mesa.",
+	recovery_revoked: () =>
+		"Este código de recuperação foi cancelado. Peça um novo para quem mestra a mesa.",
+	seat_moved: (ctx) =>
+		`Alguém usou um código de recuperação para levar ${withName("seu lugar na mesa", ctx?.tableName)} para outro aparelho. Se não foi você, fale com quem mestra a mesa.`,
 	invite_not_found: (ctx) =>
 		`${withName("Não encontramos uma mesa com o código", ctx?.code)}. ${codeAlphabetHint}`,
 	not_member: () => "Esta mesa não existe mais ou você não faz parte dela.",

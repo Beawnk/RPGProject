@@ -20,6 +20,7 @@ export * from "./sync";
 export * from "./unread";
 export * from "./responses";
 export * from "./invite";
+export * from "./recovery";
 export * from "./messages";
 export * from "./edits";
 export * from "./protocol";

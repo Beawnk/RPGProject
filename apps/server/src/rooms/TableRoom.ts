@@ -5,6 +5,8 @@ import {
 	INVITE_TTL_MS,
 	MAX_VERSIONS,
 	NOT_IN_PAGES,
+	RECOVERY_TTL_MS,
+	SEAT_MOVED_CLOSE,
 	UNREAD_CAP,
 	WS_TICKET_TTL_MS,
 	actionForMessageType,
@@ -24,6 +26,7 @@ import {
 	postedEventType,
 	randomBase64Url,
 	readCursorSchema,
+	recoveryStatus,
 	renameChapterSchema,
 	inviteStatus,
 	isSameEdit,
@@ -38,15 +41,17 @@ import {
 	type Channel,
 	type Chapter,
 	type ChapterList,
+	type CodePreview,
 	type ErrorCode,
 	type EventType,
 	type FeedPage,
 	type InviteRecord,
-	type InvitePreview,
 	type InviteState,
 	type InviteStatus,
 	type PageQuery,
 	type ReadCursorResult,
+	type RecoveryState,
+	type RecoveryStatus,
 	type Result,
 	type Role,
 	type Seat,
@@ -73,7 +78,8 @@ export type InitTableInput = {
 
 type SeatRow = {
 	id: string;
-	device_id: string;
+	/** Null for an inactive seat (Phase 2 D-23). Never leaves the server. */
+	device_id: string | null;
 	role: string;
 	kind: string;
 	display_name: string;
@@ -105,7 +111,25 @@ type InviteRow = {
 	revoked_at: number | null;
 };
 
+type RecoveryRow = {
+	code: string;
+	seat_id: string;
+	created_at: number;
+	expires_at: number;
+	revoked_at: number | null;
+	used_at: number | null;
+	used_by_device_id: string | null;
+	moved_from_device_id: string | null;
+};
+
 export type JoinOutcome = { alreadyMember: boolean; tableName: string; role: Role };
+
+/**
+ * What redeemCode answers, for an invite and for a recovery. `movedFromDeviceId` is the device that
+ * lost the seat and must be marked in the Directory, or null when there is none. It is for the
+ * route only: no HTTP answer, event or frame ever carries it (T-02-13-06).
+ */
+export type RedeemOutcome = JoinOutcome & { movedFromDeviceId: string | null };
 
 /** What a hibernatable socket carries (survives hibernation; max 16 KiB). */
 export type SocketAttachment = { seatId: string; connectedAt: number };
@@ -133,6 +157,17 @@ const JOIN_ERROR: Record<InviteStatus, ErrorCode> = {
 	revoked: "invite_revoked",
 	full: "table_full",
 };
+
+/** Why a recovery code is refused, per status (the "ok" entry is never used). */
+const RECOVERY_ERROR: Record<RecoveryStatus, ErrorCode> = {
+	ok: "internal",
+	expired: "recovery_expired",
+	used: "recovery_used",
+	revoked: "recovery_revoked",
+};
+
+const RECOVERY_COLUMNS =
+	"code, seat_id, created_at, expires_at, revoked_at, used_at, used_by_device_id, moved_from_device_id";
 
 const toInviteRecord = (row: InviteRow): InviteRecord => ({
 	code: row.code,
@@ -358,6 +393,8 @@ export class TableRoom extends DurableObject<Env> {
 				displayName,
 				now,
 			);
+			// Phase 2 D-22: a device that had lost its seat and joins again has one now.
+			this.sql.exec("DELETE FROM seat_moves WHERE device_id = ?", deviceId);
 			const eventRow = this.sql
 				.exec<EventRow>(
 					`INSERT INTO events (type, seat_id, body, created_at) VALUES ('member.joined', ?, '', ?) RETURNING ${EVENT_COLUMNS}`,
@@ -376,6 +413,254 @@ export class TableRoom extends DurableObject<Env> {
 			this.broadcast({ v: 2, type: "seats", seats: this.seatList() });
 		}
 		return result;
+	}
+
+	/**
+	 * ACCS-05, Phase 2 D-20: read-only check that the device may make a code for this seat (the route
+	 * asks before allocating one). Who asks is checked before the target, so a player learns nothing
+	 * about it. Only an active player seat gets a code: the GM seat never does (D-32).
+	 */
+	canRecoverSeat(deviceId: string, seatId: string): Result<{ seatId: string }> {
+		const allowed = this.checkSeatAction(deviceId, "seat:recover");
+		if (!allowed.ok) return allowed;
+		const target = this.seatRow(seatId);
+		if (!target || target.status !== "active") return fail("not_found");
+		if (target.role !== "player") return fail("forbidden");
+		return ok({ seatId });
+	}
+
+	/** D3: the active code of a seat, or none. A code that expired, was used or revoked is none. */
+	recoveryState(deviceId: string, seatId: string, now: number): Result<RecoveryState> {
+		const allowed = this.canRecoverSeat(deviceId, seatId);
+		if (!allowed.ok) return allowed;
+		const row = this.sql
+			.exec<RecoveryRow>(
+				`SELECT ${RECOVERY_COLUMNS} FROM recovery_codes WHERE seat_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+				seatId,
+			)
+			.toArray()[0];
+		if (!row || this.recoveryStatusOf(row, now) !== "ok") return ok({ recovery: null });
+		return ok({
+			recovery: { code: row.code, createdAt: row.created_at, expiresAt: row.expires_at },
+		});
+	}
+
+	/**
+	 * Phase 2 D-21: stores the code of a seat, valid for RECOVERY_TTL_MS, and revokes the one it had
+	 * (one active code per seat). Check and writes in one synchronous transaction, like setInvite.
+	 */
+	setRecovery(deviceId: string, seatId: string, code: string, now: number): Result<ActiveInvite> {
+		if (!this.hasSchema) return fail("table_not_found");
+		return this.ctx.storage.transactionSync(() => {
+			const allowed = this.canRecoverSeat(deviceId, seatId);
+			if (!allowed.ok) return allowed;
+
+			this.revokeRecoveryCodes(seatId, now);
+			const expiresAt = now + RECOVERY_TTL_MS;
+			this.sql.exec(
+				"INSERT INTO recovery_codes (code, seat_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+				code,
+				seatId,
+				now,
+				expiresAt,
+			);
+			return ok({ code, createdAt: now, expiresAt });
+		});
+	}
+
+	/** Phase 2 D-21: the GM cancels the active code of a seat. Nothing active is not an error. */
+	revokeRecovery(deviceId: string, seatId: string, now: number): Result<{ revoked: boolean }> {
+		if (!this.hasSchema) return fail("table_not_found");
+		return this.ctx.storage.transactionSync((): Result<{ revoked: boolean }> => {
+			const allowed = this.canRecoverSeat(deviceId, seatId);
+			if (!allowed.ok) return allowed;
+			return ok({ revoked: this.revokeRecoveryCodes(seatId, now) });
+		});
+	}
+
+	/** Revokes the active code of a seat; one that was used or expired keeps its own story. */
+	private revokeRecoveryCodes(seatId: string, now: number): boolean {
+		const cursor = this.sql.exec(
+			"UPDATE recovery_codes SET revoked_at = ? WHERE seat_id = ? AND revoked_at IS NULL AND used_at IS NULL AND expires_at > ?",
+			now,
+			seatId,
+			now,
+		);
+		return cursor.rowsWritten > 0;
+	}
+
+	/**
+	 * Phase 2 D-21: "Entrar com código" sends both kinds of code here. A recovery code gives its
+	 * seat back; any other code is an invite and goes through `join`, unchanged.
+	 */
+	redeemCode(
+		deviceId: string,
+		displayName: string,
+		code: string,
+		now: number,
+	): Result<RedeemOutcome> {
+		const meta = this.meta();
+		if (!meta) return fail("table_not_found");
+		const row = this.recoveryRow(code);
+		if (row) return this.recoverSeat(deviceId, displayName, row.code, meta.name, now);
+		const joined = this.join(deviceId, displayName, code, now);
+		return joined.ok ? ok({ ...joined.value, movedFromDeviceId: null }) : joined;
+	}
+
+	/**
+	 * ACCS-05, Phase 2 D-22, D-23: moves the seat of the code to the caller's device. The code is a
+	 * credential, so every check comes before the first write, all in one synchronous transaction,
+	 * and the old device loses the seat in that same one: its tickets (which belong to the seat, not
+	 * to the device) and right after the commit its sockets (T-02-13-02).
+	 *
+	 * The caller's own newer seat, if any, becomes inactive: its messages keep its name, and nobody
+	 * sits there again. Read cursors stay where they are, each with its seat: the recovered seat goes
+	 * on from what it had read, and never takes the other one's.
+	 */
+	private recoverSeat(
+		deviceId: string,
+		displayName: string,
+		code: string,
+		tableName: string,
+		now: number,
+	): Result<RedeemOutcome> {
+		const done = (alreadyMember: boolean, movedFromDeviceId: string | null) =>
+			ok<RedeemOutcome>({ alreadyMember, tableName, role: "player", movedFromDeviceId });
+		let moved: { event: TableEvent; seatId: string; replacedSeatId: string | null } | null = null;
+
+		const result = this.ctx.storage.transactionSync((): Result<RedeemOutcome> => {
+			const row = this.recoveryRow(code);
+			if (!row) return fail("invite_not_found");
+			const target = this.seatRow(row.seat_id);
+
+			// A retry after a lost answer: the same success, and nothing is written. The old device is
+			// named again only while it has no seat here, so one that joined again is left alone.
+			if (this.isRedeemedBy(row, target, deviceId)) {
+				const old = row.moved_from_device_id;
+				return done(false, old !== null && !this.memberOf(old).ok ? old : null);
+			}
+			const status = this.recoveryStatusOf(row, now);
+			if (status !== "ok") return fail(RECOVERY_ERROR[status]);
+			// Whoever sits in this very seat has nothing to recover: the code stays good.
+			if (target?.device_id === deviceId) return done(true, null);
+
+			const mine = this.memberOf(deviceId);
+			// T-02-13-05: the table never loses its GM to a code typed on the GM's own device.
+			if (mine.ok && mine.value.role === "gm") return fail("forbidden");
+			// Never happens: the code of a seat is revoked when the seat becomes inactive.
+			if (!target || target.role !== "player" || target.status !== "active") {
+				return fail("recovery_revoked");
+			}
+
+			const replacedSeatId = mine.ok ? mine.value.id : null;
+			if (replacedSeatId !== null) {
+				this.sql.exec(
+					"UPDATE seats SET status = 'inactive', device_id = NULL WHERE id = ?",
+					replacedSeatId,
+				);
+				this.revokeRecoveryCodes(replacedSeatId, now);
+			}
+			const oldDeviceId = target.device_id;
+			this.sql.exec("DELETE FROM seat_moves WHERE device_id = ?", deviceId);
+			if (oldDeviceId !== null) {
+				this.sql.exec(
+					"INSERT INTO seat_moves (device_id, seat_id, moved_at) VALUES (?, ?, ?) ON CONFLICT (device_id) DO UPDATE SET seat_id = excluded.seat_id, moved_at = excluded.moved_at",
+					oldDeviceId,
+					target.id,
+					now,
+				);
+			}
+			this.sql.exec(
+				"UPDATE seats SET device_id = ?, display_name = ? WHERE id = ?",
+				deviceId,
+				displayName,
+				target.id,
+			);
+			this.sql.exec(
+				"UPDATE recovery_codes SET used_at = ?, used_by_device_id = ?, moved_from_device_id = ? WHERE code = ?",
+				now,
+				deviceId,
+				oldDeviceId,
+				code,
+			);
+			this.sql.exec(
+				"DELETE FROM ws_tickets WHERE seat_id IN (?, ?)",
+				target.id,
+				replacedSeatId ?? target.id,
+			);
+			const event = toEvent(
+				this.sql
+					.exec<EventRow>(
+						`INSERT INTO events (type, seat_id, body, created_at) VALUES ('seat.recovered', ?, '', ?) RETURNING ${EVENT_COLUMNS}`,
+						target.id,
+						now,
+					)
+					.one(),
+			);
+			this.bumpSeatsRevision();
+			moved = { event, seatId: target.id, replacedSeatId };
+			return done(false, oldDeviceId);
+		});
+
+		// After the commit, and the sockets first: from here on the old device is told nothing more.
+		if (moved) this.announceMove(moved, now);
+		return result;
+	}
+
+	/**
+	 * What the table learns once a seat moved. The old device's sockets close with SEAT_MOVED_CLOSE;
+	 * the ones of the replaced seat with 1012 ("service restart"), because that same device comes
+	 * back as the recovered seat. Presence is computed again here: a socket whose computer is asleep
+	 * never answers the close, and would leave the seat online.
+	 */
+	private announceMove(
+		moved: { event: TableEvent; seatId: string; replacedSeatId: string | null },
+		now: number,
+	): void {
+		this.closeSeatSockets(moved.seatId, SEAT_MOVED_CLOSE, "seat moved");
+		if (moved.replacedSeatId !== null) {
+			this.closeSeatSockets(moved.replacedSeatId, 1012, "seat replaced");
+		}
+		this.broadcast({ v: 2, type: "seats", seats: this.seatList() });
+		this.fanOutEvents([moved.event]);
+		this.refreshPresence(now);
+	}
+
+	private closeSeatSockets(seatId: string, code: number, reason: string): void {
+		for (const ws of this.ctx.getWebSockets(seatId)) {
+			try {
+				ws.close(code, reason);
+			} catch {
+				// Already closed.
+			}
+		}
+	}
+
+	/** True for the device that used this code and still sits in the seat it gave back. */
+	private isRedeemedBy(row: RecoveryRow, seat: SeatRow | undefined, deviceId: string): boolean {
+		return row.used_by_device_id === deviceId && seat?.device_id === deviceId;
+	}
+
+	private recoveryStatusOf(row: RecoveryRow, now: number): RecoveryStatus {
+		return recoveryStatus(
+			{ expiresAt: row.expires_at, revokedAt: row.revoked_at, usedAt: row.used_at },
+			now,
+		);
+	}
+
+	private recoveryRow(code: string): RecoveryRow | undefined {
+		return this.sql
+			.exec<RecoveryRow>(`SELECT ${RECOVERY_COLUMNS} FROM recovery_codes WHERE code = ?`, code)
+			.toArray()[0];
+	}
+
+	private seatRow(seatId: string): SeatRow | undefined {
+		return this.sql
+			.exec<SeatRow>(
+				"SELECT id, device_id, role, kind, display_name, joined_at, status FROM seats WHERE id = ?",
+				seatId,
+			)
+			.toArray()[0];
 	}
 
 	/**
@@ -778,11 +1063,34 @@ export class TableRoom extends DurableObject<Env> {
 
 	/**
 	 * S2 preview for someone who only has the code (ACCS-02): the table name, the GM's display
-	 * name, the invite status and its expiry. Nothing else is read into the answer.
+	 * name, the invite status and its expiry. For a recovery code (ACCS-05), the seat's name instead
+	 * of the GM's. Nothing else is read into the answer.
+	 *
+	 * `deviceId` is who asks, when known (null otherwise). It only changes what is said about that
+	 * same device: the seat it would lose (Phase 2 D-23), and "ok" for a code it has already used and
+	 * whose seat it holds, because redeemCode answers that one with success too.
 	 */
-	preview(code: string, now: number): Result<InvitePreview> {
+	preview(code: string, now: number, deviceId: string | null): Result<CodePreview> {
 		const meta = this.meta();
 		if (!meta) return fail("table_not_found");
+		const recovery = this.recoveryRow(code);
+		if (recovery) {
+			const seat = this.seatRow(recovery.seat_id);
+			const mine = deviceId === null ? null : this.memberOf(deviceId);
+			const replaced =
+				mine?.ok && mine.value.role === "player" && mine.value.id !== recovery.seat_id
+					? this.seatRow(mine.value.id)
+					: undefined;
+			const redeemed = deviceId !== null && this.isRedeemedBy(recovery, seat, deviceId);
+			return ok({
+				kind: "recovery",
+				tableName: meta.name,
+				seatName: seat?.display_name ?? "",
+				status: redeemed ? "ok" : this.recoveryStatusOf(recovery, now),
+				expiresAt: recovery.expires_at,
+				replacesSeatName: replaced?.display_name ?? null,
+			});
+		}
 		const row = this.sql
 			.exec<InviteRow>(
 				"SELECT code, created_at, expires_at, revoked_at FROM invites WHERE code = ?",
@@ -798,6 +1106,7 @@ export class TableRoom extends DurableObject<Env> {
 
 		const invite = toInviteRecord(row);
 		return ok({
+			kind: "invite",
 			tableName: meta.name,
 			gmName: gm?.display_name ?? "",
 			status: inviteStatus(invite, now, this.playerCount()),
@@ -1193,8 +1502,9 @@ export class TableRoom extends DurableObject<Env> {
 	}
 
 	/**
-	 * The one place that finds the active seat of a device (not_member when there is none).
-	 * Plan 02-13 extends only this helper (seat moved to another device).
+	 * The one place that finds the active seat of a device. Without one: seat_moved when a recovery
+	 * code took it to another device (Phase 2 D-22), else not_member. Every method that acts for a
+	 * device comes through here, so the old device gets the same refusal everywhere.
 	 */
 	private memberOf(deviceId: string): Result<{ id: string; role: Role }> {
 		const row = this.sql
@@ -1203,7 +1513,11 @@ export class TableRoom extends DurableObject<Env> {
 				deviceId,
 			)
 			.toArray()[0];
-		return row ? ok({ id: row.id, role: row.role as Role }) : fail("not_member");
+		if (row) return ok({ id: row.id, role: row.role as Role });
+		const moved = this.sql
+			.exec("SELECT 1 FROM seat_moves WHERE device_id = ?", deviceId)
+			.toArray()[0];
+		return fail(moved ? "seat_moved" : "not_member");
 	}
 
 	/** The event this seat already wrote with this clientCmdId, if any (idempotent commands). */

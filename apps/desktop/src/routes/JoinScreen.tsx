@@ -6,9 +6,10 @@ import {
 	formatInviteCode,
 	isValidInviteCode,
 	normalizeName,
-	type InvitePreview,
+	type ErrorCode,
+	type CodePreview,
 } from "@rpg/core";
-import { ArrowLeft, CircleAlert, Loader2, Users } from "lucide-react";
+import { ArrowLeft, CircleAlert, KeyRound, Loader2, Users } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,12 @@ import { NameLine } from "@/features/identity/NameLine";
 import { formatDayMonth } from "@/lib/format";
 import { joinInvite, previewInvite } from "@/services/api";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { ensureDevice, loadIdentity, renameDevice } from "@/store/identitySlice";
+import {
+	ensureDevice,
+	ensureDeviceForSeat,
+	loadIdentity,
+	renameDevice,
+} from "@/store/identitySlice";
 import { loadMyTables } from "@/store/tablesSlice";
 import { errorText, messageForError, strings, type ErrorContext } from "@/strings";
 
@@ -40,11 +46,11 @@ function hasFormatProblem(code: string): boolean {
 type PreviewState =
 	| { status: "idle" }
 	| { status: "loading"; code: string }
-	| { status: "ready"; code: string; preview: InvitePreview }
+	| { status: "ready"; code: string; preview: CodePreview }
 	| { status: "failed"; code: string; error: unknown };
 
 /** What the pt-BR error texts may mention: the formatted code, and from the preview the table and date. */
-function errorContext(code: string, preview: InvitePreview | null): ErrorContext {
+function errorContext(code: string, preview: CodePreview | null): ErrorContext {
 	return {
 		code: formatInviteCode(code),
 		tableName: preview?.tableName,
@@ -52,12 +58,34 @@ function errorContext(code: string, preview: InvitePreview | null): ErrorContext
 	};
 }
 
-/** The invite statuses that refuse a join, as the error code the texts map. */
-const REFUSAL = {
+/** The statuses that refuse each kind of code, as the error code the texts map. */
+const INVITE_REFUSAL = {
+	ok: null,
 	expired: "invite_expired",
 	revoked: "invite_revoked",
 	full: "table_full",
 } as const;
+const RECOVERY_REFUSAL = {
+	ok: null,
+	expired: "recovery_expired",
+	used: "recovery_used",
+	revoked: "recovery_revoked",
+} as const;
+
+function refusalOf(preview: CodePreview): ErrorCode | null {
+	return preview.kind === "recovery"
+		? RECOVERY_REFUSAL[preview.status]
+		: INVITE_REFUSAL[preview.status];
+}
+
+/** A name inside a sentence of the preview: `bdi` keeps it from moving the words around it. */
+function BoldName({ name }: { name: string }) {
+	return (
+		<strong className="font-semibold">
+			<bdi>{name}</bdi>
+		</strong>
+	);
+}
 
 /**
  * WR-56: the route element for S2. Keyed by the link's code, so opening a new invite link while
@@ -73,6 +101,10 @@ export function JoinRoute() {
  * S2 Entrar numa mesa (UI-SPEC). One code field (typed, pasted code or pasted link), the name
  * only when the device has none yet, one primary button. Validation runs on submit (no
  * `required`, so no browser bubbles in the OS language); the device is created lazily.
+ *
+ * ACCS-05, Phase 2 D-21: the same field takes a recovery code. The preview tells the two apart, so
+ * submitting waits for it: only then does the screen know whether a name is needed. A recovery
+ * asks for none, and never renames a device that has one.
  */
 export function JoinScreen() {
 	const params = useParams();
@@ -82,12 +114,15 @@ export function JoinScreen() {
 	const ids = {
 		code: useId(),
 		codeError: useId(),
+		codeHint: useId(),
 	};
 	const codeRef = useRef<HTMLInputElement>(null);
 	const displayNameRef = useRef<HTMLInputElement>(null);
 	const submitRef = useRef<HTMLButtonElement>(null);
 	/** The code whose preview the screen is waiting for; older answers are ignored. */
 	const previewFor = useRef<string | null>(null);
+	/** The answer it is waiting for (null: the code changed meanwhile, or it could not be read). */
+	const previewAnswer = useRef<Promise<CodePreview | null>>(Promise.resolve(null));
 	const initialFocusDone = useRef(false);
 
 	const fromLink = params.code !== undefined;
@@ -106,7 +141,9 @@ export function JoinScreen() {
 	}, [dispatch]);
 
 	const knownName = identity.status === "ready" ? identity.displayName : null;
-	const nameFieldShown = !knownName || editingName;
+	const loadedPreview = preview.status === "ready" ? preview.preview : null;
+	const recovering = loadedPreview?.kind === "recovery";
+	const refusal = loadedPreview ? refusalOf(loadedPreview) : null;
 	const hasTables = useAppSelector((state) => state.tables.items.length > 0);
 
 	// "Voltar" depends on whether the device has tables (S4) or not (S1).
@@ -117,14 +154,19 @@ export function JoinScreen() {
 	/** Asks the server about a 6-character code; only the answer for the latest code is kept. */
 	function fetchPreview(target: string) {
 		previewFor.current = target;
-		previewInvite(target).then(
+		previewAnswer.current = previewInvite(target).then(
 			(loaded) => {
-				if (previewFor.current === target) {
-					setPreview({ status: "ready", code: target, preview: loaded });
+				if (previewFor.current !== target) return null;
+				// The name field is about to leave: whoever was in it goes on from the button.
+				if (loaded.kind === "recovery" && document.activeElement === displayNameRef.current) {
+					submitRef.current?.focus();
 				}
+				setPreview({ status: "ready", code: target, preview: loaded });
+				return loaded;
 			},
 			(error: unknown) => {
 				if (previewFor.current === target) setPreview({ status: "failed", code: target, error });
+				return null;
 			},
 		);
 	}
@@ -136,13 +178,13 @@ export function JoinScreen() {
 		// Runs once: later codes are fetched from the change handler.
 	}, []);
 
-	// UI-SPEC focus: by link → the name field (or the button when the device has a name);
+	// UI-SPEC focus: by link → the name field (or the button when no name is asked for);
 	// without a code → the code field. Waits until the identity check finished.
 	useEffect(() => {
 		if (initialFocusDone.current || !identity.checked) return;
 		initialFocusDone.current = true;
 		if (!fromLink) codeRef.current?.focus();
-		else if (knownName) submitRef.current?.focus();
+		else if (knownName || !displayNameRef.current) submitRef.current?.focus();
 		else displayNameRef.current?.focus();
 	}, [identity.checked, fromLink, knownName]);
 	const formatted = formatInviteCode(code);
@@ -162,41 +204,56 @@ export function JoinScreen() {
 		}
 	}
 
-	const loadedPreview = preview.status === "ready" ? preview.preview : null;
-
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (pending) return;
 
 		const codeOk = isValidInviteCode(code);
-		const nameOk = !nameFieldShown || displayNameSchema.safeParse(displayName).success;
+		const nameOk =
+			(knownName !== null && !editingName) || displayNameSchema.safeParse(displayName).success;
 		setCodeError(codeOk ? null : strings.validation.inviteCodeFormat);
-		setDisplayNameError(nameOk ? null : strings.validation.displayNameEmpty);
+		setDisplayNameError(codeOk || nameOk ? null : strings.validation.displayNameEmpty);
 		if (!codeOk) {
 			codeRef.current?.focus();
 			return;
 		}
-		if (!nameOk) {
-			displayNameRef.current?.focus();
-			return;
-		}
 
 		setPending(true);
+		let loaded: CodePreview | null = null;
 		try {
-			await dispatch(ensureDevice(displayName)).unwrap();
-			if (knownName && editingName && normalizeName(displayName) !== knownName) {
-				try {
-					await dispatch(renameDevice(displayName)).unwrap();
-				} catch {
-					setDisplayNameError(strings.nameDialog.saveError);
+			// A preview that could not be read is asked for again: without it, a recovery code would be
+			// sent as an invite, with a name nobody should have been asked for.
+			if (preview.status === "failed") {
+				setPreview({ status: "loading", code });
+				fetchPreview(code);
+			}
+			loaded = await previewAnswer.current;
+			// The card says why there is no preview, or the code changed and the click was for the old one.
+			if (!loaded) return;
+			if (loaded.kind === "recovery") {
+				if (refusalOf(loaded)) return;
+				await dispatch(ensureDeviceForSeat(loaded.seatName)).unwrap();
+			} else {
+				if (!nameOk) {
+					setDisplayNameError(strings.validation.displayNameEmpty);
 					displayNameRef.current?.focus();
 					return;
+				}
+				await dispatch(ensureDevice(displayName)).unwrap();
+				if (knownName && editingName && normalizeName(displayName) !== knownName) {
+					try {
+						await dispatch(renameDevice(displayName)).unwrap();
+					} catch {
+						setDisplayNameError(strings.nameDialog.saveError);
+						displayNameRef.current?.focus();
+						return;
+					}
 				}
 			}
 			const { tableId } = await joinInvite(code);
 			navigate(`/mesa/${tableId}`);
 		} catch (error) {
-			setCodeError(messageForError(error, errorContext(code, loadedPreview)));
+			setCodeError(messageForError(error, errorContext(code, loaded)));
 		} finally {
 			setPending(false);
 		}
@@ -232,7 +289,7 @@ export function JoinScreen() {
 								placeholder={s.codePlaceholder}
 								value={formatted}
 								aria-invalid={shownCodeError ? true : undefined}
-								aria-describedby={describedBy(shownCodeError && ids.codeError)}
+								aria-describedby={describedBy(shownCodeError && ids.codeError, ids.codeHint)}
 								onChange={(e) => handleCodeChange(e.target.value)}
 							/>
 							{shownCodeError && (
@@ -240,26 +297,43 @@ export function JoinScreen() {
 									{shownCodeError}
 								</p>
 							)}
+							<p id={ids.codeHint} className="text-sm text-muted-foreground">
+								{s.recoveryHint}
+							</p>
 						</div>
 
 						{preview.status === "loading" && <Skeleton className="h-14 w-full" />}
-						{preview.status === "ready" && preview.preview.status === "ok" && (
+						{loadedPreview && !refusal && (
 							<div
 								data-testid="invite-preview"
 								className="flex gap-2 rounded-lg bg-secondary p-4 text-sm"
 							>
-								<Users className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
-								<p className="min-w-0 break-words">
-									{s.previewBefore}
-									<strong className="font-semibold">{preview.preview.gmName}</strong>
-									{s.previewMiddle}
-									<strong className="font-semibold">{preview.preview.tableName}</strong>
-									{s.previewAfter}
-								</p>
+								{loadedPreview.kind === "recovery" ? (
+									<>
+										<KeyRound className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
+										<p className="min-w-0 break-words">
+											{s.recoveryBefore}
+											<BoldName name={loadedPreview.seatName} />
+											{s.recoveryMiddle}
+											<BoldName name={loadedPreview.tableName} />
+											{s.recoveryAfter}
+										</p>
+									</>
+								) : (
+									<>
+										<Users className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
+										<p className="min-w-0 break-words">
+											{s.previewBefore}
+											<strong className="font-semibold">{loadedPreview.gmName}</strong>
+											{s.previewMiddle}
+											<strong className="font-semibold">{loadedPreview.tableName}</strong>
+											{s.previewAfter}
+										</p>
+									</>
+								)}
 							</div>
 						)}
-						{((preview.status === "ready" && preview.preview.status !== "ok") ||
-							preview.status === "failed") && (
+						{(refusal || preview.status === "failed") && (
 							<div
 								data-testid="invite-preview"
 								role="alert"
@@ -267,37 +341,44 @@ export function JoinScreen() {
 							>
 								<CircleAlert className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
 								<p className="min-w-0 break-words">
-									{preview.status === "ready" && preview.preview.status !== "ok"
-										? errorText[REFUSAL[preview.preview.status]](
-												errorContext(preview.code, preview.preview),
-											)
+									{refusal
+										? errorText[refusal](errorContext(code, loadedPreview))
 										: messageForError(
 												preview.status === "failed" ? preview.error : undefined,
-												errorContext(preview.code, null),
+												errorContext(code, null),
 											)}
 								</p>
 							</div>
 						)}
 
-						<NameLine
-							knownName={knownName}
-							editing={editingName}
-							onEdit={() => {
-								setDisplayName(knownName ?? "");
-								setEditingName(true);
-							}}
-							value={displayName}
-							onChange={setDisplayName}
-							error={displayNameError}
-							inputRef={displayNameRef}
-						/>
+						{!recovering && (
+							<NameLine
+								knownName={knownName}
+								editing={editingName}
+								onEdit={() => {
+									setDisplayName(knownName ?? "");
+									setEditingName(true);
+								}}
+								value={displayName}
+								onChange={setDisplayName}
+								error={displayNameError}
+								inputRef={displayNameRef}
+							/>
+						)}
 
-						<Button ref={submitRef} type="submit" className="h-11 w-full" disabled={pending}>
+						<Button
+							ref={submitRef}
+							type="submit"
+							className="h-11 w-full"
+							disabled={pending || (recovering && refusal !== null)}
+						>
 							{pending ? (
 								<>
 									<Loader2 className="animate-spin" aria-hidden="true" />
-									{s.submitting}
+									{recovering ? s.recovering : s.submitting}
 								</>
+							) : recovering ? (
+								s.recover
 							) : (
 								s.submit
 							)}

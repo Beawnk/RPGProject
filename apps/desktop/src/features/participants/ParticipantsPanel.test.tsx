@@ -1,11 +1,25 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { Seat, Snapshot } from "@rpg/core";
 import { Provider } from "react-redux";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { copyText } from "@/lib/clipboard";
+import { ApiError, createRecovery, getRecovery } from "@/services/api";
 import { makeStore } from "@/store/store";
 import { presenceChanged, snapshotLoaded } from "@/store/tableSlice";
 import { ParticipantsPanel } from "./ParticipantsPanel";
 import { makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
+
+vi.mock("@/services/api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/services/api")>();
+	return { ...actual, createRecovery: vi.fn(), getRecovery: vi.fn() };
+});
+vi.mock("@/lib/clipboard", () => ({ copyText: vi.fn() }));
+
+const getRecoveryMock = vi.mocked(getRecovery);
+const createRecoveryMock = vi.mocked(createRecovery);
+const copyTextMock = vi.mocked(copyText);
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const seat = (id: string, displayName: string, role: Seat["role"] = "player"): Seat =>
@@ -24,7 +38,9 @@ function setup(seats: Seat[], online: string[], mySeatId: string, loaded = true)
 	}
 	render(
 		<Provider store={store}>
-			<ParticipantsPanel />
+			<TooltipProvider>
+				<ParticipantsPanel />
+			</TooltipProvider>
 		</Provider>,
 	);
 	return store;
@@ -124,5 +140,85 @@ describe("ParticipantsPanel (D-14, D-15)", () => {
 		setup([], [], "gm", false);
 		expect(screen.getByTestId("participants-skeleton").children).toHaveLength(3);
 		expect(screen.queryByText(/online/)).not.toBeInTheDocument();
+	});
+});
+
+describe("the GM gives a player their seat back (D3, ACCS-05)", () => {
+	const seats = [seat("gm", "Bea", "gm"), seat("p1", "Ana"), seat("p2", "Caio")];
+	const code = { code: "K7M3QX", createdAt: 1, expiresAt: 2 };
+	const optionsOf = (name: string) => screen.getByRole("button", { name: `Opções de ${name}` });
+
+	async function openDialog() {
+		const user = userEvent.setup();
+		setup(seats, ["gm"], "gm");
+		await user.click(optionsOf("Ana"));
+		await user.click(await screen.findByRole("menuitem", { name: "Gerar código de recuperação" }));
+		return { user, dialog: await screen.findByRole("dialog") };
+	}
+
+	beforeEach(() => {
+		getRecoveryMock.mockReset().mockResolvedValue({ recovery: null });
+		createRecoveryMock.mockReset().mockResolvedValue(code);
+		copyTextMock.mockReset().mockResolvedValue(true);
+	});
+
+	it("only the GM has the options, and only on the rows of players", () => {
+		setup(seats, ["gm"], "gm");
+		expect(
+			screen.getAllByRole("button").map((button) => button.getAttribute("aria-label")),
+		).toEqual(["Opções de Ana", "Opções de Caio"]);
+	});
+
+	it("a player has none, not even on the own row", () => {
+		setup(seats, ["gm"], "p1");
+		expect(screen.queryByRole("button")).toBeNull();
+	});
+
+	it("explains, makes the code of that seat and shows it to be copied", async () => {
+		const { user, dialog } = await openDialog();
+		expect(dialog).toHaveAccessibleName("Código de recuperação de Ana");
+		expect(dialog).toHaveAccessibleDescription(
+			"Use quando Ana trocar de computador ou perder o acesso. O código vale uma vez, por 24 horas, e só devolve o lugar de Ana nesta mesa.",
+		);
+		expect(dialog).toHaveTextContent("No aparelho antigo, Ana perde o lugar nesta mesa.");
+		expect(getRecoveryMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, "p1");
+
+		await user.click(await within(dialog).findByRole("button", { name: "Gerar código" }));
+		expect(createRecoveryMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, "p1");
+		expect(await within(dialog).findByText("K7M-3QX")).toBeInTheDocument();
+		expect(within(dialog).queryByRole("button", { name: "Gerar código" })).toBeNull();
+		await user.click(within(dialog).getByRole("button", { name: "Copiar código" }));
+		expect(copyTextMock).toHaveBeenCalledExactlyOnceWith("K7M-3QX");
+	});
+
+	it("shows the code that is already active, and gives the focus back when it closes", async () => {
+		getRecoveryMock.mockResolvedValue({ recovery: code });
+		const { user, dialog } = await openDialog();
+		expect(await within(dialog).findByText("K7M-3QX")).toBeInTheDocument();
+		expect(createRecoveryMock).not.toHaveBeenCalled();
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(optionsOf("Ana")).toHaveFocus());
+	});
+
+	it("a code that could not be read is never silently replaced", async () => {
+		getRecoveryMock.mockRejectedValueOnce(new ApiError("network"));
+		const { user, dialog } = await openDialog();
+		const retry = await within(dialog).findByRole("button", { name: "Tentar de novo" });
+		expect(within(dialog).queryByRole("button", { name: "Gerar código" })).toBeNull();
+		getRecoveryMock.mockResolvedValue({ recovery: code });
+		await user.click(retry);
+		expect(await within(dialog).findByText("K7M-3QX")).toBeInTheDocument();
+	});
+
+	it("a failure to make the code shows in the dialog, and the button works again", async () => {
+		createRecoveryMock.mockRejectedValueOnce(new ApiError("network"));
+		const { user, dialog } = await openDialog();
+		await user.click(await within(dialog).findByRole("button", { name: "Gerar código" }));
+		expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+			"Não foi possível atualizar o código. Tente de novo.",
+		);
+		await user.click(within(dialog).getByRole("button", { name: "Gerar código" }));
+		expect(await within(dialog).findByText("K7M-3QX")).toBeInTheDocument();
+		expect(within(dialog).queryByRole("alert")).toBeNull();
 	});
 });

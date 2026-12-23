@@ -4,7 +4,15 @@ import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tokenKey } from "@/platform/browser";
-import { ApiError, createDevice, getMe, joinInvite, previewInvite } from "@/services/api";
+import type { CodePreview } from "@rpg/core";
+import {
+	ApiError,
+	createDevice,
+	getMe,
+	joinInvite,
+	previewInvite,
+	renameDevice,
+} from "@/services/api";
 import { makeStore } from "@/store/store";
 import { strings } from "@/strings";
 import { JoinRoute, JoinScreen } from "./JoinScreen";
@@ -17,6 +25,7 @@ vi.mock("@/services/api", async (importOriginal) => {
 		getMe: vi.fn(),
 		joinInvite: vi.fn(),
 		previewInvite: vi.fn(),
+		renameDevice: vi.fn(),
 	};
 });
 
@@ -24,6 +33,7 @@ const createDeviceMock = vi.mocked(createDevice);
 const getMeMock = vi.mocked(getMe);
 const joinInviteMock = vi.mocked(joinInvite);
 const previewInviteMock = vi.mocked(previewInvite);
+const renameDeviceMock = vi.mocked(renameDevice);
 
 const NETWORK = "Sem conexão com o servidor. Verifique sua internet e tente de novo.";
 const FORMAT =
@@ -64,8 +74,10 @@ beforeEach(() => {
 	getMeMock.mockReset();
 	joinInviteMock.mockReset();
 	previewInviteMock.mockReset();
+	renameDeviceMock.mockReset();
 	createDeviceMock.mockResolvedValue({ deviceId: "dev-1", displayName: "Ana", token: "tok" });
 	previewInviteMock.mockResolvedValue({
+		kind: "invite",
 		tableName: "A Sala Escura",
 		gmName: "Bea",
 		status: "ok",
@@ -113,7 +125,13 @@ describe("JoinScreen (S2 Entrar numa mesa)", () => {
 		expect(previewInviteMock).toHaveBeenCalledWith("K7M3QX");
 		expect(skeleton(container)).not.toBeNull();
 
-		resolve({ tableName: "A Sala Escura", gmName: "Bea", status: "ok", expiresAt: EXPIRES });
+		resolve({
+			kind: "invite",
+			tableName: "A Sala Escura",
+			gmName: "Bea",
+			status: "ok",
+			expiresAt: EXPIRES,
+		});
 		const card = await screen.findByTestId("invite-preview");
 		expect(card).toHaveTextContent("Bea convidou você para a mesa A Sala Escura.");
 		expect(skeleton(container)).toBeNull();
@@ -121,6 +139,7 @@ describe("JoinScreen (S2 Entrar numa mesa)", () => {
 
 	it("explains an expired invite with its date before the name is typed", async () => {
 		previewInviteMock.mockResolvedValue({
+			kind: "invite",
 			tableName: "A Sala Escura",
 			gmName: "Bea",
 			status: "expired",
@@ -138,6 +157,7 @@ describe("JoinScreen (S2 Entrar numa mesa)", () => {
 
 	it("explains revoked, full and unknown codes", async () => {
 		previewInviteMock.mockResolvedValueOnce({
+			kind: "invite",
 			tableName: "A Sala Escura",
 			gmName: "Bea",
 			status: "full",
@@ -152,6 +172,7 @@ describe("JoinScreen (S2 Entrar numa mesa)", () => {
 		).toBeInTheDocument();
 
 		previewInviteMock.mockResolvedValueOnce({
+			kind: "invite",
 			tableName: "A Sala Escura",
 			gmName: "Bea",
 			status: "revoked",
@@ -304,6 +325,7 @@ describe("JoinScreen (S2 Entrar numa mesa)", () => {
 describe("a new invite link while S2 is open (WR-56)", () => {
 	it("shows the new code and its preview, not the old ones", async () => {
 		previewInviteMock.mockImplementation(async (code) => ({
+			kind: "invite",
 			tableName: code === "K7M3QX" ? "Mesa antiga" : "Mesa nova",
 			gmName: "Bea",
 			status: code === "K7M3QX" ? "expired" : "ok",
@@ -332,5 +354,152 @@ describe("a new invite link while S2 is open (WR-56)", () => {
 			),
 		);
 		expect(previewInviteMock).toHaveBeenLastCalledWith("ABC234");
+	});
+});
+
+describe("JoinScreen with a recovery code (ACCS-05, Phase 2 D-21, D-24)", () => {
+	const recovery: CodePreview = {
+		kind: "recovery",
+		tableName: "A Sala Escura",
+		seatName: "Ana",
+		status: "ok",
+		expiresAt: EXPIRES,
+		replacesSeatName: null,
+	};
+	const recoverButton = () =>
+		screen.getByRole("button", { name: /Recuperar meu lugar|Recuperando…/ });
+	const nameField = () => screen.queryByLabelText(strings.identity.nameLabel);
+
+	beforeEach(() => {
+		previewInviteMock.mockResolvedValue(recovery);
+		joinInviteMock.mockResolvedValue({ tableId: "table-1", alreadyMember: false });
+	});
+
+	it("always says that the field takes a recovery code too", () => {
+		renderScreen();
+		const hint = "Recebeu um código de recuperação? Use este mesmo campo.";
+		expect(screen.getByText(hint)).toBeInTheDocument();
+		expect(codeInput()).toHaveAccessibleDescription(hint);
+	});
+
+	it("says whose seat comes back and asks for no name", async () => {
+		const { user } = renderScreen();
+		expect(nameField()).toBeInTheDocument();
+		await user.type(codeInput(), "K7M3QX");
+		expect(await screen.findByTestId("invite-preview")).toHaveTextContent(
+			"Este código devolve o lugar de Ana na mesa A Sala Escura.",
+		);
+		expect(nameField()).toBeNull();
+		expect(recoverButton()).toBeEnabled();
+		expect(screen.queryByRole("button", { name: "Entrar na mesa" })).toBeNull();
+	});
+
+	it("a device without identity is created with the seat's name, then opens the table", async () => {
+		const { user, router } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await screen.findByTestId("invite-preview");
+		await user.click(recoverButton());
+
+		await screen.findByTestId("table-screen");
+		expect(createDeviceMock).toHaveBeenCalledExactlyOnceWith("Ana");
+		expect(joinInviteMock).toHaveBeenCalledExactlyOnceWith("K7M3QX");
+		expect(router.state.location.pathname).toBe("/mesa/table-1");
+	});
+
+	it("never renames a device that has a name, not even one the screen did not know about", async () => {
+		knownDevice("Aninha");
+		// The first check gets no answer, so the screen thinks nobody is there until it submits.
+		getMeMock.mockRejectedValueOnce(new ApiError("network"));
+		const { user } = renderScreen();
+		await user.type(nameInput(), "Outro nome");
+		await user.type(codeInput(), "K7M3QX");
+		await screen.findByTestId("invite-preview");
+		await user.click(recoverButton());
+
+		await screen.findByTestId("table-screen");
+		expect(renameDeviceMock).not.toHaveBeenCalled();
+		expect(createDeviceMock).not.toHaveBeenCalled();
+	});
+
+	it("a name being changed for an invite is not saved by a recovery", async () => {
+		knownDevice("Aninha");
+		const { user } = renderScreen();
+		await user.click(await screen.findByRole("button", { name: strings.identity.changeName }));
+		await user.type(nameInput(), " da Silva");
+		await user.type(codeInput(), "K7M3QX");
+		await screen.findByTestId("invite-preview");
+		await user.click(recoverButton());
+
+		await screen.findByTestId("table-screen");
+		expect(renameDeviceMock).not.toHaveBeenCalled();
+	});
+
+	it("a click before the preview waits for it, and only then knows what to do", async () => {
+		let resolve!: (value: CodePreview) => void;
+		previewInviteMock.mockReturnValue(new Promise((r) => (resolve = r)));
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await user.type(nameInput(), "Digitado antes");
+		await user.click(submitButton());
+		expect(submitButton()).toBeDisabled();
+		expect(createDeviceMock).not.toHaveBeenCalled();
+		expect(joinInviteMock).not.toHaveBeenCalled();
+
+		await act(async () => resolve(recovery));
+		await screen.findByTestId("table-screen");
+		expect(createDeviceMock).toHaveBeenCalledExactlyOnceWith("Ana");
+	});
+
+	it("without a preview nothing is sent: the click asks for it again", async () => {
+		previewInviteMock.mockRejectedValue(new ApiError("network"));
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await screen.findByText(NETWORK);
+		await user.type(nameInput(), "Ana Paula");
+		await user.click(submitButton());
+		await waitFor(() => expect(submitButton()).toBeEnabled());
+		expect(previewInviteMock).toHaveBeenCalledTimes(2);
+		expect(createDeviceMock).not.toHaveBeenCalled();
+		expect(joinInviteMock).not.toHaveBeenCalled();
+
+		previewInviteMock.mockResolvedValue(recovery);
+		await user.click(submitButton());
+		await screen.findByTestId("table-screen");
+		expect(createDeviceMock).toHaveBeenCalledExactlyOnceWith("Ana");
+	});
+
+	it("a click for a code that changed meanwhile sends neither", async () => {
+		const answers: ((value: CodePreview) => void)[] = [];
+		previewInviteMock.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await user.click(submitButton());
+		await user.clear(codeInput());
+		await user.type(codeInput(), "ABC234");
+		await act(async () => answers[0]!(recovery));
+		await waitFor(() => expect(submitButton()).toBeEnabled());
+		expect(createDeviceMock).not.toHaveBeenCalled();
+		expect(joinInviteMock).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["expired", "Este código de recuperação venceu. Peça um novo para quem mestra a mesa."],
+		[
+			"used",
+			"Este código de recuperação já foi usado. Se não foi você, fale com quem mestra a mesa.",
+		],
+		["revoked", "Este código de recuperação foi cancelado. Peça um novo para quem mestra a mesa."],
+	] as const)("a code that is %s explains itself and cannot be sent", async (status, text) => {
+		previewInviteMock.mockResolvedValue({ ...recovery, status });
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		expect(await screen.findByTestId("invite-preview")).toHaveTextContent(text);
+		expect(recoverButton()).toBeDisabled();
+	});
+
+	it("by link, the focus goes on to the button once no name is asked for", async () => {
+		renderScreen("/entrar/K7M3QX");
+		await screen.findByTestId("invite-preview");
+		await waitFor(() => expect(recoverButton()).toHaveFocus());
 	});
 });

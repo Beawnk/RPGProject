@@ -26,12 +26,16 @@ describe("an id that was never a table (CR-01)", () => {
 	it("answers table_not_found on every authenticated table route and writes nothing", async () => {
 		const device = await createDevice("Curiosa");
 		const tableId = crypto.randomUUID();
+		const seatId = crypto.randomUUID();
 		const requests: [string, RequestInit][] = [
 			[`/api/tables/${tableId}/snapshot`, {}],
 			[`/api/tables/${tableId}/events?after=0`, {}],
 			[`/api/tables/${tableId}/invite`, {}],
 			[`/api/tables/${tableId}/invite`, { method: "POST" }],
 			[`/api/tables/${tableId}/invite`, { method: "DELETE" }],
+			[`/api/tables/${tableId}/seats/${seatId}/recovery`, {}],
+			[`/api/tables/${tableId}/seats/${seatId}/recovery`, { method: "POST" }],
+			[`/api/tables/${tableId}/seats/${seatId}/recovery`, { method: "DELETE" }],
 			[`/api/tables/${tableId}/ws-ticket`, { method: "POST" }],
 			// A valid body, so the request reaches the room (the edge would refuse an invalid one).
 			[`/api/tables/${tableId}/chapters`, json({ title: "O porão", clientCmdId: cmdId() })],

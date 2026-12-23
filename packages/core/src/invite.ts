@@ -88,11 +88,34 @@ export const inviteCodeSchema = z.string().transform(normalizeInviteCode).refine
 
 /** ACCS-02: the only things someone with just a code may learn about a table. */
 export const invitePreviewSchema = z.object({
+	kind: z.literal("invite"),
 	tableName: z.string(),
 	gmName: z.string(),
 	status: inviteStatusSchema,
 	expiresAt: z.number().int(),
 });
+
+/** How a recovery code stands (recoveryStatus, recovery.ts). */
+export const recoveryStatusSchema = z.enum(["ok", "expired", "used", "revoked"]);
+
+/**
+ * ACCS-05: the same for a code that gives a seat back. `replacesSeatName` is the seat this very
+ * device took later at the same table and loses with the recovery (Phase 2 D-23), else null.
+ */
+export const recoveryPreviewSchema = z.object({
+	kind: z.literal("recovery"),
+	tableName: z.string(),
+	seatName: z.string(),
+	status: recoveryStatusSchema,
+	expiresAt: z.number().int(),
+	replacesSeatName: z.string().nullable(),
+});
+
+/** Phase 2 D-21: both kinds of code are typed in the same field, so one preview answers both. */
+export const codePreviewSchema = z.discriminatedUnion("kind", [
+	invitePreviewSchema,
+	recoveryPreviewSchema,
+]);
 
 export const activeInviteSchema = z.object({
 	code: z.string(),
@@ -113,6 +136,9 @@ export const joinResultSchema = z.object({ tableId: z.string(), alreadyMember: z
 export const revokeResultSchema = z.object({ revoked: z.boolean() });
 
 export type InvitePreview = z.infer<typeof invitePreviewSchema>;
+export type RecoveryStatus = z.infer<typeof recoveryStatusSchema>;
+export type RecoveryPreview = z.infer<typeof recoveryPreviewSchema>;
+export type CodePreview = z.infer<typeof codePreviewSchema>;
 export type ActiveInvite = z.infer<typeof activeInviteSchema>;
 export type InviteState = z.infer<typeof inviteStateSchema>;
 export type JoinResult = z.infer<typeof joinResultSchema>;

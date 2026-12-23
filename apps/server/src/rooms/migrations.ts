@@ -61,6 +61,9 @@ export const DIRECTORY_MIGRATIONS: readonly Migration[] = [
 			created_at INTEGER NOT NULL
 		)`,
 	],
+	// v3 (plan 02-13, Phase 2 D-22): when the seat of this row went to another device (NULL = the
+	// device still has it). The row stays, so the old device can be told which table it lost.
+	["ALTER TABLE memberships ADD COLUMN moved_at INTEGER"],
 ];
 
 export const TABLE_ROOM_MIGRATIONS: readonly Migration[] = [

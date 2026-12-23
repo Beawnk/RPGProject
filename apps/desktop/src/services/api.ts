@@ -2,31 +2,32 @@ import {
 	activeInviteSchema,
 	catchUpPageSchema,
 	chaptersResultSchema,
+	codePreviewSchema,
 	createdDeviceSchema,
 	createdTableSchema,
 	deviceIdentitySchema,
 	errorBodySchema,
 	feedPageSchema,
-	invitePreviewSchema,
 	inviteStateSchema,
 	joinResultSchema,
 	myTablesSchema,
 	openedChapterSchema,
 	postedMessageSchema,
 	readCursorResultSchema,
+	recoveryStateSchema,
 	revokeResultSchema,
 	snapshotSchema,
 	versionsSchema,
 	type ActiveInvite,
 	type CatchUpPage,
 	type ChapterList,
+	type CodePreview,
 	type CreatedDevice,
 	type CreatedTable,
 	type DeviceIdentity,
 	type EditMessageInput,
 	type ErrorCode,
 	type FeedPage,
-	type InvitePreview,
 	type InviteState,
 	type JoinResult,
 	type MyTables,
@@ -35,6 +36,7 @@ import {
 	type PostMessageInput,
 	type PostedMessage,
 	type ReadCursorResult,
+	type RecoveryState,
 	type RevokeResult,
 	type Schema,
 	type Snapshot,
@@ -222,12 +224,36 @@ export function revokeInvite(tableId: string): Promise<RevokeResult> {
 	);
 }
 
-/** S2: public, rate-limited preview of an invite (who invited, which table, still valid?). */
-export function previewInvite(code: string): Promise<InvitePreview> {
-	return apiFetch("GET", `/api/invites/${encodeURIComponent(code)}/preview`, invitePreviewSchema);
+const recoveryPath = (tableId: string, seatId: string) =>
+	`/api/tables/${encodeURIComponent(tableId)}/seats/${encodeURIComponent(seatId)}/recovery`;
+
+/** D3 (ACCS-05): the active recovery code of a player's seat, for the GM (forbidden to others). */
+export function getRecovery(tableId: string, seatId: string): Promise<RecoveryState> {
+	return apiFetch("GET", recoveryPath(tableId, seatId), recoveryStateSchema);
 }
 
-/** ACCS-03: joins with a normalized code; alreadyMember when this device already has a seat. */
+/** Phase 2 D-21: a new 24-hour code for this seat; the previous one stops working. */
+export function createRecovery(tableId: string, seatId: string): Promise<ActiveInvite> {
+	return apiFetch("POST", recoveryPath(tableId, seatId), activeInviteSchema);
+}
+
+/** The GM cancels the active code of this seat; the person stays where they are. */
+export function revokeRecovery(tableId: string, seatId: string): Promise<RevokeResult> {
+	return apiFetch("DELETE", recoveryPath(tableId, seatId), revokeResultSchema);
+}
+
+/**
+ * S2: public, rate-limited preview of a code: an invite (who invited, which table, still valid?)
+ * or a recovery code (whose seat, at which table). `kind` tells which.
+ */
+export function previewInvite(code: string): Promise<CodePreview> {
+	return apiFetch("GET", `/api/invites/${encodeURIComponent(code)}/preview`, codePreviewSchema);
+}
+
+/**
+ * ACCS-03: joins with a normalized code; alreadyMember when this device already has a seat. A
+ * recovery code goes the same way and gives its seat back (ACCS-05).
+ */
 export function joinInvite(code: string): Promise<JoinResult> {
 	return apiFetch("POST", `/api/invites/${encodeURIComponent(code)}/join`, joinResultSchema);
 }
