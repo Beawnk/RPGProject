@@ -63,6 +63,8 @@ export interface ComposerState {
 	 */
 	recipients: Record<string, Partial<Record<Channel, string[]>>>;
 	tabByTable: Record<string, TableTab>;
+	/** The table whose Conversa has its end on the screen right now (null: none); no pill then. */
+	conversationEndShown: string | null;
 	/** The GM's tab over the story, per table; missing is "História". */
 	storyTabByTable: Record<string, StoryTab>;
 	/** The closing each table's player already asked "Pedir a próxima sessão" about. */
@@ -76,6 +78,7 @@ const initialState: ComposerState = {
 	drafts: {},
 	recipients: {},
 	tabByTable: {},
+	conversationEndShown: null,
 	storyTabByTable: {},
 	askedNext: {},
 	editing: null,
@@ -103,6 +106,9 @@ const composerSlice = createSlice({
 		},
 		tabChosen: (state, action: PayloadAction<{ tableId: string; tab: TableTab }>) => {
 			state.tabByTable[action.payload.tableId] = action.payload.tab;
+		},
+		conversationEndShown: (state, action: PayloadAction<string | null>) => {
+			state.conversationEndShown = action.payload;
 		},
 		storyTabChosen: (state, action: PayloadAction<{ tableId: string; tab: StoryTab }>) => {
 			state.storyTabByTable[action.payload.tableId] = action.payload.tab;
@@ -192,6 +198,7 @@ export const {
 	modeChosen,
 	recipientsChosen,
 	tabChosen,
+	conversationEndShown,
 	storyTabChosen,
 	draftChanged,
 	sendStarted,

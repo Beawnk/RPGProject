@@ -2,7 +2,7 @@ import { strings } from "@/strings";
 
 /**
  * "Conversa (OOC)" as the tab and the header button draw it: the hint is lighter, for who already
- * knows the term. Whoever uses it also sets `strings.conversation.name` as the accessible name.
+ * knows the term. Whoever uses it also sets the accessible name (`strings.conversation`).
  */
 export function ConversationName() {
 	return (

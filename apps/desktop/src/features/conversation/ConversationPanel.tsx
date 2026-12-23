@@ -18,8 +18,9 @@ const s = strings.conversation;
 /**
  * FEED-03, Phase 2 D-05: the table's chat outside the story, with its own scroll and composer.
  * It has no sessions, so no session lines either (D-08): its beginning is who created the table.
+ * `shown` is false while it is mounted in a Sheet that is closed or closing: nothing is read then.
  */
-export function ConversationPanel({ tableId }: { tableId: string }) {
+export function ConversationPanel({ tableId, shown }: { tableId: string; shown: boolean }) {
 	const { seats, mySeatId, feed, feedOpening } = useAppSelector((state) => state.table);
 	const { conversation } = feed;
 	const now = useNow();
@@ -32,7 +33,7 @@ export function ConversationPanel({ tableId }: { tableId: string }) {
 		editing: useIsEditingIn(rows),
 	});
 	const { scrollerRef, showNew, jumpToEnd, atBottom, resumeGlide, scrollerProps } = scroll;
-	useConversationRead({ tableId, atBottom });
+	useConversationRead({ tableId, shown, atBottom });
 	const paging = useFeedPaging({ scrollerRef, channel: "conversation", resumeGlide });
 
 	return (

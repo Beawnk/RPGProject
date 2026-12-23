@@ -3,24 +3,33 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConversationName } from "@/features/conversation/ConversationName";
 import { ConversationPanel } from "@/features/conversation/ConversationPanel";
 import { UnreadPill } from "@/features/conversation/UnreadPill";
+import { useConversationUnread } from "@/features/conversation/useConversationRead";
 import { countOnline } from "@/features/participants/order";
 import { ParticipantsPanel } from "@/features/participants/ParticipantsPanel";
 import { TAB_TRIGGER } from "@/lib/tabTrigger";
 import { tabChosen, type TableTab } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { conversationUnreadLabel } from "@/store/tableSlice";
 import { strings } from "@/strings";
 
 /**
  * Phase 2 D-06: the column beside the story, with the Conversa first and the participants
  * second. The last tab is remembered per table while the app is open. Each panel scrolls alone.
+ * `shown` says whether the column is on the screen (the Conversa is only read when it is).
  * `inSheet` leaves the corner of the tab row free for the Sheet's close button.
  */
-export function TableColumn({ tableId, inSheet = false }: { tableId: string; inSheet?: boolean }) {
+export function TableColumn({
+	tableId,
+	shown,
+	inSheet = false,
+}: {
+	tableId: string;
+	shown: boolean;
+	inSheet?: boolean;
+}) {
 	const dispatch = useAppDispatch();
 	const tab = useAppSelector((state) => state.composer.tabByTable[tableId] ?? "conversation");
 	const onlineCount = useAppSelector(({ table }) => countOnline(table.seats, table.online));
-	const unread = useAppSelector(({ table }) => conversationUnreadLabel(table));
+	const unread = useConversationUnread(tableId);
 
 	return (
 		<Tabs
@@ -37,9 +46,7 @@ export function TableColumn({ tableId, inSheet = false }: { tableId: string; inS
 			>
 				<TabsTrigger
 					value="conversation"
-					aria-label={
-						unread ? strings.conversation.nameWithUnread(unread) : strings.conversation.name
-					}
+					aria-label={strings.conversation.accessibleName(unread)}
 					className={TAB_TRIGGER}
 				>
 					<ConversationName />
@@ -50,7 +57,7 @@ export function TableColumn({ tableId, inSheet = false }: { tableId: string; inS
 				</TabsTrigger>
 			</TabsList>
 			<TabsContent value="conversation" className="flex min-h-0 flex-col">
-				<ConversationPanel tableId={tableId} />
+				<ConversationPanel tableId={tableId} shown={shown} />
 			</TabsContent>
 			<TabsContent value="participants" className="min-h-0 overflow-y-auto p-4">
 				<ParticipantsPanel />

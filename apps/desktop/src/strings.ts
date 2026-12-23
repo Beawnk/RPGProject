@@ -186,13 +186,13 @@ export const strings = {
 		/** Tab and header button: label plus hint, two strings because the styles differ. */
 		label: "Conversa",
 		hint: "(OOC)",
-		/** Accessible name and Tooltip. */
+		/** Tooltip, and title of the Sheet. */
 		name: "Conversa (OOC)",
-		/** The same names with the pill; `label` is its text, so it says "9+" too. */
-		nameWithUnread: (label: string) =>
-			label === "1"
-				? "Conversa (OOC), 1 mensagem nova"
-				: `Conversa (OOC), ${label} mensagens novas`,
+		/** Tab and header button; `unread` is the text of the pill (null: none), so it says "9+" too. */
+		accessibleName: (unread: string | null) =>
+			unread === null
+				? "Conversa (OOC)"
+				: `Conversa (OOC), ${unread} ${unread === "1" ? "mensagem nova" : "mensagens novas"}`,
 		listLabel: "Conversa da mesa",
 		emptyTitle: "Conversa da mesa",
 		emptyBody:

@@ -12,6 +12,8 @@ import { StoryNotice } from "@/features/chapters/StoryNotice";
 import { storyNotice } from "@/features/chapters/labels";
 import { Composer } from "@/features/composer/Composer";
 import { ConversationName } from "@/features/conversation/ConversationName";
+import { UnreadPill } from "@/features/conversation/UnreadPill";
+import { useConversationUnread } from "@/features/conversation/useConversationRead";
 import { ConnectionBanner } from "@/features/connection/ConnectionBanner";
 import { FeedList, type FeedViewProps } from "@/features/feed/FeedList";
 import { StoryTabs } from "@/features/feed/StoryTabs";
@@ -165,6 +167,7 @@ export function TableScreen() {
 	/** The session on screen whose messages could not be read. */
 	const failedChapter = feedLoading && feedError !== null ? feed.viewedChapter : null;
 	const onlineCount = countOnline(seats, online);
+	const unread = useConversationUnread(tableId);
 
 	/** What fills the story's column, in each of the GM's tabs or alone for a player. */
 	function storyColumn(feedView: FeedViewProps) {
@@ -231,10 +234,17 @@ export function TableScreen() {
 							<HeaderButton
 								icon={MessagesSquare}
 								label={strings.conversation.name}
+								ariaLabel={strings.conversation.accessibleName(unread)}
 								content={<ConversationName />}
 								variant="outline"
+								className="relative"
 								onClick={() => openColumn("conversation")}
-							/>
+							>
+								{/* Below 640px only the icon shows, and the pill sits over its corner. */}
+								{unread && (
+									<UnreadPill label={unread} className="absolute -top-1.5 -right-1.5 sm:static" />
+								)}
+							</HeaderButton>
 							<HeaderButton
 								icon={Users}
 								label={strings.participants.title}
@@ -284,7 +294,7 @@ export function TableScreen() {
 							<SheetTitle className="sr-only">
 								{tab === "conversation" ? strings.conversation.name : strings.participants.title}
 							</SheetTitle>
-							<TableColumn key={tableId} tableId={tableId} inSheet />
+							<TableColumn key={tableId} tableId={tableId} shown={columnOpen} inSheet />
 						</SheetContent>
 					</Sheet>
 				)}
@@ -350,7 +360,7 @@ export function TableScreen() {
 					{/* Phase 2 D-06: >= 1024px, the table's column (Conversa and participants) in sight. */}
 					{tableShown && wide && (
 						<aside className="w-[320px] shrink-0 border-l border-sidebar-border bg-sidebar text-sidebar-foreground">
-							<TableColumn key={tableId} tableId={tableId} />
+							<TableColumn key={tableId} tableId={tableId} shown />
 						</aside>
 					)}
 				</div>

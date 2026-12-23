@@ -153,7 +153,7 @@ function showTable(
 			<TooltipProvider>
 				<FeedList onOpenChapter={() => {}} />
 				{!closed && <Composer tableId={TABLE_ID} />}
-				<ConversationPanel tableId={TABLE_ID} />
+				<ConversationPanel tableId={TABLE_ID} shown />
 			</TooltipProvider>
 		</Provider>,
 	);

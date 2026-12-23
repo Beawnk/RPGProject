@@ -60,7 +60,7 @@ function setup(events: TableEvent[] = [mine, second, third], mySeatId = "bia") {
 				<StoryTabs tableId={tableId}>
 					{(view) => <FeedList key={view.view} onOpenChapter={() => {}} {...view} />}
 				</StoryTabs>
-				<ConversationPanel tableId={tableId} />
+				<ConversationPanel tableId={tableId} shown />
 			</TooltipProvider>
 		</Provider>,
 	);
