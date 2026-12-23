@@ -9,6 +9,8 @@ import {
 	numbered,
 	openChapter,
 	postConversation,
+	postEdit,
+	postReadCursor,
 	postStory,
 	seatIdOf,
 	snapshotOf,
@@ -220,5 +222,121 @@ describe("GET /conversation/events?before= (FEED-03, Phase 2 D-13)", () => {
 		const response = await getConversationPage(stranger.token, tableId, "?before=9");
 		expect(response.status).toBe(404);
 		expect(await response.json()).toEqual({ error: "not_member" });
+	});
+});
+
+describe("POST /read-cursor and the unread count (FEED-03, Phase 2 D-29)", () => {
+	/** GM Bea with Ana, Bia and Caio. */
+	async function setUp() {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia", "Caio"], { chapter: true });
+		const [ana, bia, caio] = players.map((player) => player.token) as [string, string, string];
+		return { gm: gm.token, ana, bia, caio, tableId };
+	}
+	const say = async (token: string, tableId: string, text: string, to: string[] = []) =>
+		(await postedEvent(await postConversation(token, tableId, { text, to }))).seq;
+	const reading = async (token: string, tableId: string) => {
+		const { conversationCursor, conversationUnread } = await snapshotOf(token, tableId);
+		return { cursor: conversationCursor, unread: conversationUnread };
+	};
+	const read = async (token: string, tableId: string, seq: number) => {
+		const response = await postReadCursor(token, tableId, seq);
+		expect(response.status).toBe(200);
+		return response.json();
+	};
+
+	it("a seat starts with nothing read, and reading empties the count", async () => {
+		const { gm, ana, tableId } = await setUp();
+		await say(gm, tableId, "Oi");
+		const seq = await say(gm, tableId, "Jogamos hoje?");
+		expect(await reading(ana, tableId)).toEqual({ cursor: 0, unread: 2 });
+		expect(await read(ana, tableId, seq)).toEqual({ seq });
+		expect(await reading(ana, tableId)).toEqual({ cursor: seq, unread: 0 });
+		const next = await say(gm, tableId, "Às oito.");
+		expect(await reading(ana, tableId)).toEqual({ cursor: seq, unread: 1 });
+		expect(next).toBeGreaterThan(seq);
+	});
+
+	it("only moves forward: a late request brings nothing back", async () => {
+		const { gm, ana, tableId } = await setUp();
+		const first = await say(gm, tableId, "um");
+		const second = await say(gm, tableId, "dois");
+		expect(await read(ana, tableId, second)).toEqual({ seq: second });
+		expect(await read(ana, tableId, first)).toEqual({ seq: second });
+		expect(await read(ana, tableId, 0)).toEqual({ seq: second });
+		expect(await reading(ana, tableId)).toEqual({ cursor: second, unread: 0 });
+	});
+
+	it("refuses a seq above the end of the log, which would hide what comes (T-02-12-04)", async () => {
+		const { gm, ana, tableId } = await setUp();
+		const seq = await say(gm, tableId, "um");
+		expect((await snapshotOf(ana, tableId)).headSeq).toBe(seq);
+		for (const refused of [seq + 1, Number.MAX_SAFE_INTEGER, -1, 1.5, "3", null]) {
+			const response = await postReadCursor(ana, tableId, refused);
+			expect(response.status, String(refused)).toBe(400);
+			expect(await response.json()).toEqual({ error: "invalid_input" });
+		}
+		expect(await reading(ana, tableId)).toEqual({ cursor: 0, unread: 1 });
+	});
+
+	it("refuses another channel and any other field (a seat only speaks for itself)", async () => {
+		const { gm, ana, tableId } = await setUp();
+		await say(gm, tableId, "um");
+		const seatId = await seatIdOf(gm, tableId);
+		for (const extra of [{ channel: "story" }, { seatId }]) {
+			expect((await postReadCursor(ana, tableId, 1, extra)).status).toBe(400);
+		}
+	});
+
+	it("my own messages, system lines, edits and the story never count", async () => {
+		const { gm, ana, tableId } = await setUp();
+		const seq = await say(gm, tableId, "Oi");
+		await read(ana, tableId, seq);
+		await say(ana, tableId, "Cheguei");
+		expect((await postEdit(gm, tableId, seq, { text: "Olá" })).status).toBe(201);
+		await postedEvent(await postStory(gm, tableId, { type: "narration", text: "Escuro." }));
+		expect((await openChapter(gm, tableId)).status).toBe(201);
+		expect(await reading(ana, tableId)).toEqual({ cursor: seq, unread: 0 });
+		// Four seats joined or created the table: for the GM only Ana's message is news.
+		expect(await reading(gm, tableId)).toEqual({ cursor: 0, unread: 1 });
+	});
+
+	it("a whisper counts for who may read it, the GM too, and is not a number to a third player (T-02-12-01)", async () => {
+		const { gm, ana, bia, caio, tableId } = await setUp();
+		await say(ana, tableId, "segredo", [await seatIdOf(bia, tableId)]);
+		expect((await reading(bia, tableId)).unread).toBe(1);
+		expect((await reading(gm, tableId)).unread).toBe(1);
+		expect((await reading(ana, tableId)).unread).toBe(0);
+		expect((await reading(caio, tableId)).unread).toBe(0);
+	});
+
+	it("counts to 10 and stops: 9, 10 and 12 messages answer 9, 10 and 10", async () => {
+		const { gm, ana, tableId } = await setUp();
+		for (let i = 1; i <= 9; i++) await say(gm, tableId, `mensagem ${i}`);
+		expect((await reading(ana, tableId)).unread).toBe(9);
+		await say(gm, tableId, "mensagem 10");
+		expect((await reading(ana, tableId)).unread).toBe(10);
+		await say(gm, tableId, "mensagem 11");
+		await say(gm, tableId, "mensagem 12");
+		expect((await reading(ana, tableId)).unread).toBe(10);
+	});
+
+	it("answers 404 not_member to a device outside the table", async () => {
+		const { tableId } = await tableWith([]);
+		const stranger = await createDevice("Estranho");
+		const response = await postReadCursor(stranger.token, tableId, 0);
+		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ error: "not_member" });
+	});
+
+	it("has its own budget of 60 per minute, apart from messages and reads (T-02-12-03)", async () => {
+		const { gm, tableId } = await tableWith([]);
+		const statuses: number[] = [];
+		for (let i = 0; i < 61; i++) {
+			statuses.push((await postReadCursor(gm.token, tableId, 1)).status);
+		}
+		expect(statuses.slice(0, 60).every((status) => status === 200)).toBe(true);
+		expect(statuses[60]).toBe(429);
+		await say(gm.token, tableId, "ainda posso falar");
+		await snapshotOf(gm.token, tableId);
 	});
 });

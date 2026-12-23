@@ -188,6 +188,11 @@ export const strings = {
 		hint: "(OOC)",
 		/** Accessible name and Tooltip. */
 		name: "Conversa (OOC)",
+		/** The same names with the pill; `label` is its text, so it says "9+" too. */
+		nameWithUnread: (label: string) =>
+			label === "1"
+				? "Conversa (OOC), 1 mensagem nova"
+				: `Conversa (OOC), ${label} mensagens novas`,
 		listLabel: "Conversa da mesa",
 		emptyTitle: "Conversa da mesa",
 		emptyBody:

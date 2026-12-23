@@ -6,6 +6,9 @@ import { makeStore } from "./store";
 import {
 	catchUpApplied,
 	chaptersUpdated,
+	conversationRead,
+	conversationToRead,
+	conversationUnreadLabel,
 	eventsReceived,
 	feedReloadStarted,
 	loadPage,
@@ -411,6 +414,97 @@ describe("tableSlice: catch-up (FEED-08, Phase 2 D-27, D-33)", () => {
 			feedReloadStarted({ tableId: B }),
 		].reduce(tableReducer, before);
 		expect(state).toBe(before);
+	});
+});
+
+describe("tableSlice: how far I read the Conversa (FEED-03, Phase 2 D-29)", () => {
+	const talk = (seq: number, seatId = "p1") =>
+		makeEvent({ seq, type: "ooc", seatId, body: `#${seq}`, chapterNumber: null });
+	const mesa = (overrides: Partial<Snapshot> & { events?: TableEvent[] } = {}) =>
+		snapshotLoaded(
+			makeSnapshot({
+				table: { id: A, name: "Mesa", createdAt: 1 },
+				mySeatId: "gm-a",
+				...overrides,
+			}),
+		);
+	const live = (...seqs: number[]) => [
+		eventsReceived({ tableId: A, events: seqs.map((seq) => talk(seq)) }),
+		syncAdvanced({ tableId: A, through: seqs.at(-1)! }),
+	];
+	const page = (seqs: number[], cursor: number, unread: number) =>
+		catchUpApplied({
+			tableId: A,
+			page: makeCatchUpPage({
+				mySeatId: "gm-a",
+				events: seqs.map((seq) => talk(seq)),
+				conversationCursor: cursor,
+				conversationUnread: unread,
+			}),
+		});
+	/** Two messages, the first one read. */
+	const opened = [
+		pending(A),
+		mesa({ events: [talk(1), talk(2)], conversationCursor: 1, conversationUnread: 1 }),
+	];
+	const label = (...actions: Parameters<typeof tableReducer>[1][]) =>
+		conversationUnreadLabel(reduce(...opened, ...actions));
+
+	it("says nothing until the snapshot arrives, then what the server counted plus live messages", () => {
+		expect(conversationUnreadLabel(reduce(pending(A), ...live(3)))).toBeNull();
+		expect(label()).toBe("1");
+		expect(label(...live(3))).toBe("2");
+		expect(label(eventsReceived({ tableId: A, events: [talk(3, "gm-a")] }))).toBe("1");
+	});
+
+	it("a message that came live before the snapshot, or the page, is counted once", () => {
+		const early = eventsReceived({ tableId: A, events: [talk(2)] });
+		expect(conversationUnreadLabel(reduce(pending(A), early, opened[1]!))).toBe("1");
+		expect(label(eventsReceived({ tableId: A, events: [talk(5)] }), page([3, 4, 5], 1, 4))).toBe(
+			"4",
+		);
+	});
+
+	it("reading empties it at once, for the table on screen only", () => {
+		expect(label(conversationRead({ tableId: A, seq: 2 }))).toBeNull();
+		expect(label(conversationRead({ tableId: B, seq: 2 }))).toBe("1");
+		expect(label(conversationRead({ tableId: A, seq: 2 }), ...live(3))).toBe("1");
+	});
+
+	it("a page counted before the server knew of my reading does not bring it back", () => {
+		const read = conversationRead({ tableId: A, seq: 2 });
+		expect(label(read, page([], 1, 1))).toBeNull();
+		expect(label(read, page([3], 1, 2))).toBe("1");
+	});
+
+	it("a reload takes the count of the new snapshot", () => {
+		const again = mesa({ headSeq: 2000, conversationCursor: 1, conversationUnread: 10 });
+		expect(label(feedReloadStarted({ tableId: A }), again)).toBe("9+");
+	});
+
+	it("another seat, or another table, starts from what the server says of it", () => {
+		const read = conversationRead({ tableId: A, seq: 2 });
+		const other = mesa({
+			mySeatId: "p2",
+			events: [talk(1), talk(2)],
+			conversationCursor: 0,
+			conversationUnread: 2,
+		});
+		expect(label(read, feedReloadStarted({ tableId: A }), other)).toBe("2");
+		expect(reduce(...opened, pending(B))).toMatchObject({
+			conversationCursor: null,
+			unreadBase: null,
+		});
+	});
+
+	it("what to mark as read is of this table only, and follows the sync cursor", () => {
+		const state = reduce(...opened, eventsReceived({ tableId: A, events: [talk(5)] }));
+		expect(conversationToRead(state, A)).toBe(2);
+		expect(conversationToRead(state, B)).toBeNull();
+		// The page looked at the log up to 4; 5 is still ahead of what is known to be complete.
+		const synced = tableReducer(state, page([3, 4], 1, 3));
+		expect(conversationToRead(synced, A)).toBe(4);
+		expect(conversationToRead(reduce(...opened, ...live(3)), A)).toBe(3);
 	});
 });
 

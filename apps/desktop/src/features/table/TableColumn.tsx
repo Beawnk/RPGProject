@@ -2,11 +2,13 @@ import { cn } from "cn";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConversationName } from "@/features/conversation/ConversationName";
 import { ConversationPanel } from "@/features/conversation/ConversationPanel";
+import { UnreadPill } from "@/features/conversation/UnreadPill";
 import { countOnline } from "@/features/participants/order";
 import { ParticipantsPanel } from "@/features/participants/ParticipantsPanel";
 import { TAB_TRIGGER } from "@/lib/tabTrigger";
 import { tabChosen, type TableTab } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { conversationUnreadLabel } from "@/store/tableSlice";
 import { strings } from "@/strings";
 
 /**
@@ -18,6 +20,7 @@ export function TableColumn({ tableId, inSheet = false }: { tableId: string; inS
 	const dispatch = useAppDispatch();
 	const tab = useAppSelector((state) => state.composer.tabByTable[tableId] ?? "conversation");
 	const onlineCount = useAppSelector(({ table }) => countOnline(table.seats, table.online));
+	const unread = useAppSelector(({ table }) => conversationUnreadLabel(table));
 
 	return (
 		<Tabs
@@ -34,10 +37,13 @@ export function TableColumn({ tableId, inSheet = false }: { tableId: string; inS
 			>
 				<TabsTrigger
 					value="conversation"
-					aria-label={strings.conversation.name}
+					aria-label={
+						unread ? strings.conversation.nameWithUnread(unread) : strings.conversation.name
+					}
 					className={TAB_TRIGGER}
 				>
 					<ConversationName />
+					{unread && <UnreadPill label={unread} />}
 				</TabsTrigger>
 				<TabsTrigger value="participants" className={TAB_TRIGGER}>
 					{strings.participants.tab(onlineCount)}

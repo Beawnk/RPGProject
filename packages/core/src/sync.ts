@@ -2,6 +2,7 @@ import { z } from "./zod";
 import { chapterListSchema, chapterToShow, type Chapter, type ChapterList } from "./chapters";
 import { dropOldEdits, isEdit } from "./edits";
 import {
+	conversationReadFields,
 	mergeEvents,
 	tableEventSchema,
 	type FeedPage,
@@ -351,6 +352,7 @@ export const catchUpPageSchema = z.object({
 	mySeatId: z.string(),
 	seats: seatListSchema,
 	chapters: chapterListSchema,
+	...conversationReadFields,
 });
 
 export type CatchUpPage = z.infer<typeof catchUpPageSchema>;

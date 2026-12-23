@@ -103,6 +103,8 @@ describe("snapshotSchema (wire version 2)", () => {
 		headSeq: 1,
 		story: { chapterNumber: 1, page: page([event(1)]) },
 		conversation: page([]),
+		conversationCursor: 0,
+		conversationUnread: 0,
 	};
 
 	it("carries both windows, the revisioned lists and headSeq", () => {
@@ -118,5 +120,12 @@ describe("snapshotSchema (wire version 2)", () => {
 		delete withoutChapters.chapters;
 		expect(snapshotSchema.safeParse(withoutChapters).success).toBe(false);
 		expect(snapshotSchema.safeParse({ ...snapshot, seats: [] }).success).toBe(false);
+	});
+
+	it("refuses one that does not say what the reader has read (Phase 2 D-29)", () => {
+		for (const field of ["conversationCursor", "conversationUnread"]) {
+			const read = snapshotSchema.safeParse({ ...snapshot, [field]: undefined });
+			expect(read.success, field).toBe(false);
+		}
 	});
 });

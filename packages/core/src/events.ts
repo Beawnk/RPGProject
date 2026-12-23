@@ -1,5 +1,6 @@
 import { z } from "./zod";
 import { chapterListSchema } from "./chapters";
+import { UNREAD_CAP } from "./limits";
 import { seatListSchema } from "./seats";
 import { audienceSchema } from "./visibility";
 
@@ -75,6 +76,16 @@ export const feedPageSchema = z.object({
 });
 
 /**
+ * FEED-03, Phase 2 D-29: what the reader has not seen in the Conversa, in the snapshot and in each
+ * catch-up page: their own read cursor, and how many visible messages of others are above it (up
+ * to UNREAD_CAP), all of them read at the instant of `headSeq`. Never about another seat.
+ */
+export const conversationReadFields = {
+	conversationCursor: z.number().int().nonnegative(),
+	conversationUnread: z.number().int().min(0).max(UNREAD_CAP),
+};
+
+/**
  * Phase 2 D-13, D-33: what a seat needs to open a table: the end of the current chapter (`story`,
  * null when the table has no chapter), the end of the Conversa, both lists with their revisions,
  * and `headSeq`, the newest seq of the table at the instant of the read (visible or not).
@@ -88,6 +99,7 @@ export const snapshotSchema = z.object({
 	headSeq: z.number().int().nonnegative(),
 	story: z.object({ chapterNumber: z.number().int().positive(), page: feedPageSchema }).nullable(),
 	conversation: feedPageSchema,
+	...conversationReadFields,
 });
 
 export type FeedPage = z.infer<typeof feedPageSchema>;

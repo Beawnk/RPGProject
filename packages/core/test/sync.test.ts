@@ -8,6 +8,7 @@ import {
 	applySnapshot,
 	beginReload,
 	CATCH_UP_MAX_EVENTS,
+	catchUpPageSchema,
 	catchUpStep,
 	chapterLoaded,
 	emptyFeedState,
@@ -17,6 +18,7 @@ import {
 	requestChapter,
 	seqQuerySchema,
 	storyMissing,
+	UNREAD_CAP,
 	type CatchUpPage,
 	type Chapter,
 	type ChapterList,
@@ -71,6 +73,8 @@ function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
 		headSeq: 100,
 		story: { chapterNumber: 1, page: page([event(99), event(100)]) },
 		conversation: page([event(1, null)]),
+		conversationCursor: 0,
+		conversationUnread: 0,
 		...overrides,
 	};
 }
@@ -298,9 +302,22 @@ function catchUpPage(events: TableEvent[], overrides: Partial<CatchUpPage> = {})
 		mySeatId: "gm",
 		seats: { revision: 0, items: [] },
 		chapters: list(1, open(1)),
+		conversationCursor: 0,
+		conversationUnread: 0,
 		...overrides,
 	};
 }
+
+describe("the reading fields of a catch-up page (Phase 2 D-29)", () => {
+	it("are required, and the count stops at UNREAD_CAP", () => {
+		const read = (fields: object) =>
+			catchUpPageSchema.safeParse({ ...catchUpPage([]), ...fields }).success;
+		expect(read({ conversationCursor: 7, conversationUnread: UNREAD_CAP })).toBe(true);
+		expect(read({ conversationUnread: UNREAD_CAP + 1 })).toBe(false);
+		expect(read({ conversationCursor: undefined })).toBe(false);
+		expect(read({ conversationUnread: undefined })).toBe(false);
+	});
+});
 
 describe("seqQuerySchema (T-02-05-05)", () => {
 	it("takes digits up to a safe integer, 0 included", () => {

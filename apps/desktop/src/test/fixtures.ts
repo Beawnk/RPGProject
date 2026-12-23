@@ -95,6 +95,8 @@ export function makeCatchUpPage(overrides: Partial<CatchUpPage> = {}): CatchUpPa
 		mySeatId: "gm",
 		seats: makeSeatList(),
 		chapters: makeChapterList(),
+		conversationCursor: 0,
+		conversationUnread: 0,
 		...overrides,
 	};
 }
@@ -128,6 +130,8 @@ export function makeSnapshot({
 						),
 					},
 		conversation: makePage(events.filter((event) => event.chapterNumber === null)),
+		conversationCursor: 0,
+		conversationUnread: 0,
 		...overrides,
 	};
 }

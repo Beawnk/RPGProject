@@ -3,6 +3,7 @@ import {
 	createTableSchema,
 	editMessageSchema,
 	postMessageSchema,
+	readCursorSchema,
 	seqQuerySchema,
 	uuidSchema,
 	type ActiveInvite,
@@ -12,6 +13,7 @@ import type { AppEnv } from "../app";
 import { errorResponse, readJson, respond } from "../errors";
 import {
 	limitByDevice,
+	limitCursorsByDevice,
 	limitReadsByDevice,
 	limitSocketsByIp,
 	limitWritesByDevice,
@@ -194,6 +196,20 @@ tables.get("/:tableId/messages/:seq/versions", limitReadsByDevice, async (c) => 
 
 	const room = c.env.TABLE_ROOM.getByName(tableId.data);
 	return respond(c, await room.versions(c.var.device.deviceId, seq.data));
+});
+
+/**
+ * FEED-03, Phase 2 D-29: how far this seat has read the Conversa. POST, not PUT: the installed app
+ * is cross-origin and cors.ts does not allow PUT. Answers the stored cursor, to this seat only.
+ */
+tables.post("/:tableId/read-cursor", limitCursorsByDevice, async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+
+	const parsed = readCursorSchema.safeParse(await readJson(c));
+	if (!parsed.success) return errorResponse(c, "invalid_input");
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	return respond(c, await room.markRead(c.var.device.deviceId, parsed.data));
 });
 
 /** T-06-02: a single-use, 60-second ticket for this table's WebSocket (members only). */

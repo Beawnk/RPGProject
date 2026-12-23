@@ -13,6 +13,7 @@ import {
 	myTablesSchema,
 	openedChapterSchema,
 	postedMessageSchema,
+	readCursorResultSchema,
 	revokeResultSchema,
 	snapshotSchema,
 	versionsSchema,
@@ -33,6 +34,7 @@ import {
 	type PageQuery,
 	type PostMessageInput,
 	type PostedMessage,
+	type ReadCursorResult,
 	type RevokeResult,
 	type Schema,
 	type Snapshot,
@@ -266,6 +268,16 @@ export function getVersions(tableId: string, seq: number): Promise<Versions> {
 		"GET",
 		`/api/tables/${encodeURIComponent(tableId)}/messages/${seq}/versions`,
 		versionsSchema,
+	);
+}
+
+/** FEED-03 (Phase 2 D-29): this seat has read the Conversa up to `seq`. Nobody else learns it. */
+export function markConversationRead(tableId: string, seq: number): Promise<ReadCursorResult> {
+	return apiFetch(
+		"POST",
+		`/api/tables/${encodeURIComponent(tableId)}/read-cursor`,
+		readCursorResultSchema,
+		{ channel: "conversation", seq },
 	);
 }
 

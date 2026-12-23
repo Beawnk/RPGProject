@@ -17,6 +17,7 @@ export * from "./revision";
 export * from "./chapters";
 export * from "./events";
 export * from "./sync";
+export * from "./unread";
 export * from "./responses";
 export * from "./invite";
 export * from "./messages";

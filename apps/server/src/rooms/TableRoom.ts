@@ -5,6 +5,7 @@ import {
 	INVITE_TTL_MS,
 	MAX_VERSIONS,
 	NOT_IN_PAGES,
+	UNREAD_CAP,
 	WS_TICKET_TTL_MS,
 	actionForMessageType,
 	can,
@@ -22,6 +23,7 @@ import {
 	postMessageSchema,
 	postedEventType,
 	randomBase64Url,
+	readCursorSchema,
 	renameChapterSchema,
 	inviteStatus,
 	isSameEdit,
@@ -33,6 +35,7 @@ import {
 	type ActiveInvite,
 	type Audience,
 	type CatchUpPage,
+	type Channel,
 	type Chapter,
 	type ChapterList,
 	type ErrorCode,
@@ -43,6 +46,7 @@ import {
 	type InviteState,
 	type InviteStatus,
 	type PageQuery,
+	type ReadCursorResult,
 	type Result,
 	type Role,
 	type Seat,
@@ -831,6 +835,7 @@ export class TableRoom extends DurableObject<Env> {
 							page: this.feedPage(viewer, "chapter_number = ?", [chapter.number]),
 						},
 			conversation: this.feedPage(viewer, "chapter_number IS NULL", []),
+			...this.conversationRead(viewer),
 		});
 	}
 
@@ -915,7 +920,70 @@ export class TableRoom extends DurableObject<Env> {
 			mySeatId: mySeat.value.id,
 			seats: this.seatList(),
 			chapters: this.chapterList(),
+			...this.conversationRead(mySeat.value),
 		});
+	}
+
+	/**
+	 * FEED-03, Phase 2 D-29: this seat has read a channel up to `seq`. The cursor only moves forward,
+	 * so a late request never brings unread messages back, and one above the end of the log is
+	 * refused, because it would hide messages still to come (T-02-12-04). What somebody has read is
+	 * theirs alone: nothing is broadcast, and only their own reads carry it (T-02-12-02).
+	 */
+	markRead(deviceId: string, raw: unknown): Result<ReadCursorResult> {
+		const parsed = readCursorSchema.safeParse(raw);
+		if (!parsed.success) return fail("invalid_input");
+		const { channel, seq } = parsed.data;
+
+		if (!this.meta()) return fail("table_not_found");
+		const seat = this.memberOf(deviceId);
+		if (!seat.ok) return seat;
+		if (seq > this.headSeq()) return fail("invalid_input");
+
+		const stored = this.readCursor(seat.value.id, channel);
+		if (seq <= stored) return ok({ seq: stored });
+		this.sql.exec(
+			"INSERT INTO read_cursors (seat_id, channel, seq) VALUES (?, ?, ?) ON CONFLICT (seat_id, channel) DO UPDATE SET seq = excluded.seq",
+			seat.value.id,
+			channel,
+			seq,
+		);
+		return ok({ seq });
+	}
+
+	/** The last seq a seat has read in a channel; 0 for a seat that never read it. */
+	private readCursor(seatId: string, channel: Channel): number {
+		const row = this.sql
+			.exec<{ seq: number }>(
+				"SELECT seq FROM read_cursors WHERE seat_id = ? AND channel = ?",
+				seatId,
+				channel,
+			)
+			.toArray()[0];
+		return row?.seq ?? 0;
+	}
+
+	/** What the snapshot and the catch-up tell a seat about its own reading of the Conversa. */
+	private conversationRead(viewer: Viewer) {
+		const conversationCursor = this.readCursor(viewer.id, "conversation");
+		return {
+			conversationCursor,
+			conversationUnread: this.conversationUnread(viewer, conversationCursor),
+		};
+	}
+
+	/**
+	 * How many messages of the Conversa above the cursor are news to this seat, UNREAD_CAP at most:
+	 * the same rule as core countUnread. Counted over readVisible, so a whisper between others is
+	 * not even a number to somebody who may not read it (T-02-12-01).
+	 */
+	private conversationUnread(viewer: Viewer, cursor: number): number {
+		return this.readVisible(viewer, {
+			where: "type = 'ooc' AND chapter_number IS NULL AND seat_id <> ? AND seq > ?",
+			params: [viewer.id, cursor],
+			order: "ASC",
+			limit: UNREAD_CAP,
+		}).events.length;
 	}
 
 	/** The newest seq of the table, visible to the reader or not (0 for an empty log). */

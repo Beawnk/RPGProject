@@ -29,6 +29,10 @@ export const CATCH_UP_MAX_EVENTS = 1000;
  * grows without limit. Older edits in between stay stored and are left out of the answer.
  */
 export const MAX_VERSIONS = 100;
+/** Phase 2 D-29: the count of unread messages stops here, and the screen shows "9+". */
+export const UNREAD_CAP = 10;
+/** Reads of the Conversa are sent to the server together, this long after the last one. */
+export const READ_CURSOR_DELAY_MS = 2000;
 /** Wait before a failed catch-up (or snapshot) is asked again, while the socket stays open. */
 export const CATCH_UP_RETRY_MS = 3000;
 /** Lifetime of a one-time WebSocket ticket, in milliseconds. */

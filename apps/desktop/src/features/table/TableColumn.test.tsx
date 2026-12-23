@@ -4,19 +4,21 @@ import type { PostedMessage } from "@rpg/core";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ApiError, postMessage } from "@/services/api";
+import { ApiError, markConversationRead, postMessage } from "@/services/api";
+import { tabChosen } from "@/store/composerSlice";
 import { connectionChanged } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
-import { presenceChanged, snapshotLoaded } from "@/store/tableSlice";
-import { makeSnapshot } from "@/test/fixtures";
+import { eventsReceived, presenceChanged, snapshotLoaded, syncAdvanced } from "@/store/tableSlice";
+import { makeEvent, makeSnapshot } from "@/test/fixtures";
 import { TableColumn } from "./TableColumn";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
-	return { ...actual, postMessage: vi.fn() };
+	return { ...actual, postMessage: vi.fn(), markConversationRead: vi.fn() };
 });
 
 const postMessageMock = vi.mocked(postMessage);
+const markReadMock = vi.mocked(markConversationRead);
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 
 function openStore(): AppStore {
@@ -43,6 +45,8 @@ const box = () => screen.getByRole("textbox", { name: "Mensagem na Conversa" });
 
 beforeEach(() => {
 	postMessageMock.mockReset();
+	markReadMock.mockReset();
+	markReadMock.mockImplementation(async (_, seq) => ({ seq }));
 });
 
 describe("TableColumn (Phase 2 D-06)", () => {
@@ -111,5 +115,69 @@ describe("TableColumn (Phase 2 D-06)", () => {
 		expect(box()).toBeDisabled();
 		await userEvent.click(tab("Participantes · 0"));
 		expect(screen.getByTestId("participants-skeleton").children).toHaveLength(3);
+	});
+});
+
+describe("the unread pill of the Conversa (FEED-03, UI-SPEC Não lidas)", () => {
+	/** A message of the Conversa by somebody else, arriving live. */
+	const arrive = (store: AppStore, ...seqs: number[]) =>
+		act(() => {
+			const events = seqs.map((seq) =>
+				makeEvent({ seq, type: "ooc", seatId: "p1", body: `msg ${seq}`, chapterNumber: null }),
+			);
+			store.dispatch(eventsReceived({ tableId: TABLE_ID, events }));
+			store.dispatch(syncAdvanced({ tableId: TABLE_ID, through: seqs.at(-1)! }));
+		});
+	const conversationTab = () => screen.getAllByRole("tab")[0]!;
+
+	it("shows what is new to whoever is in 'Participantes': none, 1, 9, then 9+", async () => {
+		const store = openStore();
+		renderColumn(store);
+		await userEvent.click(tab("Participantes · 1"));
+		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC)");
+		expect(conversationTab()).toHaveTextContent(/^Conversa \(OOC\)$/);
+
+		arrive(store, 1);
+		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC), 1 mensagem nova");
+		const pill = screen.getByText("1");
+		expect(conversationTab()).toContainElement(pill);
+		expect(pill).toHaveClass("h-5", "min-w-5", "bg-primary", "text-primary-foreground");
+		expect(pill).toHaveClass("text-sm", "font-semibold");
+
+		arrive(store, 2, 3, 4, 5, 6, 7, 8, 9);
+		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC), 9 mensagens novas");
+		arrive(store, 10);
+		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC), 9+ mensagens novas");
+		expect(screen.getByText("9+")).toBeInTheDocument();
+		expect(markReadMock).not.toHaveBeenCalled();
+	});
+
+	it("opening the tab takes the pill away and tells the server how far it was read", async () => {
+		const store = openStore();
+		renderColumn(store);
+		await userEvent.click(tab("Participantes · 1"));
+		arrive(store, 1, 2, 3);
+		await userEvent.click(tab("Conversa (OOC), 3 mensagens novas"));
+		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC)");
+		expect(markReadMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 3);
+	});
+
+	it("counts what the server says was left from before, older than the messages loaded", async () => {
+		const store = makeStore();
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({
+					table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+					headSeq: 300,
+					conversationCursor: 12,
+					conversationUnread: 4,
+				}),
+			),
+		);
+		store.dispatch(tabChosen({ tableId: TABLE_ID, tab: "participants" }));
+		renderColumn(store);
+		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC), 4 mensagens novas");
+		arrive(store, 301);
+		expect(conversationTab()).toHaveAccessibleName("Conversa (OOC), 5 mensagens novas");
 	});
 });

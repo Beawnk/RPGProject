@@ -58,3 +58,15 @@ export const limitReadsByDevice = createMiddleware<AppEnv>(async (c, next) => {
 	if (!success) return errorResponse(c, "rate_limited");
 	await next();
 });
+
+/**
+ * T-02-12-03: read cursors, 60 per 60 s per device. Same MESSAGE_LIMITER binding, but its own
+ * `cursor:` bucket: the app sends them by itself, so they never eat into what the person does.
+ */
+export const limitCursorsByDevice = createMiddleware<AppEnv>(async (c, next) => {
+	const { success } = await c.env.MESSAGE_LIMITER.limit({
+		key: `cursor:${c.var.device.deviceId}`,
+	});
+	if (!success) return errorResponse(c, "rate_limited");
+	await next();
+});

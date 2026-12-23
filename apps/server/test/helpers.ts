@@ -264,6 +264,19 @@ export function getVersions(
 	return call(`/api/tables/${tableId}/messages/${seq}/versions`, authed(token));
 }
 
+/** POST /read-cursor (FEED-03, Phase 2 D-29): this seat has read the Conversa up to `seq`. */
+export function postReadCursor(
+	token: string,
+	tableId: string,
+	seq: unknown,
+	extra: Record<string, unknown> = {},
+): Promise<Response> {
+	return call(
+		`/api/tables/${tableId}/read-cursor`,
+		authed(token, json({ channel: "conversation", seq, ...extra })),
+	);
+}
+
 export async function snapshotOf(token: string, tableId: string): Promise<Snapshot> {
 	const response = await call(`/api/tables/${tableId}/snapshot`, authed(token));
 	expect(response.status).toBe(200);

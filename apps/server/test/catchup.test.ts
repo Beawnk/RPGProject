@@ -16,6 +16,7 @@ import {
 	openChapter,
 	postConversation,
 	postEdit,
+	postReadCursor,
 	postStory,
 	postWhisper,
 	seatIdOf,
@@ -214,6 +215,26 @@ describe("GET /api/tables/:tableId/events (FEED-08, Phase 2 D-27)", () => {
 		expect(pages[0]!.seats.items.find((seat) => seat.id === seats.bia)?.displayName).toBe(
 			"Bia Costa",
 		);
+	});
+
+	it("every page says how much of the Conversa is unread, counted to the end of the log (D-29)", async () => {
+		const { gm, ana, bia, seats, tableId } = await setUp();
+		await created(postConversation(gm, tableId, { text: "Oi" }));
+		const { headSeq } = await snapshotOf(ana, tableId);
+		expect((await postReadCursor(ana, tableId, headSeq)).status).toBe(200);
+		await created(postConversation(bia, tableId, { text: "Volto já." }));
+		await created(postConversation(bia, tableId, { text: "oculto", to: [seats.caio] }));
+		await insertEvents(tableId, numbered(seats.gm, 230));
+		await created(postConversation(gm, tableId, { text: "Certo." }));
+
+		const { pages } = await catchUpAll(ana, tableId, headSeq);
+		expect(pages).toHaveLength(2);
+		for (const page of pages) {
+			expect(page).toMatchObject({ conversationCursor: headSeq, conversationUnread: 2 });
+		}
+		// The GM, who never read it: every message of Bia, the whisper too, and not their own.
+		const forGm = await catchUpAll(gm, tableId, headSeq);
+		expect(forGm.pages[0]).toMatchObject({ conversationCursor: 0, conversationUnread: 2 });
 	});
 
 	it("refuses an `after` that is not a seq with 400 invalid_input (T-02-05-05)", async () => {

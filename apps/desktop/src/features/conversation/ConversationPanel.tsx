@@ -11,6 +11,7 @@ import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import { ConversationComposer } from "./ConversationComposer";
 import { ConversationItem } from "./ConversationItem";
+import { useConversationRead } from "./useConversationRead";
 
 const s = strings.conversation;
 
@@ -24,12 +25,14 @@ export function ConversationPanel({ tableId }: { tableId: string }) {
 	const now = useNow();
 	const rows = conversation ? buildFeedRows(conversation, null, seats, now) : [];
 	const last = rows.at(-1);
-	const { scrollerRef, showNew, jumpToEnd, resumeGlide, scrollerProps } = useFeedScroll({
+	const scroll = useFeedScroll({
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
 		opening: feedOpening,
 		editing: useIsEditingIn(rows),
 	});
+	const { scrollerRef, showNew, jumpToEnd, atBottom, resumeGlide, scrollerProps } = scroll;
+	useConversationRead({ tableId, atBottom });
 	const paging = useFeedPaging({ scrollerRef, channel: "conversation", resumeGlide });
 
 	return (

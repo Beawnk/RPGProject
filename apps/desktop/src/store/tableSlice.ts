@@ -10,13 +10,20 @@ import {
 	chapterLoaded,
 	emptyFeedState,
 	isNewerRevision,
+	nothingRead,
 	pageCursor,
+	readThrough,
 	receiveEvents,
 	requestChapter,
+	seqToRead,
 	storyMissing,
+	takeServerCount,
+	unreadLabel,
+	unreadTotal,
 	type CatchUpPage,
 	type Channel,
 	type ChapterList,
+	type ConversationReading,
 	type FeedPage,
 	type FeedState,
 	type PageDirection,
@@ -40,7 +47,11 @@ export type TableStatus = "idle" | "loading" | "ready" | "error";
 /** One side of a window: nothing going on, its page on the way, or waiting for "Tentar de novo". */
 export type PageStatus = "idle" | "loading" | "failed";
 
-export interface TableState {
+/**
+ * `conversationCursor` and `unreadBase` (core unread.ts): how far this person has read the
+ * Conversa, and the server's last count of what they have not.
+ */
+export interface TableState extends ConversationReading {
 	tableId: string | null;
 	table: Snapshot["table"] | null;
 	mySeatId: string | null;
@@ -90,6 +101,7 @@ const initialState: TableState = {
 	status: "idle",
 	loadError: null,
 	online: [],
+	...nothingRead,
 };
 
 /**
@@ -139,9 +151,32 @@ function takeFeed(state: TableState, feed: FeedState): void {
 	state.feed = feed;
 }
 
+/** Copies the two fields only: core answers the whole state it was given when nothing changed. */
+function takeReading(
+	state: TableState,
+	{ conversationCursor, unreadBase }: ConversationReading,
+): void {
+	state.conversationCursor = conversationCursor;
+	state.unreadBase = unreadBase;
+}
+
 /** The session whose messages still have to be asked for: on screen, not loaded, not requested. */
 export function unrequestedStory({ feed, storyRequest }: TableState): number | null {
 	return storyMissing(feed) && storyRequest === null ? feed.viewedChapter : null;
+}
+
+/** The pill of the Conversa: "1" to "9", "9+", or null when there is nothing new. */
+export function conversationUnreadLabel(table: TableState): string | null {
+	const { feed, mySeatId, conversationCursor: cursor, unreadBase: base } = table;
+	if (mySeatId === null || cursor === null || base === null) return null;
+	const events = feed.conversation?.events ?? [];
+	return unreadLabel(unreadTotal({ base, events, cursor, viewerId: mySeatId }));
+}
+
+/** What to mark as read when the end of this table's Conversa is seen (core seqToRead). */
+export function conversationToRead(table: TableState, tableId: string): number | null {
+	if (table.mySeatId === null || !isCurrent(table, tableId)) return null;
+	return seqToRead(table.feed, table, table.mySeatId);
 }
 
 /** D-13: reads the table's snapshot, then remembers this table as the last one opened. */
@@ -314,8 +349,11 @@ const tableSlice = createSlice({
 			if (state.tableId === null) state.tableId = table.id;
 			else if (!isCurrent(state, table.id)) return;
 			if (state.feed.syncedThrough === null) {
+				// A cursor belongs to one seat: another one starts from what the server says.
+				if (state.mySeatId !== mySeatId) Object.assign(state, nothingRead);
 				state.table = table;
 				state.mySeatId = mySeatId;
+				takeReading(state, takeServerCount(state, action.payload));
 				state.feedOpening += 1;
 				// A page still on its way was read before this: its messages may have been edited since,
 				// and nothing would say so (FEED-05). It is asked for again.
@@ -343,6 +381,7 @@ const tableSlice = createSlice({
 			takeSeats(state, page.seats);
 			takeFeed(state, applyCatchUp(state.feed, page));
 			if (state.feed.syncedThrough !== null) {
+				takeReading(state, takeServerCount(state, page));
 				state.status = "ready";
 				state.loadError = null;
 			}
@@ -360,6 +399,11 @@ const tableSlice = createSlice({
 			if (!isCurrent(state, action.payload.tableId)) return;
 			state.seatsRevision = null;
 			takeFeed(state, beginReload(state.feed));
+		},
+		/** FEED-03 (Phase 2 D-06): the person saw the end of the Conversa; the pill goes away at once. */
+		conversationRead: (state, action: PayloadAction<{ tableId: string; seq: number }>) => {
+			if (!isCurrent(state, action.payload.tableId)) return;
+			takeReading(state, readThrough(state, action.payload.seq));
 		},
 		/** T-02-05-04: the table refused this device while it was open; the screen shows why. */
 		tableRefused: (state, action: PayloadAction<{ tableId: string; code: ApiError["code"] }>) => {
@@ -447,6 +491,7 @@ export const {
 	catchUpApplied,
 	syncAdvanced,
 	feedReloadStarted,
+	conversationRead,
 	tableRefused,
 	chaptersUpdated,
 	seatsUpdated,

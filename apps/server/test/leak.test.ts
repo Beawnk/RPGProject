@@ -16,6 +16,7 @@ import {
 	openChapter,
 	postConversation,
 	postEdit,
+	postReadCursor,
 	postStory,
 	postWhisper,
 	previewInvite,
@@ -267,6 +268,51 @@ describe("whisper leak matrix (ACCS-06, Phase 2 D-26)", () => {
 		};
 		await checkFrames(table, scenario);
 		checkEverythingReceived(table, scenario);
+	});
+});
+
+describe("what a person has read is theirs alone (FEED-03, Phase 2 D-29, T-02-12-02)", () => {
+	/**
+	 * The cursor as a canary: a number that is nobody's seq, below the end of the log. Wherever it
+	 * shows up in a raw body or frame, it is Ana's cursor.
+	 */
+	const CURSOR = 918_273_645;
+
+	it("Ana's cursor is in her own reads, and in nothing any other seat receives, the GM included", async () => {
+		const table = await setUpTable();
+		const { tableId, seats, seatIds, everyone } = table;
+		const whisper = await sendWhisper(table, { channel: "conversation", from: "Bea", to: ["Ana"] });
+		const room = env.TABLE_ROOM.getByName(tableId);
+		// A row far ahead, so the log ends after the canary.
+		await runInDurableObject(room, (_room: TableRoom, state) => {
+			state.storage.sql.exec(
+				"INSERT INTO events (seq, type, seat_id, body, created_at) VALUES (?, 'ooc', ?, 'longe', 1)",
+				CURSOR + 1000,
+				seatIds.Bia,
+			);
+		});
+		const answer = await seats.Ana.record(
+			"POST /read-cursor",
+			postReadCursor(seats.Ana.token, tableId, CURSOR),
+			200,
+		);
+		expect(answer).toBe(JSON.stringify({ seq: CURSOR }));
+
+		// The public marker comes after the cursor on every socket, and every read path runs over it.
+		await checkFrames(table, whisper);
+		await checkReadPaths(everyone, whisper);
+		const holding = (raw: string[]) => raw.filter((text) => text.includes(String(CURSOR))).length;
+		// Positive control: her answer, her snapshot and her catch-up, and no frame, not even hers.
+		expect(holding(seats.Ana.bodies)).toBe(3);
+		for (const seat of everyone) {
+			expect(holding(seat.frames), `frames of ${seat.name}`).toBe(0);
+			if (seat !== seats.Ana) expect(holding(seat.bodies), `answers to ${seat.name}`).toBe(0);
+		}
+		// The others still have their own, untouched.
+		for (const name of ["Bea", "Bia", "Caio"] as const) {
+			const own = seats[name].bodies.filter((body) => body.includes('"conversationCursor":0'));
+			expect(own, `reads of ${name}`).toHaveLength(2);
+		}
 	});
 });
 
