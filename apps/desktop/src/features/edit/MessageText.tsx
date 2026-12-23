@@ -10,9 +10,7 @@ import { useEditingOf } from "./editing";
  */
 export function MessageText({ event, className }: { event: CurrentEvent; className?: string }) {
 	const editing = useEditingOf(event.seq);
-	if (editing) {
-		return <EditBox editing={editing} channel={event.type === "ooc" ? "conversation" : "story"} />;
-	}
+	if (editing) return <EditBox editing={editing} event={event} />;
 	return (
 		<p className={cn("whitespace-pre-wrap wrap-anywhere text-foreground", className)}>
 			{event.body}

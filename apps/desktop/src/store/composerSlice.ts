@@ -40,6 +40,11 @@ export interface Editing {
 	sendState: SendState;
 	/** Why the last save failed; missing unless `sendState` is "failed". */
 	failedWith?: ErrorCode | "network";
+	/**
+	 * Set when the last save was refused because its session is closed: the chapter revision the
+	 * author held. The refusal is about that list only, like Draft.refusedRevision.
+	 */
+	refusedRevision?: number | null;
 }
 
 /** One closing of a session: reopening and closing it again is another one. */
@@ -150,21 +155,30 @@ const composerSlice = createSlice({
 			editing.text = action.payload.text;
 			if (editing.sendState === "failed") editing.sendState = "idle";
 			delete editing.failedWith;
+			delete editing.refusedRevision;
 		},
 		editSending: ({ editing }, action: PayloadAction<{ cmdId: string; signature: string }>) => {
 			if (!editing) return;
 			editing.pending = action.payload;
 			editing.sendState = "sending";
 			delete editing.failedWith;
+			delete editing.refusedRevision;
 		},
 		/** Text and id stay, for "Tentar de novo". Counts only for the save still pending. */
 		editFailed: (
 			{ editing },
-			action: PayloadAction<{ cmdId: string; code: ErrorCode | "network" }>,
+			action: PayloadAction<{
+				cmdId: string;
+				code: ErrorCode | "network";
+				refusedRevision?: number | null;
+			}>,
 		) => {
 			if (editing?.pending?.cmdId !== action.payload.cmdId) return;
 			editing.sendState = "failed";
 			editing.failedWith = action.payload.code;
+			if (action.payload.refusedRevision !== undefined) {
+				editing.refusedRevision = action.payload.refusedRevision;
+			}
 		},
 		/** Discarded, or saved: with a `cmdId`, only the edit that save belongs to. */
 		editClosed: (state, action: PayloadAction<{ cmdId: string } | undefined>) => {

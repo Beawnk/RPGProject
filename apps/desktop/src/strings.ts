@@ -373,6 +373,8 @@ export const strings = {
 		/** Below the box, instead of a dead button with no reason. */
 		empty: "A mensagem não pode ficar vazia. Para desistir, use Descartar edição.",
 		discard: "Descartar edição",
+		/** In place of the other two, once the session closed and the text is only there to copy. */
+		close: "Fechar edição",
 		save: "Salvar edição",
 		saving: "Salvando…",
 		saveError: "Não foi possível salvar a edição. Seu texto continua aqui.",
