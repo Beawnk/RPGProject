@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-15-PLAN.md
+stopped_at: 02-16 task 2 done (published), task 3 waits for the author (two-computer test)
 last_updated: "2026-12-23T18:00:49.345Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 02 execution started
@@ -218,5 +218,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-23T18:00:49.066Z
-Stopped at: Completed 02-15-PLAN.md
-Resume file: None
+Stopped at: 02-16 task 2 done (published), task 3 waits for the author (two-computer test)
+Resume file: .planning/phases/02-feed-completo-e-segredos-por-assento/.continue-here.md
