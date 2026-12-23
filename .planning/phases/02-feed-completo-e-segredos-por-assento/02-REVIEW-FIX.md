@@ -3,9 +3,9 @@ phase: 02-feed-completo-e-segredos-por-assento
 fixed_at: 2026-12-22T21:45:00-03:00
 review_path: .planning/phases/02-feed-completo-e-segredos-por-assento/02-REVIEW.md
 iteration: 1
-fix_scope: critical_warning
-findings_in_scope: 4
-fixed: 4
+fix_scope: all
+findings_in_scope: 7
+fixed: 7
 skipped: 0
 status: all_fixed
 ---
@@ -13,9 +13,9 @@ status: all_fixed
 # Phase 2: Code Review Fix Report (plans 02-01 to 02-09)
 
 **Source review:** 02-REVIEW.md (0 critical, 4 warning, 3 info)
-**Where:** main checkout, branch `master`, by the orchestrator (no fixer agent). No dependency added, nothing pushed or deployed. The server code did not change.
+**Where:** main checkout, branch `master`, by the orchestrator (no fixer agent). No dependency added, nothing pushed or deployed. The server code changed only for IN-03.
 
-**Final gate:** typecheck, lint, `check:pins` and `prettier --check` ok; `vitest run` 77 files, **1156 tests passed** (1134 before).
+**Final gate:** typecheck, lint, `check:pins` and `prettier --check` ok; `vitest run` 77 files, **1184 tests passed** (1134 before the fixes, 1156 after the warnings).
 
 ## Fixed Issues
 
@@ -49,8 +49,23 @@ status: all_fixed
 
 **Seen in the local app** (1280x800, GM seat, throwaway database): WR-03 and WR-04. WR-01 and WR-02 are timing problems and were checked by tests only.
 
-## Not fixed (Info, out of scope)
+### IN-01: look-alike names and invisible messages
 
-- **IN-01:** the numbering covers names that differ by invisible characters. Still open: `normalizeName` accepts them, and a message made only of U+200B is accepted.
-- **IN-02:** in a session read from its beginning and then reopened, new messages do not show. No pending plan covers it.
-- **IN-03:** the server answers a repeated `clientCmdId` with the old event even when the text or recipients differ.
+**Commit:** fb27d26
+**Files:** `packages/core/src/text.ts` and its test
+**Applied fix:** `normalizeName` keeps U+200D and variation selectors only inside an emoji and removes every other invisible character. `normalizeText` turns a text with nothing visible (U+200B, U+3164, U+2800 and others) into an empty one, so the button stays off and the server refuses it. Names already stored change only at the next rename. Table names and session titles follow the same rule.
+**Known limit:** U+200D also shapes letters in some scripts (Sinhala, for example), and there it is removed.
+
+### IN-02: new messages did not show in a session reread from its start and then reopened
+
+**Commit:** 8031258
+**Files:** `tableSlice.ts` (`showChapterEnd`), `useMessageSender.ts`, `ReopenButton.tsx`, and tests
+**Applied fix:** whoever clicks "Reabrir Sessão n" with that session on screen, or sends a message in it, goes to its end, where the new messages are.
+**Kept on purpose:** somebody only reading stays where they are, and new messages wait for the last page, as plan 02-08 asks. Worth a look in the UAT.
+**Checked by:** component tests only, not in the running app.
+
+### IN-03: a repeated `clientCmdId` with other content got the old message back
+
+**Commit:** c624e88
+**Files:** `packages/core/src/messages.ts` (`isSameMessage`), `apps/server/src/rooms/TableRoom.ts`, and tests
+**Applied fix:** type, text and people must match the stored message; otherwise the answer is `invalid_input` and nothing is stored. A real retry still works after the session closed or a recipient left. The comparison uses the row as first written, so the edits of plan 02-10 (separate events) do not affect it.
