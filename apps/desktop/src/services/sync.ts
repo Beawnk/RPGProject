@@ -28,7 +28,7 @@ export function isFinalRefusal(code: ApiError["code"]): boolean {
 /**
  * FEED-08, Phase 2 D-27: brings the table on screen up to date after its socket opened. With a
  * sync cursor it reads the pages of what was missed; without one (first opening, or a reload of
- * D-33) it reads the snapshot, which covers everything. A session on screen with no messages
+ * D-33) it reads the snapshot, which covers everything, unless openTable's got there first. A session on screen with no messages
  * loaded is read last (showChapter, whose failure the feed shows). A failed read waits CATCH_UP_RETRY_MS and goes on from the current cursor, for as
  * long as the socket stays open (socket.ts stops the sync when it closes). A connection that had
  * dropped counts as open only when all of it is on screen. A final refusal (isFinalRefusal) stops
@@ -76,6 +76,8 @@ export function startSync({
 				const snapshot = await read(getSnapshot(tableId));
 				if (stopped) return;
 				if (snapshot === null) continue;
+				// openTable's snapshot got here first: what came after it is a catch-up (WR-01).
+				if (getState().table.feed.syncedThrough !== null) continue;
 				dispatch(snapshotLoaded(snapshot));
 				finished = true;
 			} else {

@@ -107,6 +107,19 @@ describe("startSync, first opening", () => {
 		expect(catchUpMock).not.toHaveBeenCalled();
 	});
 
+	it("catches up instead when openTable's snapshot got there first (WR-01)", async () => {
+		const snapshots = deferred<Snapshot>();
+		getSnapshotMock.mockImplementation(snapshots.request);
+		catchUpMock.mockResolvedValue(pageOf([event(3)]));
+		const sync = start();
+		store.dispatch(snapshotLoaded(makeSnapshot({ events: [event(1), event(2)] })));
+		snapshots.answer(0, makeSnapshot({ events: [event(1), event(2)] }));
+		await flush();
+		expect(catchUpMock).toHaveBeenCalledExactlyOnceWith(A, 2);
+		expect(storySeqs()).toEqual([1, 2, 3]);
+		expect(sync.live()).toBe(true);
+	});
+
 	it("asks for a failed snapshot again after 3 s", async () => {
 		getSnapshotMock.mockImplementationOnce(offline);
 		getSnapshotMock.mockResolvedValue(makeSnapshot({ events: [event(1)] }));

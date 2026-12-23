@@ -9,7 +9,6 @@ import {
 	beginReload,
 	chapterLoaded,
 	emptyFeedState,
-	isLateSnapshot,
 	isNewerRevision,
 	pageCursor,
 	receiveEvents,
@@ -282,19 +281,19 @@ const tableSlice = createSlice({
 	reducers: {
 		/**
 		 * CR-51, CR-52: a snapshot of another table (a late answer) is dropped. For the table on
-		 * screen, core applySnapshot places the events the socket pushed before it arrived. A late
-		 * snapshot (isLateSnapshot) only counts for lists whose revision is newer.
+		 * screen, core applySnapshot places the events the socket pushed before it arrived. Once the
+		 * feed has a cursor, a snapshot only counts for lists whose revision is newer (WR-01).
 		 */
 		snapshotLoaded: (state, action: PayloadAction<Snapshot>) => {
 			const { table, mySeatId, seats } = action.payload;
 			if (state.tableId === null) state.tableId = table.id;
 			else if (!isCurrent(state, table.id)) return;
-			if (!isLateSnapshot(state.feed, action.payload)) {
+			if (state.feed.syncedThrough === null) {
 				state.table = table;
 				state.mySeatId = mySeatId;
+				state.feedOpening += 1;
 			}
 			takeSeats(state, seats);
-			if (state.feed.syncedThrough === null) state.feedOpening += 1;
 			takeFeed(state, applySnapshot(state.feed, action.payload));
 			state.status = "ready";
 			state.loadError = null;

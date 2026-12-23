@@ -11,7 +11,6 @@ import {
 	catchUpStep,
 	chapterLoaded,
 	emptyFeedState,
-	isLateSnapshot,
 	pageCursor,
 	pageQuerySchema,
 	receiveEvents,
@@ -222,25 +221,14 @@ describe("applySnapshot (Phase 2 D-13, D-33)", () => {
 		expect(state.pending).toEqual([]);
 	});
 
-	it("ignores the feed of a late snapshot (headSeq below the cursor)", () => {
-		const state = opened();
-		const late = snapshot({ headSeq: 99, story: { chapterNumber: 1, page: page([event(99)]) } });
-		expect(applySnapshot(state, late)).toBe(state);
-	});
-
-	it("on a later snapshot keeps the live events above its headSeq", () => {
-		const live = receiveEvents(opened(), [event(101), event(103), event(102, null)]);
-		const state = applySnapshot(
-			live,
-			snapshot({
-				headSeq: 101,
-				story: { chapterNumber: 1, page: page([event(100), event(101)]) },
-			}),
-		);
-		expect(seqs(state.story)).toEqual([100, 101, 103]);
-		expect(seqs(state.conversation)).toEqual([1, 102]);
-		expect(state.syncedThrough).toBe(101);
-	});
+	it.each([99, 100, 105])(
+		"changes nothing in the feed once there is a cursor (headSeq %i): the catch-up brings the rest",
+		(headSeq) => {
+			const live = receiveEvents(opened(), [event(101), event(103), event(102, null)]);
+			const again = snapshot({ headSeq, story: { chapterNumber: 1, page: page([event(99)]) } });
+			expect(applySnapshot(live, again)).toBe(live);
+		},
+	);
 
 	it("does not merge the old windows when the cursor was reset (a reload)", () => {
 		const live = receiveEvents(opened(), [event(101)]);
@@ -278,16 +266,11 @@ describe("late answers never undo newer state (Phase 2 D-35)", () => {
 		expect(seqs(state.story)).toEqual([99, 100]);
 	});
 
-	it("asks for the window again when the snapshot is older than a push that reopened a known session", () => {
-		const start = opened({
-			chapters: list(2, closed(1), open(2)),
-			story: { chapterNumber: 2, page: page([event(100, 2)]) },
-		});
-		const reopened = applyChapters(start, list(3, open(1), closed(2)));
+	it("asks for the window when the first snapshot is older than a push that reopened a session", () => {
+		const pushed = applyChapters(emptyFeedState, list(3, open(1), closed(2)));
 		const state = applySnapshot(
-			reopened,
+			pushed,
 			snapshot({
-				headSeq: 100,
 				chapters: list(2, closed(1), open(2)),
 				story: { chapterNumber: 2, page: page([event(100, 2)]) },
 			}),
@@ -296,10 +279,12 @@ describe("late answers never undo newer state (Phase 2 D-35)", () => {
 		expect(storyMissing(state)).toBe(true);
 	});
 
-	it("knows a late snapshot by its headSeq", () => {
-		expect(isLateSnapshot(emptyFeedState, snapshot())).toBe(false);
-		expect(isLateSnapshot(opened(), snapshot({ headSeq: 99 }))).toBe(true);
-		expect(isLateSnapshot(opened(), snapshot({ headSeq: 100 }))).toBe(false);
+	it("takes only a newer chapter list from a second snapshot", () => {
+		const again = snapshot({ headSeq: 105, chapters: list(2, open(1, "O porão")) });
+		const state = applySnapshot(opened(), again);
+		expect(state.chapters[0]!.title).toBe("O porão");
+		expect(state.syncedThrough).toBe(100);
+		expect(seqs(state.story)).toEqual([99, 100]);
 	});
 });
 
@@ -460,10 +445,9 @@ describe("applyCatchUp (Phase 2 D-27)", () => {
 		expect(state.syncedThrough).toBe(105);
 	});
 
-	it("ignores what a snapshot applied meanwhile already covers, so no gap hides in a window", () => {
-		const start = opened();
+	it("ignores what a reload meanwhile already covers, so no gap hides in a window", () => {
 		const loaded = applySnapshot(
-			start,
+			beginReload(opened()),
 			snapshot({
 				headSeq: 400,
 				story: { chapterNumber: 1, page: page([event(390), event(400)], { hasMoreBefore: true }) },
@@ -649,19 +633,36 @@ describe("reading any chapter (FEED-06, Phase 2 D-13)", () => {
 			story: { chapterNumber: 3, page: page([event(105, 3)]) },
 		});
 		const asked = requestChapter(onThree(), 1);
-		expect(applySnapshot(asked, again)).toMatchObject({ viewedChapter: 1, story: null });
-
-		const first = page([event(2), event(3)], { hasMoreAfter: true });
-		const state = applySnapshot(chapterLoaded(asked, 1, first), again);
-		expect(state).toMatchObject({ viewedChapter: 1, story: first, openedFrom: "start" });
-		expect(state.syncedThrough).toBe(105);
+		expect(applySnapshot(asked, again)).toBe(asked);
+		const reading = chapterLoaded(asked, 1, page([event(2), event(3)], { hasMoreAfter: true }));
+		expect(applySnapshot(reading, again)).toBe(reading);
 	});
 
-	it("a second snapshot replaces a chapter closed again since the person opened it", () => {
-		const before = opened({ chapters: list(2, closed(1)), story: null });
-		const reading = chapterLoaded(requestChapter(before, 1), 1, page([event(2)]));
-		const again = snapshot({ headSeq: 110, chapters: list(4, { ...closed(1), closedAt: 90 }) });
-		expect(seqs(applySnapshot(reading, again).story)).toEqual([99, 100]);
+	it("a slow second snapshot never hides a message that came while the person changed session (WR-01)", () => {
+		const again = snapshot({
+			chapters: three,
+			story: { chapterNumber: 3, page: page([event(99, 3), event(100, 3)]) },
+		});
+		// 101 is of the open session, dropped while Sessão 1 is on screen: Sessão 3 loads it again.
+		const away = receiveEvents(requestChapter(onThree(), 1), [event(101, 3)]);
+		const back = applySnapshot(requestChapter(away, 3), again);
+		const state = chapterLoaded(back, 3, page([event(99, 3), event(100, 3), event(101, 3)]));
+		expect(seqs(state.story)).toEqual([99, 100, 101]);
+	});
+
+	it("nor one of a session that was reopened while its page was loading (WR-01)", () => {
+		const reopened = list(4, open(1));
+		const before = opened({ chapters: list(3, closed(1)), story: null });
+		const asked = applyChapters(requestChapter(before, 1), reopened);
+		const live = receiveEvents(asked, [event(102)]);
+		const again = snapshot({
+			headSeq: 102,
+			chapters: reopened,
+			story: { chapterNumber: 1, page: page([event(100), event(102)]) },
+		});
+		// The page was read before 102 was written.
+		const state = chapterLoaded(applySnapshot(live, again), 1, page([event(100)]));
+		expect(seqs(state.story)).toEqual([100, 102]);
 	});
 
 	it("a reload lands on the current one again, at its end (Phase 2 D-33)", () => {

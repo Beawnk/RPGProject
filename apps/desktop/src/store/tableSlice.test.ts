@@ -281,8 +281,10 @@ describe("tableSlice: seat lists ordered by revision (Phase 2 D-35)", () => {
 		expect(state.seatsRevision).toBe(3);
 	});
 
-	it("leaves feed, seats and mySeatId as they were for a late snapshot (headSeq below the cursor)", () => {
+	it("leaves feed, seats and mySeatId as they were for a second snapshot, older or newer", () => {
 		const before = reduce(pending(A), snapshotLoaded(snapshotOf(A, [1, 2, 3])));
+		const newer = { ...snapshotOf(A, [1, 2, 3, 4]), mySeatId: "other-seat" };
+		expect(tableReducer(before, snapshotLoaded(newer))).toEqual(before);
 		const late = { ...snapshotOf(A, [1, 2]), mySeatId: "old-seat" };
 		const after = tableReducer(before, snapshotLoaded(late));
 		expect(after.feed).toEqual(before.feed);

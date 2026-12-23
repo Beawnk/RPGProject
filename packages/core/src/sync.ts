@@ -242,55 +242,25 @@ export function applyNewerPage(
 }
 
 /**
- * True for a snapshot read before the one already applied (its answer took longer). Whatever it
- * says about the feed or the reader's own seat is older than what is on screen.
- */
-export function isLateSnapshot(state: FeedState, snapshot: Snapshot): boolean {
-	return state.syncedThrough !== null && snapshot.headSeq < state.syncedThrough;
-}
-
-/**
- * The person chose the closed chapter on screen (its page is read after the closing, so it lacks
- * nothing), the snapshot says it is closed since the same moment, and the snapshot's list would
- * not move them (chapterToShow): nothing in that chapter can have changed.
- */
-function isSettled(state: FeedState, snapshot: Snapshot): boolean {
-	const viewed = state.viewedChapter;
-	const closedAt = (items: readonly Chapter[]) =>
-		items.find((chapter) => chapter.number === viewed)?.closedAt ?? null;
-	return (
-		state.syncedThrough !== null &&
-		state.openedFrom === "start" &&
-		closedAt(state.chapters) === closedAt(snapshot.chapters.items) &&
-		chapterToShow(viewed, state.chapters, snapshot.chapters.items) === viewed
-	);
-}
-
-/**
- * A snapshot. A late one (isLateSnapshot) changes nothing in the feed. Otherwise its
- * windows replace the held ones, a chapter list newer than the snapshot's is applied on top (the
- * push beat the snapshot), and the events above headSeq that arrived on the socket are placed
- * again. With the cursor reset to null, only `pending` counts as arrived: the old windows are
- * stale and may have a gap before the snapshot.
+ * A snapshot, which counts for the feed only while there is no cursor: on the first opening and
+ * after beginReload. Its windows are the feed, a chapter list newer than its own (the push beat
+ * it) is applied on top, and the events above headSeq that waited in `pending` are placed. The
+ * windows held before a reload are stale and may have a gap before the snapshot, so they go.
  *
- * A snapshot always carries the current chapter. Somebody rereading a closed one (isSettled) keeps
- * it as it is, loaded or loading: a second read of the table never takes them away from it.
+ * With a cursor, a second read of the table brings nothing but a newer chapter list. Replacing
+ * the windows would hide a live message for good: requestChapter drops events counting on the
+ * page it asked for, and that page would be ignored. The catch-up from the cursor brings
+ * whatever is missing (WR-01).
  */
 export function applySnapshot(state: FeedState, snapshot: Snapshot): FeedState {
-	if (isLateSnapshot(state, snapshot)) {
-		return applyChapters(state, snapshot.chapters);
-	}
+	if (state.syncedThrough !== null) return applyChapters(state, snapshot.chapters);
 
 	const loaded: FeedState = {
 		chapters: snapshot.chapters.items,
 		chaptersRevision: snapshot.chapters.revision,
-		...(isSettled(state, snapshot)
-			? { viewedChapter: state.viewedChapter, story: state.story, openedFrom: state.openedFrom }
-			: {
-					viewedChapter: snapshot.story?.chapterNumber ?? null,
-					story: snapshot.story?.page ?? null,
-					openedFrom: "end" as const,
-				}),
+		viewedChapter: snapshot.story?.chapterNumber ?? null,
+		story: snapshot.story?.page ?? null,
+		openedFrom: "end",
 		conversation: snapshot.conversation,
 		pending: [],
 		syncedThrough: snapshot.headSeq,
@@ -299,17 +269,9 @@ export function applySnapshot(state: FeedState, snapshot: Snapshot): FeedState {
 		state.chaptersRevision === null
 			? loaded
 			: applyChapters(loaded, { revision: state.chaptersRevision, items: state.chapters });
-
-	const held =
-		state.syncedThrough === null
-			? state.pending
-			: mergeEvents(state.pending, [
-					...(state.story?.events ?? []),
-					...(state.conversation?.events ?? []),
-				]);
 	return receiveEvents(
 		current,
-		held.filter((event) => event.seq > snapshot.headSeq),
+		state.pending.filter((event) => event.seq > snapshot.headSeq),
 	);
 }
 
@@ -378,7 +340,7 @@ export function advanceCursor(state: FeedState, through: number): FeedState {
 /**
  * A catch-up page: the chapter list first (an older revision is ignored), so events of a session
  * that opened meanwhile have a window to go to; then the events; then the cursor. Events up to
- * the cursor are skipped: a snapshot applied while the page was on its way already covers them,
+ * the cursor are skipped: a reload finished while the page was on its way already covers them,
  * and adding them before its window would hide a gap. While a reload waits for its snapshot
  * (no cursor) the page is stale and changes nothing.
  */
