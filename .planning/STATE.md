@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-12-PLAN.md
-last_updated: "2026-12-23T06:33:57.685Z"
+stopped_at: Completed 02-13-PLAN.md
+last_updated: "2026-12-23T07:00:31.190Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 02 execution started
-state_head: 6b544ef4a50866da78c20b74f59ff16577a27691
+state_head: 8f851bf03b1118c1ff61ac9f70319fc2f451eb34
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 23
+  completed_plans: 24
   percent: 13
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 13 of 16
+Plan: 14 of 16
 Status: Ready to execute
 Last activity: 2026-12-23 — Phase 02 execution started
 
@@ -81,6 +81,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P10 | 24min | 2 tasks | 45 files |
 | Phase 02 P11 | 16min | 2 tasks | 26 files |
 | Phase 02 P12 | 20min | 2 tasks | 36 files |
+| Phase 02 P13 | 24min | 2 tasks | 41 files |
 
 ## Accumulated Context
 
@@ -165,6 +166,10 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-12: a seat's read cursor (POST /read-cursor) goes only in the answers to that seat, never in a frame; the count goes through readVisible and stops at UNREAD_CAP
 - [Phase 02]: 02-12: what is marked as read never passes the sync cursor, and a client that read further than the server's count keeps its own (core unread.ts)
 - [Phase 02]: 02-12: 'on the screen' is the shown prop of the column (a closing Sheet is still mounted); useConversationUnread is the only source of the pill
+- [Phase 02]: 02-13: a recovery code is redeemed only by TableRoom.redeemCode, one transaction with every check before the first write; memberOf is the only place that says seat_moved, so a new method must find its caller through it
+- [Phase 02]: 02-13: read cursors stay with their seat (the recovered seat never takes the cursor of the one it replaced), and a seat that becomes inactive has its active recovery code revoked
+- [Phase 02]: 02-13: the old device id is for the route and the Directory only, never in an answer, event or frame; a device whose seat moved is SeatRecorder.moved in the leak matrix (exact 410 on every read path)
+- [Phase 02]: 02-13: S2 submits only with a preview on screen (codePreviewSchema by kind); a recovery creates a device through ensureDeviceForSeat and never renames one
 
 ### Pending Todos
 
@@ -204,6 +209,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T06:33:57.383Z
-Stopped at: Completed 02-12-PLAN.md
+Last session: 2026-12-23T07:00:30.915Z
+Stopped at: Completed 02-13-PLAN.md
 Resume file: None
