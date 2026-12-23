@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { copyText } from "@/lib/clipboard";
 import { strings } from "@/strings";
@@ -9,7 +9,7 @@ export const COPIED_MS = 2000;
 
 interface CopyButtonProps {
 	text: string;
-	label: string;
+	label: ReactNode;
 	variant?: "outline" | "secondary";
 	className?: string;
 	/** Called when the clipboard refuses: the caller selects the related text. */

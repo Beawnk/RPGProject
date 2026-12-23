@@ -13,6 +13,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RecoveryDialog } from "@/features/recovery/RecoveryDialog";
 import { initials } from "@/lib/initials";
+import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import type { ParticipantView } from "./order";
 
@@ -78,6 +79,8 @@ export function ParticipantRow({
 function SeatOptions({ tableId, seatId, name }: { tableId: string; seatId: string; name: string }) {
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = useState(false);
+	/** Goes into the message the GM copies; the menu only exists with the table loaded. */
+	const tableName = useAppSelector((state) => state.table.table?.name ?? "");
 	return (
 		<>
 			<DropdownMenu>
@@ -107,6 +110,7 @@ function SeatOptions({ tableId, seatId, name }: { tableId: string; seatId: strin
 			{/* Outside the menu, whose items unmount when it closes. */}
 			<RecoveryDialog
 				tableId={tableId}
+				tableName={tableName}
 				seatId={seatId}
 				name={name}
 				open={open}

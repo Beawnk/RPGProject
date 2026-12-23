@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ActiveInvite } from "@rpg/core";
+import { extractInviteCode, type ActiveInvite } from "@rpg/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { inviteLink } from "@/features/invite/link";
 import { copyText } from "@/lib/clipboard";
@@ -166,6 +166,8 @@ describe("D3 copies", () => {
 		const { user } = await openWithCode();
 		await user.click(button("Copiar mensagem para Ana"));
 		expect(copyTextMock).toHaveBeenCalledExactlyOnceWith(MESSAGE);
+		// Pasted whole into the code field of S2, it still gives the code.
+		expect(extractInviteCode(MESSAGE)).toBe("K7M3QX");
 		expect(await screen.findByRole("button", { name: "Copiado!" })).toBeInTheDocument();
 		expect(screen.queryByRole("textbox")).toBeNull();
 	});

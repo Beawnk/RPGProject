@@ -110,6 +110,28 @@ export const strings = {
 		generating: "Gerando…",
 		codeLabel: "Código",
 		copyCode: "Copiar código",
+		/** "Copiar mensagem para {nome}": split for the button, whole for the fallback text's name. */
+		copyMessageBefore: "Copiar mensagem para ",
+		copyMessageName: (name: string) => `Copiar mensagem para ${name}`,
+		/** Ready to paste in a private chat with that player (UI-SPEC). */
+		message: (parts: {
+			name: string;
+			link: string;
+			code: string;
+			tableName: string;
+			date: string;
+			time: string;
+		}) =>
+			`${parts.name}, abre o app (ou ${parts.link}) e usa o código ${parts.code} em "Entrar com código". Ele devolve seu lugar na mesa "${parts.tableName}" e vale até ${parts.date} às ${parts.time}.`,
+		validUntil: (date: string, time: string) => `Vale até ${date} às ${time}, uma vez só.`,
+		cancel: "Cancelar código",
+		/** "Cancelar o código de {nome}?" */
+		cancelTitleBefore: "Cancelar o código de ",
+		cancelTitleAfter: "?",
+		/** "O código {código} para de funcionar na hora. {nome} continua na mesa no aparelho de agora." */
+		cancelBodyBefore: (code: string) => `O código ${code} para de funcionar na hora. `,
+		cancelBodyAfter: " continua na mesa no aparelho de agora.",
+		keepCode: "Manter código",
 		updateError: "Não foi possível atualizar o código. Tente de novo.",
 		loadError: "Não foi possível carregar o código. Verifique sua internet e tente de novo.",
 		retryLoad: "Tentar de novo",

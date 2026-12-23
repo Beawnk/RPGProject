@@ -201,6 +201,17 @@ describe("the GM gives a player their seat back (D3, ACCS-05)", () => {
 		expect(copyTextMock).toHaveBeenCalledExactlyOnceWith("K7M-3QX");
 	});
 
+	it("the message to copy names the player and the table on screen", async () => {
+		getRecoveryMock.mockResolvedValue({ recovery: code });
+		const { user, dialog } = await openDialog();
+		await user.click(
+			await within(dialog).findByRole("button", { name: "Copiar mensagem para Ana" }),
+		);
+		expect(copyTextMock).toHaveBeenCalledExactlyOnceWith(
+			expect.stringMatching(/^Ana, abre o app .* seu lugar na mesa "A Sala Escura" /),
+		);
+	});
+
 	it("shows the code that is already active, and gives the focus back when it closes", async () => {
 		getRecoveryMock.mockResolvedValue({ recovery: code });
 		const { user, dialog } = await openDialog();

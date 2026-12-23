@@ -14,8 +14,8 @@ import {
 interface ConfirmInviteActionProps {
 	/** The button that opens the confirmation (rendered through AlertDialogTrigger asChild). */
 	children: ReactNode;
-	title: string;
-	body: string;
+	title: ReactNode;
+	body: ReactNode;
 	cancelLabel: string;
 	confirmLabel: string;
 	/** 'destructive' = "Revogar convite" (--destructive-strong); 'primary' = "Gerar código novo". */
@@ -23,7 +23,10 @@ interface ConfirmInviteActionProps {
 	onConfirm: () => void;
 }
 
-/** UI-SPEC "Destructive confirmation": every invite change asks before acting (D1). */
+/**
+ * UI-SPEC "Destructive confirmation": every change of a code asks before acting (D1, and "Cancelar
+ * código" of D3).
+ */
 export function ConfirmInviteAction({
 	children,
 	title,
