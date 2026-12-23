@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Channel, Seat, TableEvent } from "@rpg/core";
+import type { Channel, Chapter, Seat, TableEvent } from "@rpg/core";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -11,11 +11,12 @@ import { ConversationItem } from "@/features/conversation/ConversationItem";
 import { FeedItem } from "@/features/feed/FeedItem";
 import { connectionChanged } from "@/store/connectionSlice";
 import { makeStore } from "@/store/store";
-import { snapshotLoaded } from "@/store/tableSlice";
+import { showChapter, snapshotLoaded } from "@/store/tableSlice";
 import {
 	makeChapter,
 	makeChapterList,
 	makeEvent,
+	makePage,
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
@@ -121,7 +122,12 @@ describe("WhisperFrame (UI-SPEC Mensagem sussurrada, D-02, D-03)", () => {
 function showTable(
 	events: TableEvent[],
 	mySeatId: string,
-	{ closed = false, people = seats }: { closed?: boolean; people?: Seat[] } = {},
+	{
+		closed = false,
+		people = seats,
+		chapters = [makeChapter({ closedAt: closed ? 9 : null })],
+		viewed,
+	}: { closed?: boolean; people?: Seat[]; chapters?: Chapter[]; viewed?: number } = {},
 ) {
 	const store = makeStore();
 	store.dispatch(
@@ -130,11 +136,17 @@ function showTable(
 				table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
 				mySeatId,
 				seats: makeSeatList(people),
-				chapters: makeChapterList([makeChapter({ closedAt: closed ? 9 : null })]),
+				chapters: makeChapterList(chapters),
 				events,
 			}),
 		),
 	);
+	if (viewed !== undefined) {
+		const arg = { tableId: TABLE_ID, number: viewed };
+		store.dispatch(showChapter.pending("request", arg));
+		const read = makePage(events.filter((event) => event.chapterNumber === viewed));
+		store.dispatch(showChapter.fulfilled(read, "request", arg));
+	}
 	store.dispatch(connectionChanged("open"));
 	render(
 		<Provider store={store}>
@@ -210,6 +222,13 @@ describe("Responder em sussurro (UI-SPEC)", () => {
 		expect(replyButton()).toBe(
 			within(conversation).getByRole("button", { name: "Responder em sussurro" }),
 		);
+	});
+
+	it("does not show in an old session while another one is open (WR-03)", () => {
+		const chapters = [makeChapter({ closedAt: 9 }), makeChapter({ number: 2, openedAt: 10 })];
+		showTable([whisper(), whisper({ seq: 2, chapterNumber: 2 })], "ana", { chapters, viewed: 1 });
+		expect(screen.getByText("Sussurro de Bea para você.")).toBeInTheDocument();
+		expect(replyButton()).toBeNull();
 	});
 });
 

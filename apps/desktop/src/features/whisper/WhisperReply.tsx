@@ -10,14 +10,18 @@ import { replyRecipients } from "./labels";
 /**
  * UI-SPEC "Responder em sussurro": points the composer the whisper came from at its author and
  * the other people in it, and moves the focus there. Not offered to the author, when nobody
- * would be left to answer, or in the story while no session is open (there is no composer).
+ * would be left to answer, or in the story unless the open session is on screen: with none open,
+ * or while an old one is reread, there is no composer, and the click would silently change who
+ * the open session's one writes to (WR-03).
  */
 export function WhisperReply({ event }: { event: TableEvent }) {
 	const dispatch = useAppDispatch();
 	const { tableId, seats, mySeatId, feed } = useAppSelector((state) => state.table);
 	const channel: Channel = event.type === "ooc" ? "conversation" : "story";
 	const to = replyRecipients(event, seats, mySeatId);
-	const canWrite = channel === "conversation" || openChapterOf(feed.chapters) !== null;
+	const open = openChapterOf(feed.chapters);
+	const canWrite =
+		channel === "conversation" || (open !== null && open.number === feed.viewedChapter);
 	if (tableId === null || to.length === 0 || !canWrite) return null;
 	return (
 		<Button
