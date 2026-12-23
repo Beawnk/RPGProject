@@ -160,6 +160,7 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-11: a read about something hidden (GET /messages/:seq/versions) answers exactly like one about nothing; a read path without the public marker is whisperOnly in READ_PATHS
 - [Phase 02]: 02-11: an edit caught by a closing session stays read-only to be copied, or closes when nothing changed; a 409 chapter_closed counts only for the chapter revision the author held (refusedRevision)
 - [Phase 02]: 02-11: recovery is proven by comparing the whole feed of a client that dropped with one that stayed (test/fakeRoom.ts); a new event kind goes into playWhileAway
+- [Phase 02]: after 02-11 (author, 2026-12-23): an edit left open when the next session opens over the current one stays as it is (text in memory only, no notice); the notice waits until after v2, see SEED-003
 
 ### Pending Todos
 
