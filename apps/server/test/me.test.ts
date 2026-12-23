@@ -7,8 +7,11 @@ import {
 	createDevice,
 	createGmTable,
 	createInvite,
+	createRecovery,
 	createTable,
 	joinWith,
+	seatIdOf,
+	sleep,
 	visibleEvents,
 	waitFor,
 	type CreatedDevice,
@@ -50,7 +53,56 @@ describe("GET /api/me/tables (D-06)", () => {
 
 		const response = await myTables(stranger.token);
 		expect(response.status).toBe(200);
-		expect(await response.json<MyTables>()).toEqual({ tables: [] });
+		expect(await response.json<MyTables>()).toEqual({ tables: [], moved: [] });
+	});
+
+	it("a table whose seat went to another device is in 'moved', for the old device only (Phase 2 D-22, T-02-15-03)", async () => {
+		const { gm, tableId } = await createGmTable("Bea", "A Sala Escura");
+		const { code: invite } = await createInvite(gm.token, tableId);
+		const ana = await createDevice("Ana");
+		expect((await joinWith(ana.token, invite)).status).toBe(200);
+		const own = await (await createTable(ana.token, "Mesa da Ana")).json<{ tableId: string }>();
+		const listOf = async (token: string) => (await myTables(token)).json<MyTables>();
+		expect((await listOf(ana.token)).moved).toEqual([]);
+
+		const before = Date.now();
+		const { code } = await createRecovery(gm.token, tableId, await seatIdOf(ana.token, tableId));
+		const fresh = await createDevice("Ana");
+		expect((await joinWith(fresh.token, code)).status).toBe(200);
+
+		const old = await listOf(ana.token);
+		expect(old.tables.map((table) => table.tableId)).toEqual([own.tableId]);
+		expect(old.moved).toEqual([
+			{ tableId, tableName: "A Sala Escura", movedAt: expect.any(Number) as number },
+		]);
+		expect(old.moved[0]!.movedAt).toBeGreaterThanOrEqual(before);
+
+		// Nobody else hears of it: not the device that has the seat now, the GM or a stranger.
+		for (const { token } of [fresh, gm, await createDevice("Dani")]) {
+			expect((await listOf(token)).moved).toEqual([]);
+		}
+
+		// The group's invite gives the old device a new seat, and nothing is left of the move.
+		expect((await joinWith(ana.token, invite)).status).toBe(200);
+		const back = await listOf(ana.token);
+		expect(back.tables.map((table) => table.tableId)).toContain(tableId);
+		expect(back.moved).toEqual([]);
+	});
+
+	it("lists the moved tables from the newest move to the oldest", async () => {
+		const ana = await createDevice("Ana");
+		const names = ["Primeira", "Segunda"];
+		for (const name of names) {
+			const { gm, tableId } = await createGmTable("Bea", name);
+			const { code: invite } = await createInvite(gm.token, tableId);
+			expect((await joinWith(ana.token, invite)).status).toBe(200);
+			const { code } = await createRecovery(gm.token, tableId, await seatIdOf(ana.token, tableId));
+			expect((await joinWith((await createDevice("Ana")).token, code)).status).toBe(200);
+			await sleep(5);
+		}
+		const { tables, moved } = await (await myTables(ana.token)).json<MyTables>();
+		expect(tables).toEqual([]);
+		expect(moved.map((table) => table.tableName)).toEqual(["Segunda", "Primeira"]);
 	});
 
 	it("answers 401 without a device token", async () => {

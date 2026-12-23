@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Chapter, Snapshot } from "@rpg/core";
+import type { Chapter, MyTable, Snapshot } from "@rpg/core";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,7 +18,9 @@ import {
 	tableRefused,
 } from "@/store/tableSlice";
 import { strings } from "@/strings";
+import { StartGate } from "./StartGate";
 import { TableScreen } from "./TableScreen";
+import { TablesScreen } from "./TablesScreen";
 import {
 	makeChapter,
 	makeChapterList,
@@ -288,6 +290,96 @@ describe("TableScreen on the old device after a recovery (ACCS-05, Phase 2 D-22)
 		answerSnapshot({ status: 410, body: { error: "seat_moved" } });
 		renderTable();
 		await expectSeatMoved();
+	});
+
+	/** Everything the old device asks: its table answers 410, and GET /api/me/tables this list. */
+	function answerAsOldDevice(tables: MyTable[]) {
+		const moved = [{ tableId: TABLE_ID, tableName: "A Sala Escura", movedAt: 5 }];
+		return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			const [status, body] = url.endsWith("/api/me/tables")
+				? [200, { tables, moved }]
+				: url.endsWith("/api/devices/me")
+					? [200, { deviceId: "dev-ana", displayName: "Ana" }]
+					: [410, { error: "seat_moved" }];
+			return new Response(JSON.stringify(body), {
+				status: status as number,
+				headers: { "Content-Type": "application/json" },
+			});
+		});
+	}
+
+	it("opened by its link, it takes the name from the list, asked for once", async () => {
+		const fetchMock = answerAsOldDevice([]);
+		renderTable();
+		expect(await screen.findByText("A Sala Escura")).toBeInTheDocument();
+		await expectSeatMoved("A Sala Escura");
+		const lists = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/me/tables"));
+		expect(lists).toHaveLength(1);
+	});
+
+	it("reopened at the start, it leaves for S4 with its own notice and is not tried again", async () => {
+		setLastTableId(TABLE_ID);
+		answerAsOldDevice([]);
+		const router = renderTable({ fromStart: true });
+		expect(await screen.findByTestId("tables-screen")).toBeInTheDocument();
+		expect(router.state.location.state).toEqual({ notice: "seatMoved", tableId: TABLE_ID });
+		expect(getLastTableId()).toBeNull();
+	});
+
+	it("reopened at the start and moved while in use, it explains itself where the person is", async () => {
+		const store = await openAsPlayer({ fromStart: true });
+		act(() => {
+			store.dispatch(tableRefused({ tableId: TABLE_ID, code: "seat_moved" }));
+		});
+		await expectSeatMoved("A Sala Escura");
+		expect(screen.queryByTestId("tables-screen")).not.toBeInTheDocument();
+	});
+
+	describe("the whole start of the app", () => {
+		function startApp() {
+			setLastTableId(TABLE_ID);
+			const router = createMemoryRouter(
+				[
+					{ path: "/", element: <StartGate /> },
+					{ path: "/mesa/:tableId", element: <TableScreen /> },
+					{ path: "/mesas", element: <TablesScreen /> },
+				],
+				{ initialEntries: ["/"] },
+			);
+			render(
+				<Provider store={makeStore()}>
+					<RouterProvider router={router} />
+				</Provider>,
+			);
+			return router;
+		}
+
+		it("ends in 'Minhas mesas' with the notice", async () => {
+			answerAsOldDevice([
+				{ tableId: "t2", tableName: "Mesa do Caio", role: "player", joinedAt: 1 },
+			]);
+			const router = startApp();
+			expect(
+				await screen.findByText(
+					(_text, element) =>
+						element?.textContent === "Seu lugar na mesa A Sala Escura foi para outro aparelho." &&
+						element.getAttribute("role") === "status",
+				),
+			).toBeInTheDocument();
+			expect(router.state.location.pathname).toBe("/mesas");
+			expect(screen.getByRole("link", { name: /Mesa do Caio/ })).toBeInTheDocument();
+			expect(getLastTableId()).toBeNull();
+		});
+
+		it("ends in the welcome screen when that was the only table", async () => {
+			answerAsOldDevice([]);
+			startApp();
+			expect(
+				await screen.findByRole("heading", { name: strings.welcome.title }),
+			).toBeInTheDocument();
+			expect(getLastTableId()).toBeNull();
+		});
 	});
 
 	it("a message refused while the socket is down leads there too", async () => {

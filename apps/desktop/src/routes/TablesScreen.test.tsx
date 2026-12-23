@@ -89,7 +89,7 @@ describe("TablesScreen loading and errors (UI-SPEC S4)", () => {
 	});
 
 	it("explains a failed load and 'Tentar de novo' loads the list again", async () => {
-		answerTables("offline", { status: 200, body: { tables: [TABLE] } });
+		answerTables("offline", { status: 200, body: { tables: [TABLE], moved: [] } });
 		renderTables();
 
 		expect(await screen.findByText(s.loadError)).toBeInTheDocument();
@@ -105,7 +105,7 @@ describe("TablesScreen loading and errors (UI-SPEC S4)", () => {
 	});
 
 	it("shows the notice at the top when the last table could not be reopened (D-13)", async () => {
-		answerTables({ status: 200, body: { tables: [TABLE] } });
+		answerTables({ status: 200, body: { tables: [TABLE], moved: [] } });
 		renderTables({ notice: "lastTableGone" });
 
 		expect(await screen.findByText(s.lastTableGone)).toBeInTheDocument();
@@ -113,11 +113,60 @@ describe("TablesScreen loading and errors (UI-SPEC S4)", () => {
 	});
 
 	it("has no notice on a normal visit", async () => {
-		answerTables({ status: 200, body: { tables: [TABLE] } });
+		answerTables({ status: 200, body: { tables: [TABLE], moved: [] } });
 		renderTables();
 
 		expect(await screen.findByRole("link", { name: /A Sala Escura/ })).toBeInTheDocument();
 		expect(screen.queryByText(s.lastTableGone)).not.toBeInTheDocument();
+	});
+});
+
+describe("TablesScreen after a seat went to another device (ACCS-05, Phase 2 D-22)", () => {
+	const MOVED = { tableId: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", tableName: "Mesa do Caio" };
+	const fromStart = { notice: "seatMoved", tableId: MOVED.tableId };
+	const listWith = (tables: MyTable[], moved = [{ ...MOVED, movedAt: 5 }]) =>
+		answerTables({ status: 200, body: { tables, moved } });
+	const notice = () => screen.queryByText(/foi para outro aparelho/);
+
+	it("says which table, instead of the generic notice, and the table is not in the list", async () => {
+		listWith([TABLE]);
+		renderTables(fromStart);
+
+		expect(await screen.findByRole("status")).toHaveTextContent(
+			/^Seu lugar na mesa Mesa do Caio foi para outro aparelho\.$/,
+		);
+		expect(screen.getByRole("status").querySelector("bdi")).toHaveTextContent("Mesa do Caio");
+		expect(screen.queryByText(s.lastTableGone)).not.toBeInTheDocument();
+		expect(screen.getAllByRole("listitem")).toHaveLength(1);
+	});
+
+	it("without any other table it is the welcome screen, as in Phase 1", async () => {
+		listWith([]);
+		renderTables(fromStart);
+		expect(await screen.findByRole("heading", { name: strings.welcome.title })).toBeInTheDocument();
+	});
+
+	it("still says it, without the name, when the list could not be loaded", async () => {
+		answerTables("offline");
+		renderTables(fromStart);
+		expect(await screen.findByText(s.loadError)).toBeInTheDocument();
+		expect(screen.getByRole("status")).toHaveTextContent(
+			/^Seu lugar na mesa foi para outro aparelho\.$/,
+		);
+	});
+
+	it("the notice is over once this device sits at the table again", async () => {
+		listWith([TABLE, { ...MOVED, role: "player", joinedAt: 9 }], []);
+		renderTables(fromStart);
+		expect(await screen.findByRole("link", { name: /Mesa do Caio/ })).toBeInTheDocument();
+		expect(notice()).not.toBeInTheDocument();
+	});
+
+	it("a normal visit says nothing about it", async () => {
+		listWith([TABLE]);
+		renderTables();
+		expect(await screen.findByRole("link", { name: /A Sala Escura/ })).toBeInTheDocument();
+		expect(notice()).not.toBeInTheDocument();
 	});
 });
 

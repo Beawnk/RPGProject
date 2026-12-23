@@ -88,13 +88,23 @@ describe("myTablesSchema (D-06)", () => {
 	it("parses a list of memberships with their role", () => {
 		const parsed = myTablesSchema.safeParse({
 			tables: [{ tableId: "t1", tableName: "A Sala Escura", role: "gm", joinedAt: 1 }],
+			moved: [],
 		});
 		expect(parsed.success).toBe(true);
+	});
+
+	it("needs the list of tables whose seat went to another device (Phase 2 D-22)", () => {
+		const moved = [{ tableId: "t2", tableName: "Outra Mesa", movedAt: 5 }];
+		expect(myTablesSchema.parse({ tables: [], moved })).toEqual({ tables: [], moved });
+		expect(myTablesSchema.safeParse({ tables: [] }).success).toBe(false);
+		const noTime = [{ tableId: "t2", tableName: "Outra Mesa" }];
+		expect(myTablesSchema.safeParse({ tables: [], moved: noTime }).success).toBe(false);
 	});
 
 	it("rejects an unknown role", () => {
 		const parsed = myTablesSchema.safeParse({
 			tables: [{ tableId: "t1", tableName: "Mesa", role: "admin", joinedAt: 1 }],
+			moved: [],
 		});
 		expect(parsed.success).toBe(false);
 	});

@@ -26,7 +26,7 @@ vi.mock("@/services/api", async (importOriginal) => {
 	return {
 		...actual,
 		getMe: vi.fn(),
-		getMyTables: vi.fn(() => Promise.resolve({ tables: [] })),
+		getMyTables: vi.fn(() => Promise.resolve({ tables: [], moved: [] })),
 		createTable: vi.fn(),
 		joinInvite: vi.fn(),
 		previewInvite: vi.fn(),

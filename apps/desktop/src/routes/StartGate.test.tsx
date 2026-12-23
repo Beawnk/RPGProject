@@ -84,6 +84,7 @@ describe("StartGate (UI-SPEC first-open tree)", () => {
 		knownDevice();
 		getMyTablesMock.mockResolvedValue({
 			tables: [{ tableId: "t1", tableName: "A Sala Escura", role: "gm", joinedAt: 1 }],
+			moved: [],
 		});
 		const router = renderGate();
 
@@ -93,11 +94,23 @@ describe("StartGate (UI-SPEC first-open tree)", () => {
 
 	it("shows S1 when the device has a name but no tables", async () => {
 		knownDevice();
-		getMyTablesMock.mockResolvedValue({ tables: [] });
+		getMyTablesMock.mockResolvedValue({ tables: [], moved: [] });
 		const router = renderGate();
 
 		expect(await screen.findByRole("heading", { name: strings.welcome.title })).toBeInTheDocument();
 		await waitFor(() => expect(getMyTablesMock).toHaveBeenCalled());
+		expect(router.state.location.pathname).toBe("/");
+	});
+
+	it("a table whose seat went to another device does not count as one (Phase 2 D-22)", async () => {
+		knownDevice();
+		getMyTablesMock.mockResolvedValue({
+			tables: [],
+			moved: [{ tableId: "t1", tableName: "A Sala Escura", movedAt: 1 }],
+		});
+		const router = renderGate();
+
+		expect(await screen.findByRole("heading", { name: strings.welcome.title })).toBeInTheDocument();
 		expect(router.state.location.pathname).toBe("/");
 	});
 
