@@ -255,7 +255,7 @@ The `<verify>` of Task 1 passed in full right before its commit, and so did its 
 
 ## Known Limits
 
-- **Names with a number (author should know):** when somebody joined twice with the same name, the seats show "Ana (1)" and "Ana (2)" (WR-04 of this phase), and an inactive seat counts. After the recovery the person stays "Ana (1)" for good, with no "(2)" in the participants. Renaming the device takes the number away.
+- **Names with a number (author should know):** when somebody joined twice with the same name, the seats show "Ana (1)" and "Ana (2)" (WR-04 of this phase), and an inactive seat counts. After the recovery the person stays "Ana (1)" for good, with no "(2)" in the participants. Renaming the device takes the number away. **Fixed after the plan (8d4eb3c, author's decision, 2026-12-23):** the only active "Ana" has no number; the inactive seat is "Ana (2)".
 - **The recovered seat takes the name of the device.** A known device that comes back changes the name on the old messages too (D-04). S2 does not say so yet; "Você vai voltar como…" is in 02-14.
 - Whispers sent to the newer seat are not visible from the recovered one (flagged in the plan), and what the newer seat wrote in the Conversa can count as unread for the recovered one.
 - **Until 02-15 (local only):** the old device's app treats `seat_moved` like any failure, so an open table keeps trying and shows the connection banner. Nothing leaks.

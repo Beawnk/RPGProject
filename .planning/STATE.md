@@ -4,10 +4,10 @@ current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
 stopped_at: Completed 02-13-PLAN.md
-last_updated: "2026-12-23T07:00:31.190Z"
+last_updated: "2026-12-23T07:10:14.184Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 02 execution started
-state_head: 8f851bf03b1118c1ff61ac9f70319fc2f451eb34
+state_head: 8d4eb3c3b467cbfea513409506d194c77ed90890
 progress:
   total_phases: 8
   completed_phases: 1
@@ -194,6 +194,7 @@ None yet.
 | 5 | Testes do servidor instáveis: testTimeout 15 s no apps/server | 2026-12-17 | 514c675 | — |
 | 6 | Teste de regressão dos cabeçalhos de segurança da versão web (public/_headers), decisão do item 5 do 01-UAT | 2026-12-17 | e143afd | — |
 | 7 | Stack do .claude/CLAUDE.md atualizada (React/TS/Tailwind, Vitest 5, contas na 3.1) e .gsd/ no .gitignore | 2026-12-18 | 15d5b14 | — |
+| 8 | Nome de quem recuperou o lugar sem número: o lugar inativo é que leva o (2) (distinctNames, decisão da autora) | 2026-12-23 | 8d4eb3c | — |
 
 ### Roadmap Evolution
 
