@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-09-PLAN.md
-last_updated: "2026-12-22T23:19:42.206Z"
+stopped_at: Completed 02-10-PLAN.md
+last_updated: "2026-12-23T01:38:09.308Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 02 execution started
-state_head: 3e1ca8b3cbbe52700b6223e4fbfad479f2997921
+state_head: fa22621ce1d2d2e1f6655290fe885e282dc08f1b
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 20
+  completed_plans: 21
   percent: 13
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 10 of 16
+Plan: 11 of 16
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 02 execution started
 
@@ -78,6 +78,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P07 | 34min | 3 tasks | 38 files |
 | Phase 02 P08 | 45min | 2 tasks | 23 files |
 | Phase 02 P09 | 13min | 2 tasks | 17 files |
+| Phase 02 P10 | 24min | 2 tasks | 45 files |
 
 ## Accumulated Context
 
@@ -150,6 +151,11 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-08: browser checks run Edge with --inprivate --disable-extensions --disable-sync: a fresh profile signs in with the Windows account, and the synced extensions' tabs hide the test page, which then draws no frames
 - [Phase 02]: 02-09: the GM's 'História | Sussurros' tabs are a view of buildFeedRows over what the server already sends (core isOverheard); visibleTo, server and wire unchanged
 - [Phase 02]: 02-09: seen whispers = a mark set at the end of the list plus the seqs reached by 'Ver', per table and session in localStorage; older never-loaded whispers fall under the mark (known limit, see 02-09-SUMMARY)
+- [Phase 02]: 02-10: an edit is a message.edited event whose audience, recipients and chapter are copied from the original row by the INSERT itself; the client sends only text and clientCmdId
+- [Phase 02]: 02-10: pages count messages only (NOT_IN_PAGES has message.edited) and withLatestEdits adds the newest edit of each; windows and pending keep one edit per message
+- [Phase 02]: 02-10: core editRefusal decides who may edit, in the room and on the screen; EDITABLE_TYPES is a closed list, rolls must never enter it
+- [Phase 02]: 02-10: with an edit open in a list, somebody else's message never moves that list; an open edit whose box is not on screen gives way to a new one
+- [Phase 02]: 02-10: a new read path keeps both canaries of the leak scenarios (canary and editCanary)
 
 ### Pending Todos
 
@@ -189,6 +195,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T23:19:41.949Z
-Stopped at: Completed 02-09-PLAN.md
+Last session: 2026-12-23T01:38:09.044Z
+Stopped at: Completed 02-10-PLAN.md
 Resume file: None
