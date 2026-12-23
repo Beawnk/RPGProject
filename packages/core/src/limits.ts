@@ -24,6 +24,11 @@ export const CATCH_UP_PAGE = 200;
  * reloads the table as if it had just been opened instead of catching up page by page.
  */
 export const CATCH_UP_MAX_EVENTS = 1000;
+/**
+ * FEED-05: texts of one message in one answer: the original and its newest edits, so an answer never
+ * grows without limit. Older edits in between stay stored and are left out of the answer.
+ */
+export const MAX_VERSIONS = 100;
 /** Wait before a failed catch-up (or snapshot) is asked again, while the socket stays open. */
 export const CATCH_UP_RETRY_MS = 3000;
 /** Lifetime of a one-time WebSocket ticket, in milliseconds. */

@@ -329,6 +329,32 @@ describe("the matrix itself cannot pass by failing", () => {
 	it("the right answers pass", async () => {
 		await checkReadPath(answering("marker canary second"), reader(), scenario);
 		await checkReadPath(answering("marker"), third(), scenario);
-		await checkReadPath(answering("not_member", 404), outsider(), scenario);
+		await checkReadPath(answering('{"error":"not_member"}', 404), outsider(), scenario);
+	});
+
+	/** The versions of the whisper, the one path about the whisper alone. */
+	const versions = (body: string, status: number): ReadPath => ({
+		...READ_PATHS.find((path) => path.whisperOnly)!,
+		read: async () => new Response(body, { status }),
+	});
+
+	it("the versions: a reader needs both texts, with no marker to stand in for them", async () => {
+		await checkReadPath(versions("canary second", 200), reader(), scenario);
+		await expect(checkReadPath(versions("canary", 200), reader(), scenario)).rejects.toThrow(
+			"holds the edit",
+		);
+		await expect(checkReadPath(versions("marker", 200), reader(), scenario)).rejects.toThrow(
+			"holds the whisper",
+		);
+	});
+
+	it("the versions: anybody else gets the 404 of a seq that is not there, word for word", async () => {
+		await checkReadPath(versions('{"error":"not_found"}', 404), third(), scenario);
+		await checkReadPath(versions('{"error":"not_member"}', 404), outsider(), scenario);
+		await expect(checkReadPath(versions("{}", 200), third(), scenario)).rejects.toThrow();
+		await expect(checkReadPath(versions("{}", 403), third(), scenario)).rejects.toThrow();
+		await expect(
+			checkReadPath(versions('{"error":"forbidden"}', 404), third(), scenario),
+		).rejects.toThrow("not there");
 	});
 });

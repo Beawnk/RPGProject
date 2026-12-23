@@ -3,6 +3,7 @@ import type { Chapter } from "./chapters";
 import { clientCmdIdSchema } from "./commands";
 import type { ErrorCode } from "./errors";
 import type { EventType, TableEvent } from "./events";
+import { MAX_VERSIONS } from "./limits";
 import { messageTextSchema } from "./messages";
 
 /**
@@ -60,6 +61,26 @@ export function isSameEdit(
 	);
 }
 
+/**
+ * Answer of GET /api/tables/:tableId/messages/:seq/versions (FEED-05, Phase 2 D-10): what the
+ * message said, oldest first. The first one is always the original; `seq` is the event that wrote
+ * each text.
+ */
+export const versionsSchema = z.object({
+	versions: z
+		.object({
+			seq: z.number().int().positive(),
+			text: z.string(),
+			createdAt: z.number().int(),
+		})
+		.array()
+		.min(1)
+		.max(MAX_VERSIONS),
+});
+
+export type Versions = z.infer<typeof versionsSchema>;
+export type Version = Versions["versions"][number];
+
 export const isEdit = (event: Pick<TableEvent, "type">): boolean => event.type === "message.edited";
 
 /** The newest edit of each message, by the seq of the message. */
@@ -82,8 +103,14 @@ export function dropOldEdits(events: readonly TableEvent[]): TableEvent[] {
 	);
 }
 
-/** An event as it reads now; `editedAt` is when its text last changed (null: never). */
-export type CurrentEvent = TableEvent & { editedAt: number | null };
+/**
+ * An event as it reads now. `editedAt` is when its text last changed and `latestEditSeq` the event
+ * that changed it (both null: never).
+ */
+export type CurrentEvent = TableEvent & {
+	editedAt: number | null;
+	latestEditSeq: number | null;
+};
 
 /**
  * The events to draw: each message with the text of its newest edit, and no edits, which are not
@@ -96,7 +123,7 @@ export function applyEdits(events: readonly TableEvent[]): CurrentEvent[] {
 		.map((event) => {
 			const edit = newest.get(event.seq);
 			return edit
-				? { ...event, body: edit.body, editedAt: edit.createdAt }
-				: { ...event, editedAt: null };
+				? { ...event, body: edit.body, editedAt: edit.createdAt, latestEditSeq: edit.seq }
+				: { ...event, editedAt: null, latestEditSeq: null };
 		});
 }

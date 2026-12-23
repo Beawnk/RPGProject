@@ -5,6 +5,8 @@ import {
 	applyEdits,
 	FEED_PAGE_SIZE,
 	feedPageSchema,
+	MAX_VERSIONS,
+	versionsSchema,
 	type FeedPage,
 	type TableEvent,
 } from "@rpg/core";
@@ -16,6 +18,7 @@ import {
 	createDevice,
 	getChapterPage,
 	getConversationPage,
+	getVersions,
 	insertEvents,
 	numbered,
 	openChapter,
@@ -399,5 +402,103 @@ describe("edits in the pages (RESEARCH Pitfall 4)", () => {
 		const older = feedPageSchema.parse(await response.json());
 		expect(texts(older).at(-1)).toBe("Que horas 2");
 		expect(edits(older)).toHaveLength(1);
+	});
+});
+
+describe("GET /messages/:seq/versions (FEED-05, Phase 2 D-10)", () => {
+	async function versionsOf(token: string, tableId: string, seq: number) {
+		const response = await getVersions(token, tableId, seq);
+		expect(response.status).toBe(200);
+		return versionsSchema.parse(await response.json()).versions;
+	}
+
+	it("every text of the message, oldest first, the same for everybody at the table", async () => {
+		const { gm, ana, bia, tableId } = await setUp();
+		const original = await action(ana.token, tableId, "Um.");
+		const other = await action(ana.token, tableId, "Outra.");
+		const second = await eventOf(postEdit(ana.token, tableId, original.seq, { text: "Dois." }));
+		await eventOf(postEdit(ana.token, tableId, other.seq, { text: "Outra!" }));
+		const third = await eventOf(postEdit(ana.token, tableId, original.seq, { text: "Três." }));
+		for (const { token } of [gm, ana, bia]) {
+			expect(await versionsOf(token, tableId, original.seq)).toEqual(
+				[original, second, third].map(({ seq, body, createdAt }) => ({
+					seq,
+					text: body,
+					createdAt,
+				})),
+			);
+		}
+	});
+
+	it("a message never edited has one", async () => {
+		const { gm, ana, tableId } = await setUp();
+		const { seq, createdAt } = await eventOf(postConversation(ana.token, tableId, { text: "Oi" }));
+		expect(await versionsOf(gm.token, tableId, seq)).toEqual([{ seq, text: "Oi", createdAt }]);
+	});
+
+	it("still opens with the session closed, because it only reads", async () => {
+		const { gm, ana, bia, tableId } = await setUp();
+		const { seq } = await action(ana.token, tableId, "Um.");
+		await eventOf(postEdit(ana.token, tableId, seq, { text: "Dois." }));
+		expect((await changeChapter(gm.token, tableId, 1, "close")).status).toBe(200);
+		const texts = (await versionsOf(bia.token, tableId, seq)).map((version) => version.text);
+		expect(texts).toEqual(["Um.", "Dois."]);
+	});
+
+	it("a whisper: its recipient and the GM who was not chosen read it; a third player gets the answer of a seq that does not exist (T-02-11-02)", async () => {
+		const { gm, ana, bia, caio, tableId } = await setUp();
+		const to = [await seatIdOf(bia.token, tableId)];
+		const whisper = (text: string) =>
+			eventOf(postWhisper(ana.token, tableId, { channel: "story", type: "speech", to, text }));
+		const untouched = await whisper("intacto");
+		const edited = await whisper("pssiu");
+		const edit = await eventOf(postEdit(ana.token, tableId, edited.seq, { text: "psiu" }));
+
+		for (const { token } of [gm, ana, bia]) {
+			const texts = (await versionsOf(token, tableId, edited.seq)).map((version) => version.text);
+			expect(texts).toEqual(["pssiu", "psiu"]);
+		}
+		/** All a client can tell answers apart by. */
+		const answer = async (token: string, seq: number | string) => {
+			const response = await getVersions(token, tableId, seq);
+			return {
+				status: response.status,
+				headers: [...response.headers].sort(),
+				body: await response.text(),
+			};
+		};
+		const missing = await answer(caio.token, 9999);
+		expect(missing).toMatchObject({ status: 404, body: '{"error":"not_found"}' });
+		for (const seq of [untouched.seq, edited.seq, edit.seq]) {
+			expect(await answer(caio.token, seq)).toEqual(missing);
+		}
+	});
+
+	it("what is not a message has no versions, and says no more than that", async () => {
+		const { gm, ana, tableId } = await setUp();
+		const mine = await action(ana.token, tableId);
+		const edit = await eventOf(postEdit(ana.token, tableId, mine.seq, { text: "Abro." }));
+		const { conversation } = await snapshotOf(gm.token, tableId);
+		const created = conversation.events.find((event) => event.type === "table.created")!;
+		for (const seq of [created.seq, edit.seq, 0, "abc", "-1", "1.5", "9007199254740992"]) {
+			await expectError(getVersions(gm.token, tableId, seq), 404, "not_found");
+		}
+		const stranger = await createDevice("Dora");
+		for (const seq of [mine.seq, 9999]) {
+			await expectError(getVersions(stranger.token, tableId, seq), 404, "not_member");
+		}
+	});
+
+	it("at most MAX_VERSIONS: the original and its newest edits (T-02-11-03)", async () => {
+		const { gm, ana, tableId } = await setUp();
+		const { seq } = await action(ana.token, tableId, "original");
+		await editMany(tableId, ana, Array<number>(MAX_VERSIONS + 5).fill(seq));
+		const versions = await versionsOf(gm.token, tableId, seq);
+		expect(versions).toHaveLength(MAX_VERSIONS);
+		expect(versions[0]).toMatchObject({ seq, text: "original" });
+		expect(versions[1]!.text).toBe("v7");
+		expect(versions.at(-1)!.text).toBe(`v${MAX_VERSIONS + 5}`);
+		// The ones left out are still stored.
+		expect(await rowsAbout(tableId, seq)).toHaveLength(MAX_VERSIONS + 6);
 	});
 });

@@ -382,6 +382,19 @@ export const strings = {
 		/** `when` is "15 de dezembro de 2026, 14:32". */
 		markTooltip: (when: string) => `Editada em ${when}`,
 	},
+	/** D6 Versões da mensagem (Phase 2 D-10). Each `when` is "15 de dezembro de 2026, 14:32". */
+	versions: {
+		/** Only for screen readers: the dialog has no visible title. */
+		title: "Versões da mensagem",
+		audience: "Todo mundo que recebeu esta mensagem pode ver as versões anteriores.",
+		close: "Fechar versões",
+		loading: "Carregando as versões…",
+		loadError: "Não foi possível carregar as versões. Tente de novo.",
+		retry: "Tentar de novo",
+		current: (when: string) => `Versão atual · ${when}`,
+		earlier: (when: string) => `Versão de ${when}`,
+		original: (when: string) => `Original · ${when}`,
+	},
 } as const;
 
 /** Copy for every failure that has no answer from the server, and for `internal`. */

@@ -3,6 +3,7 @@ import {
 	CATCH_UP_PAGE,
 	FEED_PAGE_SIZE,
 	INVITE_TTL_MS,
+	MAX_VERSIONS,
 	NOT_IN_PAGES,
 	WS_TICKET_TTL_MS,
 	actionForMessageType,
@@ -53,6 +54,7 @@ import {
 	type SocketInfo,
 	type Snapshot,
 	type TableEvent,
+	type Versions,
 	type Viewer,
 } from "@rpg/core";
 import { TABLE_ROOM_MIGRATIONS, runMigrations } from "./migrations";
@@ -855,6 +857,36 @@ export class TableRoom extends DurableObject<Env> {
 		const seat = this.memberOf(deviceId);
 		if (!seat.ok) return seat;
 		return ok(this.feedPage(seat.value, "chapter_number IS NULL", [], { before }));
+	}
+
+	/**
+	 * FEED-05, Phase 2 D-10: what a message said before each edit, for everybody who received it,
+	 * with its session open or closed. The original decides who may ask, and it and its edits go
+	 * through readVisible like any other read (T-02-11-01). A message this seat cannot see answers
+	 * like one that does not exist, and so does whatever has no versions (a system line, an edit), so
+	 * asking never confirms anything hidden (T-02-11-02). MAX_VERSIONS at most: the original and its
+	 * newest edits (T-02-11-03).
+	 */
+	versions(deviceId: string, seq: number): Result<Versions> {
+		if (!this.meta()) return fail("table_not_found");
+		const seat = this.memberOf(deviceId);
+		if (!seat.ok) return seat;
+		const original = this.readEvent(seat.value, seq);
+		if (!original.ok || !EDITABLE_TYPES.includes(original.value.type)) return fail("not_found");
+
+		const { events: edits } = this.readVisible(seat.value, {
+			where: "type = 'message.edited' AND target_seq = ?",
+			params: [seq],
+			order: "DESC",
+			limit: MAX_VERSIONS - 1,
+		});
+		return ok({
+			versions: [original.value, ...edits].map((event) => ({
+				seq: event.seq,
+				text: event.body,
+				createdAt: event.createdAt,
+			})),
+		});
 	}
 
 	/**

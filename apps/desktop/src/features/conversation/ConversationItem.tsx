@@ -33,7 +33,7 @@ export function ConversationItem({
 						<AuthorName name={authorName} />
 						<HeaderDot />
 						<MessageTime createdAt={event.createdAt} />
-						<EditedMark editedAt={event.editedAt} />
+						<EditedMark event={event} />
 						<EditButton event={event} />
 					</MessageHeader>
 					<MessageText event={event} className="text-sm" />

@@ -255,6 +255,15 @@ export function postEdit(
 	);
 }
 
+/** GET /messages/:seq/versions (FEED-05): every text the message had. */
+export function getVersions(
+	token: string,
+	tableId: string,
+	seq: number | string,
+): Promise<Response> {
+	return call(`/api/tables/${tableId}/messages/${seq}/versions`, authed(token));
+}
+
 export async function snapshotOf(token: string, tableId: string): Promise<Snapshot> {
 	const response = await call(`/api/tables/${tableId}/snapshot`, authed(token));
 	expect(response.status).toBe(200);
@@ -428,6 +437,11 @@ export type ReadPath = {
 	covers(scenario: WhisperScenario): boolean;
 	/** The one status this read must answer to this seat. */
 	expectedStatus(seat: SeatRecorder, scenario: WhisperScenario): number;
+	/**
+	 * True for a read about the whisper alone: its 200 never holds the public marker, so it goes only
+	 * to a reader and always holds both canaries.
+	 */
+	whisperOnly?: boolean;
 };
 
 /** 200 for a seat of the scenario's table, 404 not_member for a device of another table. */
@@ -481,6 +495,14 @@ export const READ_PATHS: ReadPath[] = [
 		covers: ({ channel }) => channel === "conversation",
 		expectedStatus: memberStatus,
 	},
+	{
+		name: "GET /messages/:seq/versions",
+		read: (token, tableId, { seq }) => getVersions(token, tableId, seq),
+		covers: () => true,
+		// A member who did not receive the whisper is told what is told about a seq nobody used.
+		expectedStatus: (seat, { readers }) => (readers.includes(seat.name) ? 200 : 404),
+		whisperOnly: true,
+	},
 ];
 
 /**
@@ -488,8 +510,10 @@ export const READ_PATHS: ReadPath[] = [
  * 1. the answer has exactly the expected status, checked before its body is read;
  * 2. every 200 holds the public marker, and holds both canaries (the whisper and its edit) when
  *    the seat may read the whisper and the path covers it (positive control: an empty or broken
- *    read fails);
- * 3. for every other seat the body holds neither.
+ *    read fails). A `whisperOnly` read has no marker: any 200 of it needs both canaries;
+ * 3. for every other seat the body holds neither;
+ * 4. a 404 is exactly the refusal for something that does not exist: not_found to a member,
+ *    not_member to a device of another table.
  */
 export async function checkReadPath(
 	path: ReadPath,
@@ -502,8 +526,10 @@ export async function checkReadPath(
 	const where = `${path.name} read by ${seat.name}`;
 	const mayRead = scenario.readers.includes(seat.name);
 	if (status === 200) {
-		expect(body.includes(scenario.marker), `${where} holds the public marker`).toBe(true);
-		if (mayRead && path.covers(scenario)) {
+		if (!path.whisperOnly) {
+			expect(body.includes(scenario.marker), `${where} holds the public marker`).toBe(true);
+		}
+		if (path.whisperOnly || (mayRead && path.covers(scenario))) {
 			expect(body.includes(scenario.canary), `${where} holds the whisper`).toBe(true);
 			expect(body.includes(scenario.editCanary), `${where} holds the edit`).toBe(true);
 		}
@@ -511,6 +537,12 @@ export async function checkReadPath(
 	if (!mayRead) {
 		expect(body.includes(scenario.canary), `${where} leaks the whisper`).toBe(false);
 		expect(body.includes(scenario.editCanary), `${where} leaks the edit`).toBe(false);
+	}
+	if (status === 404) {
+		const error = seat.tableId === scenario.tableId ? "not_found" : "not_member";
+		expect(body, `${where} is refused like something that is not there`).toBe(
+			JSON.stringify({ error }),
+		);
 	}
 }
 

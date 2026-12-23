@@ -36,7 +36,7 @@ function HeaderEnd({ event }: { event: MessageEvent }) {
 	return (
 		<>
 			<MessageTime createdAt={event.createdAt} />
-			<EditedMark editedAt={event.editedAt} />
+			<EditedMark event={event} />
 			<EditButton event={event} />
 		</>
 	);

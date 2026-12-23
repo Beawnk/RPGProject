@@ -181,6 +181,21 @@ tables.post("/:tableId/messages/:seq/edits", limitByDevice, async (c) => {
 	return c.json({ event: edited.value }, 201);
 });
 
+/**
+ * FEED-05, Phase 2 D-10: every text a message had, for whoever received it. 404 not_found, always
+ * the same, for a seq that is not there, that this seat cannot see or that is not a message
+ * (T-02-11-02).
+ */
+tables.get("/:tableId/messages/:seq/versions", limitReadsByDevice, async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+	const seq = seqQuerySchema.safeParse(c.req.param("seq"));
+	if (!seq.success) return errorResponse(c, "not_found");
+
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	return respond(c, await room.versions(c.var.device.deviceId, seq.data));
+});
+
 /** T-06-02: a single-use, 60-second ticket for this table's WebSocket (members only). */
 tables.post("/:tableId/ws-ticket", limitWritesByDevice, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));

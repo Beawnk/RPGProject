@@ -9,6 +9,9 @@ export const EDIT_BOX_ID = "edit-box";
 /** "Editar mensagem" of a message: where the focus goes back to when its edit ends. */
 export const editButtonId = (seq: number) => `edit-message-${seq}`;
 
+/** "editada" of a message: where the focus goes back to when its versions close. */
+export const editedMarkId = (seq: number) => `edited-message-${seq}`;
+
 /** Whether saving would change the message (the server trims and normalizes the text). */
 export const isChanged = ({ original, text }: Pick<Editing, "original" | "text">): boolean =>
 	normalizeText(text) !== original;

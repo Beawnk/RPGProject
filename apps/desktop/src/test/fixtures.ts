@@ -42,9 +42,10 @@ export function makeEvent(overrides: Partial<TableEvent> = {}): TableEvent {
 	};
 }
 
-/** An event as the rows draw it: never edited, unless told otherwise. */
+/** An event as the rows draw it: never edited, unless told otherwise (then by seq 1000). */
 export function makeCurrentEvent(overrides: Partial<CurrentEvent> = {}): CurrentEvent {
-	return { ...makeEvent(overrides), editedAt: null, ...overrides };
+	const latestEditSeq = overrides.editedAt == null ? null : 1000;
+	return { ...makeEvent(overrides), editedAt: null, latestEditSeq, ...overrides };
 }
 
 /** The edit `seq` of a message: its new text, with the same author, audience and chapter. */

@@ -10,6 +10,8 @@ import {
 	isSameEdit,
 	isSameMessage,
 	MAX_MESSAGE_CHARS,
+	MAX_VERSIONS,
+	versionsSchema,
 	type TableEvent,
 } from "../src/index";
 
@@ -117,8 +119,8 @@ describe("applyEdits (FEED-05)", () => {
 	it("gives each message its newest text and when it changed, and leaves the edits out", () => {
 		const events = [message(1), message(2), edit(3, 1, "um"), edit(4, 1, "dois")];
 		expect(applyEdits(events)).toEqual([
-			{ ...message(1), body: "dois", editedAt: 1004 },
-			{ ...message(2), editedAt: null },
+			{ ...message(1), body: "dois", editedAt: 1004, latestEditSeq: 4 },
+			{ ...message(2), editedAt: null, latestEditSeq: null },
 		]);
 	});
 
@@ -131,7 +133,9 @@ describe("applyEdits (FEED-05)", () => {
 		const whisper = message(1, { type: "speech", audience: { kind: "whisper", to: ["bia"] } });
 		// An edit that says something else about the message is not believed.
 		const odd = { ...edit(3, 1, "novo"), seatId: "gm", chapterNumber: 7 };
-		expect(applyEdits([whisper, odd])).toEqual([{ ...whisper, body: "novo", editedAt: 1003 }]);
+		expect(applyEdits([whisper, odd])).toEqual([
+			{ ...whisper, body: "novo", editedAt: 1003, latestEditSeq: 3 },
+		]);
 	});
 
 	it("an edit whose message is not there draws nothing", () => {
@@ -149,5 +153,17 @@ describe("dropOldEdits", () => {
 	it("keeps the messages and the newest edit of each, in order", () => {
 		const events = [message(1), message(2), edit(3, 1, "a"), edit(4, 2, "b"), edit(5, 1, "c")];
 		expect(dropOldEdits(events).map((event) => event.seq)).toEqual([1, 2, 4, 5]);
+	});
+});
+
+describe("versionsSchema (FEED-05, D-10)", () => {
+	const versions = (count: number) =>
+		Array.from({ length: count }, (_, i) => ({ seq: i + 1, text: `v${i}`, createdAt: i }));
+
+	it("takes from one text to MAX_VERSIONS, and never none: the original is always there", () => {
+		expect(versionsSchema.safeParse({ versions: versions(1) }).success).toBe(true);
+		expect(versionsSchema.safeParse({ versions: versions(MAX_VERSIONS) }).success).toBe(true);
+		expect(versionsSchema.safeParse({ versions: versions(MAX_VERSIONS + 1) }).success).toBe(false);
+		expect(versionsSchema.safeParse({ versions: [] }).success).toBe(false);
 	});
 });

@@ -15,6 +15,7 @@ import {
 	postedMessageSchema,
 	revokeResultSchema,
 	snapshotSchema,
+	versionsSchema,
 	type ActiveInvite,
 	type CatchUpPage,
 	type ChapterList,
@@ -35,6 +36,7 @@ import {
 	type RevokeResult,
 	type Schema,
 	type Snapshot,
+	type Versions,
 	wsTicketSchema,
 } from "@rpg/core";
 import { platform } from "@/platform";
@@ -255,6 +257,15 @@ export function editMessage(
 		`/api/tables/${encodeURIComponent(tableId)}/messages/${seq}/edits`,
 		postedMessageSchema,
 		body,
+	);
+}
+
+/** FEED-05 (Phase 2 D-10): every text a message had, oldest first; the first is the original. */
+export function getVersions(tableId: string, seq: number): Promise<Versions> {
+	return apiFetch(
+		"GET",
+		`/api/tables/${encodeURIComponent(tableId)}/messages/${seq}/versions`,
+		versionsSchema,
 	);
 }
 
