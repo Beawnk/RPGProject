@@ -1,13 +1,14 @@
-// End-to-end smoke over real HTTP and WebSocket against any server (plan 01-11).
+// End-to-end smoke over real HTTP and WebSocket against any server (plans 01-11 and 02-16).
 // Usage:
 //   node scripts/smoke.mjs http://localhost:8787   (or BASE_URL from scripts/with-local-worker.mjs)
 //   node scripts/smoke.mjs --prod                  (PRODUCTION_SERVER_URL from apps/desktop/src/config.ts)
 // Node built-ins only (global fetch and WebSocket). Prints one pt-BR line per step and exits 1
-// on the first failure. Each run creates two throwaway devices and one throwaway table (T-11-01).
+// on the first failure. Each run creates four throwaway devices (the GM, two players and the one
+// that recovers a seat) and one throwaway table (T-11-01, T-02-16-04).
 import { readFileSync } from "node:fs";
 
 const STEP_TIMEOUT_MS = 5_000;
-const OVERALL_TIMEOUT_MS = 30_000;
+const OVERALL_TIMEOUT_MS = 60_000;
 
 function ok(message) {
 	console.log(`ok: ${message}`);
@@ -44,11 +45,13 @@ const overall = setTimeout(
 
 const newCmdId = () => crypto.randomUUID().replace(/-/g, "");
 
+/** `text` is the raw body, as it came: the leak check reads it instead of the parsed data. */
 async function call(method, path, { token, body } = {}) {
 	const headers = {};
 	if (token) headers.Authorization = `Bearer ${token}`;
 	if (body !== undefined) headers["Content-Type"] = "application/json";
 	let response;
+	let text;
 	try {
 		response = await fetch(`${baseUrl}${path}`, {
 			method,
@@ -56,11 +59,17 @@ async function call(method, path, { token, body } = {}) {
 			body: body === undefined ? undefined : JSON.stringify(body),
 			signal: AbortSignal.timeout(10_000),
 		});
+		text = await response.text();
 	} catch (error) {
 		fail(`sem resposta de ${method} ${path} (${error instanceof Error ? error.message : error})`);
 	}
-	const data = await response.json().catch(() => ({}));
-	return { status: response.status, data };
+	let data = {};
+	try {
+		data = JSON.parse(text);
+	} catch {
+		// Not JSON: whoever needs the data fails on its status or on a missing field.
+	}
+	return { status: response.status, data, text };
 }
 
 async function expectStatus(what, expected, method, path, options) {
@@ -71,16 +80,23 @@ async function expectStatus(what, expected, method, path, options) {
 	return data;
 }
 
-/** Opens a table socket and keeps every parsed server message, so no message is missed. */
+/**
+ * Opens a table socket and keeps every server message, parsed (so no message is missed) and as the
+ * raw text of its frame (for the leak check).
+ */
 function openSocket(label, tableId, ticket) {
 	const messages = [];
+	const rawFrames = [];
 	const waiters = new Set();
 	const ws = new WebSocket(`${wsBaseUrl}/api/tables/${tableId}/ws?t=${encodeURIComponent(ticket)}`);
 
 	ws.addEventListener("message", (event) => {
+		// A frame that is not text could not be searched, so it never passes as clean.
+		if (typeof event.data !== "string") fail(`${label} recebeu algo que não é texto`);
+		rawFrames.push(event.data);
 		let message;
 		try {
-			message = JSON.parse(String(event.data));
+			message = JSON.parse(event.data);
 		} catch {
 			return;
 		}
@@ -120,7 +136,7 @@ function openSocket(label, tableId, ticket) {
 		});
 	}
 
-	return { ws, opened, waitFor };
+	return { ws, opened, waitFor, rawFrames };
 }
 
 async function connect(label, token, tableId) {
@@ -151,16 +167,39 @@ const isPresence = (online) => (m) =>
 const hasEvent = (type, text) => (m) =>
 	m?.type === "events" && m.events.some((e) => e.type === type && e.body === text);
 
-// 1. Two devices: only a display name (ACCS-03).
-const gm = await expectStatus("criar o aparelho do mestre", 201, "POST", "/api/devices", {
-	body: { displayName: "Smoke Mestre" },
-});
-const player = await expectStatus("criar o aparelho do jogador", 201, "POST", "/api/devices", {
-	body: { displayName: "Smoke Jogador" },
-});
-ok("dois aparelhos criados (mestre e jogador)");
+/** An edit (FEED-05) of the message in `targetSeq`. */
+const hasEdit = (targetSeq, text) => (m) =>
+	m?.type === "events" &&
+	m.events.some((e) => e.type === "message.edited" && e.targetSeq === targetSeq && e.body === text);
 
-// 2. The GM creates a table and an invite.
+/** Text nobody else could have written, in plain letters and digits, so JSON never escapes it. */
+const uniqueText = (prefix) => `${prefix} ${newCmdId()}`;
+
+async function createDevice(what, displayName) {
+	return expectStatus(what, 201, "POST", "/api/devices", { body: { displayName } });
+}
+
+/** Posts one message; `message` is the body of POST /messages without `to` (everybody) and id. */
+async function post(what, token, message) {
+	const { event } = await expectStatus(what, 201, "POST", `/api/tables/${tableId}/messages`, {
+		token,
+		body: { to: [], ...message, clientCmdId: newCmdId() },
+	});
+	return event;
+}
+
+const readSnapshot = (who, token) =>
+	expectStatus(`ler a mesa (${who})`, 200, "GET", `/api/tables/${tableId}/snapshot`, { token });
+
+// 1. The GM and two players: only a display name (ACCS-03). The second player is the third
+// device of the leak check.
+const gm = await createDevice("criar o aparelho do mestre", "Smoke Mestre");
+const player1 = await createDevice("criar o aparelho do jogador 1", "Smoke Jogador 1");
+const player2 = await createDevice("criar o aparelho do jogador 2", "Smoke Jogador 2");
+ok("três aparelhos criados (mestre e dois jogadores)");
+
+// 2. The GM creates a table and an invite. The code is not printed: the output goes to a public
+// repository, and the code still works for days.
 const { tableId } = await expectStatus("criar a mesa", 201, "POST", "/api/tables", {
 	token: gm.token,
 	body: { name: "Mesa de fumaça", clientCmdId: newCmdId() },
@@ -170,54 +209,64 @@ ok(`mesa criada (${tableId})`);
 const invite = await expectStatus("gerar o convite", 201, "POST", `/api/tables/${tableId}/invite`, {
 	token: gm.token,
 });
-ok(`convite gerado (${invite.code})`);
+ok("convite gerado");
 
-// 3. The player previews and joins with the code (ACCS-02, ACCS-03).
+// 3. The players preview and join with the code (ACCS-02, ACCS-03).
 const preview = await expectStatus(
 	"ver a prévia do convite",
 	200,
 	"GET",
 	`/api/invites/${invite.code}/preview`,
 );
-if (preview.status !== "ok" || preview.tableName !== "Mesa de fumaça") {
+if (
+	preview.kind !== "invite" ||
+	preview.status !== "ok" ||
+	preview.tableName !== "Mesa de fumaça"
+) {
 	fail(`prévia do convite inesperada: ${JSON.stringify(preview)}`);
 }
 ok("a prévia mostra a mesa e o convite válido");
 
-await expectStatus("entrar na mesa com o código", 200, "POST", `/api/invites/${invite.code}/join`, {
-	token: player.token,
-});
-ok("o jogador entrou na mesa com o código");
+for (const [who, { token }] of [
+	["o jogador 1", player1],
+	["o jogador 2", player2],
+]) {
+	await expectStatus(
+		`${who} entrar na mesa com o código`,
+		200,
+		"POST",
+		`/api/invites/${invite.code}/join`,
+		{ token },
+	);
+}
+ok("os dois jogadores entraram na mesa com o código");
 
-const gmSnapshot = await expectStatus(
-	"ler a mesa (mestre)",
-	200,
-	"GET",
-	`/api/tables/${tableId}/snapshot`,
-	{ token: gm.token },
-);
-const playerSnapshot = await expectStatus(
-	"ler a mesa (jogador)",
-	200,
-	"GET",
-	`/api/tables/${tableId}/snapshot`,
-	{ token: player.token },
-);
-const gmSeat = gmSnapshot.mySeatId;
-const playerSeat = playerSnapshot.mySeatId;
-ok("os dois leem a mesa e têm um lugar nela");
+const gmSeat = (await readSnapshot("mestre", gm.token)).mySeatId;
+const seat1 = (await readSnapshot("jogador 1", player1.token)).mySeatId;
+const seat2 = (await readSnapshot("jogador 2", player2.token)).mySeatId;
+if (new Set([gmSeat, seat1, seat2].filter(Boolean)).size !== 3) {
+	fail("cada aparelho deveria ter um lugar só dele na mesa");
+}
+ok("os três leem a mesa e cada um tem o seu lugar");
 
-// 4. Both connect live; presence lists both (FEED-07, ACCS-07).
+// 4. All of them connect live; presence lists the three (FEED-07, ACCS-07).
 const gmSocket = await connect("mestre", gm.token, tableId);
-const playerSocket = await connect("jogador", player.token, tableId);
-ok("os dois estão conectados ao vivo");
+const socket1 = await connect("jogador 1", player1.token, tableId);
+const socket2 = await connect("jogador 2", player2.token, tableId);
+ok("os três estão conectados ao vivo");
 
-await gmSocket.waitFor("presença dos dois (mestre)", isPresence([gmSeat, playerSeat]));
-await playerSocket.waitFor("presença dos dois (jogador)", isPresence([gmSeat, playerSeat]));
-ok("a lista de quem está na mesa mostra os dois");
+const everybody = [
+	["o mestre", gmSocket],
+	["o jogador 1", socket1],
+	["o jogador 2", socket2],
+];
+for (const [who, socket] of everybody) {
+	await socket.waitFor(`${who} ver os três na lista`, isPresence([gmSeat, seat1, seat2]));
+}
+ok("a lista de quem está na mesa mostra os três");
 
-// 5. Story messages need an open session (Phase 2 D-15): the GM opens "Sessão 1" and the
-// player's socket gets the new chapter list (FEED-06).
+// 5. Story messages need an open session (Phase 2 D-15): the GM opens "Sessão 1" with a title and
+// the players' sockets get the new chapter list (FEED-06).
 const refused = await call("POST", `/api/tables/${tableId}/messages`, {
 	token: gm.token,
 	body: {
@@ -238,48 +287,250 @@ const opened = await expectStatus(
 	201,
 	"POST",
 	`/api/tables/${tableId}/chapters`,
-	{
-		token: gm.token,
-		body: { title: "Fumaça", clientCmdId: newCmdId() },
-	},
+	{ token: gm.token, body: { title: "Fumaça", clientCmdId: newCmdId() } },
 );
 if (opened.number !== 1) fail(`a primeira sessão deveria ser a 1, veio ${opened.number}`);
-await playerSocket.waitFor(
-	"a lista de sessões chegar ao jogador",
-	(m) =>
-		m?.type === "chapters" && m.chapters?.items?.some((c) => c.number === 1 && c.closedAt === null),
+for (const [who, socket] of everybody.slice(1)) {
+	await socket.waitFor(
+		`a Sessão 1 chegar para ${who}`,
+		(m) =>
+			m?.type === "chapters" &&
+			m.chapters?.items?.some((c) => c.number === 1 && c.title === "Fumaça" && c.closedAt === null),
+	);
+}
+ok('o mestre abriu a "Sessão 1: Fumaça" e os jogadores receberam a lista de sessões ao vivo');
+
+// 6. GM narration reaches the players; a player's action reaches the GM (FEED-01, FEED-02).
+const narration = uniqueText("Narração de fumaça");
+await post("o mestre narrar", gm.token, { channel: "story", type: "narration", text: narration });
+for (const [who, socket] of everybody.slice(1)) {
+	await socket.waitFor(`a narração chegar para ${who}`, hasEvent("narration", narration));
+}
+ok("a narração do mestre chegou aos dois jogadores ao vivo");
+
+const actionText = uniqueText("Ação de fumaça");
+const action = await post("o jogador 1 agir", player1.token, {
+	channel: "story",
+	type: "action",
+	text: actionText,
+});
+await gmSocket.waitFor("a ação chegar ao mestre", hasEvent("action", actionText));
+ok("a ação do jogador 1 chegou ao mestre ao vivo");
+
+// 7. The Conversa, outside the story (FEED-03).
+const chat = uniqueText("Conversa de fumaça");
+await post("o jogador 2 escrever na Conversa", player2.token, {
+	channel: "conversation",
+	text: chat,
+});
+for (const [who, socket] of everybody) {
+	await socket.waitFor(`a mensagem da Conversa chegar para ${who}`, hasEvent("ooc", chat));
+}
+ok("a mensagem do jogador 2 na Conversa chegou a todos");
+
+// 8. Whispers from the GM to player 1, one in the story and one in the Conversa, each followed by
+// a public message on the same channel (FEED-04, ACCS-06, D-26, T-02-16-02). The room sends in
+// order, so whoever holds the public message was already past the whisper.
+const canary = { story: uniqueText("Canário"), conversation: uniqueText("Canário") };
+const marker = { story: uniqueText("Aviso"), conversation: uniqueText("Aviso") };
+const narrate = { channel: "story", type: "narration" };
+const talk = { channel: "conversation" };
+const to = [seat1];
+await post("o mestre sussurrar", gm.token, { ...narrate, text: canary.story, to });
+await post("o mestre sussurrar na Conversa", gm.token, { ...talk, text: canary.conversation, to });
+await post("o mestre avisar na Conversa", gm.token, { ...talk, text: marker.conversation });
+await post("o mestre narrar para todos", gm.token, { ...narrate, text: marker.story });
+
+await socket1.waitFor("o sussurro chegar ao jogador 1", hasEvent("narration", canary.story));
+await socket1.waitFor(
+	"o sussurro da Conversa chegar ao jogador 1",
+	hasEvent("ooc", canary.conversation),
 );
-ok("o mestre abriu a Sessão 1 e o jogador recebeu a lista de sessões ao vivo");
+ok("os sussurros do mestre (na história e na Conversa) chegaram ao jogador 1 ao vivo");
 
-// 6. GM narration reaches the player; player action reaches the GM (FEED-01, FEED-02).
-const narration = `Narração de fumaça ${Date.now()}`;
-await expectStatus("o mestre narrar", 201, "POST", `/api/tables/${tableId}/messages`, {
-	token: gm.token,
-	body: { channel: "story", type: "narration", text: narration, to: [], clientCmdId: newCmdId() },
-});
-await playerSocket.waitFor("a narração chegar ao jogador", hasEvent("narration", narration));
-ok("a narração do mestre chegou ao jogador ao vivo");
+/** Fails when a text the third device received holds any part of a whisper. */
+function expectClean(where, text) {
+	for (const secret of Object.values(canary)) {
+		// The random part alone, so a changed prefix does not hide it.
+		if (text.includes(secret.split(" ")[1])) fail(`VAZAMENTO: ${where} tem o texto do sussurro`);
+	}
+}
 
-const action = `Ação de fumaça ${Date.now()}`;
-await expectStatus("o jogador agir", 201, "POST", `/api/tables/${tableId}/messages`, {
-	token: player.token,
-	body: { channel: "story", type: "action", text: action, to: [], clientCmdId: newCmdId() },
-});
-await gmSocket.waitFor("a ação chegar ao mestre", hasEvent("action", action));
-ok("a ação do jogador chegou ao mestre ao vivo");
+/** The raw frames of the third device: they must hold the public messages and no whisper. */
+function checkLiveOfPlayer2() {
+	const frames = socket2.rawFrames.join("\n");
+	for (const text of Object.values(marker)) {
+		if (!frames.includes(text)) fail("o que chegou ao vivo ao jogador 2 não tem o aviso público");
+	}
+	expectClean("o que chegou ao vivo ao jogador 2", frames);
+}
 
-// 7. The player leaves; the GM sees the list without them. Only presence sent after the close
-// counts: the GM's first presence (before the player connected) also lacks the player.
+await socket2.waitFor(
+	"o aviso da Conversa chegar ao jogador 2",
+	hasEvent("ooc", marker.conversation),
+);
+await socket2.waitFor("o aviso chegar ao jogador 2", hasEvent("narration", marker.story));
+checkLiveOfPlayer2();
+ok("ao vivo, o jogador 2 recebeu os avisos públicos e nada dos sussurros");
+
+// The same rules as READ_PATHS (apps/server/test/helpers.ts): the exact status first, then the
+// public message, and only then the whisper. So a failed or empty read never passes as a clean
+// one, and player 1, who must find the whispers in the same reads, proves that they were there.
+const BOTH = ["story", "conversation"];
+const reads = [
+	{ name: "a abertura da mesa", path: "snapshot", channels: BOTH },
+	{ name: "a página da Sessão 1", path: "chapters/1/events", channels: ["story"] },
+	{
+		name: "a página da Conversa",
+		path: `conversation/events?before=${Number.MAX_SAFE_INTEGER}`,
+		channels: ["conversation"],
+	},
+	{ name: "a busca desde o começo", path: "events?after=0", channels: BOTH },
+];
+
+async function checkReads(who, token, { mayRead }) {
+	for (const { name, path, channels } of reads) {
+		const where = `${name} (${who})`;
+		const { status, text } = await call("GET", `/api/tables/${tableId}/${path}`, { token });
+		if (status !== 200) fail(`${where}: esperava 200, veio ${status} ${text}`);
+		for (const channel of channels) {
+			if (!text.includes(marker[channel])) fail(`${where} não tem o aviso público`);
+			if (mayRead && !text.includes(canary[channel])) fail(`${where} não tem o sussurro`);
+		}
+		if (!mayRead) expectClean(where, text);
+	}
+}
+
+await checkReads("jogador 1", player1.token, { mayRead: true });
+ok("nas quatro leituras da mesa, o jogador 1 encontra os sussurros");
+await checkReads("jogador 2", player2.token, { mayRead: false });
+ok("nas mesmas quatro leituras, o jogador 2 encontra os avisos públicos e nada dos sussurros");
+
+// 9. Player 1 edits the action; everybody gets the new text and may read both (FEED-05).
+const editedText = uniqueText("Ação corrigida");
+const { event: edit } = await expectStatus(
+	"o jogador 1 editar a ação",
+	201,
+	"POST",
+	`/api/tables/${tableId}/messages/${action.seq}/edits`,
+	{ token: player1.token, body: { text: editedText, clientCmdId: newCmdId() } },
+);
+for (const [who, socket] of everybody) {
+	await socket.waitFor(`a edição chegar para ${who}`, hasEdit(action.seq, editedText));
+}
+ok("o jogador 1 editou a ação e todos receberam o texto novo ao vivo");
+
+const { versions } = await expectStatus(
+	"o jogador 2 abrir as versões",
+	200,
+	"GET",
+	`/api/tables/${tableId}/messages/${action.seq}/versions`,
+	{ token: player2.token },
+);
+const texts = versions?.map((version) => version.text);
+if (JSON.stringify(texts) !== JSON.stringify([actionText, editedText])) {
+	fail(`as versões da ação deveriam ser a original e a editada: ${JSON.stringify(versions)}`);
+}
+ok("as versões da mensagem mostram os dois textos, o original e o editado");
+
+// 10. Player 1 drops; the GM sees the list without them. Only presence sent after the close
+// counts: the GM's first presence (before the players connected) also lacks player 1.
+const cursor = edit.seq;
 const left = gmSocket.waitFor(
-	"o jogador sair da lista",
-	(m) => m?.type === "presence" && m.online.includes(gmSeat) && !m.online.includes(playerSeat),
+	"o jogador 1 sair da lista",
+	(m) => m?.type === "presence" && m.online.includes(gmSeat) && !m.online.includes(seat1),
 	{ onlyNew: true },
 );
-playerSocket.ws.close(1000, "smoke");
+socket1.ws.close(1000, "smoke");
 await left;
-ok("o jogador fechou e saiu da lista de quem está na mesa");
+ok("a conexão do jogador 1 caiu e ele saiu da lista de quem está na mesa");
+
+// 11. Meanwhile the GM narrates twice and closes the session; player 1 asks for what is missing
+// from the old cursor and gets those three events, once each (FEED-08, D-27).
+const missed = [];
+for (const text of [uniqueText("Enquanto isso"), uniqueText("E depois")]) {
+	missed.push(await post("o mestre narrar sem o jogador 1", gm.token, { ...narrate, text }));
+}
+const closed = await expectStatus(
+	"o mestre encerrar a Sessão 1",
+	200,
+	"POST",
+	`/api/tables/${tableId}/chapters/1/close`,
+	{ token: gm.token },
+);
+if (typeof closed.chapters?.items?.[0]?.closedAt !== "number") {
+	fail(`a Sessão 1 deveria estar encerrada: ${JSON.stringify(closed)}`);
+}
+await socket2.waitFor(
+	"o encerramento chegar ao jogador 2",
+	(m) => m?.type === "events" && m.events.some((e) => e.type === "chapter.closed"),
+);
+ok("o mestre narrou mais duas vezes e encerrou a Sessão 1");
+
+const caughtUp = await expectStatus(
+	"o jogador 1 buscar o que perdeu",
+	200,
+	"GET",
+	`/api/tables/${tableId}/events?after=${cursor}`,
+	{ token: player1.token },
+);
+const summary = (events) => JSON.stringify(events?.map((e) => [e.type, e.body]));
+const wanted = summary([...missed, { type: "chapter.closed", body: "" }]);
+if (summary(caughtUp.events) !== wanted || caughtUp.scannedThrough !== caughtUp.headSeq) {
+	fail(`o jogador 1 deveria receber ${wanted}, veio ${JSON.stringify(caughtUp)}`);
+}
+ok("ao voltar, o jogador 1 recebeu exatamente os três eventos que perdeu");
+
+// 12. The GM's code gives player 1's seat to a new device, and the old one loses it (ACCS-05).
+const recovery = await expectStatus(
+	"gerar o código de recuperação",
+	201,
+	"POST",
+	`/api/tables/${tableId}/seats/${seat1}/recovery`,
+	{ token: gm.token },
+);
+const newDevice = await createDevice("criar o aparelho novo", "Smoke Aparelho novo");
+const recoveryPreview = await expectStatus(
+	"ver a prévia do código de recuperação",
+	200,
+	"GET",
+	`/api/invites/${recovery.code}/preview`,
+	{ token: newDevice.token },
+);
+if (
+	recoveryPreview.kind !== "recovery" ||
+	recoveryPreview.status !== "ok" ||
+	recoveryPreview.seatName !== "Smoke Jogador 1"
+) {
+	fail(`prévia da recuperação inesperada: ${JSON.stringify(recoveryPreview)}`);
+}
+ok("o mestre gerou um código de recuperação e a prévia mostra o lugar do jogador 1");
+
+await expectStatus(
+	"recuperar o lugar com o código",
+	200,
+	"POST",
+	`/api/invites/${recovery.code}/join`,
+	{ token: newDevice.token },
+);
+const recovered = await readSnapshot("aparelho novo", newDevice.token);
+if (recovered.mySeatId !== seat1) {
+	fail(`o aparelho novo deveria estar no lugar ${seat1}, veio ${recovered.mySeatId}`);
+}
+ok("o aparelho novo usou o código e está no lugar do jogador 1");
+
+const old = await call("GET", `/api/tables/${tableId}/snapshot`, { token: player1.token });
+if (old.status !== 410 || old.data?.error !== "seat_moved") {
+	fail(`o aparelho antigo: esperava 410 seat_moved, veio ${old.status} ${old.text}`);
+}
+ok("o aparelho antigo é avisado de que o lugar mudou");
+
+// Everything that reached the third device since the whispers, checked once more.
+checkLiveOfPlayer2();
+ok("até o fim, nada dos sussurros chegou ao jogador 2");
 
 gmSocket.ws.close(1000, "smoke");
+socket2.ws.close(1000, "smoke");
 clearTimeout(overall);
 ok("teste de fumaça completo");
 process.exit(0);

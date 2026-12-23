@@ -8,14 +8,17 @@ O público principal são grupos em que a maioria nunca jogou RPG: toda a interf
 
 ## Status
 
-**Fase 2 em fechamento: feed completo e segredos por assento.** A Fase 1 (mesa ao vivo) está pronta: criar uma mesa, convidar por código ou link, entrar sem cadastro, trocar narração, ações e falas ao vivo e ver quem está online. A Fase 2, ainda não publicada na versão no ar, traz:
+**Fase 2 de 8: feed completo e segredos por assento.** O código está pronto. Para fechar a fase falta o teste com amigos, em dois computadores.
 
-- sussurros: o servidor manda cada mensagem só para quem pode ver;
-- a Conversa, para falar fora da história, com aviso do que ainda não foi lido;
-- a história dividida em sessões, que dá para reler desde o começo;
-- edição da própria mensagem, com as versões anteriores à vista de quem a recebeu;
-- nada perdido quando a internet cai: ao voltar, o app busca o que faltou;
-- código de recuperação, para um jogador voltar ao próprio lugar em outro aparelho.
+O que o app já faz:
+
+- **Mesa ao vivo:** criar uma mesa, convidar por código ou link, entrar só com um nome, trocar narração, ações e falas na hora e ver quem está online.
+- **Sussurros:** uma mensagem só para quem você escolher. O servidor nem manda o texto para os outros jogadores; o mestre lê todos.
+- **Conversa:** um espaço para falar fora da história, com aviso do que você ainda não leu.
+- **Sessões:** o mestre abre e encerra cada sessão, e dá para reler as antigas desde o começo.
+- **Edição com versões:** quem escreveu pode corrigir a mensagem. Ela ganha a marca "editada", e quem a recebeu pode ver os textos anteriores.
+- **Conexão que volta sozinha:** se a internet cair ou o notebook dormir, o app busca o que faltou, sem repetir nem perder mensagem.
+- **Recuperação de lugar:** com um código do mestre, um jogador volta ao próprio lugar em outro aparelho.
 
 Nas próximas fases entram: dados rolados pelo servidor (que ninguém consegue forjar), contas de usuário, fichas por sistema de RPG, jogo assíncrono com avisos e, no v2, uma IA que pode mestrar.
 
@@ -27,6 +30,8 @@ Nas próximas fases entram: dados rolados pelo servidor (que ninguém consegue f
 > - `docs/prints/convite.png`: o mestre gerando o código de convite
 > - `docs/prints/mesa.png`: a mesa com narração, ação e fala
 > - `docs/prints/participantes.png`: a lista de quem está online
+> - `docs/prints/sussurro.png`: um sussurro na história, como o mestre e quem recebeu veem
+> - `docs/prints/sessoes.png`: a lista de sessões e uma sessão encerrada
 
 ## Stack
 
@@ -78,7 +83,7 @@ npm run typecheck
 npm run lint
 ```
 
-Teste de fumaça ponta a ponta (dois aparelhos, uma mesa, convite, mensagens ao vivo e presença), contra qualquer servidor:
+Teste de fumaça ponta a ponta, contra qualquer servidor. Com um mestre e dois jogadores de mentira, ele passa por convite, presença, sessão, narração, Conversa, sussurro, edição com versões, queda de conexão e recuperação de lugar em um quarto aparelho. No sussurro, confere o texto bruto do que o outro jogador recebeu, ao vivo e ao abrir a mesa, e falha se achar qualquer parte do segredo:
 
 ```powershell
 npm run smoke -- http://localhost:8787
