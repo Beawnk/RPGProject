@@ -245,6 +245,25 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		);
 	});
 
+	it("narrow window: Esc discards an edit in the Sheet and leaves the Sheet open (FEED-05)", async () => {
+		stubNarrowWindow();
+		const events = [makeEvent({ seq: 4, type: "ooc", body: "Já vlto.", chapterNumber: null })];
+		answerSnapshot({
+			status: 200,
+			body: { ...snapshot, conversation: makePage(events), headSeq: 4 },
+		});
+		renderTable();
+		await userEvent.click(await screen.findByRole("button", { name: "Conversa (OOC)" }));
+		const sheet = await screen.findByRole("dialog", { name: "Conversa (OOC)" });
+		await userEvent.click(within(sheet).getByRole("button", { name: strings.edit.button }));
+		const box = within(sheet).getByRole("textbox", { name: strings.edit.boxLabel });
+		await userEvent.type(box, " Não.{Escape}");
+		expect(within(sheet).queryByRole("textbox", { name: strings.edit.boxLabel })).toBeNull();
+		expect(within(sheet).getByText("Já vlto.")).toBeInTheDocument();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	});
+
 	it("narrow window: 'Participantes' opens the same Sheet on its tab", async () => {
 		stubNarrowWindow();
 		answerSnapshot({ status: 200, body: snapshot });

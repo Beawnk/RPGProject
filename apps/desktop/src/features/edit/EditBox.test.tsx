@@ -1,14 +1,17 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PostedMessage, Seat, TableEvent } from "@rpg/core";
 import { Provider } from "react-redux";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FeedList } from "@/features/feed/FeedList";
 import { ApiError, editMessage } from "@/services/api";
-import { connectionChanged } from "@/store/connectionSlice";
+import { ConversationPanel } from "@/features/conversation/ConversationPanel";
+import { StoryTabs } from "@/features/feed/StoryTabs";
+import { connectionChanged, connectionLost } from "@/store/connectionSlice";
 import { makeStore } from "@/store/store";
 import { eventsReceived, snapshotLoaded } from "@/store/tableSlice";
+import { fakeListLayout, ROW, VIEWPORT } from "@/test/listLayout";
 import { makeEdit, makeEvent, makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -40,18 +43,19 @@ const said = (seq: number, body: string, overrides: Partial<TableEvent> = {}) =>
 const mine = said(3, "Abro a prota.");
 const other = said(4, "Espero.", { seatId: "bia" });
 
-/** Ana's screen, connected, with the session on it. */
-function setup(events: TableEvent[] = [mine, other]) {
+/** The screen of Ana (or of `mySeatId`), connected, with the session and the Conversa on it. */
+function setup(events: TableEvent[] = [mine, other], mySeatId = "ana") {
 	const store = makeStore();
 	store.dispatch(connectionChanged("open"));
-	store.dispatch(
-		snapshotLoaded(makeSnapshot({ mySeatId: "ana", seats: makeSeatList(seats), events })),
-	);
+	store.dispatch(snapshotLoaded(makeSnapshot({ mySeatId, seats: makeSeatList(seats), events })));
 	const tableId = store.getState().table.tableId!;
 	render(
 		<Provider store={store}>
 			<TooltipProvider>
-				<FeedList onOpenChapter={() => {}} />
+				<StoryTabs tableId={tableId}>
+					{(view) => <FeedList key={view.view} onOpenChapter={() => {}} {...view} />}
+				</StoryTabs>
+				<ConversationPanel tableId={tableId} />
 			</TooltipProvider>
 		</Provider>,
 	);
@@ -154,5 +158,315 @@ describe("editing a message in its place (FEED-05, UI-SPEC Edição no lugar)", 
 		expect(articles[1]).toHaveTextContent("Espero em <b>silêncio</b>.");
 		expect(within(articles[1]!).getByText("editada")).toBeInTheDocument();
 		await waitFor(() => expect(screen.queryByText("Novas mensagens")).toBeNull());
+	});
+});
+
+const EMPTY = "A mensagem não pode ficar vazia. Para desistir, use Descartar edição.";
+const story = () => screen.getByRole("log", { name: "Mensagens da mesa" });
+const conversation = () => screen.getByRole("log", { name: "Conversa da mesa" });
+const save = () => button("Salvar edição");
+const fill = (text: string) => fireEvent.change(box(), { target: { value: text } });
+const pencilOf = (text: string) =>
+	within(screen.getByText(text).closest("article")!).getByRole("button", {
+		name: "Editar mensagem",
+	});
+
+describe("the keys of the box (UI-SPEC Edição no lugar)", () => {
+	it("Enter saves and Shift+Enter breaks the line; the hint says how to leave", async () => {
+		const { user } = setup();
+		await user.click(pencils()[0]!);
+		expect(screen.getByText("Enter salva · Esc descarta")).toBeInTheDocument();
+		await user.type(box(), "{Shift>}{Enter}{/Shift}Devagar.");
+		expect(box()).toHaveValue("Abro a prota.\nDevagar.");
+		expect(editMessageMock).not.toHaveBeenCalled();
+		await user.keyboard("{Enter}");
+		expect(editMessageMock.mock.calls[0]?.[2].text).toBe("Abro a prota.\nDevagar.");
+	});
+
+	it("Esc discards without asking", async () => {
+		const { user } = setup();
+		await user.click(pencils()[0]!);
+		await user.type(box(), " Não.{Escape}");
+		noBox();
+		expect(screen.getByText("Abro a prota.")).toBeInTheDocument();
+		expect(editMessageMock).not.toHaveBeenCalled();
+	});
+
+	it("Enter and Esc of an IME composition neither save nor discard", async () => {
+		const { user } = setup();
+		await user.click(pencils()[0]!);
+		fill("かな");
+		fireEvent.keyDown(box(), { key: "Enter", isComposing: true });
+		fireEvent.keyDown(box(), { key: "Escape", isComposing: true });
+		expect(box()).toHaveValue("かな");
+		expect(editMessageMock).not.toHaveBeenCalled();
+	});
+
+	it("Esc does not discard a save on its way", async () => {
+		const { user } = setup();
+		await user.click(pencils()[0]!);
+		await user.type(box(), "!{Enter}{Escape}");
+		expect(box()).toHaveValue("Abro a prota.!");
+	});
+});
+
+describe("when 'Salvar edição' is off (UI-SPEC Edição no lugar)", () => {
+	it("with the text the message already has, spaces around it included", async () => {
+		const { user } = setup();
+		await user.click(pencils()[0]!);
+		expect(save()).toBeDisabled();
+		fill("  Abro a prota.\n");
+		expect(save()).toBeDisabled();
+		fireEvent.keyDown(box(), { key: "Enter" });
+		expect(editMessageMock).not.toHaveBeenCalled();
+		fill("Abro a porta.");
+		expect(save()).toBeEnabled();
+	});
+
+	it("with nothing to see in the box, and it says the way out", async () => {
+		const { user } = setup();
+		await user.click(pencils()[0]!);
+		expect(screen.queryByText(EMPTY)).toBeNull();
+		for (const empty of ["", "  ", "\u200B"]) {
+			fill(empty);
+			expect(save()).toBeDisabled();
+			expect(screen.getByText(EMPTY)).toHaveClass("text-destructive");
+			expect(box()).toHaveAccessibleDescription(expect.stringContaining(EMPTY) as string);
+			expect(box()).toBeInvalid();
+		}
+		fill("Oi");
+		expect(screen.queryByText(EMPTY)).toBeNull();
+		expect(box()).not.toBeInvalid();
+	});
+
+	it("above the limit: 8,100 characters show '8.100 / 8.000 · 100 acima do limite' (backstop)", async () => {
+		const { user } = setup();
+		await user.click(pencils()[0]!);
+		await user.clear(box());
+		await user.paste("a".repeat(8100));
+		expect(screen.getByText("8.100 / 8.000 · 100 acima do limite")).toBeInTheDocument();
+		expect(save()).toBeDisabled();
+		// The server counts a line break as one and the spaces around as none: so does the counter.
+		fill(`  ${"a".repeat(7998)}\r\nb  `);
+		expect(screen.getByText("8.000 / 8.000")).toBeInTheDocument();
+		expect(save()).toBeEnabled();
+	});
+
+	it("without connection, only after the 3 s of grace, and the text stays", async () => {
+		const { store, user } = setup();
+		await user.click(pencils()[0]!);
+		fill("Abro a porta.");
+		act(() => void store.dispatch(connectionLost(Date.now())));
+		expect(save()).toBeEnabled();
+		act(() => {
+			store.dispatch(connectionChanged("connecting"));
+			store.dispatch(connectionLost(Date.now() - 3001));
+		});
+		expect(save()).toBeDisabled();
+		expect(screen.getByText("Sem conexão. Seu texto fica guardado aqui.")).toBeInTheDocument();
+		fireEvent.keyDown(box(), { key: "Enter" });
+		expect(editMessageMock).not.toHaveBeenCalled();
+		expect(box()).toHaveValue("Abro a porta.");
+		act(() => void store.dispatch(connectionChanged("open")));
+		expect(save()).toBeEnabled();
+	});
+});
+
+describe("retrying a save (UI-SPEC Edição no lugar)", () => {
+	it("a new text after a failure gets a new id; the one that failed keeps its own", async () => {
+		const { user } = setup();
+		await user.click(pencils()[0]!);
+		fill("Um.");
+		await user.click(save());
+		await act(async () => saves[0]!.reject(new ApiError("network")));
+		fill("Dois.");
+		expect(screen.queryByRole("alert")).toBeNull();
+		fill("Um.");
+		await user.click(save());
+		await act(async () => saves[1]!.reject(new ApiError("network")));
+		fill("Dois.");
+		await user.click(save());
+		const [first, second, third] = sentIds();
+		expect(second).toBe(first);
+		expect(third).not.toBe(first);
+	});
+
+	it("can be retried after the answer was lost and the edit arrived live", async () => {
+		const { receive, user } = setup();
+		await user.click(pencils()[0]!);
+		fill("Abro a porta.");
+		await user.click(save());
+		const edit = makeEdit(5, mine, "Abro a porta.");
+		receive(edit);
+		await act(async () => saves[0]!.reject(new ApiError("network")));
+		await user.click(button("Tentar de novo"));
+		await act(async () => saves[1]!.resolve({ event: edit }));
+		noBox();
+		expect(sentIds()[1]).toBe(sentIds()[0]);
+	});
+});
+
+describe("one edit at a time (UI-SPEC Edição no lugar)", () => {
+	const second = said(5, "Entro devagar.");
+	const talk = makeEvent({
+		seq: 6,
+		type: "ooc",
+		seatId: "ana",
+		body: "Já volto.",
+		createdAt: NOW,
+		chapterNumber: null,
+	});
+
+	it("'Editar' on another message closes an edit that changed nothing", async () => {
+		const { user } = setup([mine, other, second]);
+		await user.click(pencilOf("Abro a prota."));
+		await user.click(pencilOf("Entro devagar."));
+		expect(box()).toHaveValue("Entro devagar.");
+		expect(box()).toHaveFocus();
+		expect(screen.getByText("Abro a prota.")).toBeInTheDocument();
+	});
+
+	it("with a changed one, the focus goes back to the open box", async () => {
+		const { user } = setup([mine, other, second, talk]);
+		await user.click(pencilOf("Abro a prota."));
+		await user.type(box(), "!");
+		for (const text of ["Entro devagar.", "Já volto."]) {
+			await user.click(pencilOf(text));
+			expect(box()).toHaveValue("Abro a prota.!");
+			expect(box()).toHaveFocus();
+			expect(screen.getByText(text)).toBeInTheDocument();
+		}
+	});
+
+	it("'Editar' on the message being edited goes back to its box, and keeps the text", async () => {
+		const { user } = setup();
+		await user.click(pencils()[0]!);
+		await user.type(box(), "!");
+		await user.click(pencils()[0]!);
+		expect(box()).toHaveValue("Abro a prota.!");
+		expect(box()).toHaveFocus();
+	});
+});
+
+describe("the focus when the edit ends", () => {
+	it("goes to the edit button of that message after saving", async () => {
+		const { user } = setup([mine, other, said(5, "Entro devagar.")]);
+		await user.click(pencilOf("Abro a prota."));
+		await user.type(box(), "!{Enter}");
+		await act(async () => saves[0]!.resolve({ event: makeEdit(6, mine, "Abro a prota.!") }));
+		expect(pencilOf("Abro a prota.!")).toHaveFocus();
+	});
+
+	it("and after discarding, by the key or by the button", async () => {
+		const { user } = setup();
+		await user.click(pencils()[0]!);
+		await user.keyboard("{Escape}");
+		expect(pencils()[0]).toHaveFocus();
+		await user.click(pencils()[0]!);
+		await user.click(button("Descartar edição"));
+		expect(pencils()[0]).toHaveFocus();
+	});
+
+	it("stays where the person went meanwhile", async () => {
+		const { user } = setup();
+		await user.click(pencils()[0]!);
+		await user.type(box(), "!{Enter}");
+		const composer = screen.getByRole("textbox", { name: "Mensagem na Conversa" });
+		await user.click(composer);
+		await act(async () => saves[0]!.resolve({ event: makeEdit(5, mine, "Abro a prota.!") }));
+		noBox();
+		expect(composer).toHaveFocus();
+	});
+});
+
+describe("around the box", () => {
+	it("a whisper keeps its outline and its sentence while it is edited", async () => {
+		const secret = said(3, "pssiu", { audience: { kind: "whisper", to: ["bia"] } });
+		const { user } = setup([secret]);
+		await user.click(pencils()[0]!);
+		const article = box().closest("article");
+		expect(article).toHaveClass("border-dashed", "border-whisper-border");
+		expect(article).toHaveTextContent("Seu sussurro para Bia");
+	});
+
+	it("the GM's tabs keep the edit: leaving and coming back loses nothing and takes no focus", async () => {
+		const narration = makeEvent({ seq: 3, body: "Chove.", createdAt: NOW });
+		const { user } = setup([narration], "gm");
+		await user.click(pencils()[0]!);
+		await user.type(box(), " Muito.");
+		await user.click(screen.getByRole("tab", { name: "Sussurros" }));
+		noBox();
+		await user.keyboard("{ArrowLeft}");
+		expect(box()).toHaveValue("Chove. Muito.");
+		expect(screen.getByRole("tab", { name: "História" })).toHaveFocus();
+	});
+
+	it("an edit left behind in a place that is not on screen gives way to a new one", async () => {
+		const narration = makeEvent({ seq: 3, body: "Chove.", createdAt: NOW });
+		const talk = makeEvent({ ...narration, seq: 4, type: "ooc", body: "Oi", chapterNumber: null });
+		const { user } = setup([narration, talk], "gm");
+		await user.click(pencilOf("Chove."));
+		await user.type(box(), " Muito.");
+		await user.click(screen.getByRole("tab", { name: "Sussurros" }));
+		await user.click(pencilOf("Oi"));
+		expect(box()).toHaveValue("Oi");
+		expect(box()).toHaveFocus();
+	});
+});
+
+describe("messages that arrive during an edit (UI-SPEC Rolagem)", () => {
+	let layout: ReturnType<typeof fakeListLayout>;
+	beforeEach(() => {
+		layout = fakeListLayout();
+	});
+	afterEach(() => layout.restore());
+
+	/** Twenty messages of Ana: more than a screen. */
+	const many = Array.from({ length: 20 }, (_, i) => said(i + 1, `mensagem ${i + 1}`));
+
+	it.each([
+		{ where: "in the middle", at: (end: number) => end - 5 * ROW, message: "mensagem 14" },
+		{ where: "at the end", at: (end: number) => end, message: "mensagem 20" },
+	])("$where: the box stays, focused, and the position does not move", async (spot) => {
+		const { receive, user } = setup(many);
+		const top = spot.at(story().scrollHeight - VIEWPORT);
+		story().scrollTop = top;
+		fireEvent.scroll(story());
+		await user.click(pencilOf(spot.message));
+		await user.type(box(), "!");
+		receive(said(21, "Cheguei.", { seatId: "bia" }));
+		receive(said(22, "Voltei.", { seatId: "bia" }));
+		expect(story().scrollTop).toBe(top);
+		expect(box()).toHaveValue(`${spot.message}!`);
+		expect(box()).toHaveFocus();
+		await user.click(button("Novas mensagens"));
+		expect(screen.queryByRole("button", { name: "Novas mensagens" })).toBeNull();
+	});
+
+	it("without an edit open there, the end is followed as always", async () => {
+		const { receive, user } = setup(many);
+		await user.click(pencilOf("mensagem 20"));
+		await user.keyboard("{Escape}");
+		receive(said(21, "Cheguei.", { seatId: "bia" }));
+		expect(story().scrollTop).toBe(story().scrollHeight - VIEWPORT);
+		expect(screen.queryByRole("button", { name: "Novas mensagens" })).toBeNull();
+	});
+
+	it("my own new message still takes me to the end", async () => {
+		const { receive, user } = setup(many);
+		await user.click(pencilOf("mensagem 20"));
+		receive(said(21, "Corro."));
+		expect(story().scrollTop).toBe(story().scrollHeight - VIEWPORT);
+	});
+
+	it("an edit of somebody else moves nothing and is no news", () => {
+		const { receive } = setup(many.map((event) => ({ ...event, seatId: "bia" })));
+		story().scrollTop = 700;
+		fireEvent.scroll(story());
+		receive(makeEdit(21, many[8]!, "outro texto"));
+		expect(screen.getByText("outro texto")).toBeInTheDocument();
+		expect(story().scrollTop).toBe(700);
+		expect(screen.queryByRole("button", { name: "Novas mensagens" })).toBeNull();
+		expect(conversation()).toBeInTheDocument();
 	});
 });

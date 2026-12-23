@@ -5,11 +5,14 @@ import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FeedList } from "@/features/feed/FeedList";
-import { ApiError, getConversationPage } from "@/services/api";
+import { ApiError, editMessage, getConversationPage } from "@/services/api";
 import { makeStore, type AppStore } from "@/store/store";
-import { eventsReceived, snapshotLoaded } from "@/store/tableSlice";
+import { connectionChanged } from "@/store/connectionSlice";
+import { chaptersUpdated, eventsReceived, snapshotLoaded } from "@/store/tableSlice";
 import {
+	makeChapter,
 	makeChapterList,
+	makeEdit,
 	makeEvent,
 	makePage,
 	makeSeat,
@@ -21,7 +24,7 @@ import { ConversationPanel } from "./ConversationPanel";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
-	return { ...actual, getConversationPage: vi.fn() };
+	return { ...actual, editMessage: vi.fn(), getConversationPage: vi.fn() };
 });
 
 const getConversationPageMock = vi.mocked(getConversationPage);
@@ -243,6 +246,56 @@ describe("older messages of the Conversa (UI-SPEC Paginação)", () => {
 		await answer(makePage([created], { hasMoreAfter: true }));
 		expect(getConversationPageMock).toHaveBeenCalledTimes(1);
 		expect(screen.getByRole("heading", { name: EMPTY_TITLE })).toBeInTheDocument();
+	});
+});
+
+describe("edits in the Conversa (FEED-05, UI-SPEC Edição)", () => {
+	const mine = outside(3, "ooc", "gm", "Qe horas?");
+	const theirs = outside(4, "ooc", "p1", "Às oito.");
+	const pencils = () => within(conversation()).getAllByRole("button", { name: "Editar mensagem" });
+	const box = () => screen.getByRole("textbox", { name: "Texto da mensagem" });
+
+	it("the mark for everybody, the pencil only on my message and never on the table's lines", () => {
+		setup([created, joined, mine, theirs, makeEdit(5, theirs, "Às nove.")]);
+		expect(pencils()).toHaveLength(1);
+		const [first, second] = screen.getAllByRole("article");
+		expect(within(first!).queryByText("editada")).toBeNull();
+		expect(second).toHaveTextContent("Às nove.");
+		expect(within(second!).getByRole("button")).toHaveAccessibleName(
+			"Mensagem editada. Ver versões",
+		);
+		expect(second!.querySelector("header")).toHaveTextContent(/·\s*editada$/);
+	});
+
+	it("is edited in its place with the text at 14/20, with a closed session too (D-08)", async () => {
+		const user = userEvent.setup();
+		const store = setup([created, mine, theirs]);
+		act(() => {
+			store.dispatch(connectionChanged("open"));
+			const chapters = makeChapterList([makeChapter({ closedAt: 5 })], 2);
+			store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters }));
+		});
+		await user.click(pencils()[0]!);
+		expect(box()).toHaveFocus();
+		expect(box()).toHaveClass("text-sm", "leading-5", "md:text-sm");
+		expect(box()).toHaveClass("max-h-[calc(12*1.25rem+1.375rem+2px)]");
+
+		const edit = makeEdit(5, mine, "Que horas?");
+		vi.mocked(editMessage).mockResolvedValue({ event: edit });
+		await user.clear(box());
+		await user.type(box(), "Que horas?{Enter}");
+		expect(await screen.findByText("Que horas?")).toHaveClass("text-sm");
+		expect(editMessage).toHaveBeenCalledWith(TABLE_ID, 3, {
+			text: "Que horas?",
+			clientCmdId: expect.any(String) as string,
+		});
+		expect(pencils()[0]).toHaveFocus();
+	});
+
+	it("a whisper of the Conversa keeps its outline while it is edited", async () => {
+		setup([created, { ...mine, audience: { kind: "whisper", to: ["p1"] } }]);
+		await userEvent.setup().click(pencils()[0]!);
+		expect(box().closest("article")).toHaveClass("border-dashed", "p-2");
 	});
 });
 
