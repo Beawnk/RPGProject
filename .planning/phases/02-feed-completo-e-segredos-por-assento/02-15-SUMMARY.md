@@ -195,7 +195,7 @@ See `key-decisions` in the frontmatter.
 - **Issue:** the API sent no `Cache-Control`, and Chromium keeps a `410 Gone` for good. The snapshot of the old device came from the browser's cache in 1 ms, so after a new invite the table still said that the seat had moved. Vitest cannot see it: it has no HTTP cache.
 - **Fix:** `Cache-Control: no-store` on every `/api` answer (the WebSocket upgrade is left alone). It also keeps whispers out of the browser's disk cache.
 - **Files modified:** `apps/server/src/http/app.ts`, `apps/server/test/cache.test.ts`
-- **Verification:** the test failed before the fix; the same browser sequence failed in 2 of 3 runs before it and in none of 3 after
+- **Verification:** the test failed before the fix; in the browser script, joining again failed in 2 of 4 runs before it and in none of 3 after
 - **Committed in:** `f328e00`
 
 **2. [Rule 2 - Missing Critical] A late answer could bring the lost seat's messages back**

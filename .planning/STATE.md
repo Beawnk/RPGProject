@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-14-PLAN.md
-last_updated: "2026-12-23T07:25:33.012Z"
+stopped_at: Completed 02-15-PLAN.md
+last_updated: "2026-12-23T18:00:49.345Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 02 execution started
-state_head: ad5a921e1ba6768dee8a797c1823628b914520e5
+state_head: d4085419b9b187fe951a4e18af72930527922894
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 25
+  completed_plans: 26
   percent: 13
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 15 of 16
+Plan: 16 of 16
 Status: Ready to execute
 Last activity: 2026-12-23 — Phase 02 execution started
 
@@ -83,6 +83,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P12 | 20min | 2 tasks | 36 files |
 | Phase 02 P13 | 24min | 2 tasks | 41 files |
 | Phase 02 P14 | 7min | 2 tasks | 10 files |
+| Phase 02 P15 | 23min | 2 tasks | 33 files |
 
 ## Accumulated Context
 
@@ -173,6 +174,9 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-13: S2 submits only with a preview on screen (codePreviewSchema by kind); a recovery creates a device through ensureDeviceForSeat and never renames one
 - [Phase 02]: 02-14: a name change opened on S2's invite form is not applied to a recovery; only the recovery card's own 'Trocar nome' renames the device
 - [Phase 02]: 02-14: a code nobody issued turns the S2 button off (invite or recovery alike); D3 shows its explanation only without a code
+- [Phase 02]: 02-15: every /api answer carries Cache-Control: no-store (Chromium keeps a 410 for good, so a device that joined again still read seat_moved); a new refusal status is checked in a real browser too
+- [Phase 02]: 02-15: a failed request of the open table goes through reportRefusal (tableSlice); after tableRefused nothing of that table is taken until it is opened again. isFinalRefusal now lives in services/api.ts
+- [Phase 02]: 02-15: a table reopened at the start whose seat moves while in use is explained in S5; only one that never opened goes to S4 with the notice
 
 ### Pending Todos
 
@@ -213,6 +217,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T07:25:32.743Z
-Stopped at: Completed 02-14-PLAN.md
+Last session: 2026-12-23T18:00:49.066Z
+Stopped at: Completed 02-15-PLAN.md
 Resume file: None
