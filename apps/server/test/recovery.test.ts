@@ -437,6 +437,8 @@ describe("the same device asks again (a retry after a lost answer)", () => {
 		expect((await joinWith(ana.token, invite)).status).toBe(200);
 		const rejoined = await snapshotOf(ana.token, tableId);
 		expect(rejoined.mySeatId).not.toBe(anaSeat);
+		const marks = () => inRoom(tableId, (sql) => sql.exec("SELECT * FROM seat_moves").toArray());
+		expect(await marks()).toEqual([]);
 
 		expect((await joinWith(fresh.token, code)).status).toBe(200);
 		expect(await myTableIds(ana.token)).toEqual([tableId]);
@@ -586,6 +588,24 @@ describe("the old device after the move (Phase 2 D-22, T-02-13-02)", () => {
 		);
 		expect(renamed.status).toBe(200);
 		expect(await everythingStored(tableId)).toEqual(before);
+	});
+
+	it("leaves the presence at once, even when its computer is asleep and never answers the close", async () => {
+		const { tableId, gm, ana, anaSeat, bia } = await scene();
+		await connect(ana.token, tableId);
+		const socket = await connect(bia.token, tableId);
+		const biaSeat = await seatIdOf(bia.token, tableId);
+		const online = () =>
+			socket.messages.flatMap((message) => (message.type === "presence" ? [message.online] : []));
+		await waitFor(() => online().some((ids) => ids.includes(anaSeat)));
+		// The room never hears that the socket is gone, as with a laptop that sleeps.
+		await inRoom(tableId, (_sql, room) => {
+			room.webSocketClose = () => {};
+		});
+		const { code } = await createRecovery(gm.token, tableId, anaSeat);
+		expect((await joinWith((await createDevice("Ana")).token, code)).status).toBe(200);
+		await waitFor(() => online().at(-1)?.join() === biaSeat);
+		socket.ws.close(1000, "done");
 	});
 
 	it("no answer and no frame ever says which device it was (T-02-13-06)", async () => {
