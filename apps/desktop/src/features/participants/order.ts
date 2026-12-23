@@ -14,9 +14,12 @@ export type GroupedSeats = {
 	players: ParticipantView[];
 };
 
+const isActive = (seat: Seat) => seat.status === "active";
+
 /**
  * D-15: the GM seat on its own; players online first, then by name (pt-BR collation, so
- * "Ágata" sorts with "Ana" and case does not matter). Ties keep the seat order.
+ * "Ágata" sorts with "Ana" and case does not matter). Ties keep the seat order. Phase 2 D-23: an
+ * inactive seat is nobody at the table; it stays in the seat list only to name its old messages.
  */
 export function groupSeats(
 	seats: readonly Seat[],
@@ -24,7 +27,7 @@ export function groupSeats(
 	mySeatId: string | null,
 ): GroupedSeats {
 	const onlineSet = new Set(online);
-	const views = seats.map((seat): ParticipantView => ({
+	const views = seats.filter(isActive).map((seat): ParticipantView => ({
 		id: seat.id,
 		displayName: seat.displayName,
 		role: seat.role,
@@ -40,8 +43,8 @@ export function groupSeats(
 	return { gm: views.find((view) => view.role === "gm") ?? null, players };
 }
 
-/** How many seats of the table are online (only seats the list knows count). */
+/** How many seats of the table are online (only active seats the list knows count). */
 export function countOnline(seats: readonly Seat[], online: readonly string[]): number {
 	const onlineSet = new Set(online);
-	return seats.filter((seat) => onlineSet.has(seat.id)).length;
+	return seats.filter((seat) => isActive(seat) && onlineSet.has(seat.id)).length;
 }

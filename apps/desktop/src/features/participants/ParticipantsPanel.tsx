@@ -40,7 +40,7 @@ export function ParticipantsPanel() {
 				<h2 className="text-sm font-semibold text-foreground">{s.title}</h2>
 				{!loading && (
 					<p className="text-sm text-muted-foreground">
-						{s.summary(countOnline(seats, online), seats.length)}
+						{s.summary(countOnline(seats, online), players.length + (gm ? 1 : 0))}
 					</p>
 				)}
 			</div>
