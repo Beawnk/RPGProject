@@ -69,7 +69,8 @@ describe("ParticipantsPanel (D-14, D-15)", () => {
 		expect(dot).not.toHaveClass("bg-presence-online");
 		expect(within(anaRow!).getByTestId("participant-avatar")).toHaveClass("opacity-50");
 		const name = within(anaRow!).getByTitle("Ana");
-		expect(name).toHaveClass("text-muted-foreground", "truncate");
+		expect(name).toHaveClass("text-muted-foreground");
+		expect(within(name).getByText("Ana")).toHaveClass("truncate");
 		expect(name.className).not.toMatch(/opacity/);
 	});
 
@@ -85,6 +86,14 @@ describe("ParticipantsPanel (D-14, D-15)", () => {
 		const name = within(rows()[1]!).getByTitle("דנה");
 		expect(name.querySelector("bdi")).toHaveTextContent(/^דנה$/);
 		expect(name).toHaveTextContent("דנה (você)");
+	});
+
+	it("a repeated name has its number, which is never cut (WR-04)", () => {
+		setup([seat("gm", "Bea", "gm"), seat("p1", "Ana"), seat("p2", "Ana")], [], "gm");
+		const second = within(rows()[2]!).getByTitle("Ana (2)");
+		expect(second).toHaveTextContent(/^Ana \(2\)$/);
+		expect(within(second).getByText("(2)")).toHaveClass("shrink-0");
+		expect(screen.getByText("Ana (2), jogador, offline")).toHaveClass("sr-only");
 	});
 
 	it("gives each row its screen-reader text", () => {

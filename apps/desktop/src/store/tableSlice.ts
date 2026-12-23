@@ -32,6 +32,7 @@ import {
 	getSnapshot,
 	openChapter,
 } from "@/services/api";
+import { withDistinctNames } from "@/lib/distinctNames";
 import { markOpened } from "@/services/prefs";
 
 export type TableStatus = "idle" | "loading" | "ready" | "error";
@@ -168,11 +169,12 @@ export const openTable = createAsyncThunk<
 
 /**
  * Phase 2 D-35: keeps an incoming seat list only when its revision is higher than the one held,
- * so a late snapshot never brings back an old name.
+ * so a late snapshot never brings back an old name. Repeated names are numbered here, once, so
+ * "Ana (2)" is the same person in every part of the screen (WR-04).
  */
 function takeSeats(state: TableState, incoming: SeatList): void {
 	if (!isNewerRevision(state.seatsRevision, incoming.revision)) return;
-	state.seats = incoming.items;
+	state.seats = withDistinctNames(incoming.items);
 	state.seatsRevision = incoming.revision;
 }
 

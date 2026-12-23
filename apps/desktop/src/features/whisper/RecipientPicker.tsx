@@ -2,6 +2,7 @@ import type { Channel } from "@rpg/core";
 import { cn } from "cn";
 import { Check, ChevronDown, Eye, Lock, Users, X } from "lucide-react";
 import { useRef } from "react";
+import { SeatName } from "@/components/SeatName";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -122,9 +123,7 @@ export function RecipientPicker({ tableId, channel }: { tableId: string; channel
 										checked={to.includes(seat.id)}
 										onCheckedChange={(checked) => toggle(seat.id, checked === true)}
 									/>
-									<bdi className="min-w-0 flex-1 truncate" title={seat.displayName}>
-										{seat.displayName}
-									</bdi>
+									<SeatName name={seat.displayName} title={seat.displayName} className="flex-1" />
 									{/* The space keeps "Bea" and "Mestre" two words for screen readers. */ " "}
 									{seat.role === "gm" && <Badge variant="secondary">{s.gmBadge}</Badge>}
 								</Label>

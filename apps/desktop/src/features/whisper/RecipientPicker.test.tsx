@@ -55,6 +55,14 @@ describe("RecipientPicker (UI-SPEC Para:)", () => {
 		expect(screen.queryByRole("button", { name: "Voltar para Todos" })).toBeNull();
 	});
 
+	it("tells two people with the same name apart, in the list and in the button (WR-04)", async () => {
+		const { user, chosen } = setup("gm", [gm, player("ana-1", "Ana"), player("ana-2", "Ana")]);
+		await user.click(button());
+		await user.click(box("Ana (2)"));
+		expect(chosen()).toEqual(["ana-2"]);
+		expect(button()).toHaveTextContent(/^Para: Ana \(2\)$/);
+	});
+
 	it("lists everybody but me, the GM first with the badge, as a group with its question", async () => {
 		const { user } = setup("marina");
 		await user.click(button());

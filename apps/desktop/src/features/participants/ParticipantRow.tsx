@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { SeatName } from "@/components/SeatName";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { initials } from "@/lib/initials";
 import { strings } from "@/strings";
@@ -39,13 +40,13 @@ export function ParticipantRow({ participant }: { participant: ParticipantView }
 			<span
 				aria-hidden="true"
 				className={cn(
-					"min-w-0 flex-1 truncate text-sm",
+					"flex min-w-0 flex-1 text-sm",
 					online ? "text-foreground" : "text-muted-foreground",
 				)}
 				title={displayName}
 			>
-				<bdi>{displayName}</bdi>
-				{isMe && <span className="text-muted-foreground">{s.you}</span>}
+				<SeatName name={displayName} />
+				{isMe && <span className="shrink-0 whitespace-pre text-muted-foreground">{s.you}</span>}
 			</span>
 		</li>
 	);

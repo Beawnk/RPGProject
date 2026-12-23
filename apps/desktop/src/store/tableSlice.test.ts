@@ -297,6 +297,21 @@ describe("tableSlice: seat lists ordered by revision (Phase 2 D-35)", () => {
 		expect(state.seatsRevision).toBe(2);
 	});
 
+	it("numbers repeated names, and stops when one of them changes (WR-04)", () => {
+		const twins = (second: string) => [
+			makeSeat({ id: "ana-1", displayName: "Ana" }),
+			makeSeat({ id: "ana-2", displayName: second }),
+		];
+		const names = (state: TableState) => state.seats.map((seat) => seat.displayName);
+		const both = reduce(
+			pending(A),
+			seatsUpdated({ tableId: A, seats: makeSeatList(twins("Ana"), 1) }),
+		);
+		expect(names(both)).toEqual(["Ana (1)", "Ana (2)"]);
+		const renamed = seatsUpdated({ tableId: A, seats: makeSeatList(twins("Bia"), 2) });
+		expect(names(tableReducer(both, renamed))).toEqual(["Ana", "Bia"]);
+	});
+
 	it("keeps the names of a revision 3 push when a snapshot with revision 2 arrives after it", () => {
 		const state = reduce(
 			pending(A),

@@ -26,6 +26,12 @@ describe("initials (avatar, up to 2 letters)", () => {
 		expect(initials("élio")).toBe("ÉL");
 	});
 
+	it("shows the number of a repeated name (WR-04)", () => {
+		expect(initials("Ana (2)")).toBe("A2");
+		expect(initials("Ana Clara (1)")).toBe("A1");
+		expect(initials("Ana (irmã)")).toBe("A(");
+	});
+
 	it("returns an empty string for a blank name", () => {
 		expect(initials("   ")).toBe("");
 	});
