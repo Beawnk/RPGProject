@@ -38,10 +38,20 @@ export const myTableSchema = z.object({
 	role: roleSchema,
 	joinedAt: z.number(),
 });
-export const myTablesSchema = z.object({ tables: myTableSchema.array() });
+/** Phase 2 D-22: a table of the authenticated device whose seat went to another one. */
+export const movedTableSchema = z.object({
+	tableId: z.string(),
+	tableName: z.string(),
+	movedAt: z.number(),
+});
+export const myTablesSchema = z.object({
+	tables: myTableSchema.array(),
+	moved: movedTableSchema.array(),
+});
 
 export type CreateDeviceInput = z.infer<typeof createDeviceSchema>;
 export type CreateTableInput = z.infer<typeof createTableSchema>;
 export type RenameDeviceInput = z.infer<typeof renameDeviceSchema>;
 export type MyTable = z.infer<typeof myTableSchema>;
+export type MovedTable = z.infer<typeof movedTableSchema>;
 export type MyTables = z.infer<typeof myTablesSchema>;

@@ -38,7 +38,7 @@ export function StartGate() {
 		dispatch(loadMyTables())
 			.unwrap()
 			.then(
-				(tables) => {
+				({ tables }) => {
 					if (!active) return;
 					if (tables.length > 0) navigate("/mesas", { replace: true });
 					else setWelcome(true);

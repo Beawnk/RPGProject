@@ -8,7 +8,16 @@ O público principal são grupos em que a maioria nunca jogou RPG: toda a interf
 
 ## Status
 
-**Fase 1 de 7: mesa ao vivo.** Já dá para criar uma mesa, convidar por código ou link, entrar sem cadastro, trocar narração, ações e falas ao vivo e ver quem está online, com reconexão automática quando a internet cai. Nas próximas fases entram: o que só o mestre vê, dados rolados pelo servidor (que ninguém consegue forjar), fichas por sistema de RPG, jogo assíncrono com avisos e, no v2, uma IA que pode mestrar.
+**Fase 2 em fechamento: feed completo e segredos por assento.** A Fase 1 (mesa ao vivo) está pronta: criar uma mesa, convidar por código ou link, entrar sem cadastro, trocar narração, ações e falas ao vivo e ver quem está online. A Fase 2, ainda não publicada na versão no ar, traz:
+
+- sussurros: o servidor manda cada mensagem só para quem pode ver;
+- a Conversa, para falar fora da história, com aviso do que ainda não foi lido;
+- a história dividida em sessões, que dá para reler desde o começo;
+- edição da própria mensagem, com as versões anteriores à vista de quem a recebeu;
+- nada perdido quando a internet cai: ao voltar, o app busca o que faltou;
+- código de recuperação, para um jogador voltar ao próprio lugar em outro aparelho.
+
+Nas próximas fases entram: dados rolados pelo servidor (que ninguém consegue forjar), contas de usuário, fichas por sistema de RPG, jogo assíncrono com avisos e, no v2, uma IA que pode mestrar.
 
 ## Prints
 
@@ -98,3 +107,7 @@ O instalador de Windows sai do GitHub Actions a cada push, como artefato `mesa-d
 ## Aviso para Windows
 
 O instalador não tem assinatura de código paga. Na primeira instalação o Windows pode mostrar "O Windows protegeu o computador": clique em "Mais informações" e depois em "Executar assim mesmo". Antivírus como o Kaspersky podem estranhar um programa novo que usa a rede; se bloquear, libere o app nas configurações do antivírus. Quem não quiser instalar nada pode jogar pela versão no navegador.
+
+## Aviso para quem mestra
+
+Guarde bem o computador (ou o navegador) onde você criou a mesa: por enquanto, é ele que prova que a mesa é sua. O código de recuperação devolve só o lugar de jogadores. Se esse aparelho se perder, ou se os dados do app ou do navegador forem apagados, ninguém consegue devolver o seu lugar de mestre. Isso muda quando entrarem as contas de usuário (Fase 3.1).

@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { fail, generateInviteCode, ok, type MyTable, type Result, type Role } from "@rpg/core";
+import { fail, generateInviteCode, ok, type MyTables, type Result, type Role } from "@rpg/core";
 import { DIRECTORY_MIGRATIONS, runMigrations } from "./migrations";
 
 export type DeviceIdentity = { deviceId: string; displayName: string };
@@ -148,9 +148,10 @@ export class Directory extends DurableObject<Env> {
 
 	/**
 	 * D-06 / T-08-01: only this device's memberships, the most recent join first. A table whose seat
-	 * went to another device is not one of them.
+	 * went to another device is not one of them: it comes in `moved`, the newest move first, so the
+	 * app can say which table it was (Phase 2 D-22).
 	 */
-	listTables(deviceId: string): Result<{ tables: MyTable[] }> {
+	listTables(deviceId: string): Result<MyTables> {
 		const tables = this.sql
 			.exec<{ table_id: string; table_name: string; role: string; joined_at: number }>(
 				"SELECT table_id, table_name, role, joined_at FROM memberships WHERE device_id = ? AND moved_at IS NULL ORDER BY joined_at DESC, table_id",
@@ -163,7 +164,18 @@ export class Directory extends DurableObject<Env> {
 				role: row.role as Role,
 				joinedAt: row.joined_at,
 			}));
-		return ok({ tables });
+		const moved = this.sql
+			.exec<{ table_id: string; table_name: string; moved_at: number }>(
+				"SELECT table_id, table_name, moved_at FROM memberships WHERE device_id = ? AND moved_at IS NOT NULL ORDER BY moved_at DESC, table_id",
+				deviceId,
+			)
+			.toArray()
+			.map((row) => ({
+				tableId: row.table_id,
+				tableName: row.table_name,
+				movedAt: row.moved_at,
+			}));
+		return ok({ tables, moved });
 	}
 
 	/** D-04: the device's new name, plus the tables whose seat must be renamed too. */

@@ -50,6 +50,9 @@ export const strings = {
 		rolePlayer: "Jogador",
 		/** S4 aviso: the last table could not be reopened from the start (D-13). */
 		lastTableGone: "A última mesa aberta não está mais disponível.",
+		/** Phase 2 D-22: before + " A Sala Escura" (in a bdi, when the name is known) + after. */
+		seatMovedBefore: "Seu lugar na mesa",
+		seatMovedAfter: " foi para outro aparelho.",
 		loadError: "Não foi possível carregar suas mesas.",
 		retry: "Tentar de novo",
 	},

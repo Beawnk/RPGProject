@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { NameDialog } from "@/features/identity/NameDialog";
 import { CreateTableDialog } from "@/features/tables/CreateTableDialog";
 import { orderMyTables } from "@/lib/orderTables";
+import { sameTableId } from "@/lib/sameTableId";
 import { getLastOpenedMap } from "@/services/prefs";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { loadIdentity } from "@/store/identitySlice";
@@ -16,13 +17,38 @@ import { WelcomeScreen } from "./WelcomeScreen";
 
 const s = strings.tables;
 
-/** Navigation state TableScreen sets when the last table could not be reopened (D-13). */
-function lastTableGone(state: unknown): boolean {
+type Notice = { notice: "lastTableGone" } | { notice: "seatMoved"; tableId: string };
+
+/** Navigation state TableScreen sets when the last table could not be reopened (D-13, Phase 2 D-22). */
+function noticeOf(state: unknown): Notice | null {
+	if (typeof state !== "object" || state === null || !("notice" in state)) return null;
+	if (state.notice === "lastTableGone") return { notice: "lastTableGone" };
+	if (state.notice !== "seatMoved" || !("tableId" in state)) return null;
+	return typeof state.tableId === "string" ? { notice: "seatMoved", tableId: state.tableId } : null;
+}
+
+/**
+ * Phase 2 D-22: the seat this device had went to another one. The name comes with the list, so
+ * the notice waits for it, and goes without the name when the list failed. It is over once the
+ * device has a seat at that table again.
+ */
+function SeatMovedNotice({ tableId }: { tableId: string }) {
+	const { items, moved, status } = useAppSelector((state) => state.tables);
+	const isThisTable = (table: { tableId: string }) => sameTableId(table.tableId, tableId);
+	const tableName = moved.find(isThisTable)?.tableName;
+	const loading = status === "idle" || status === "loading";
+	if (items.some(isThisTable) || (loading && tableName === undefined)) return null;
 	return (
-		typeof state === "object" &&
-		state !== null &&
-		"notice" in state &&
-		state.notice === "lastTableGone"
+		<p role="status" className="text-sm text-muted-foreground wrap-anywhere">
+			{s.seatMovedBefore}
+			{tableName && (
+				<>
+					{" "}
+					<bdi>{tableName}</bdi>
+				</>
+			)}
+			{s.seatMovedAfter}
+		</p>
 	);
 }
 
@@ -35,6 +61,7 @@ export function TablesScreen() {
 	const location = useLocation();
 	const identity = useAppSelector((state) => state.identity);
 	const { items, status } = useAppSelector((state) => state.tables);
+	const notice = noticeOf(location.state);
 	const anonymous = identity.checked && identity.status === "anonymous";
 	const [nameOpen, setNameOpen] = useState(false);
 	const [createOpen, setCreateOpen] = useState(false);
@@ -68,7 +95,8 @@ export function TablesScreen() {
 			<NameDialog open={nameOpen} onOpenChange={setNameOpen} />
 			<CreateTableDialog open={createOpen} onOpenChange={setCreateOpen} />
 			<main className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-4 pt-8 pb-12">
-				{lastTableGone(location.state) && (
+				{notice?.notice === "seatMoved" && <SeatMovedNotice tableId={notice.tableId} />}
+				{notice?.notice === "lastTableGone" && (
 					<p role="status" className="text-sm text-muted-foreground">
 						{s.lastTableGone}
 					</p>

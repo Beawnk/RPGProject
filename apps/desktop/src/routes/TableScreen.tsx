@@ -1,6 +1,6 @@
 import { can, storyMissing } from "@rpg/core";
 import { ArrowLeft, MessagesSquare, Users, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -23,11 +23,13 @@ import { countOnline } from "@/features/participants/order";
 import { EDIT_BOX_ID } from "@/features/edit/editing";
 import { TableColumn } from "@/features/table/TableColumn";
 import { TableMenu } from "@/features/table/TableMenu";
+import { sameTableId } from "@/lib/sameTableId";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { clearLastTableId } from "@/services/prefs";
 import { connectTable, reconnectNow } from "@/services/socket";
 import { tabChosen, type TableTab } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { loadMyTables } from "@/store/tablesSlice";
 import { openTable, showChapter } from "@/store/tableSlice";
 import { strings } from "@/strings";
 import { openErrorKind } from "./openErrorKind";
@@ -183,7 +185,8 @@ export function TableScreen() {
 		);
 	}
 
-	useEffect(() => {
+	// Before the paint: whoever lost the seat here and joined again never sees the old refusal.
+	useLayoutEffect(() => {
 		void dispatch(openTable(tableId));
 	}, [dispatch, tableId]);
 
@@ -207,15 +210,28 @@ export function TableScreen() {
 
 	const errorKind = status === "error" && loadError ? openErrorKind(loadError) : null;
 	const notFound = errorKind === "notFound";
-	const leaveForList = notFound && fromStart;
+	const seatMoved = errorKind === "seatMoved";
+	// A seat that moved with the table already in use is explained right here, whatever opened it.
+	const neverOpened = table === null;
+	const leaveForList = fromStart && (notFound || (seatMoved && neverOpened));
 	const tableShown = !errorKind && !leaveForList;
 
 	// D-13: the last table is gone, so the start never tries it again; S4 explains it.
 	useEffect(() => {
 		if (!leaveForList) return;
 		clearLastTableId();
-		navigate("/mesas", { replace: true, state: { notice: "lastTableGone" } });
-	}, [leaveForList, navigate]);
+		const state = seatMoved ? { notice: "seatMoved", tableId } : { notice: "lastTableGone" };
+		navigate("/mesas", { replace: true, state });
+	}, [leaveForList, seatMoved, tableId, navigate]);
+
+	// Phase 2 D-22: the refusal is only a code, so the table's name comes from this device's list.
+	const movedName = useAppSelector(
+		(state) => state.tables.moved.find((item) => sameTableId(item.tableId, tableId))?.tableName,
+	);
+	const nameMissing = seatMoved && neverOpened && !leaveForList;
+	useEffect(() => {
+		if (nameMissing) void dispatch(loadMyTables());
+	}, [dispatch, nameMissing]);
 
 	return (
 		<TooltipProvider>
@@ -315,8 +331,8 @@ export function TableScreen() {
 					)}
 					<div className="flex min-w-0 flex-1 flex-col">
 						<main ref={mainRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
-							{leaveForList ? null : errorKind === "seatMoved" ? (
-								<SeatMoved tableName={table?.name} />
+							{leaveForList ? null : seatMoved ? (
+								<SeatMoved tableName={table?.name ?? movedName} />
 							) : errorKind ? (
 								<div className="min-h-0 flex-1 overflow-y-auto">
 									<div className="mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 px-4 pt-12 text-center">
