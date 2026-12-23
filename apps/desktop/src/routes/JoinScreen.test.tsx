@@ -502,4 +502,206 @@ describe("JoinScreen with a recovery code (ACCS-05, Phase 2 D-21, D-24)", () => 
 		await screen.findByTestId("invite-preview");
 		await waitFor(() => expect(recoverButton()).toHaveFocus());
 	});
+
+	it("a code nobody issued explains itself and cannot be sent", async () => {
+		previewInviteMock.mockRejectedValue(new ApiError("invite_not_found"));
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		expect(await screen.findByTestId("invite-preview")).toHaveTextContent(
+			"Não encontramos uma mesa com o código K7M-3QX. Confira se digitou certo: os códigos não usam 0, O, 1, I nem L.",
+		);
+		expect(submitButton()).toBeDisabled();
+		await user.type(codeInput(), "{Enter}");
+		expect(previewInviteMock).toHaveBeenCalledTimes(1);
+		expect(joinInviteMock).not.toHaveBeenCalled();
+
+		previewInviteMock.mockResolvedValue(recovery);
+		await user.clear(codeInput());
+		await user.type(codeInput(), "ABC234");
+		await waitFor(() => expect(recoverButton()).toBeEnabled());
+	});
+
+	it("says that the seat created later leaves the list, with both names isolated", async () => {
+		previewInviteMock.mockResolvedValue({ ...recovery, replacesSeatName: "Aninha" });
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		const card = await screen.findByTestId("invite-preview");
+		expect(card).toHaveTextContent(
+			"Você volta a ser Ana, com seu histórico. O lugar que você criou depois (Aninha) sai da lista de participantes.",
+		);
+		const names = [...card.querySelectorAll("strong > bdi")].map((name) => name.textContent);
+		expect(names).toEqual(["Ana", "A Sala Escura", "Ana", "Aninha"]);
+	});
+
+	it("has no second line when this device has no later seat at the table", async () => {
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		const card = await screen.findByTestId("invite-preview");
+		expect(card).not.toHaveTextContent("Você volta a ser");
+	});
+
+	it("tells a known device as whom it comes back", async () => {
+		knownDevice("Aninha");
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		const name = await screen.findByText("Aninha");
+		expect(name.closest("p")).toHaveTextContent("Você vai voltar como Aninha.");
+		expect(name.tagName).toBe("BDI");
+		expect(name.parentElement?.tagName).toBe("STRONG");
+		expect(screen.getByRole("button", { name: strings.identity.changeName })).toBeInTheDocument();
+		expect(nameField()).toBeNull();
+	});
+
+	it("a device without identity is not told a name before it has one", async () => {
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await screen.findByTestId("invite-preview");
+		expect(screen.queryByText(/Você vai voltar como/)).toBeNull();
+		expect(screen.queryByRole("button", { name: strings.identity.changeName })).toBeNull();
+	});
+
+	it("'Trocar nome' on the recovery card renames the device, then recovers", async () => {
+		knownDevice("Aninha");
+		renameDeviceMock.mockResolvedValue({ deviceId: "dev-ana", displayName: "Ana Paula" });
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await user.click(await screen.findByRole("button", { name: strings.identity.changeName }));
+		expect(nameInput()).toHaveValue("Aninha");
+		expect(nameInput()).toHaveFocus();
+		expect(renameDeviceMock).not.toHaveBeenCalled();
+		await user.clear(nameInput());
+		await user.type(nameInput(), "Ana Paula");
+		await user.click(recoverButton());
+
+		await screen.findByTestId("table-screen");
+		expect(renameDeviceMock).toHaveBeenCalledExactlyOnceWith("Ana Paula");
+		expect(renameDeviceMock.mock.invocationCallOrder[0]!).toBeLessThan(
+			joinInviteMock.mock.invocationCallOrder[0]!,
+		);
+	});
+
+	it("an emptied name or a rename that fails sends nothing", async () => {
+		knownDevice("Aninha");
+		renameDeviceMock.mockRejectedValue(new ApiError("network"));
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await user.click(await screen.findByRole("button", { name: strings.identity.changeName }));
+		await user.clear(nameInput());
+		await user.click(recoverButton());
+		expect(await screen.findByText(strings.validation.displayNameEmpty)).toBeInTheDocument();
+		expect(renameDeviceMock).not.toHaveBeenCalled();
+		expect(joinInviteMock).not.toHaveBeenCalled();
+
+		await user.type(nameInput(), "Ana Paula");
+		await user.click(recoverButton());
+		expect(await screen.findByText(strings.nameDialog.saveError)).toBeInTheDocument();
+		expect(joinInviteMock).not.toHaveBeenCalled();
+		expect(recoverButton()).toBeEnabled();
+	});
+
+	it("a name change asked for one code is over when the code changes", async () => {
+		knownDevice("Aninha");
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await user.click(await screen.findByRole("button", { name: strings.identity.changeName }));
+		await user.clear(codeInput());
+		await user.type(codeInput(), "ABC234");
+		await screen.findByTestId("invite-preview");
+
+		// The field does not come back by itself and take the focus from whoever is typing the code.
+		expect(codeInput()).toHaveFocus();
+		expect(codeInput()).toHaveValue("ABC-234");
+		expect(nameField()).toBeNull();
+	});
+
+	it("a name typed for an invite that turns out to be a recovery is not saved", async () => {
+		knownDevice("Aninha");
+		previewInviteMock.mockRejectedValueOnce(new ApiError("network"));
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await screen.findByText(NETWORK);
+		await user.click(await screen.findByRole("button", { name: strings.identity.changeName }));
+		await user.type(nameInput(), " da Silva");
+		await user.click(submitButton());
+
+		await screen.findByTestId("table-screen");
+		expect(renameDeviceMock).not.toHaveBeenCalled();
+	});
+
+	it("shows 'Recuperando…' on a disabled button while it sends", async () => {
+		joinInviteMock.mockReturnValue(new Promise(() => {}));
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await screen.findByTestId("invite-preview");
+		await user.click(recoverButton());
+		await waitFor(() => expect(recoverButton()).toBeDisabled());
+		expect(recoverButton()).toHaveTextContent("Recuperando…");
+	});
+
+	it("shows a refusal or a lost connection under the field and works again", async () => {
+		joinInviteMock
+			.mockRejectedValueOnce(new ApiError("forbidden"))
+			.mockRejectedValueOnce(new ApiError("network"));
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await screen.findByTestId("invite-preview");
+
+		await user.click(recoverButton());
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Você não pode fazer isso nesta mesa.",
+		);
+		expect(codeInput()).toHaveAccessibleDescription(/Você não pode fazer isso nesta mesa\./);
+		expect(recoverButton()).toBeEnabled();
+
+		await user.click(recoverButton());
+		expect(await screen.findByText(NETWORK)).toBeInTheDocument();
+		expect(recoverButton()).toBeEnabled();
+
+		await user.click(recoverButton());
+		await screen.findByTestId("table-screen");
+		expect(joinInviteMock).toHaveBeenCalledTimes(3);
+	});
+
+	const invite: CodePreview = {
+		kind: "invite",
+		tableName: "Mesa nova",
+		gmName: "Bea",
+		status: "ok",
+		expiresAt: EXPIRES,
+	};
+
+	it("an invite code typed after a recovery code brings the invite form back", async () => {
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await screen.findByTestId("invite-preview");
+		expect(nameField()).toBeNull();
+
+		previewInviteMock.mockResolvedValue(invite);
+		await user.clear(codeInput());
+		await user.type(codeInput(), "ABC234");
+
+		expect(await screen.findByTestId("invite-preview")).toHaveTextContent(
+			"Bea convidou você para a mesa Mesa nova.",
+		);
+		expect(nameInput()).toBeInTheDocument();
+		expect(submitButton()).toHaveTextContent("Entrar na mesa");
+		expect(screen.queryByRole("button", { name: "Recuperar meu lugar" })).toBeNull();
+	});
+
+	it("ignores a preview of the first code that arrives late", async () => {
+		let resolveFirst!: (value: CodePreview) => void;
+		previewInviteMock
+			.mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
+			.mockResolvedValue(invite);
+		const { user } = renderScreen();
+		await user.type(codeInput(), "K7M3QX");
+		await user.clear(codeInput());
+		await user.type(codeInput(), "ABC234");
+		await screen.findByTestId("invite-preview");
+		await act(async () => resolveFirst(recovery));
+
+		expect(screen.getByTestId("invite-preview")).toHaveTextContent("Mesa nova");
+		expect(nameInput()).toBeInTheDocument();
+		expect(submitButton()).toHaveTextContent("Entrar na mesa");
+	});
 });

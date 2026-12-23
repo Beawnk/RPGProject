@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NameLine } from "@/features/identity/NameLine";
 import { formatDayMonth } from "@/lib/format";
-import { joinInvite, previewInvite } from "@/services/api";
+import { ApiError, joinInvite, previewInvite } from "@/services/api";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
 	ensureDevice,
@@ -104,7 +104,7 @@ export function JoinRoute() {
  *
  * ACCS-05, Phase 2 D-21: the same field takes a recovery code. The preview tells the two apart, so
  * submitting waits for it: only then does the screen know whether a name is needed. A recovery
- * asks for none, and never renames a device that has one.
+ * asks for none, and renames a device only after "Trocar nome" on its own card.
  */
 export function JoinScreen() {
 	const params = useParams();
@@ -144,6 +144,11 @@ export function JoinScreen() {
 	const loadedPreview = preview.status === "ready" ? preview.preview : null;
 	const recovering = loadedPreview?.kind === "recovery";
 	const refusal = loadedPreview ? refusalOf(loadedPreview) : null;
+	// A code nobody issued is refused like a spent one: there is nothing to send until it changes.
+	const unknownCode =
+		preview.status === "failed" &&
+		preview.error instanceof ApiError &&
+		preview.error.code === "invite_not_found";
 	const hasTables = useAppSelector((state) => state.tables.items.length > 0);
 
 	// "Voltar" depends on whether the device has tables (S4) or not (S1).
@@ -158,8 +163,10 @@ export function JoinScreen() {
 			(loaded) => {
 				if (previewFor.current !== target) return null;
 				// The name field is about to leave: whoever was in it goes on from the button.
-				if (loaded.kind === "recovery" && document.activeElement === displayNameRef.current) {
-					submitRef.current?.focus();
+				if (loaded.kind === "recovery") {
+					if (document.activeElement === displayNameRef.current) submitRef.current?.focus();
+					// A name change opened on the invite form is not one for the seat coming back.
+					setEditingName(false);
 				}
 				setPreview({ status: "ready", code: target, preview: loaded });
 				return loaded;
@@ -195,6 +202,9 @@ export function JoinScreen() {
 		setCodeError(null);
 		if (next === code) return;
 		setCode(next);
+		// "Trocar nome" on a recovery card belongs to that code. Left open, the field would come back
+		// with the invite form and take the focus from whoever is typing.
+		if (recovering) setEditingName(false);
 		if (isValidInviteCode(next)) {
 			setPreview({ status: "loading", code: next });
 			fetchPreview(next);
@@ -230,24 +240,30 @@ export function JoinScreen() {
 			loaded = await previewAnswer.current;
 			// The card says why there is no preview, or the code changed and the click was for the old one.
 			if (!loaded) return;
-			if (loaded.kind === "recovery") {
-				if (refusalOf(loaded)) return;
-				await dispatch(ensureDeviceForSeat(loaded.seatName)).unwrap();
-			} else {
-				if (!nameOk) {
-					setDisplayNameError(strings.validation.displayNameEmpty);
+			if (loaded.kind === "recovery" && refusalOf(loaded)) return;
+			// A name change counts only for the form it was asked on: the one on screen at this click.
+			const renaming = editingName && (loaded.kind === "recovery") === recovering;
+			const nameMissing =
+				loaded.kind === "invite"
+					? !nameOk
+					: renaming && !displayNameSchema.safeParse(displayName).success;
+			if (nameMissing) {
+				setDisplayNameError(strings.validation.displayNameEmpty);
+				displayNameRef.current?.focus();
+				return;
+			}
+			await dispatch(
+				loaded.kind === "recovery"
+					? ensureDeviceForSeat(loaded.seatName)
+					: ensureDevice(displayName),
+			).unwrap();
+			if (knownName && renaming && normalizeName(displayName) !== knownName) {
+				try {
+					await dispatch(renameDevice(displayName)).unwrap();
+				} catch {
+					setDisplayNameError(strings.nameDialog.saveError);
 					displayNameRef.current?.focus();
 					return;
-				}
-				await dispatch(ensureDevice(displayName)).unwrap();
-				if (knownName && editingName && normalizeName(displayName) !== knownName) {
-					try {
-						await dispatch(renameDevice(displayName)).unwrap();
-					} catch {
-						setDisplayNameError(strings.nameDialog.saveError);
-						displayNameRef.current?.focus();
-						return;
-					}
 				}
 			}
 			const { tableId } = await joinInvite(code);
@@ -311,22 +327,34 @@ export function JoinScreen() {
 								{loadedPreview.kind === "recovery" ? (
 									<>
 										<KeyRound className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
-										<p className="min-w-0 break-words">
-											{s.recoveryBefore}
-											<BoldName name={loadedPreview.seatName} />
-											{s.recoveryMiddle}
-											<BoldName name={loadedPreview.tableName} />
-											{s.recoveryAfter}
-										</p>
+										<div className="flex min-w-0 flex-col gap-2 break-words">
+											<p>
+												{s.recoveryBefore}
+												<BoldName name={loadedPreview.seatName} />
+												{s.recoveryMiddle}
+												<BoldName name={loadedPreview.tableName} />
+												{s.recoveryAfter}
+											</p>
+											{/* Phase 2 D-23: the seat this device took later leaves the table. */}
+											{loadedPreview.replacesSeatName !== null && (
+												<p>
+													{s.replacesBefore}
+													<BoldName name={loadedPreview.seatName} />
+													{s.replacesMiddle}
+													<BoldName name={loadedPreview.replacesSeatName} />
+													{s.replacesAfter}
+												</p>
+											)}
+										</div>
 									</>
 								) : (
 									<>
 										<Users className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
 										<p className="min-w-0 break-words">
 											{s.previewBefore}
-											<strong className="font-semibold">{loadedPreview.gmName}</strong>
+											<BoldName name={loadedPreview.gmName} />
 											{s.previewMiddle}
-											<strong className="font-semibold">{loadedPreview.tableName}</strong>
+											<BoldName name={loadedPreview.tableName} />
 											{s.previewAfter}
 										</p>
 									</>
@@ -351,9 +379,13 @@ export function JoinScreen() {
 							</div>
 						)}
 
-						{!recovering && (
+						{/* A recovery asks for no name: a device that has one reads it, and may change it. */}
+						{(!recovering || (knownName && !refusal)) && (
 							<NameLine
 								knownName={knownName}
+								sentence={
+									recovering ? { before: s.returningBefore, after: s.returningAfter } : undefined
+								}
 								editing={editingName}
 								onEdit={() => {
 									setDisplayName(knownName ?? "");
@@ -370,7 +402,7 @@ export function JoinScreen() {
 							ref={submitRef}
 							type="submit"
 							className="h-11 w-full"
-							disabled={pending || (recovering && refusal !== null)}
+							disabled={pending || unknownCode || (recovering && refusal !== null)}
 						>
 							{pending ? (
 								<>

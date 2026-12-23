@@ -83,6 +83,13 @@ export const strings = {
 		recoveryBefore: "Este código devolve o lugar de ",
 		recoveryMiddle: " na mesa ",
 		recoveryAfter: ".",
+		/** D-23: "Você volta a ser **{nome}**, […] depois (**{nome novo}**) sai da lista […]." */
+		replacesBefore: "Você volta a ser ",
+		replacesMiddle: ", com seu histórico. O lugar que você criou depois (",
+		replacesAfter: ") sai da lista de participantes.",
+		/** "Você vai voltar como **{nome}**." (a device that already has a name). */
+		returningBefore: "Você vai voltar como ",
+		returningAfter: ".",
 		recover: "Recuperar meu lugar",
 		recovering: "Recuperando…",
 	},
