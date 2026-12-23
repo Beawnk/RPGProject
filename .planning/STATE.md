@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-13-PLAN.md
-last_updated: "2026-12-23T07:10:14.184Z"
+stopped_at: Completed 02-14-PLAN.md
+last_updated: "2026-12-23T07:25:33.012Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 02 execution started
-state_head: 8d4eb3c3b467cbfea513409506d194c77ed90890
+state_head: ad5a921e1ba6768dee8a797c1823628b914520e5
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 24
+  completed_plans: 25
   percent: 13
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 14 of 16
+Plan: 15 of 16
 Status: Ready to execute
 Last activity: 2026-12-23 — Phase 02 execution started
 
@@ -82,6 +82,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P11 | 16min | 2 tasks | 26 files |
 | Phase 02 P12 | 20min | 2 tasks | 36 files |
 | Phase 02 P13 | 24min | 2 tasks | 41 files |
+| Phase 02 P14 | 7min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -170,6 +171,8 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-13: read cursors stay with their seat (the recovered seat never takes the cursor of the one it replaced), and a seat that becomes inactive has its active recovery code revoked
 - [Phase 02]: 02-13: the old device id is for the route and the Directory only, never in an answer, event or frame; a device whose seat moved is SeatRecorder.moved in the leak matrix (exact 410 on every read path)
 - [Phase 02]: 02-13: S2 submits only with a preview on screen (codePreviewSchema by kind); a recovery creates a device through ensureDeviceForSeat and never renames one
+- [Phase 02]: 02-14: a name change opened on S2's invite form is not applied to a recovery; only the recovery card's own 'Trocar nome' renames the device
+- [Phase 02]: 02-14: a code nobody issued turns the S2 button off (invite or recovery alike); D3 shows its explanation only without a code
 
 ### Pending Todos
 
@@ -210,6 +213,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T07:00:30.915Z
-Stopped at: Completed 02-13-PLAN.md
+Last session: 2026-12-23T07:25:32.743Z
+Stopped at: Completed 02-14-PLAN.md
 Resume file: None
