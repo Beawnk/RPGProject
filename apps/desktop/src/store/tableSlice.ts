@@ -208,6 +208,29 @@ export const showChapter = createAsyncThunk<
 	},
 );
 
+/**
+ * IN-02: goes to the end of a session that was reread from its beginning and then reopened, when
+ * the messages on screen stop before it. For whoever just reopened it or wrote in it: they have to
+ * see what comes now. Somebody only reading stays where they are (Phase 2 D-13).
+ */
+export const showChapterEnd = createAsyncThunk<
+	void,
+	{ tableId: string; number: number },
+	{ state: { table: TableState } }
+>(
+	"table/showChapterEnd",
+	async (arg, { dispatch }) => {
+		await dispatch(showChapter(arg));
+	},
+	{
+		condition: ({ tableId, number }, { getState }) => {
+			const { table } = getState();
+			const { viewedChapter, story } = table.feed;
+			return isCurrent(table, tableId) && viewedChapter === number && story?.hasMoreAfter === true;
+		},
+	},
+);
+
 type PageArg = {
 	tableId: string;
 	channel: Channel;

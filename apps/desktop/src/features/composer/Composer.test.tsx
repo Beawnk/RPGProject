@@ -4,15 +4,16 @@ import type { Seat, Snapshot, TableEvent } from "@rpg/core";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ApiError, postMessage } from "@/services/api";
+import { ApiError, getChapterPage, postMessage } from "@/services/api";
 import { connectionChanged, type ConnectionStatus } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
-import { chaptersUpdated, seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
+import { chaptersUpdated, seatsUpdated, showChapter, snapshotLoaded } from "@/store/tableSlice";
 import { Composer } from "./Composer";
 import {
 	makeChapter,
 	makeChapterList,
 	makeEvent,
+	makePage,
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
@@ -20,10 +21,11 @@ import {
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
-	return { ...actual, postMessage: vi.fn() };
+	return { ...actual, postMessage: vi.fn(), getChapterPage: vi.fn() };
 });
 
 const postMessageMock = vi.mocked(postMessage);
+const getChapterPageMock = vi.mocked(getChapterPage);
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const OTHER_TABLE_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -71,6 +73,50 @@ const fill = (box: HTMLElement, value: string) => fireEvent.change(box, { target
 
 beforeEach(() => {
 	postMessageMock.mockReset();
+	getChapterPageMock.mockReset();
+});
+
+describe("a session reread from its beginning and then reopened (IN-02)", () => {
+	const seqs = (store: AppStore) => store.getState().table.feed.story?.events.map((e) => e.seq);
+	const closed = makeChapterList([makeChapter({ closedAt: 5 })], 2);
+	const reopened = makeChapterList([makeChapter()], 3);
+	const mine = eventFor("action", "Abro a porta.", 91);
+
+	/** On the first page of Sessão 1, with more after it, when the GM reopens it. */
+	function rereading() {
+		const { store, user } = setup("player");
+		const arg = { tableId: TABLE_ID, number: 1 };
+		const first = makePage([eventFor("action", "Começo", 2)], { hasMoreAfter: true });
+		store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters: closed }));
+		store.dispatch(showChapter.pending("request", arg));
+		store.dispatch(showChapter.fulfilled(first, "request", arg));
+		act(() => void store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters: reopened })));
+		return { store, user };
+	}
+
+	it("sending goes to the end of the session, where the message is", async () => {
+		const { store, user } = rereading();
+		expect(seqs(store)).toEqual([2]);
+		postMessageMock.mockResolvedValue({ event: mine });
+		// The page was read before the message was written: the message still shows, once.
+		getChapterPageMock.mockResolvedValue(
+			makePage([eventFor("action", "Fim", 90)], { hasMoreBefore: true }),
+		);
+		const box = screen.getByPlaceholderText(ACTION_PLACEHOLDER);
+		await user.type(box, "Abro a porta.{Enter}");
+		expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 1, { from: undefined });
+		expect(seqs(store)).toEqual([90, 91]);
+		expect(store.getState().table.feed.openedFrom).toBe("end");
+		expect(box).toHaveFocus();
+	});
+
+	it("a failed send leaves the reader where they are", async () => {
+		const { store, user } = rereading();
+		postMessageMock.mockRejectedValue(new ApiError("network"));
+		await user.type(screen.getByPlaceholderText(ACTION_PLACEHOLDER), "Abro a porta.{Enter}");
+		expect(getChapterPageMock).not.toHaveBeenCalled();
+		expect(seqs(store)).toEqual([2]);
+	});
 });
 
 describe("Composer for a player (D-08)", () => {

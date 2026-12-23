@@ -3,21 +3,22 @@ import userEvent from "@testing-library/user-event";
 import type { Chapter } from "@rpg/core";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, postMessage, reopenChapter } from "@/services/api";
+import { ApiError, getChapterPage, postMessage, reopenChapter } from "@/services/api";
 import { makeStore } from "@/store/store";
 import { useAppSelector } from "@/store/hooks";
 import { chaptersUpdated, showChapter, snapshotLoaded } from "@/store/tableSlice";
-import { makeChapter, makeChapterList, makeEvent, makeSnapshot } from "@/test/fixtures";
+import { makeChapter, makeChapterList, makeEvent, makePage, makeSnapshot } from "@/test/fixtures";
 import { storyNotice } from "./labels";
 import { StoryNotice } from "./StoryNotice";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
-	return { ...actual, postMessage: vi.fn(), reopenChapter: vi.fn() };
+	return { ...actual, postMessage: vi.fn(), reopenChapter: vi.fn(), getChapterPage: vi.fn() };
 });
 
 const postMessageMock = vi.mocked(postMessage);
 const reopenChapterMock = vi.mocked(reopenChapter);
+const getChapterPageMock = vi.mocked(getChapterPage);
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const closed = [
@@ -67,6 +68,7 @@ const buttons = () => screen.queryAllByRole("button").map((button) => button.tex
 beforeEach(() => {
 	postMessageMock.mockReset();
 	reopenChapterMock.mockReset();
+	getChapterPageMock.mockReset();
 });
 
 describe("StoryNotice (Phase 2 D-15, UI-SPEC 'Compositor da história fora de uma sessão aberta')", () => {
@@ -137,6 +139,26 @@ describe("'Reabrir Sessão {n}' (Phase 2 D-16)", () => {
 		await user.click(screen.getByRole("button", { name: "Reabrir Sessão 2" }));
 		expect(reopenChapterMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 2);
 		await waitFor(() => expect(store.getState().table.feed.chapters).toEqual(reopened));
+	});
+
+	it.each([
+		["goes to the end of the session when more of it was still to read (IN-02)", true, 1],
+		["stays where it is when the end is already on screen", false, 0],
+	])("%s", async (_what, hasMoreAfter, reads) => {
+		reopenChapterMock.mockResolvedValue(makeChapterList(reopened, 5));
+		getChapterPageMock.mockResolvedValue(makePage([makeEvent({ seq: 90, chapterNumber: 2 })]));
+		const { store, user } = setup("gm", closed);
+		const arg = { tableId: TABLE_ID, number: 2 };
+		const first = makePage([makeEvent({ seq: 3, chapterNumber: 2 })], { hasMoreAfter });
+		act(() => {
+			store.dispatch(showChapter.pending("request", arg));
+			store.dispatch(showChapter.fulfilled(first, "request", arg));
+		});
+		await user.click(screen.getByRole("button", { name: "Reabrir Sessão 2" }));
+		await waitFor(() => expect(store.getState().table.feed.chapters).toEqual(reopened));
+		expect(getChapterPageMock).toHaveBeenCalledTimes(reads);
+		const seqs = store.getState().table.feed.story?.events.map((event) => event.seq);
+		expect(seqs).toEqual([reads === 1 ? 90 : 3]);
 	});
 
 	it("shows its error above the button, and 'Tentar de novo' tries again", async () => {

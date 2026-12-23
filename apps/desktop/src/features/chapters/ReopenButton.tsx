@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { SendError } from "@/features/composer/SendError";
 import { reopenChapter } from "@/services/api";
 import { useAppDispatch } from "@/store/hooks";
-import { chaptersUpdated } from "@/store/tableSlice";
+import { chaptersUpdated, showChapterEnd } from "@/store/tableSlice";
 import { strings } from "@/strings";
 
 const s = strings.chapters;
@@ -33,6 +33,7 @@ export function ReopenButton({
 		try {
 			const chapters = await reopenChapter(tableId, number);
 			dispatch(chaptersUpdated({ tableId, chapters }));
+			void dispatch(showChapterEnd({ tableId, number }));
 		} catch {
 			setFailed(true);
 		} finally {

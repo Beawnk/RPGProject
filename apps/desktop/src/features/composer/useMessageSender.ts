@@ -19,7 +19,7 @@ import {
 	type SendState,
 } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { eventsReceived } from "@/store/tableSlice";
+import { eventsReceived, showChapterEnd } from "@/store/tableSlice";
 import { errorText, strings } from "@/strings";
 
 const fillRandom = (bytes: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(bytes);
@@ -127,6 +127,8 @@ export function useMessageSender<C extends Channel>({
 			// CR-51: dropped by the slice if the person already left this table.
 			dispatch(eventsReceived({ tableId, events: [event] }));
 			dispatch(sendSucceeded(key));
+			const number = event.chapterNumber;
+			if (number !== null) void dispatch(showChapterEnd({ tableId, number }));
 			refocus(boxRef.current);
 		} catch (error) {
 			// Phase 2 D-15: the session closed before the message arrived. Its text and id stay too.
