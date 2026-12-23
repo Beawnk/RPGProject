@@ -261,7 +261,8 @@ None.
 ## Next Phase Readiness
 
 - Ready for 02-12. A new read path still gets an entry in `READ_PATHS`, and a new event kind goes into `playWhileAway`.
-- FEED-05 and FEED-08 can be marked complete; ACCS-06 stays Pending.
+- FEED-05 and FEED-08 are marked complete, as the plan allows; ACCS-06 stays Pending.
+- GSD's shared-ID check would hold both until 02-16, which also lists them. The plan decides here, like 02-08 did with FEED-06. If a UAT item of 02-16 finds a gap, the requirement goes back to Pending.
 - Nothing was pushed or deployed.
 
 ## Self-Check: PASSED

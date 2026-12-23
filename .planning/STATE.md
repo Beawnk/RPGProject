@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-10-PLAN.md
-last_updated: "2026-12-23T01:38:09.308Z"
+stopped_at: Completed 02-11-PLAN.md
+last_updated: "2026-12-23T02:02:19.155Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 02 execution started
-state_head: fa22621ce1d2d2e1f6655290fe885e282dc08f1b
+state_head: f2ded3ff39edcfd7cbf0a14ae20f34d76eefaab7
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 21
+  completed_plans: 22
   percent: 13
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 11 of 16
+Plan: 12 of 16
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 02 execution started
 
@@ -79,6 +79,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P08 | 45min | 2 tasks | 23 files |
 | Phase 02 P09 | 13min | 2 tasks | 17 files |
 | Phase 02 P10 | 24min | 2 tasks | 45 files |
+| Phase 02 P11 | 16min | 2 tasks | 26 files |
 
 ## Accumulated Context
 
@@ -156,6 +157,9 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-10: core editRefusal decides who may edit, in the room and on the screen; EDITABLE_TYPES is a closed list, rolls must never enter it
 - [Phase 02]: 02-10: with an edit open in a list, somebody else's message never moves that list; an open edit whose box is not on screen gives way to a new one
 - [Phase 02]: 02-10: a new read path keeps both canaries of the leak scenarios (canary and editCanary)
+- [Phase 02]: 02-11: a read about something hidden (GET /messages/:seq/versions) answers exactly like one about nothing; a read path without the public marker is whisperOnly in READ_PATHS
+- [Phase 02]: 02-11: an edit caught by a closing session stays read-only to be copied, or closes when nothing changed; a 409 chapter_closed counts only for the chapter revision the author held (refusedRevision)
+- [Phase 02]: 02-11: recovery is proven by comparing the whole feed of a client that dropped with one that stayed (test/fakeRoom.ts); a new event kind goes into playWhileAway
 
 ### Pending Todos
 
@@ -195,6 +199,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T01:38:09.044Z
-Stopped at: Completed 02-10-PLAN.md
+Last session: 2026-12-23T02:02:18.890Z
+Stopped at: Completed 02-11-PLAN.md
 Resume file: None
