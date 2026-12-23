@@ -317,6 +317,11 @@ const tableSlice = createSlice({
 				state.table = table;
 				state.mySeatId = mySeatId;
 				state.feedOpening += 1;
+				// A page still on its way was read before this: its messages may have been edited since,
+				// and nothing would say so (FEED-05). It is asked for again.
+				setPage(state, "story", "older", "idle");
+				setPage(state, "story", "newer", "idle");
+				setPage(state, "conversation", "older", "idle");
 			}
 			takeSeats(state, seats);
 			takeFeed(state, applySnapshot(state.feed, action.payload));

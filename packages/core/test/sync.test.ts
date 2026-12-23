@@ -806,6 +806,131 @@ describe("older pages of the Conversa (FEED-03, Phase 2 D-13)", () => {
 	});
 });
 
+/** The edit `seq` of the message `target`, in the same chapter as the message. */
+function edit(seq: number, target: number, chapterNumber: number | null = 1): TableEvent {
+	const type = "message.edited" as const;
+	return { ...event(seq, chapterNumber), type, targetSeq: target, body: `novo ${seq}` };
+}
+
+describe("edits (FEED-05)", () => {
+	const older = (events: TableEvent[], overrides: Partial<FeedPage> = {}) =>
+		page(events, { hasMoreAfter: true, ...overrides });
+	/** Sessão 1 with an older page left to load. */
+	const withMoreBefore = () =>
+		opened({
+			story: {
+				chapterNumber: 1,
+				page: page([event(99), event(100)], { hasMoreBefore: true }),
+			},
+		});
+
+	it("goes into the window that holds its message, in the story and in the Conversa", () => {
+		const state = receiveEvents(opened(), [edit(101, 99), edit(102, 1, null)]);
+		expect(seqs(state.story)).toEqual([99, 100, 101]);
+		expect(seqs(state.conversation)).toEqual([1, 102]);
+		expect(state.pending).toEqual([]);
+	});
+
+	it("leaves the flags and the cursors of the window as they were", () => {
+		const before = withMoreBefore();
+		const { story } = receiveEvents(before, [edit(101, 99)]);
+		expect({ ...story, events: [] }).toEqual({ ...before.story, events: [] });
+	});
+
+	it("applies to a message on screen even when the window does not reach the end (Pitfall 3)", () => {
+		const reading = opened({
+			story: { chapterNumber: 1, page: page([event(10), event(11)], { hasMoreAfter: true }) },
+		});
+		const state = receiveEvents(reading, [event(101), edit(102, 10)]);
+		expect(seqs(state.story)).toEqual([10, 11, 102]);
+		expect(pendingSeqs(state)).toEqual([101]);
+	});
+
+	it("keeps only the newest edit of each message, on screen and waiting", () => {
+		const onScreen = receiveEvents(opened(), [edit(101, 99), edit(103, 99), edit(102, 100)]);
+		expect(seqs(onScreen.story)).toEqual([99, 100, 102, 103]);
+		// A late copy of an older one changes nothing.
+		expect(seqs(receiveEvents(onScreen, [edit(101, 99)]).story)).toEqual([99, 100, 102, 103]);
+
+		const waiting = receiveEvents(withMoreBefore(), [edit(101, 5), edit(102, 6)]);
+		expect(pendingSeqs(waiting)).toEqual([101, 102]);
+		expect(pendingSeqs(receiveEvents(waiting, [edit(103, 5)]))).toEqual([102, 103]);
+	});
+
+	it("arriving before its message, it waits for the older page and applies to it", () => {
+		const waiting = receiveEvents(withMoreBefore(), [edit(101, 97)]);
+		expect(seqs(waiting.story)).toEqual([99, 100]);
+		expect(pendingSeqs(waiting)).toEqual([101]);
+		// The page was read before the edit, so it does not have it.
+		const loaded = applyOlderPage(waiting, "story", 1, older([event(97), event(98)]));
+		expect(seqs(loaded.story)).toEqual([97, 98, 99, 100, 101]);
+		expect(loaded.pending).toEqual([]);
+	});
+
+	it("the same for an older page of the Conversa", () => {
+		const start = opened({ conversation: page([event(50, null)], { hasMoreBefore: true }) });
+		const waiting = receiveEvents(start, [edit(101, 40, null)]);
+		expect(pendingSeqs(waiting)).toEqual([101]);
+		const loaded = applyOlderPage(waiting, "conversation", null, older([event(40, null)]));
+		expect(seqs(loaded.conversation)).toEqual([40, 50, 101]);
+		expect(loaded.pending).toEqual([]);
+	});
+
+	it("goes on waiting while the pages do not bring its message", () => {
+		const waiting = receiveEvents(withMoreBefore(), [edit(101, 3)]);
+		const loaded = applyOlderPage(
+			waiting,
+			"story",
+			1,
+			older([event(97), event(98)], { hasMoreBefore: true }),
+		);
+		expect(pendingSeqs(loaded)).toEqual([101]);
+	});
+
+	it("waits for the chapter still loading, and for the next page of one read from its start", () => {
+		const table = opened({ chapters: list(1, closed(1), open(2)), story: null });
+		const loading = receiveEvents(requestChapter(table, 1), [edit(101, 11), edit(102, 30)]);
+		expect(pendingSeqs(loading)).toEqual([101, 102]);
+		const first = chapterLoaded(loading, 1, page([event(10), event(11)], { hasMoreAfter: true }));
+		expect(seqs(first.story)).toEqual([10, 11, 101]);
+		expect(pendingSeqs(first)).toEqual([102]);
+		const whole = applyNewerPage(first, 1, page([event(30)], { hasMoreBefore: true }));
+		expect(seqs(whole.story)).toEqual([10, 11, 30, 101, 102]);
+		expect(whole.pending).toEqual([]);
+	});
+
+	it("comes in the same answer as its message, or before it in another one", () => {
+		const together = receiveEvents(opened(), [edit(102, 101), event(101)]);
+		expect(seqs(together.story)).toEqual([99, 100, 101, 102]);
+		// Live edit first, then the catch-up page with the message.
+		const live = receiveEvents(opened(), [edit(102, 101)]);
+		expect(pendingSeqs(live)).toEqual([102]);
+		const caughtUp = applyCatchUp(live, catchUpPage([event(101), edit(102, 101)]));
+		expect(seqs(caughtUp.story)).toEqual([99, 100, 101, 102]);
+		expect(caughtUp.pending).toEqual([]);
+	});
+
+	it("a page with a newer edit than the one that waited wins", () => {
+		const waiting = receiveEvents(withMoreBefore(), [edit(101, 97)]);
+		const loaded = applyOlderPage(waiting, "story", 1, older([event(97), edit(103, 97)]));
+		expect(seqs(loaded.story)).toEqual([97, 99, 100, 103]);
+	});
+
+	it("before the first snapshot it waits; what the snapshot already read is dropped", () => {
+		const early = receiveEvents(emptyFeedState, [edit(90, 5), edit(101, 100), edit(102, 7)]);
+		const state = applySnapshot(early, snapshot());
+		expect(seqs(state.story)).toEqual([99, 100, 101]);
+		expect(pendingSeqs(state)).toEqual([102]);
+	});
+
+	it("of a chapter that is not on screen is dropped: opening it reads the text as it is", () => {
+		const table = opened({ chapters: list(1, closed(1), open(2)) });
+		const state = receiveEvents({ ...table, viewedChapter: 2 }, [edit(101, 5, 1)]);
+		expect(state.pending).toEqual([]);
+		expect(requestChapter(receiveEvents(table, [edit(101, 5)]), 2).pending).toEqual([]);
+	});
+});
+
 describe("pageQuerySchema", () => {
 	it("takes nothing, from=start, or one seq to go on from", () => {
 		expect(pageQuerySchema.parse({})).toEqual({});
@@ -833,7 +958,7 @@ describe("pageQuerySchema", () => {
 describe("the pure functions never change their input", () => {
 	it("works on frozen state, events, lists and snapshots", () => {
 		const start = deepFreeze(receiveEvents(opened(), [event(102, 2)]));
-		const events = deepFreeze([event(103), event(104, null)]);
+		const events = deepFreeze([event(103), event(104, null), edit(105, 100), edit(106, 5)]);
 		const chapters = deepFreeze(list(2, closed(1), open(2)));
 		const next = deepFreeze(snapshot({ headSeq: 103 }));
 		expect(() => {

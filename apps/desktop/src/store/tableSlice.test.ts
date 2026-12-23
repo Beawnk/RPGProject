@@ -660,6 +660,23 @@ describe("loadPage thunk (Phase 2 D-13, UI-SPEC Paginação)", () => {
 		expect(state().feed.story?.hasMoreBefore).toBe(true);
 	});
 
+	it("drops a page read before a reload, even when the window starts at the same message: its texts may have changed (FEED-05)", async () => {
+		const { store, state } = openLong();
+		const old = store.dispatch(older());
+		store.dispatch(feedReloadStarted({ tableId: A }));
+		store.dispatch(snapshotLoaded(longSnapshot(A, [60, 61], 2000)));
+		expect(state().paging.story.older).toBe("idle");
+		waiting[0]!.resolve(makePage([in2(20)], { hasMoreAfter: true }));
+		await old;
+		expect(seqsOf(state())).toEqual([60, 61]);
+
+		const again = store.dispatch(older());
+		const edit = { ...in2(1500), type: "message.edited" as const, targetSeq: 20 };
+		waiting[1]!.resolve(makePage([in2(20), edit], { hasMoreAfter: true }));
+		await again;
+		expect(seqsOf(state())).toEqual([20, 60, 61, 1500]);
+	});
+
 	it("live messages that arrive meanwhile change nothing about the request", async () => {
 		const { store, state } = openLong();
 		const first = store.dispatch(older());

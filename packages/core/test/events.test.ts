@@ -89,8 +89,8 @@ describe("feedPageSchema (Phase 2 D-13)", () => {
 		expect(feedPageSchema.safeParse(page([])).success).toBe(true);
 	});
 
-	it("knows which types no page read returns", () => {
-		expect(NOT_IN_PAGES).toEqual(["chapter.opened"]);
+	it("knows which types are not rows of a page", () => {
+		expect(NOT_IN_PAGES).toEqual(["chapter.opened", "message.edited"]);
 	});
 });
 

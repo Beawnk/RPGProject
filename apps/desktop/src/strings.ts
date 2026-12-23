@@ -363,6 +363,22 @@ export const strings = {
 		counterOver: (count: string, max: string, excess: string) =>
 			`${count} / ${max} · ${excess} acima do limite`,
 	},
+	/** FEED-05, Phase 2 D-09 to D-12: the author changes the text of a message, in its place. */
+	edit: {
+		/** The pencil of my messages, and its Tooltip. */
+		button: "Editar mensagem",
+		buttonTooltip: "Editar",
+		boxLabel: "Texto da mensagem",
+		discard: "Descartar edição",
+		save: "Salvar edição",
+		saving: "Salvando…",
+		saveError: "Não foi possível salvar a edição. Seu texto continua aqui.",
+		/** After the time of a message whose text changed, for everybody who received it. */
+		mark: "editada",
+		markLabel: "Mensagem editada. Ver versões",
+		/** `when` is "15 de dezembro de 2026, 14:32". */
+		markTooltip: (when: string) => `Editada em ${when}`,
+	},
 } as const;
 
 /** Copy for every failure that has no answer from the server, and for `internal`. */
@@ -407,6 +423,8 @@ export const errorText: Record<ErrorCode, (ctx?: ErrorContext) => string> = {
 	no_open_chapter: () =>
 		"Nenhuma sessão está aberta agora. A história continua quando o mestre abrir a próxima.",
 	chapter_not_reopenable: () => strings.chapters.changeError,
+	not_author: () => "Só quem escreveu a mensagem pode editar.",
+	chapter_closed: () => "A sessão foi encerrada e a mensagem não pode mais ser editada.",
 	not_found: () => networkError,
 	internal: () => networkError,
 };

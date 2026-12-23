@@ -9,7 +9,7 @@ import {
 	type FeedRow,
 } from "./rows";
 import { isNearBottom } from "./scroll";
-import { makeChapter, makeEvent, makePage, makeSeat } from "@/test/fixtures";
+import { makeChapter, makeEdit, makeEvent, makePage, makeSeat } from "@/test/fixtures";
 
 // Local date parts, so the expectations hold in any device time zone.
 const at = (y: number, m: number, d: number, h = 0, min = 0) =>
@@ -93,6 +93,44 @@ describe("buildFeedRows (day dividers, D-07)", () => {
 	it("gives every row a unique key", () => {
 		const rows = buildFeedRows(makePage(events), chapter, seats, at(2026, 12, 16, 10));
 		expect(new Set(rows.map((row) => row.key)).size).toBe(rows.length);
+	});
+});
+
+describe("buildFeedRows (edits, FEED-05)", () => {
+	const day = at(2026, 12, 15, 21);
+	const chapter = makeChapter({ number: 1, openedAt: day });
+	const first = event(2, "narration", "gm", day + 1);
+	const last = event(3, "action", "p1", day + 2);
+	/** An edit made two days later, after everything else. */
+	const edit = makeEdit(9, first, "A porta bate.", at(2026, 12, 17));
+
+	it("changes the text of its message, in its place, and adds no row and no day", () => {
+		const before = buildFeedRows(makePage([first, last]), chapter, seats, day);
+		const after = buildFeedRows(makePage([first, last, edit]), chapter, seats, day);
+		expect(view(after)).toEqual(view(before));
+		expect(after.map((row) => row.key)).toEqual(before.map((row) => row.key));
+		const row = after.find((item) => item.kind === "event");
+		expect(row?.event).toMatchObject({ seq: 2, body: "A porta bate.", editedAt: edit.createdAt });
+	});
+
+	it("the last row and its author are those of the last message", () => {
+		const rows = buildFeedRows(makePage([first, last, edit]), chapter, seats, day);
+		expect(rows.at(-1)?.key).toBe("event-3");
+		expect(rowAuthor(rows.at(-1)!)).toBe("p1");
+	});
+
+	it("an edit does not split a compact line of the GM's 'História'", () => {
+		const table = [...seats, makeSeat({ id: "p2", role: "player", displayName: "Bia" })];
+		const whisper = (seq: number) => ({
+			...event(seq, "speech", "p1", day + seq),
+			audience: { kind: "whisper" as const, to: ["p2"] },
+		});
+		const events = [whisper(2), makeEdit(3, whisper(2), "psiu"), whisper(4)];
+		const rows = buildFeedRows(makePage(events), chapter, table, day, {
+			view: "story",
+			viewer: table[0]!,
+		});
+		expect(view(rows).at(-1)).toBe("Ana+Bia x2 [2,4]");
 	});
 });
 
@@ -260,6 +298,11 @@ describe("countUnseenWhispers (UI-SPEC Contador na aba)", () => {
 	it("leaves out everything up to 'through' and the seqs seen above it", () => {
 		expect(countUnseenWhispers(events, gm, { through: 2, seqs: [6] })).toBe(1);
 		expect(countUnseenWhispers(events, gm, { through: 6, seqs: [] })).toBe(0);
+	});
+
+	it("the edit of a whisper already seen is not a new one (FEED-05)", () => {
+		const edited = [...events, makeEdit(7, events[1]!, "psiu")];
+		expect(countUnseenWhispers(edited, gm, { through: 6, seqs: [] })).toBe(0);
 	});
 
 	it("is zero for a player", () => {

@@ -3,6 +3,7 @@ import {
 	type CatchUpPage,
 	type Chapter,
 	type ChapterList,
+	type CurrentEvent,
 	type FeedPage,
 	type Seat,
 	type SeatList,
@@ -39,6 +40,21 @@ export function makeEvent(overrides: Partial<TableEvent> = {}): TableEvent {
 		targetSeq: null,
 		...overrides,
 	};
+}
+
+/** An event as the rows draw it: never edited, unless told otherwise. */
+export function makeCurrentEvent(overrides: Partial<CurrentEvent> = {}): CurrentEvent {
+	return { ...makeEvent(overrides), editedAt: null, ...overrides };
+}
+
+/** The edit `seq` of a message: its new text, with the same author, audience and chapter. */
+export function makeEdit(
+	seq: number,
+	original: TableEvent,
+	body: string,
+	createdAt = original.createdAt + seq,
+): TableEvent {
+	return { ...original, seq, type: "message.edited", body, createdAt, targetSeq: original.seq };
 }
 
 export function makeChapter(overrides: Partial<Chapter> = {}): Chapter {

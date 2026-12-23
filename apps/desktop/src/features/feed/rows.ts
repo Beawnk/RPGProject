@@ -1,6 +1,9 @@
 import {
+	applyEdits,
+	isEdit,
 	isOverheard,
 	type Chapter,
+	type CurrentEvent,
 	type FeedPage,
 	type Seat,
 	type TableEvent,
@@ -13,7 +16,8 @@ export type FeedRow =
 	| { kind: "day"; key: string; label: string }
 	/** Phase 2 UI-SPEC "Início e fim no feed": "Sessão {n} começou · {data}, {hora}". */
 	| { kind: "chapterStart"; key: string; number: number; openedAt: number }
-	| { kind: "event"; key: string; event: TableEvent; authorName: string }
+	/** The event as it reads now: an edit is part of its message, never a row (FEED-05). */
+	| { kind: "event"; key: string; event: CurrentEvent; authorName: string }
 	/**
 	 * Whispers between the same players, side by side in the GM's "História", without their text.
 	 * `key` follows the newest of them: a page of older ones leaves it alone (the reading position
@@ -64,7 +68,7 @@ export function buildFeedRows(
 	let currentDay: string | null = null;
 	/** The last compact line and who is in it. */
 	let group: { row: Extract<FeedRow, { kind: "whisperGroup" }>; people: string } | null = null;
-	for (const event of page.events) {
+	for (const event of applyEdits(page.events)) {
 		if (event.type === "chapter.opened") continue;
 		const { audience } = event;
 		if (options.view === "whispers" && audience.kind !== "whisper") continue;
@@ -109,7 +113,8 @@ export function buildFeedRows(
 
 /**
  * UI-SPEC "Contador na aba": the whispers between players, among the loaded messages, that are
- * neither up to `through` nor one of the `seqs` already seen.
+ * neither up to `through` nor one of the `seqs` already seen. The edit of a whisper is not
+ * another one, so it is never news here.
  */
 export function countUnseenWhispers(
 	events: readonly TableEvent[],
@@ -118,7 +123,10 @@ export function countUnseenWhispers(
 ): number {
 	return events.filter(
 		(event) =>
-			event.seq > seen.through && !seen.seqs.includes(event.seq) && isOverheard(event, viewer),
+			!isEdit(event) &&
+			event.seq > seen.through &&
+			!seen.seqs.includes(event.seq) &&
+			isOverheard(event, viewer),
 	).length;
 }
 

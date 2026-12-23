@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Channel, Chapter, Seat, TableEvent } from "@rpg/core";
+import { applyEdits, type Channel, type Chapter, type Seat, type TableEvent } from "@rpg/core";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -54,7 +54,7 @@ function show(event: TableEvent, mySeatId: string) {
 	const Item = event.type === "ooc" ? ConversationItem : FeedItem;
 	return render(
 		<Provider store={store}>
-			<Item event={event} authorName={authorName} />
+			<Item event={applyEdits([event])[0]!} authorName={authorName} />
 		</Provider>,
 	);
 }

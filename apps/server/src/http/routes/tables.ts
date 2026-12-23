@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import {
 	createTableSchema,
+	editMessageSchema,
 	postMessageSchema,
 	seqQuerySchema,
 	uuidSchema,
@@ -159,6 +160,25 @@ tables.post("/:tableId/messages", limitByDevice, async (c) => {
 	const posted = await room.postMessage(c.var.device.deviceId, parsed.data, Date.now());
 	if (!posted.ok) return errorResponse(c, posted.error);
 	return c.json({ event: posted.value }, 201);
+});
+
+/**
+ * FEED-05, Phase 2 D-12: the author's new text for a message. 201 with the stored edit; the same
+ * budget as posting (T-02-10-05). 404 not_found for a message that is not there or that this seat
+ * cannot see, 403 not_author, 409 chapter_closed. Idempotent per clientCmdId.
+ */
+tables.post("/:tableId/messages/:seq/edits", limitByDevice, async (c) => {
+	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
+	if (!tableId.success) return errorResponse(c, "table_not_found");
+	const seq = seqQuerySchema.safeParse(c.req.param("seq"));
+	if (!seq.success) return errorResponse(c, "not_found");
+
+	const parsed = editMessageSchema.safeParse(await readJson(c));
+	if (!parsed.success) return errorResponse(c, "invalid_input");
+	const room = c.env.TABLE_ROOM.getByName(tableId.data);
+	const edited = await room.editMessage(c.var.device.deviceId, seq.data, parsed.data, Date.now());
+	if (!edited.ok) return errorResponse(c, edited.error);
+	return c.json({ event: edited.value }, 201);
 });
 
 /** T-06-02: a single-use, 60-second ticket for this table's WebSocket (members only). */

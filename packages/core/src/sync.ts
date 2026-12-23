@@ -1,5 +1,6 @@
 import { z } from "./zod";
 import { chapterListSchema, chapterToShow, type Chapter, type ChapterList } from "./chapters";
+import { dropOldEdits, isEdit } from "./edits";
 import {
 	mergeEvents,
 	tableEventSchema,
@@ -32,7 +33,7 @@ export type FeedState = {
 	openedFrom: "start" | "end";
 	/** Window of the events with no chapter (the Conversa). */
 	conversation: FeedPage | null;
-	/** Events held until the snapshot, their chapter or their window arrives. */
+	/** Events held until the snapshot, their chapter, their window or (an edit) their message arrives. */
 	pending: TableEvent[];
 	/**
 	 * The sync cursor: every visible event up to this seq is accounted for. It is born with a
@@ -66,6 +67,11 @@ export function storyMissing(state: FeedState): boolean {
 	return state.viewedChapter !== null && state.story === null;
 }
 
+/** Merges by seq and keeps only the newest edit of each message, like a page of the server does. */
+function merged(current: readonly TableEvent[], incoming: readonly TableEvent[]): TableEvent[] {
+	return dropOldEdits(mergeEvents(current, incoming));
+}
+
 /**
  * Appends to a window, or null when the events have to wait: the window is not loaded, or it
  * does not reach the end, and appending would hide the gap (RESEARCH Pitfall 3). For the same
@@ -75,18 +81,37 @@ function appended(window: FeedPage | null, events: readonly TableEvent[]): FeedP
 	if (window === null || window.hasMoreAfter) return null;
 	const first = window.hasMoreBefore ? (window.beforeCursor ?? 0) : 0;
 	const fitting = events.filter((event) => event.seq >= first);
-	return { ...window, events: mergeEvents(window.events, fitting) };
+	return { ...window, events: merged(window.events, fitting) };
+}
+
+/** Puts in a window the edits of the messages it holds; answers it with the edits left over. */
+function placeEdits(
+	window: FeedPage | null,
+	edits: readonly TableEvent[],
+): [FeedPage | null, readonly TableEvent[]] {
+	const seqs = new Set(window?.events.map((event) => event.seq));
+	const fits = ({ targetSeq }: TableEvent) => targetSeq !== null && seqs.has(targetSeq);
+	const fitting = edits.filter(fits);
+	if (window === null || fitting.length === 0) return [window, edits];
+	return [
+		{ ...window, events: merged(window.events, fitting) },
+		edits.filter((edit) => !fits(edit)),
+	];
 }
 
 /**
  * Live events. Before the first snapshot all of them wait. After it, each one goes to the
  * Conversa, to the chapter on screen, or waits for a chapter the client does not know yet;
  * events of another known chapter are dropped, because they load when that chapter is opened.
+ *
+ * An edit follows its message instead of the end of the window: it goes where the message is, and
+ * waits while the message is not there (its page may be on the way, read before the edit). The
+ * ones that wait are looked at again whenever something arrives.
  */
 export function receiveEvents(state: FeedState, events: readonly TableEvent[]): FeedState {
 	if (events.length === 0) return state;
 	if (state.syncedThrough === null) {
-		return { ...state, pending: mergeEvents(state.pending, events) };
+		return { ...state, pending: merged(state.pending, events) };
 	}
 
 	const known = new Set(state.chapters.map((chapter) => chapter.number));
@@ -94,6 +119,7 @@ export function receiveEvents(state: FeedState, events: readonly TableEvent[]): 
 	const forConversation: TableEvent[] = [];
 	const waiting: TableEvent[] = [];
 	for (const event of events) {
+		if (isEdit(event)) continue;
 		if (event.chapterNumber === null) forConversation.push(event);
 		else if (event.chapterNumber === state.viewedChapter) forStory.push(event);
 		else if (!known.has(event.chapterNumber)) waiting.push(event);
@@ -110,7 +136,20 @@ export function receiveEvents(state: FeedState, events: readonly TableEvent[]): 
 		if (conversation) next.conversation = conversation;
 		else waiting.push(...forConversation);
 	}
-	if (waiting.length > 0) next.pending = mergeEvents(state.pending, waiting);
+	// After the messages, because the two can come together, in any order.
+	const edits = [...state.pending, ...events].filter(isEdit);
+	const [story, notInStory] = placeEdits(next.story, edits);
+	const [conversation, left] = placeEdits(next.conversation, notInStory);
+	next.story = story;
+	next.conversation = conversation;
+	for (const edit of left) {
+		const number = edit.chapterNumber;
+		if (number === null || number === state.viewedChapter || !known.has(number)) waiting.push(edit);
+	}
+	next.pending = merged(
+		state.pending.filter((event) => !isEdit(event)),
+		waiting,
+	);
 	return next;
 }
 
@@ -202,6 +241,7 @@ export function pageCursor(
 /**
  * Phase 2 D-13: the page right before a window (asked with its pageCursor). Changes nothing when
  * that window is no longer on screen. The sync cursor stays: old rows say nothing about new ones.
+ * An edit that waited for one of these messages, newer than the page itself, finds it here.
  */
 export function applyOlderPage(
 	state: FeedState,
@@ -213,11 +253,12 @@ export function applyOlderPage(
 	if (window === null || !window.hasMoreBefore) return state;
 	const grown: FeedPage = {
 		...window,
-		events: mergeEvents(window.events, page.events),
+		events: merged(window.events, page.events),
 		hasMoreBefore: page.hasMoreBefore,
 		beforeCursor: page.beforeCursor ?? window.beforeCursor,
 	};
-	return channel === "story" ? { ...state, story: grown } : { ...state, conversation: grown };
+	const next = channel === "story" ? { ...state, story: grown } : { ...state, conversation: grown };
+	return receiveEvents({ ...next, pending: [] }, state.pending);
 }
 
 /**
@@ -234,7 +275,7 @@ export function applyNewerPage(
 	if (window === null || !window.hasMoreAfter) return state;
 	const story: FeedPage = {
 		...window,
-		events: mergeEvents(window.events, page.events),
+		events: merged(window.events, page.events),
 		hasMoreAfter: page.hasMoreAfter,
 		afterCursor: page.afterCursor ?? window.afterCursor,
 	};
@@ -275,7 +316,7 @@ export function applySnapshot(state: FeedState, snapshot: Snapshot): FeedState {
 	);
 }
 
-/** A seq written in a query: digits only, from 0 to a safe integer (T-02-05-05, T-02-08-03). */
+/** A seq written in a query or a path: digits only, from 0 to a safe integer (T-02-05-05, T-02-08-03). */
 export const seqQuerySchema = z
 	.string()
 	.regex(/^\d+$/)

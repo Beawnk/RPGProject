@@ -9,6 +9,9 @@ import {
 	can,
 	canReopen,
 	currentChapter,
+	editMessageSchema,
+	editRefusal,
+	EDITABLE_TYPES,
 	nextChapterNumber,
 	openChapterOf,
 	openChapterSchema,
@@ -20,7 +23,9 @@ import {
 	randomBase64Url,
 	renameChapterSchema,
 	inviteStatus,
+	isSameEdit,
 	isSameMessage,
+	mergeEvents,
 	ok,
 	validateRecipients,
 	visibleTo,
@@ -420,6 +425,57 @@ export class TableRoom extends DurableObject<Env> {
 				clientCmdId,
 				now,
 				chapterNumber,
+			)
+			.one();
+		this.fanOutEvents([toEvent(row)]);
+		return this.readEvent(seat.value, row.seq);
+	}
+
+	/**
+	 * FEED-05, Phase 2 D-09 to D-12: the author changes the text of a message, with no deadline
+	 * while its session is open (the Conversa is always open). The change is a new event and the
+	 * original row stays as it was, so no edit is ever silent (T-02-10-04). Who reads it, its author
+	 * and its chapter are copied from the original in the same statement, never taken from the
+	 * client: the edit of a whisper reaches exactly who got the whisper (T-02-10-01).
+	 *
+	 * A message this seat cannot see answers like one that does not exist, so the command never
+	 * confirms a hidden one (T-02-10-03). A repeated clientCmdId follows the rules of postMessage.
+	 */
+	editMessage(deviceId: string, seq: number, raw: unknown, now: number): Result<TableEvent> {
+		const parsed = editMessageSchema.safeParse(raw);
+		if (!parsed.success) return fail("invalid_input");
+		const { text, clientCmdId } = parsed.data;
+
+		if (!this.meta()) return fail("table_not_found");
+		const seat = this.memberOf(deviceId);
+		if (!seat.ok) return seat;
+		const original = this.readEvent(seat.value, seq);
+		if (!original.ok) return fail("not_found");
+
+		// Before the refusal, so a retry that arrives after the session closed gets its event back.
+		const existing = this.eventByCommand(seat.value.id, clientCmdId);
+		if (existing) {
+			return isSameEdit(toEvent(existing), { targetSeq: seq, text })
+				? this.readEvent(seat.value, existing.seq)
+				: fail("invalid_input");
+		}
+
+		const refusal = editRefusal({
+			original: original.value,
+			seatId: seat.value.id,
+			chapters: this.chapterRows(),
+		});
+		if (refusal) return fail(refusal);
+
+		const row = this.sql
+			.exec<EventRow>(
+				`INSERT INTO events (type, seat_id, body, audience, recipients, client_cmd_id, created_at, chapter_number, target_seq)
+				SELECT 'message.edited', seat_id, ?, audience, recipients, ?, ?, chapter_number, seq FROM events WHERE seq = ?
+				RETURNING ${EVENT_COLUMNS}`,
+				text,
+				clientCmdId,
+				now,
+				seq,
 			)
 			.one();
 		this.fanOutEvents([toEvent(row)]);
@@ -841,6 +897,8 @@ export class TableRoom extends DurableObject<Env> {
 	 * ones, the first ones with `from` "start", or the ones right before or after a seq. On the side
 	 * the page grows to, `hasMore` comes from finding one more visible row (T-02-08-01). On the
 	 * cursor's own side it is always true: that is where the reader came from, so it tells nothing.
+	 * Edits are not rows here: flags and cursors come from the messages, and only then
+	 * withLatestEdits adds what changed in them (FEED-05).
 	 */
 	private feedPage(
 		viewer: Viewer,
@@ -858,12 +916,31 @@ export class TableRoom extends DurableObject<Env> {
 			limit: FEED_PAGE_SIZE,
 		});
 		return {
-			events,
+			events: this.withLatestEdits(viewer, events),
 			hasMoreBefore: upwards ? after !== undefined : hasMore,
 			hasMoreAfter: upwards ? hasMore : before !== undefined,
 			beforeCursor: events[0]?.seq ?? null,
 			afterCursor: events.at(-1)?.seq ?? null,
 		};
+	}
+
+	/**
+	 * FEED-05: the rows of a page plus the newest edit of each of its messages, even one made long
+	 * after the page (RESEARCH Pitfall 4), in seq order. One statement for the whole page: at most
+	 * FEED_PAGE_SIZE targets, below SQLite's limit of bound parameters.
+	 */
+	private withLatestEdits(viewer: Viewer, events: TableEvent[]): TableEvent[] {
+		const targets = events
+			.filter((event) => EDITABLE_TYPES.includes(event.type))
+			.map((event) => event.seq);
+		if (targets.length === 0) return events;
+		const { events: edits } = this.readVisible(viewer, {
+			where: `seq IN (SELECT MAX(seq) FROM events WHERE type = 'message.edited' AND target_seq IN (${targets.map(() => "?").join(", ")}) GROUP BY target_seq)`,
+			params: targets,
+			order: "ASC",
+			limit: targets.length,
+		});
+		return mergeEvents(events, edits);
 	}
 
 	/**

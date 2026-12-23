@@ -20,5 +20,6 @@ export * from "./sync";
 export * from "./responses";
 export * from "./invite";
 export * from "./messages";
+export * from "./edits";
 export * from "./protocol";
 export * from "./presence";

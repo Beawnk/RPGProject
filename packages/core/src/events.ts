@@ -16,6 +16,9 @@ export const eventTypeSchema = z.enum([
 	"chapter.opened",
 	"chapter.closed",
 	"chapter.reopened",
+	// FEED-05, Phase 2 D-12: the new text (`body`) of the message in `targetSeq`. The original
+	// stays as it was written; applyEdits (edits.ts) puts the two together.
+	"message.edited",
 ]);
 
 /** One row of a table's append-only feed. `seq` is assigned by the server and orders the feed. */
@@ -37,10 +40,10 @@ export type EventType = z.infer<typeof eventTypeSchema>;
 export type TableEvent = z.infer<typeof tableEventSchema>;
 
 /**
- * Types that stay in the log but that no page read returns: they are not rows of the feed. Live
- * frames still carry them.
+ * Types that are not rows of the feed, so no page counts them. Live frames and the catch-up still
+ * carry them, and a page brings the newest edit of each of its messages beside its rows.
  */
-export const NOT_IN_PAGES: readonly EventType[] = ["chapter.opened"];
+export const NOT_IN_PAGES: readonly EventType[] = ["chapter.opened", "message.edited"];
 
 /**
  * Merges two lists of events: one entry per seq (the incoming copy wins), sorted by seq.
@@ -59,7 +62,9 @@ export function mergeEvents(
 /**
  * Phase 2 D-13: a window of the feed, oldest first, holding only what the reader may see. The
  * `hasMore` flags count visible rows only. The cursors are the seq of the first and last row the
- * page read returned (null for an empty page).
+ * page read returned (null for an empty page). Among the events there is also the newest edit of
+ * each row, whatever its seq, so an old page shows the text as it is now; it never counts for the
+ * flags nor for the cursors.
  */
 export const feedPageSchema = z.object({
 	events: tableEventSchema.array(),

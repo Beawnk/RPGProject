@@ -21,6 +21,7 @@ import {
 	type CreatedDevice,
 	type CreatedTable,
 	type DeviceIdentity,
+	type EditMessageInput,
 	type ErrorCode,
 	type FeedPage,
 	type InvitePreview,
@@ -235,6 +236,23 @@ export function postMessage(tableId: string, body: PostMessageInput): Promise<Po
 	return apiFetch(
 		"POST",
 		`/api/tables/${encodeURIComponent(tableId)}/messages`,
+		postedMessageSchema,
+		body,
+	);
+}
+
+/**
+ * FEED-05: the author's new text for the message `seq`. Answers the stored edit, the same one for
+ * a retry with the same clientCmdId.
+ */
+export function editMessage(
+	tableId: string,
+	seq: number,
+	body: EditMessageInput,
+): Promise<PostedMessage> {
+	return apiFetch(
+		"POST",
+		`/api/tables/${encodeURIComponent(tableId)}/messages/${seq}/edits`,
 		postedMessageSchema,
 		body,
 	);

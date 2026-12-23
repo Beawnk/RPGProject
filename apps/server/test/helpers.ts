@@ -242,6 +242,19 @@ export function postConversation(
 	);
 }
 
+/** POST /messages/:seq/edits (FEED-05): the author's new text. */
+export function postEdit(
+	token: string,
+	tableId: string,
+	seq: number | string,
+	body: { text: string; clientCmdId?: string } & Record<string, unknown>,
+): Promise<Response> {
+	return call(
+		`/api/tables/${tableId}/messages/${seq}/edits`,
+		authed(token, json({ clientCmdId: cmdId(), ...body })),
+	);
+}
+
 export async function snapshotOf(token: string, tableId: string): Promise<Snapshot> {
 	const response = await call(`/api/tables/${tableId}/snapshot`, authed(token));
 	expect(response.status).toBe(200);
@@ -390,7 +403,7 @@ export class SeatRecorder {
 	}
 }
 
-/** One whisper already sent and the public message posted after it. */
+/** One whisper already sent and edited, and the public message posted after it. */
 export type WhisperScenario = {
 	tableId: string;
 	channel: Channel;
@@ -398,8 +411,10 @@ export type WhisperScenario = {
 	chapterNumber: number | null;
 	/** The whisper's seq. */
 	seq: number;
-	/** Text only the whisper has. */
+	/** Text only the whisper has, as it was sent. */
 	canary: string;
+	/** Text only its edit has (T-02-10-01). */
+	editCanary: string;
 	/** Text of the public message posted after it, in the story and in the Conversa. */
 	marker: string;
 	/** Names of the seats that may read the whisper: author, recipients and the GM. */
@@ -471,9 +486,10 @@ export const READ_PATHS: ReadPath[] = [
 /**
  * The rules of one cell of the matrix (path × seat), in one place so no path can skip them:
  * 1. the answer has exactly the expected status, checked before its body is read;
- * 2. every 200 holds the public marker, and holds the canary when the seat may read the whisper
- *    and the path covers it (positive control: an empty or broken read fails);
- * 3. for every other seat the body does not hold the canary.
+ * 2. every 200 holds the public marker, and holds both canaries (the whisper and its edit) when
+ *    the seat may read the whisper and the path covers it (positive control: an empty or broken
+ *    read fails);
+ * 3. for every other seat the body holds neither.
  */
 export async function checkReadPath(
 	path: ReadPath,
@@ -489,10 +505,12 @@ export async function checkReadPath(
 		expect(body.includes(scenario.marker), `${where} holds the public marker`).toBe(true);
 		if (mayRead && path.covers(scenario)) {
 			expect(body.includes(scenario.canary), `${where} holds the whisper`).toBe(true);
+			expect(body.includes(scenario.editCanary), `${where} holds the edit`).toBe(true);
 		}
 	}
 	if (!mayRead) {
 		expect(body.includes(scenario.canary), `${where} leaks the whisper`).toBe(false);
+		expect(body.includes(scenario.editCanary), `${where} leaks the edit`).toBe(false);
 	}
 }
 

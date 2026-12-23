@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
 	composerReducer,
 	draftChanged,
+	editChanged,
+	editClosed,
+	editFailed,
+	editSending,
+	editStarted,
 	nextSessionAsked,
 	recipientsChosen,
 	sendFailed,
@@ -137,5 +142,61 @@ describe("composerSlice recipients (FEED-04, D-07)", () => {
 		expect(
 			composerReducer(sent, recipientsChosen({ ...story, to: [] })).recipients[TABLE]?.story,
 		).toEqual([]);
+	});
+});
+
+describe("composerSlice editing (FEED-05)", () => {
+	const started = editStarted({ tableId: TABLE, seq: 7, text: "Abro a prota." });
+
+	it("starts with the text of the message, and one edit takes the place of another", () => {
+		expect(run(started).editing).toEqual({
+			tableId: TABLE,
+			seq: 7,
+			original: "Abro a prota.",
+			text: "Abro a prota.",
+			pending: null,
+			sendState: "idle",
+		});
+		const { editing } = run(started, editStarted({ tableId: TABLE, seq: 8, text: "Oi" }));
+		expect(editing).toMatchObject({ seq: 8, original: "Oi", text: "Oi" });
+	});
+
+	it("keeps text and id after a failure; changing the text clears the failure only", () => {
+		const failed = run(
+			started,
+			editChanged({ text: "Abro a porta." }),
+			editSending({ cmdId: "a", signature: "s" }),
+			editFailed({ cmdId: "a", code: "chapter_closed" }),
+		);
+		expect(failed.editing).toMatchObject({
+			original: "Abro a prota.",
+			text: "Abro a porta.",
+			pending: { cmdId: "a", signature: "s" },
+			sendState: "failed",
+			failedWith: "chapter_closed",
+		});
+		const { editing } = composerReducer(failed, editChanged({ text: "Abro." }));
+		expect(editing).toMatchObject({ sendState: "idle", pending: { cmdId: "a" } });
+		expect(editing).not.toHaveProperty("failedWith");
+	});
+
+	it("an answer counts only for the save it belongs to", () => {
+		const sending = run(started, editSending({ cmdId: "b", signature: "s" }));
+		expect(composerReducer(sending, editClosed({ cmdId: "a" }))).toEqual(sending);
+		expect(composerReducer(sending, editFailed({ cmdId: "a", code: "network" }))).toEqual(sending);
+		expect(composerReducer(sending, editClosed({ cmdId: "b" })).editing).toBeNull();
+	});
+
+	it("discarding closes whatever is open; with nothing open, nothing happens", () => {
+		expect(run(started, editClosed()).editing).toBeNull();
+		const idle = run();
+		for (const action of [
+			editChanged({ text: "x" }),
+			editSending({ cmdId: "a", signature: "s" }),
+			editFailed({ cmdId: "a", code: "network" }),
+			editClosed(),
+		]) {
+			expect(composerReducer(idle, action)).toEqual(idle);
+		}
 	});
 });

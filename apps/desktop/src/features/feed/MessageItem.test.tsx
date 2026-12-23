@@ -1,9 +1,19 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { TableEvent } from "@rpg/core";
+import type { CurrentEvent } from "@rpg/core";
+import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { formatFullDateTime, formatTime } from "@/lib/format";
-import { makeEvent } from "@/test/fixtures";
+import { makeStore } from "@/store/store";
+import { chaptersUpdated, snapshotLoaded } from "@/store/tableSlice";
+import {
+	makeChapter,
+	makeChapterList,
+	makeCurrentEvent,
+	makeSeat,
+	makeSeatList,
+	makeSnapshot,
+} from "@/test/fixtures";
 import { MessageItem } from "./MessageItem";
 
 type MessageType = "narration" | "action" | "speech";
@@ -11,12 +21,33 @@ type MessageType = "narration" | "action" | "speech";
 // Local date parts, so the expectations hold in any device time zone.
 const CREATED_AT = new Date(2026, 11, 15, 14, 32).getTime();
 
-function message(type: MessageType, body: string): TableEvent & { type: MessageType } {
-	return { ...makeEvent({ seq: 3, seatId: "s1", body, createdAt: CREATED_AT }), type };
+function message(
+	type: MessageType,
+	body: string,
+	overrides: Partial<CurrentEvent> = {},
+): CurrentEvent & { type: MessageType } {
+	const base = { seq: 3, seatId: "s1", body, createdAt: CREATED_AT, ...overrides };
+	return { ...makeCurrentEvent(base), type };
 }
 
-function renderMessage(type: MessageType, body = "Texto da mensagem.", authorName = "Ana") {
-	return render(<MessageItem event={message(type, body)} authorName={authorName} />);
+/** The table with the message on screen, seen by `mySeatId` (nobody at first). */
+function renderMessage(
+	type: MessageType,
+	body = "Texto da mensagem.",
+	authorName = "Ana",
+	{ mySeatId, ...overrides }: Partial<CurrentEvent> & { mySeatId?: string } = {},
+) {
+	const store = makeStore();
+	if (mySeatId) {
+		const seats = [makeSeat(), makeSeat({ id: "s1", role: "player", displayName: "Ana" })];
+		store.dispatch(snapshotLoaded(makeSnapshot({ mySeatId, seats: makeSeatList(seats) })));
+	}
+	const view = render(
+		<Provider store={store}>
+			<MessageItem event={message(type, body, overrides)} authorName={authorName} />
+		</Provider>,
+	);
+	return { ...view, store };
 }
 
 describe("MessageItem anatomy (UI-SPEC, D-08)", () => {
@@ -60,7 +91,7 @@ describe("MessageItem anatomy (UI-SPEC, D-08)", () => {
 		},
 	);
 
-	it("a message for the table has no whisper outline and needs no store (D-03)", () => {
+	it("a message for the table has no whisper outline (D-03)", () => {
 		for (const type of ["narration", "action", "speech"] as const) {
 			const { container, unmount } = renderMessage(type);
 			expect(container.querySelector("article")).not.toHaveClass("border-dashed");
@@ -114,5 +145,57 @@ describe("MessageItem anatomy (UI-SPEC, D-08)", () => {
 		expect(body).toHaveClass("whitespace-pre-wrap", "wrap-anywhere");
 		expect(body.querySelector("a")).toBeNull();
 		expect(screen.getByText(name)).toHaveClass("min-w-0", "wrap-anywhere");
+	});
+});
+
+describe("MessageItem edits (FEED-05, UI-SPEC Edição)", () => {
+	const EDITED_AT = new Date(2026, 11, 16, 9, 5).getTime();
+	const mark = () => screen.queryByRole("button", { name: "Mensagem editada. Ver versões" });
+	const pencil = () => screen.queryByRole("button", { name: "Editar mensagem" });
+
+	it.each(["narration", "action", "speech"] as const)(
+		"%s: everybody sees 'editada' after the time, with when it was in the Tooltip",
+		async (type) => {
+			const { container } = renderMessage(type, "Novo.", "Ana", { editedAt: EDITED_AT });
+			expect(mark()).toHaveTextContent("editada");
+			expect(container.querySelector("header")).toHaveTextContent(/14:32.*·\s*editada$/);
+			await userEvent.setup().hover(mark()!);
+			expect(await screen.findByRole("tooltip")).toHaveTextContent(
+				"Editada em 16 de dezembro de 2026, 09:05",
+			);
+		},
+	);
+
+	it("a message never edited has no mark", () => {
+		renderMessage("action");
+		expect(mark()).toBeNull();
+	});
+
+	it("only my message has the pencil, always in sight, 32px and 44px on touch", async () => {
+		renderMessage("action", "Meu.", "Ana", { mySeatId: "s1" });
+		expect(pencil()).toHaveClass("size-8", "pointer-coarse:size-11");
+		expect(pencil()?.className).not.toMatch(/group-hover|opacity-0/);
+		await userEvent.setup().hover(pencil()!);
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Editar");
+	});
+
+	it("not the message of somebody else, not even for the GM", () => {
+		renderMessage("action", "Da Ana.", "Ana", { mySeatId: "gm" });
+		expect(pencil()).toBeNull();
+	});
+
+	it("goes away when the session closes and comes back when it reopens", () => {
+		const { store } = renderMessage("speech", "Oi", "Ana", { mySeatId: "s1" });
+		const { tableId } = store.getState().table;
+		const push = (revision: number, closedAt: number | null) =>
+			act(() => {
+				const chapters = makeChapterList([makeChapter({ closedAt })], revision);
+				store.dispatch(chaptersUpdated({ tableId: tableId!, chapters }));
+			});
+		expect(pencil()).not.toBeNull();
+		push(2, 5);
+		expect(pencil()).toBeNull();
+		push(3, null);
+		expect(pencil()).not.toBeNull();
 	});
 });

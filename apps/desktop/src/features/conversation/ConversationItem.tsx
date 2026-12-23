@@ -1,4 +1,4 @@
-import type { TableEvent } from "@rpg/core";
+import type { CurrentEvent } from "@rpg/core";
 import { AuthorName, HeaderDot, MessageHeader } from "@/features/feed/MessageHeader";
 import { MessageTime } from "@/features/feed/MessageTime";
 import { SystemLine } from "@/features/feed/SystemLine";
@@ -11,7 +11,13 @@ import { strings } from "@/strings";
  * mesa.") live here and never in a session (Phase 2 D-34). A whisper is the same message inside
  * the dashed outline (D-03).
  */
-export function ConversationItem({ event, authorName }: { event: TableEvent; authorName: string }) {
+export function ConversationItem({
+	event,
+	authorName,
+}: {
+	event: CurrentEvent;
+	authorName: string;
+}) {
 	switch (event.type) {
 		case "table.created":
 			return <SystemLine kind="created" name={authorName} text={strings.feed.created} />;

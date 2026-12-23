@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { Channel } from "@rpg/core";
+import type { Channel, ErrorCode } from "@rpg/core";
 
 /** D-08: the two kinds of message a player chooses between. */
 export type PlayerMode = "action" | "speech";
@@ -28,6 +28,20 @@ export interface Draft {
 	refusedRevision?: number | null;
 }
 
+/** FEED-05: the one message being edited, with its new text. */
+export interface Editing {
+	tableId: string;
+	seq: number;
+	/** The text of the message when the edit started. */
+	original: string;
+	text: string;
+	/** The last save with no answer yet or failed, with the same rule as Draft.pending. */
+	pending: { cmdId: string; signature: string } | null;
+	sendState: SendState;
+	/** Why the last save failed; missing unless `sendState` is "failed". */
+	failedWith?: ErrorCode | "network";
+}
+
 /** One closing of a session: reopening and closing it again is another one. */
 export type ChapterClosing = { number: number; closedAt: number };
 
@@ -48,6 +62,8 @@ export interface ComposerState {
 	storyTabByTable: Record<string, StoryTab>;
 	/** The closing each table's player already asked "Pedir a próxima sessão" about. */
 	askedNext: Record<string, ChapterClosing>;
+	/** One edit at a time in the whole app; here, so nothing drawn or closed around it loses it. */
+	editing: Editing | null;
 }
 
 const initialState: ComposerState = {
@@ -57,6 +73,7 @@ const initialState: ComposerState = {
 	tabByTable: {},
 	storyTabByTable: {},
 	askedNext: {},
+	editing: null,
 };
 
 export const emptyDraft: Draft = { text: "", pending: null, sendState: "idle" };
@@ -123,6 +140,37 @@ const composerSlice = createSlice({
 			const { tableId, number, closedAt } = action.payload;
 			state.askedNext[tableId] = { number, closedAt };
 		},
+		/** Takes the place of any other edit; EditButton decides whether that one may go. */
+		editStarted: (state, action: PayloadAction<{ tableId: string; seq: number; text: string }>) => {
+			const { tableId, seq, text } = action.payload;
+			state.editing = { tableId, seq, original: text, text, pending: null, sendState: "idle" };
+		},
+		editChanged: ({ editing }, action: PayloadAction<{ text: string }>) => {
+			if (!editing) return;
+			editing.text = action.payload.text;
+			if (editing.sendState === "failed") editing.sendState = "idle";
+			delete editing.failedWith;
+		},
+		editSending: ({ editing }, action: PayloadAction<{ cmdId: string; signature: string }>) => {
+			if (!editing) return;
+			editing.pending = action.payload;
+			editing.sendState = "sending";
+			delete editing.failedWith;
+		},
+		/** Text and id stay, for "Tentar de novo". Counts only for the save still pending. */
+		editFailed: (
+			{ editing },
+			action: PayloadAction<{ cmdId: string; code: ErrorCode | "network" }>,
+		) => {
+			if (editing?.pending?.cmdId !== action.payload.cmdId) return;
+			editing.sendState = "failed";
+			editing.failedWith = action.payload.code;
+		},
+		/** Discarded, or saved: with a `cmdId`, only the edit that save belongs to. */
+		editClosed: (state, action: PayloadAction<{ cmdId: string } | undefined>) => {
+			if (action.payload && state.editing?.pending?.cmdId !== action.payload.cmdId) return;
+			state.editing = null;
+		},
 	},
 });
 
@@ -136,5 +184,10 @@ export const {
 	sendSucceeded,
 	sendFailed,
 	nextSessionAsked,
+	editStarted,
+	editChanged,
+	editSending,
+	editFailed,
+	editClosed,
 } = composerSlice.actions;
 export const composerReducer = composerSlice.reducer;

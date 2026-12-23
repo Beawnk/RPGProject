@@ -1,4 +1,4 @@
-import type { TableEvent } from "@rpg/core";
+import type { CurrentEvent } from "@rpg/core";
 import { formatDayMonthTime } from "@/lib/format";
 import { strings } from "@/strings";
 import { MessageItem } from "./MessageItem";
@@ -8,14 +8,15 @@ import { SystemLine } from "./SystemLine";
  * One feed row. `authorName` is the seat's current display name, resolved by buildFeedRows
  * (D-07, D-16), so a rename shows on every past message too. What does not belong to the story
  * draws nothing: the table's own lines and `ooc` live in the Conversa (FEED-03, Phase 2 D-34),
- * and `chapter.opened` is the session's start line (buildFeedRows).
+ * `chapter.opened` is the session's start line and an edit is part of its message (buildFeedRows).
  */
-export function FeedItem({ event, authorName }: { event: TableEvent; authorName: string }) {
+export function FeedItem({ event, authorName }: { event: CurrentEvent; authorName: string }) {
 	switch (event.type) {
 		case "table.created":
 		case "member.joined":
 		case "ooc":
 		case "chapter.opened":
+		case "message.edited":
 			return null;
 		case "chapter.closed":
 			return (

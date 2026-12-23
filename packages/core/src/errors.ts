@@ -15,6 +15,8 @@ export const ERROR_CODES = [
 	"ticket_invalid",
 	"no_open_chapter",
 	"chapter_not_reopenable",
+	"not_author",
+	"chapter_closed",
 	"not_found",
 	"internal",
 ] as const;
@@ -29,7 +31,11 @@ const HTTP_STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 410 | 429 | 5
 	no_open_chapter: 409,
 	/** Phase 2 D-16: only the last closed chapter comes back, while no other was opened after it. */
 	chapter_not_reopenable: 409,
-	/** IN-04: an /api path that matches no route (never table_not_found). */
+	/** Phase 2 D-09: a message is edited only by whoever wrote it, not even by the GM. */
+	not_author: 403,
+	/** A story message is edited only while its chapter is open. */
+	chapter_closed: 409,
+	/** IN-04: an /api path that matches no route (never table_not_found), or a message or chapter not there. */
 	not_found: 404,
 	forbidden: 403,
 	not_member: 404,

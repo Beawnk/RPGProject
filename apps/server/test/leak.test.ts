@@ -15,6 +15,7 @@ import {
 	createInvite,
 	openChapter,
 	postConversation,
+	postEdit,
 	postStory,
 	postWhisper,
 	previewInvite,
@@ -27,8 +28,8 @@ import {
 } from "./helpers";
 
 /**
- * ACCS-06, Phase 2 D-26: what each device gets, byte by byte. A whisper carries a canary; the
- * test looks for it in the raw frames and raw bodies of the GM, the recipients, a third player
+ * ACCS-06, Phase 2 D-26: what each device gets, byte by byte. A whisper carries a canary, and its
+ * edit carries another (T-02-10-01); the test looks for both in the raw frames and raw bodies of the GM, the recipients, a third player
  * and the GM of another table. HTTP reads come from READ_PATHS (helpers.ts).
  */
 
@@ -75,7 +76,20 @@ async function setUpTable(): Promise<Table> {
 
 type Whisper = { channel: Channel; from: Name; to: Name[] };
 
-/** Sends the whisper; its author's answer is the first body checked. */
+/** The author edits the whisper `seq`; answers the canary the new text carries. */
+async function editWhisper(author: SeatRecorder, tableId: string, seq: number): Promise<string> {
+	const editCanary = `edit-${crypto.randomUUID()}`;
+	const answer = await author.record(
+		"POST /messages/:seq/edits",
+		postEdit(author.token, tableId, seq, { text: editCanary }),
+		201,
+	);
+	const { event } = JSON.parse(answer) as { event: TableEvent };
+	expect(event).toMatchObject({ type: "message.edited", body: editCanary, targetSeq: seq });
+	return editCanary;
+}
+
+/** Sends the whisper and edits it; its author's answers are the first bodies checked. */
 async function sendWhisper(table: Table, whisper: Whisper): Promise<WhisperScenario> {
 	const { tableId, seats, seatIds } = table;
 	const canary = `canary-${crypto.randomUUID()}`;
@@ -98,6 +112,7 @@ async function sendWhisper(table: Table, whisper: Whisper): Promise<WhisperScena
 		chapterNumber: event.chapterNumber,
 		seq: event.seq,
 		canary,
+		editCanary: await editWhisper(author, tableId, event.seq),
 		marker: `marker-${crypto.randomUUID()}`,
 		readers: [...new Set<string>(["Bea", whisper.from, ...whisper.to])],
 	};
@@ -109,7 +124,7 @@ async function sendWhisper(table: Table, whisper: Whisper): Promise<WhisperScena
  */
 async function checkFrames(table: Table, scenario: WhisperScenario): Promise<void> {
 	const { seats, outsider, everyone } = table;
-	const { marker, canary, readers, tableId } = scenario;
+	const { marker, canary, editCanary, readers, tableId } = scenario;
 	// The GM posts for the table in both channels, so every window has the marker too.
 	const gm = seats.Bea.token;
 	expect((await postStory(gm, tableId, { type: "narration", text: marker })).status).toBe(201);
@@ -122,18 +137,28 @@ async function checkFrames(table: Table, scenario: WhisperScenario): Promise<voi
 		for (const { rawFrames } of seat.sockets) {
 			await waitFor(() => rawFrames.filter((raw) => raw.includes(marker)).length >= expected);
 		}
-		const copies = seat.frames.filter((frame) => frame.includes(canary)).length;
-		expect(copies, `frames of ${seat.name} with the whisper`).toBe(
-			readers.includes(seat.name) ? 1 : 0,
-		);
+		for (const [what, text] of [
+			["whisper", canary],
+			["edit", editCanary],
+		] as const) {
+			const copies = seat.frames.filter((frame) => frame.includes(text)).length;
+			expect(copies, `frames of ${seat.name} with the ${what}`).toBe(
+				readers.includes(seat.name) ? 1 : 0,
+			);
+		}
 	}
 }
 
-/** The last word: nothing an excluded device ever received holds the canary. */
-function checkEverythingReceived({ everyone }: Table, { canary, readers }: WhisperScenario): void {
+/** The last word: nothing an excluded device ever received holds either canary. */
+function checkEverythingReceived(
+	{ everyone }: Table,
+	{ canary, editCanary, readers }: WhisperScenario,
+): void {
 	for (const seat of everyone) {
 		if (readers.includes(seat.name)) continue;
-		const received = [...seat.frames, ...seat.bodies].filter((raw) => raw.includes(canary));
+		const received = [...seat.frames, ...seat.bodies].filter(
+			(raw) => raw.includes(canary) || raw.includes(editCanary),
+		);
 		expect(received, `everything ${seat.name} received`).toEqual([]);
 	}
 }
@@ -195,6 +220,10 @@ describe("whisper leak matrix (ACCS-06, Phase 2 D-26)", () => {
 		// An idempotent retry gives the author the same event back, and nobody a second frame.
 		expect(JSON.parse(await seats.Ana.record("retry", retry(), 201))).toEqual(first);
 
+		// The edit goes to the same people, and it is stored as a whisper too.
+		const { seq } = (first as { event: TableEvent }).event;
+		const editCanary = await editWhisper(seats.Ana, tableId, seq);
+
 		// The third player repeats the whisper's own clientCmdId: it is another seat's, so it is new.
 		const { token } = seats.Caio;
 		const replay = { type: "speech", text: "eco", clientCmdId };
@@ -208,6 +237,8 @@ describe("whisper leak matrix (ACCS-06, Phase 2 D-26)", () => {
 			const auth = (init?: RequestInit) => authed(seat.token, init);
 			const post = { method: "POST" };
 			const member = (status: number) => (isMember ? status : 404);
+			// Trying to edit it confirms nothing: 404, and nothing of the message.
+			await seat.record("POST /edits", postEdit(seat.token, tableId, seq, { text: "eco" }), 404);
 			await seat.record("GET /me/tables", call("/api/me/tables", auth()), 200);
 			await seat.record("POST /ws-ticket", ticketFor(seat.token, tableId), member(200));
 			await seat.record("GET /invite", call(`/api/tables/${tableId}/invite`, auth()), member(403));
@@ -228,8 +259,9 @@ describe("whisper leak matrix (ACCS-06, Phase 2 D-26)", () => {
 			tableId,
 			channel: "story",
 			chapterNumber: 1,
-			seq: (first as { event: TableEvent }).event.seq,
+			seq,
 			canary,
+			editCanary,
 			marker: `marker-${crypto.randomUUID()}`,
 			readers: ["Bea", "Ana", "Bia"],
 		};
@@ -245,6 +277,7 @@ describe("the matrix itself cannot pass by failing", () => {
 		chapterNumber: 1,
 		seq: 9,
 		canary: "canary",
+		editCanary: "second",
 		marker: "marker",
 		readers: ["Bea", "Ana"],
 	};
@@ -266,13 +299,18 @@ describe("the matrix itself cannot pass by failing", () => {
 	);
 
 	it("an answer without the public marker fails for every seat", async () => {
-		await expect(checkReadPath(answering("canary"), reader(), scenario)).rejects.toThrow("marker");
+		await expect(checkReadPath(answering("canary second"), reader(), scenario)).rejects.toThrow(
+			"marker",
+		);
 		await expect(checkReadPath(answering("{}"), third(), scenario)).rejects.toThrow("marker");
 	});
 
 	it("a reader that does not find the whisper fails, unless the path does not cover it", async () => {
 		const path = answering("marker");
 		await expect(checkReadPath(path, reader(), scenario)).rejects.toThrow("holds the whisper");
+		await expect(checkReadPath(answering("marker canary"), reader(), scenario)).rejects.toThrow(
+			"holds the edit",
+		);
 		await checkReadPath({ ...path, covers: () => false }, reader(), scenario);
 	});
 
@@ -283,10 +321,13 @@ describe("the matrix itself cannot pass by failing", () => {
 		await expect(checkReadPath(answering("canary", 404), outsider(), scenario)).rejects.toThrow(
 			"leaks",
 		);
+		await expect(checkReadPath(answering("marker second"), third(), scenario)).rejects.toThrow(
+			"leaks the edit",
+		);
 	});
 
 	it("the right answers pass", async () => {
-		await checkReadPath(answering("marker canary"), reader(), scenario);
+		await checkReadPath(answering("marker canary second"), reader(), scenario);
 		await checkReadPath(answering("marker"), third(), scenario);
 		await checkReadPath(answering("not_member", 404), outsider(), scenario);
 	});

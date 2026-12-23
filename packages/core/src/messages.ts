@@ -56,7 +56,7 @@ export const postMessageSchema = z.discriminatedUnion("channel", [
 		.strict(),
 ]);
 
-/** 201 answer of POST /messages: the stored event (the same one on an idempotent retry). */
+/** 201 answer of POST /messages and of an edit: the stored event (the same one on a retry). */
 export const postedMessageSchema = z.object({ event: tableEventSchema });
 /** 200 answer of POST /ws-ticket. */
 export const wsTicketSchema = z.object({ ticket: z.string() });

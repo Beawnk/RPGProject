@@ -1,12 +1,17 @@
-import { render, screen } from "@testing-library/react";
-import type { TableEvent } from "@rpg/core";
+import { render as renderPlain, screen } from "@testing-library/react";
+import type { CurrentEvent } from "@rpg/core";
+import type { ReactElement } from "react";
+import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { FeedItem } from "./FeedItem";
-import { makeEvent } from "@/test/fixtures";
+import { makeCurrentEvent } from "@/test/fixtures";
+import { makeStore } from "@/store/store";
 
-function event(type: TableEvent["type"], body: string, seatId = "p1"): TableEvent {
-	return makeEvent({ seq: 7, type, seatId, body });
+function event(type: CurrentEvent["type"], body: string, seatId = "p1"): CurrentEvent {
+	return makeCurrentEvent({ seq: 7, type, seatId, body });
 }
+
+const render = (item: ReactElement) => renderPlain(<Provider store={makeStore()}>{item}</Provider>);
 
 describe("FeedItem (D-10)", () => {
 	it("shows message text literally: a script tag is text, never an element", () => {
@@ -39,7 +44,7 @@ describe("FeedItem (D-10)", () => {
 		expect(container).toHaveTextContent(/^דנה reabriu a sessão · /);
 	});
 
-	it.each(["table.created", "member.joined", "ooc", "chapter.opened"] as const)(
+	it.each(["table.created", "member.joined", "ooc", "chapter.opened", "message.edited"] as const)(
 		"draws nothing for %s: it is not part of the story (FEED-03, Phase 2 D-34)",
 		(type) => {
 			const { container } = render(<FeedItem event={event(type, "oi")} authorName="Ana" />);

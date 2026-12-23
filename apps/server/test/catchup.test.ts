@@ -15,6 +15,7 @@ import {
 	numbered,
 	openChapter,
 	postConversation,
+	postEdit,
 	postStory,
 	postWhisper,
 	seatIdOf,
@@ -130,6 +131,38 @@ describe("GET /api/tables/:tableId/events (FEED-08, Phase 2 D-27)", () => {
 			revision: before.chapters.revision + 2,
 			items: before.chapters.items,
 		});
+	});
+
+	it("brings the edits missed offline in seq order, and not the one of a hidden whisper (FEED-05)", async () => {
+		const { gm, ana, bia, seats, tableId } = await setUp();
+		const post = async (answer: Promise<Response>) => {
+			const response = await answer;
+			expect(response.status).toBe(201);
+			return (await response.json<{ event: TableEvent }>()).event;
+		};
+		const narration = await post(postStory(gm, tableId, { type: "narration", text: "Uma prota." }));
+		const forAna = {
+			channel: "story" as const,
+			type: "speech" as const,
+			to: [seats.ana],
+			text: "pssiu",
+		};
+		const whisper = await post(postWhisper(bia, tableId, forAna));
+		const hidden = await post(postWhisper(bia, tableId, { ...forAna, to: [seats.caio] }));
+		const { headSeq } = await snapshotOf(ana, tableId);
+
+		await created(postEdit(gm, tableId, narration.seq, { text: "Uma porta." }));
+		await created(postEdit(bia, tableId, hidden.seq, { text: "oculto" }));
+		await created(postConversation(gm, tableId, { text: "Volto já." }));
+		await created(postEdit(bia, tableId, whisper.seq, { text: "psiu" }));
+
+		const { events } = await catchUpAll(ana, tableId, headSeq);
+		expect(events.map((event) => [event.seq, event.type, event.targetSeq, event.body])).toEqual([
+			[headSeq + 1, "message.edited", narration.seq, "Uma porta."],
+			[headSeq + 3, "ooc", null, "Volto já."],
+			[headSeq + 4, "message.edited", whisper.seq, "psiu"],
+		]);
+		expect(events[2]?.audience).toEqual({ kind: "whisper", to: [seats.ana] });
 	});
 
 	it("passes over 250 events hidden from the reader in two requests", async () => {
