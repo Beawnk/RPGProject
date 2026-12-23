@@ -153,9 +153,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): edit end to end, with the mark and the second canary** - `d6d2e78` (feat)
-2. **Task 2 RED: the states of the box** - `a60d0a2` (test)
-3. **Task 2 GREEN** - `a71a80d` (feat)
+1. **Task 1 (tracer): edit end to end, with the mark and the second canary** - `8bb7b9b` (feat)
+2. **Task 2 RED: the states of the box** - `f3d3671` (test)
+3. **Task 2 GREEN** - `6b34590` (feat)
 
 ## Decisions Made
 
@@ -169,31 +169,31 @@ See `key-decisions` in the frontmatter.
 - **Found during:** Task 1
 - **Issue:** `countUnseenWhispers` (02-09) looked at every event, and an edit is always newer than the mark of what was seen.
 - **Fix:** it leaves edits out.
-- **Commit:** d6d2e78
+- **Commit:** 8bb7b9b
 
 **2. [Rule 1 - Bug] A page read before a reload could bring back an old text**
 - **Found during:** Task 1
 - **Issue:** a page on its way survived a reload of the feed when the window started at the same message. That was harmless while messages never changed.
 - **Fix:** `snapshotLoaded` drops the pages on their way and they are asked again.
 - **Files:** `tableSlice.ts` and its test (not in the plan's list)
-- **Commit:** d6d2e78
+- **Commit:** 8bb7b9b
 
 **3. [Rule 1 - Bug] Esc in the box closed the whole Sheet on a narrow window**
 - **Found during:** Task 2
 - **Issue:** Radix listens to Esc before the box does.
 - **Fix:** `TableScreen` leaves Esc to the box while the focus is in it.
-- **Commit:** a71a80d
+- **Commit:** 6b34590
 
 **4. [Rule 2 - Missing functionality] An edit above the line being read moved that line**
 - **Found during:** Task 2
 - **Issue:** `scrollTop` stayed the same, but a message above with another height pushes the text down.
 - **Fix:** the anchor of `useFeedPaging` also counts edits. In the browser: 0px of movement with a 13-line edit above.
-- **Commit:** a71a80d
+- **Commit:** 6b34590
 
 ### Differences from the plan's text
 
-- **Idempotency follows IN-03** (c624e88), not only (seat, clientCmdId): the same id with another text or another message answers 400 `invalid_input`.
-- **`applySnapshot` with a cursor** (d380ed9) brings no messages, so on a return visit the edits come by the catch-up. Nothing had to change for that.
+- **Idempotency follows IN-03** (a2dcbf4), not only (seat, clientCmdId): the same id with another text or another message answers 400 `invalid_input`.
+- **`applySnapshot` with a cursor** (1e9ba48) brings no messages, so on a return visit the edits come by the catch-up. Nothing had to change for that.
 - `composerSlice` has a fifth action, `editFailed`, and `editing` also has `sendState` and `failedWith`: without them there was no state for "Não foi possível salvar".
 - Windows keep one edit per message too, not only `pending`, so a live client and a page of the server hold the same thing.
 - The events of a page come in seq order with the edits among them, instead of at the end of the list. The cursors come from the messages, as asked.
@@ -207,7 +207,7 @@ See `key-decisions` in the frontmatter.
 
 ## TDD Gate Compliance
 
-- Task 2: RED `a60d0a2` (18 tests failing), GREEN `a71a80d`.
+- Task 2: RED `f3d3671` (18 tests failing), GREEN `6b34590`.
 - Some tests of the RED commit already passed, because Task 1 had built that part (the same text keeps the button off, a new text gets a new id, the whisper keeps its outline). They stay as guards.
 - The test of the edit that changes a height above was written with the GREEN code, not before.
 
@@ -268,4 +268,4 @@ None.
 ## Self-Check: PASSED
 
 - The created files exist.
-- Commits d6d2e78, a60d0a2 and a71a80d are on master.
+- Commits 8bb7b9b, f3d3671 and 6b34590 are on master.

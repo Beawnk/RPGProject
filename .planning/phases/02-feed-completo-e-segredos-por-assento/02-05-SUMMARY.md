@@ -162,9 +162,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): recover what was missed** - `422f508` (feat)
-2. **Task 2 RED: inbound frames, refused devices, long absences** - `a137f0c` (test)
-3. **Task 2 GREEN** - `465901a` (feat)
+1. **Task 1 (tracer): recover what was missed** - `e00b4d3` (feat)
+2. **Task 2 RED: inbound frames, refused devices, long absences** - `1142b05` (test)
+3. **Task 2 GREEN** - `df50c40` (feat)
 
 In Task 1 the core tests were written and run first (35 failing), then committed with the code.
 
@@ -206,41 +206,41 @@ See `key-decisions` in the frontmatter.
 - **Issue:** The plan keeps the old windows on screen until the snapshot arrives, but `TableScreen` showed the skeleton whenever the cursor was null. D-33 also asks to go to the end, and a reader who had scrolled up would have stayed there in the Conversa.
 - **Fix:** `TableScreen` looks at the windows instead of the cursor. `feedOpening` in the slice counts loads from nothing, and `useFeedScroll` goes to the end when it changes.
 - **Files:** `TableScreen.tsx`, `useFeedScroll.ts`, `FeedList.tsx`, `ConversationPanel.tsx` and tests (not in the plan's list)
-- **Commit:** 465901a
+- **Commit:** df50c40
 
 **2. [Rule 1 - Bug avoided] Events up to the cursor are skipped in `applyCatchUp`**
 - **Found during:** Task 1
 - **Issue:** The snapshot of `openTable` can land while a page is on its way. Adding that page's older events before the new window would hide a gap.
 - **Fix:** Only events above the cursor are placed. With no cursor (a reload is waiting) the page changes nothing.
-- **Commit:** 422f508
+- **Commit:** e00b4d3
 
 **3. [Rule 2 - Missing functionality] The seat revision is reset in a reload**
 - **Found during:** Task 1
 - **Issue:** The plan resets only the chapter revision. With a cursor above `headSeq` the seat list could also have a lower revision, and the old names would stay forever.
 - **Fix:** `feedReloadStarted` also clears `seatsRevision`; the seats stay on screen until the snapshot.
-- **Commit:** 422f508
+- **Commit:** e00b4d3
 
 **4. [Interface] `startSync` has a fourth argument, `onRefused(code)`**
 - **Found during:** Task 2
 - **Reason:** The sync finds the refusal, but only `socket.ts` can close the socket.
-- **Commit:** 465901a
+- **Commit:** df50c40
 
 **5. [Behavior] A failed read of a session with nothing loaded is retried after 3 s**
 - **Found during:** Task 1
 - **Reason:** Before, it waited for the next push. It is now part of the sync, which removed the separate read and its counter from `socket.ts`. The old test for it was changed.
-- **Commit:** 422f508
+- **Commit:** e00b4d3
 
 **6. [Rule 3 - Blocking] Other files outside the plan's list**
 - `insertEvents` and `numbered` moved from `tables.test.ts` to `helpers.ts`, to be shared with `catchup.test.ts`. `fixtures.ts` got `makeCatchUpPage`. In `ratelimit.ts` only a comment changed.
-- **Commit:** 422f508
+- **Commit:** e00b4d3
 
 ## TDD Gate Compliance
 
-Task 2: RED `a137f0c` (19 failing tests), GREEN `465901a`. The reload tests in `sync.test.ts` and the "ping" test already passed in RED, because Task 1 and Phase 1 had built what they check. They stay as regression tests.
+Task 2: RED `1142b05` (19 failing tests), GREEN `df50c40`. The reload tests in `sync.test.ts` and the "ping" test already passed in RED, because Task 1 and Phase 1 had built what they check. They stay as regression tests.
 
 ## Tracer gate
 
-After `422f508` the `<verify>` of Task 1 had passed in full. As in 02-01 to 02-04, the `<human-check>` goes to the end-of-phase UAT (`human_verify_mode: end-of-phase`).
+After `e00b4d3` the `<verify>` of Task 1 had passed in full. As in 02-01 to 02-04, the `<human-check>` goes to the end-of-phase UAT (`human_verify_mode: end-of-phase`).
 
 ## Not verified
 
@@ -275,5 +275,5 @@ None.
 ## Self-Check: PASSED
 
 - Created files exist: sync.ts, sync.test.ts, catchup.test.ts, socket-inbound.test.ts.
-- Commits 422f508, a137f0c and 465901a are on master.
+- Commits e00b4d3, 1142b05 and df50c40 are on master.
 - Typecheck, lint, `npx vitest run` (808), `npm run build` and `npm run smoke:local` passed on the code of the last commit.

@@ -156,9 +156,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): "editada" shows what the message said before** - `2c1b5ef` (feat)
-2. **Task 2 RED: an edit caught by a closing session** - `40f1126` (test)
-3. **Task 2 GREEN** - `393f87e` (feat)
+1. **Task 1 (tracer): "editada" shows what the message said before** - `dfc5060` (feat)
+2. **Task 2 RED: an edit caught by a closing session** - `5bd5ba9` (test)
+3. **Task 2 GREEN** - `8efa6cb` (feat)
 
 ## Decisions Made
 
@@ -173,7 +173,7 @@ See `key-decisions` in the frontmatter.
 - **Issue:** since 02-10, a 409 showed the reason beside a retry that could never work, and the same error would have stayed after the session reopened.
 - **Fix:** the refusal is tied to the list of sessions the author held (`refusedRevision`), like in the composers.
 - **Files:** `composerSlice.ts` (not in the plan's list), `EditBox.tsx`
-- **Commit:** 393f87e
+- **Commit:** 8efa6cb
 
 The recovery and live-edit tests found nothing to fix.
 
@@ -193,7 +193,7 @@ The recovery and live-edit tests found nothing to fix.
 
 ## TDD Gate Compliance
 
-- Task 2: RED `40f1126` (8 tests failing: 7 in `EditBox`, 1 in `TableScreen`), GREEN `393f87e`.
+- Task 2: RED `5bd5ba9` (8 tests failing: 7 in `EditBox`, 1 in `TableScreen`), GREEN `8efa6cb`.
 - The live-edit test and the recovery tests passed at once in the RED commit, because 02-05 and 02-10 had built that part. They are guards.
 - Task 1 is a tracer without `tdd`: its tests are in the same commit.
 
@@ -268,4 +268,4 @@ None.
 ## Self-Check: PASSED
 
 - The created files exist.
-- Commits 2c1b5ef, 40f1126 and 393f87e are on master.
+- Commits dfc5060, 5bd5ba9 and 8efa6cb are on master.

@@ -150,10 +150,10 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): scrolling up loads the 50 messages before, in place** - `ab274df` (feat)
-2. **Task 2 RED** - `fb89b6a` (test)
-3. **Task 2 GREEN: an old session read to its end, and the whole Conversa** - `07c770d` (feat)
-4. **A comment line that was too long** - `7adffc9` (docs)
+1. **Task 1 (tracer): scrolling up loads the 50 messages before, in place** - `3a435a4` (feat)
+2. **Task 2 RED** - `533bd5a` (test)
+3. **Task 2 GREEN: an old session read to its end, and the whole Conversa** - `ba7a831` (feat)
+4. **A comment line that was too long** - `f270d7a` (docs)
 
 ## Decisions Made
 
@@ -167,19 +167,19 @@ See `key-decisions` in the frontmatter.
 - **Found during:** Task 2
 - **Issue:** `useFeedScroll` treats every new last row as a new message. Within 80px of the end, or when the page ended with the reader's own message, it would have jumped over the 50 messages just loaded; further up it would have offered "Novas mensagens" for old ones.
 - **Fix:** `reachesEnd`: while the window has more after it, a new last row changes neither the position nor the button.
-- **Commit:** 07c770d
+- **Commit:** ba7a831
 
 **2. [Rule 2 - Missing functionality] A window that grows could get stuck**
 - **Found during:** Task 2
 - **Issue:** when maximizing makes the whole list fit, there is no scroll event and nothing to scroll, so the next page could never be asked for.
 - **Fix:** a `ResizeObserver` on the list asks again.
-- **Commit:** 07c770d
+- **Commit:** ba7a831
 
 **3. [Rule 2 - Missing functionality] The focus after "Tentar de novo"**
 - **Found during:** Tasks 1 and 2
 - **Issue:** the button goes away with the click and the focus would be lost.
 - **Fix:** the focus goes to the list. For that the Conversa's list got `tabIndex={0}`, so it is now a stop of the Tab key and can be scrolled with the keyboard.
-- **Commits:** ab274df, 07c770d
+- **Commits:** 3a435a4, ba7a831
 
 ### Differences from the plan's text
 
@@ -194,7 +194,7 @@ See `key-decisions` in the frontmatter.
 
 ## TDD Gate Compliance
 
-- Task 2: RED `fb89b6a` (6 core, 20 server and 18 desktop tests failing), GREEN `07c770d`.
+- Task 2: RED `533bd5a` (6 core, 20 server and 18 desktop tests failing), GREEN `ba7a831`.
 - A few new tests passed already in RED, because Task 1 had built that part: older pages of the Conversa in core, "scrolling up from the first line asks for nothing" and "a failure is of that side only". They stay as proof.
 - GREEN also has tests written after the code, for gaps found by the mutation check below.
 
@@ -255,4 +255,4 @@ None.
 ## Self-Check: PASSED
 
 - The three created files exist.
-- Commits ab274df, fb89b6a, 07c770d and 7adffc9 are on master.
+- Commits 3a435a4, 533bd5a, ba7a831 and f270d7a are on master.

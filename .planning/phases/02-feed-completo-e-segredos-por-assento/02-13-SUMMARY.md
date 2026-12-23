@@ -183,10 +183,10 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): the code in Participantes and the seat back on a new device** - `1408218` (feat)
-2. **Task 2 RED: server guards, and failing tests for inactive seats in Participantes** - `e4bea61` (test)
-3. **Task 2 GREEN** - `1ff9de1` (feat)
-4. **Two guards the mutation check asked for** - `67d786f` (test)
+1. **Task 1 (tracer): the code in Participantes and the seat back on a new device** - `b14e45e` (feat)
+2. **Task 2 RED: server guards, and failing tests for inactive seats in Participantes** - `cc7d687` (test)
+3. **Task 2 GREEN** - `52ac24c` (feat)
+4. **Two guards the mutation check asked for** - `8715819` (test)
 
 ## Decisions Made
 
@@ -200,12 +200,12 @@ See `key-decisions` in the frontmatter.
 - **Found during:** Task 1
 - **Issue:** the plan makes the newer seat inactive but does not mention a recovery code the GM might have made for it. Its preview would have said "ok" for a seat nobody can have.
 - **Fix:** that code is revoked in the same transaction. Redeeming also refuses an inactive seat on its own.
-- **Commit:** 1408218
+- **Commit:** b14e45e
 
 **2. [Rule 2 - Missing critical] Presence after the move**
 - **Issue:** a computer that is asleep never answers the close, so the seat would stay "online" without anybody there.
 - **Fix:** presence is computed again right after the move, with a test where the room never hears about the closed socket.
-- **Commits:** 1408218, 67d786f
+- **Commits:** b14e45e, 8715819
 
 ### Differences from the plan's text
 
@@ -218,12 +218,12 @@ See `key-decisions` in the frontmatter.
 
 ## TDD Gate Compliance
 
-- Task 2: RED `e4bea61` (3 desktop tests failing), GREEN `1ff9de1`. All its server tests passed at once, as the plan expected: they are guards over Task 1, and the mutation check is what shows they can fail.
+- Task 2: RED `cc7d687` (3 desktop tests failing), GREEN `52ac24c`. All its server tests passed at once, as the plan expected: they are guards over Task 1, and the mutation check is what shows they can fail.
 - Task 1 is a tracer without `tdd`: its tests are in the same commit.
 
 ## Mutation check
 
-Forty changes were made in the source one at a time, tested and reverted. 38 made tests fail. Two survived, "presence keeps the old sockets" and "an invite join keeps the old mark"; each got a test (`67d786f`) and fails now. Among the 40: tickets or sockets that survive the move, no status check, a used code good for anybody, the retry open to any device, the GM seat lost, a player making codes, no revision bump, a silent move, the old device id in the answer or in the event, every table of the device marked as moved, and the recovered seat taking the other cursor.
+Forty changes were made in the source one at a time, tested and reverted. 38 made tests fail. Two survived, "presence keeps the old sockets" and "an invite join keeps the old mark"; each got a test (`8715819`) and fails now. Among the 40: tickets or sockets that survive the move, no status check, a used code good for anybody, the retry open to any device, the GM seat lost, a player making codes, no revision bump, a silent move, the old device id in the answer or in the event, every table of the device marked as moved, and the recovered seat taking the other cursor.
 
 How the old device id is proven private: it is searched in every raw answer and frame given to the GM, a third player, the new device and the old one. The control is `GET /api/devices/me`, the one place that has it.
 
@@ -255,7 +255,7 @@ The `<verify>` of Task 1 passed in full right before its commit, and so did its 
 
 ## Known Limits
 
-- **Names with a number (author should know):** when somebody joined twice with the same name, the seats show "Ana (1)" and "Ana (2)" (WR-04 of this phase), and an inactive seat counts. After the recovery the person stays "Ana (1)" for good, with no "(2)" in the participants. Renaming the device takes the number away. **Fixed after the plan (8d4eb3c, author's decision, 2026-12-23):** the only active "Ana" has no number; the inactive seat is "Ana (2)".
+- **Names with a number (author should know):** when somebody joined twice with the same name, the seats show "Ana (1)" and "Ana (2)" (WR-04 of this phase), and an inactive seat counts. After the recovery the person stays "Ana (1)" for good, with no "(2)" in the participants. Renaming the device takes the number away. **Fixed after the plan (7d5c656, author's decision, 2026-12-23):** the only active "Ana" has no number; the inactive seat is "Ana (2)".
 - **The recovered seat takes the name of the device.** A known device that comes back changes the name on the old messages too (D-04). S2 does not say so yet; "Você vai voltar como…" is in 02-14.
 - Whispers sent to the newer seat are not visible from the recovered one (flagged in the plan), and what the newer seat wrote in the Conversa can count as unread for the recovered one.
 - **Until 02-15 (local only):** the old device's app treats `seat_moved` like any failure, so an open table keeps trying and shows the connection banner. Nothing leaks.
@@ -295,4 +295,4 @@ None.
 ## Self-Check: PASSED
 
 - The created files exist.
-- Commits 1408218, e4bea61, 1ff9de1 and 67d786f are on master.
+- Commits b14e45e, cc7d687, 52ac24c and 8715819 are on master.

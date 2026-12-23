@@ -148,9 +148,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): the two tabs, the compact line and "Ver"** - `086d545` (feat)
-2. **Task 2 RED: the counter** - `dfcc6f9` (test)
-3. **Task 2 GREEN: the counter** - `0cce053` (feat)
+1. **Task 1 (tracer): the two tabs, the compact line and "Ver"** - `dcc0bab` (feat)
+2. **Task 2 RED: the counter** - `faf968b` (test)
+3. **Task 2 GREEN: the counter** - `a4c3d3b` (feat)
 
 ## Decisions Made
 
@@ -167,7 +167,7 @@ No auto-fixes: no bug or missing piece outside the plan came up. Differences fro
 
 ## TDD Gate Compliance
 
-- Task 2: RED `dfcc6f9` (26 tests failing), GREEN `0cce053`.
+- Task 2: RED `faf968b` (26 tests failing), GREEN `a4c3d3b`.
 - Three of the new tests passed already in RED ("no pill", "opening the tab sees everything", "blocked storage"): with no counter yet, there was nothing to show. They stay as guards.
 
 ## Browser check
@@ -216,5 +216,5 @@ None.
 ## Self-Check: PASSED
 
 - The seven created files exist.
-- Commits 086d545, dfcc6f9 and 0cce053 are on master.
+- Commits dcc0bab, faf968b and a4c3d3b are on master.
 - `npm run typecheck`, `npm run lint`, `npm run build`: exit 0. `npx vitest run`: 76 files, 1134 tests passed.

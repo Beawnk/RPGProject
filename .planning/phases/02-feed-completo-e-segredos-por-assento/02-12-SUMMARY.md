@@ -156,9 +156,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): the "1" reaches whoever is in "Participantes"** - `94b652b` (feat)
-2. **Task 2 RED: when the Conversa counts as read** - `df0b87a` (test)
-3. **Task 2 GREEN** - `90be5b1` (feat)
+1. **Task 1 (tracer): the "1" reaches whoever is in "Participantes"** - `e707bec` (feat)
+2. **Task 2 RED: when the Conversa counts as read** - `cfc4d9d` (test)
+3. **Task 2 GREEN** - `96c55b9` (feat)
 
 ## Decisions Made
 
@@ -173,7 +173,7 @@ See `key-decisions` in the frontmatter.
 - **Issue:** the first version took the count of every snapshot, also of a late one that must change nothing in the feed.
 - **Fix:** a snapshot's count is taken only when the snapshot itself is (no sync cursor yet). If the seat changed, the old cursor is dropped.
 - **Files:** `tableSlice.ts`
-- **Commit:** 94b652b
+- **Commit:** e707bec
 
 ### Differences from the plan's text
 
@@ -188,7 +188,7 @@ See `key-decisions` in the frontmatter.
 
 ## TDD Gate Compliance
 
-- Task 2: RED `df0b87a` (10 tests failing), GREEN `90be5b1`.
+- Task 2: RED `cfc4d9d` (10 tests failing), GREEN `96c55b9`.
 - Five of the new tests passed at once in RED, because Task 1 already read by scroll position and ignored failures and own messages. They are guards.
 - The RED commit does not pass `npm run typecheck`: its tests use the `shown` prop, which GREEN adds.
 - Task 1 is a tracer without `tdd`: its tests are in the same commit.
@@ -267,4 +267,4 @@ None.
 ## Self-Check: PASSED
 
 - The created files exist.
-- Commits 94b652b, df0b87a and 90be5b1 are on master.
+- Commits e707bec, cfc4d9d and 96c55b9 are on master.

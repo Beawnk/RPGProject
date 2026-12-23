@@ -153,10 +153,10 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): the GM closes and reopens** - `c633c6d` (feat)
-2. **Task 2 RED: kept draft, empty closed session, request** - `b485863` (test)
-3. **Task 2 GREEN** - `62ca4f5` (feat)
-4. **Fix found in the browser: the red confirmation button** - `d0f840b` (fix)
+1. **Task 1 (tracer): the GM closes and reopens** - `e176f31` (feat)
+2. **Task 2 RED: kept draft, empty closed session, request** - `1bec437` (test)
+3. **Task 2 GREEN** - `4738021` (feat)
+4. **Fix found in the browser: the red confirmation button** - `2e1919e` (fix)
 
 ## Decisions Made
 
@@ -172,13 +172,13 @@ See `key-decisions` in the frontmatter.
 - **Fix:** `AlertDialogAction` and `AlertDialogCancel` pass `className` to `Button`, whose `cn` merges it. New test in `class-merge.test.tsx`, failing before the fix.
 - **Files:** `components/ui/alert-dialog.tsx`, `components/class-merge.test.tsx` (not in the plan's list)
 - **Verification:** the button's computed color in Edge is `rgb(180, 35, 42)`. "Revogar convite" was not opened in the browser.
-- **Commit:** d0f840b
+- **Commit:** 2e1919e
 
 **2. [Rule 2 - Missing functionality] A refused message does not say "nenhuma sessão aberta" over an open session**
 - **Found during:** Task 2
 - **Issue:** the plan shows the copy of `no_open_chapter` and keeps the draft. When the session came back, that sentence would still be there and be false.
 - **Fix:** the draft remembers the chapter revision the message was sent under (`refusedRevision`); the sentence shows only while that list is current. A network failure still shows its own error after the return.
-- **Commit:** 62ca4f5
+- **Commit:** 4738021
 
 ### Differences in files
 
@@ -191,7 +191,7 @@ See `key-decisions` in the frontmatter.
 
 ## TDD Gate Compliance
 
-Task 2: RED `b485863` (25 failing tests), GREEN `62ca4f5`. The three `TableScreen` tests of the kept draft already passed in RED: 02-03 had moved the draft to the store, and the plan asks for the proof. They stay as regression tests.
+Task 2: RED `1bec437` (25 failing tests), GREEN `4738021`. The three `TableScreen` tests of the kept draft already passed in RED: 02-03 had moved the draft to the store, and the plan asks for the proof. They stay as regression tests.
 
 ## Mutation check
 
@@ -242,4 +242,4 @@ None.
 ## Self-Check: PASSED
 
 - The six created files exist.
-- Commits c633c6d, b485863, 62ca4f5 and d0f840b are on master.
+- Commits e176f31, 1bec437, 4738021 and 2e1919e are on master.

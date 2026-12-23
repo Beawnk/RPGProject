@@ -167,12 +167,12 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): a player rereads Sessão 1 and goes back** - `13c6f74` (feat)
-2. **Task 2 RED** - `3270b5a` (test)
-3. **Task 2 GREEN: the list opens under a resting mouse** - `4e1dfc2` (feat)
-4. **Task 3 RED** - `e0eb909` (test)
-5. **Task 3 GREEN: titles, and the next session from the list** - `605ec67` (feat)
-6. **Test of the layer's guard** - `44fba54` (test), corrected by `7457bff` (fix): the first version did not fail without the guard. Radix already waits for the click with the main button, so the guard matters only for the others, and the test now uses the right button.
+1. **Task 1 (tracer): a player rereads Sessão 1 and goes back** - `3cde955` (feat)
+2. **Task 2 RED** - `a8e9a56` (test)
+3. **Task 2 GREEN: the list opens under a resting mouse** - `0cc741c` (feat)
+4. **Task 3 RED** - `0066044` (test)
+5. **Task 3 GREEN: titles, and the next session from the list** - `19af770` (feat)
+6. **Test of the layer's guard** - `0db0351` (test), corrected by `72c1827` (fix): the first version did not fail without the guard. Radix already waits for the click with the main button, so the guard matters only for the others, and the test now uses the right button.
 
 ## Decisions Made
 
@@ -186,25 +186,25 @@ See `key-decisions` in the frontmatter.
 - **Found during:** Task 1
 - **Issue:** `applySnapshot` always lands on the current session. The table is read twice when it opens (thunk and socket), so a slow second answer would undo a choice just made.
 - **Fix:** a closed session the person chose stays, if the snapshot says it closed at the same moment. `openTable` starts from nothing when the table is opened again on an old session, so D-13 still holds.
-- **Commit:** 13c6f74
+- **Commit:** 3cde955
 
 **2. [Rule 1 - Bug] A catch-up event could hide a gap in a page just read**
 - **Found during:** Task 1
 - **Issue:** a session page does not move the sync cursor, so a catch-up could bring an event from before the window and draw it right above it.
 - **Fix:** a window with more before it ignores what comes from before its first row; that belongs to its own page (02-08).
-- **Commit:** 13c6f74
+- **Commit:** 3cde955
 
 **3. [Rule 1 - Bug] A player could ask for the next session twice**
 - **Found during:** Task 1
 - **Issue:** the request was tied to the session on screen. With the list, a player could ask from Sessão 2 and again from Sessão 1, about the same closing.
 - **Fix:** `storyNotice` ties it to the last closed session.
-- **Commit:** 13c6f74
+- **Commit:** 3cde955
 
 **4. [Rule 2 - Missing functionality] The GM who opens the next session from an old one goes to the new one**
 - **Found during:** Task 3
 - **Issue:** the UI-SPEC says that D4's success switches the feed, but the rule "whoever reads an old one stays" would keep the GM there.
 - **Fix:** `openNextChapter` shows the session it opened.
-- **Commit:** 605ec67
+- **Commit:** 19af770
 
 ### Differences from the plan's text
 
@@ -223,9 +223,9 @@ See `key-decisions` in the frontmatter.
 
 ## TDD Gate Compliance
 
-- Task 2: RED `3270b5a` (11 of 25 tests failing), GREEN `4e1dfc2`. The other 14 passed at once because Task 1 had already built click, touch, keyboard and Esc.
+- Task 2: RED `a8e9a56` (11 of 25 tests failing), GREEN `0cc741c`. The other 14 passed at once because Task 1 had already built click, touch, keyboard and Esc.
 - Task 2's sentence about dialogs was tested in Task 3, when the first dialogs opened from the list came to exist.
-- Task 3: RED `e0eb909` (30 tests failing and one file that could not load), GREEN `605ec67`. The test "a new title is not undone by a late answer" passed in RED: the revision rule is from 02-01. It stays as proof.
+- Task 3: RED `0066044` (30 tests failing and one file that could not load), GREEN `19af770`. The test "a new title is not undone by a late answer" passed in RED: the revision rule is from 02-01. It stays as proof.
 
 ## Mutation check
 
@@ -281,4 +281,4 @@ None.
 ## Self-Check: PASSED
 
 - The seven created files exist.
-- Commits 13c6f74, 3270b5a, 4e1dfc2, e0eb909, 605ec67, 44fba54 and 7457bff are on master.
+- Commits 3cde955, a8e9a56, 0cc741c, 0066044, 19af770, 0db0351 and 72c1827 are on master.

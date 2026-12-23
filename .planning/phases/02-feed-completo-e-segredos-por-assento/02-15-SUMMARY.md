@@ -173,10 +173,10 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): the open table says that the seat moved** - `64ec79e` (feat)
-2. **Task 2 RED: moved tables, the start and the S4 notice** - `ae24bdd` (test)
-3. **Task 2 GREEN** - `8849c83` (feat)
-4. **Bug found in the browser check: 410 kept by the browser's cache** - `f328e00` (fix)
+1. **Task 1 (tracer): the open table says that the seat moved** - `48aabb4` (feat)
+2. **Task 2 RED: moved tables, the start and the S4 notice** - `e222e61` (test)
+3. **Task 2 GREEN** - `94b41d9` (feat)
+4. **Bug found in the browser check: 410 kept by the browser's cache** - `3d0cf64` (fix)
 
 ## Note for the Phase 3 install guide
 
@@ -196,7 +196,7 @@ See `key-decisions` in the frontmatter.
 - **Fix:** `Cache-Control: no-store` on every `/api` answer (the WebSocket upgrade is left alone). It also keeps whispers out of the browser's disk cache.
 - **Files modified:** `apps/server/src/http/app.ts`, `apps/server/test/cache.test.ts`
 - **Verification:** the test failed before the fix; in the browser script, joining again failed in 2 of 4 runs before it and in none of 3 after
-- **Committed in:** `f328e00`
+- **Committed in:** `3d0cf64`
 
 **2. [Rule 2 - Missing Critical] A late answer could bring the lost seat's messages back**
 - **Found during:** Task 1
@@ -204,7 +204,7 @@ See `key-decisions` in the frontmatter.
 - **Fix:** `TableState.refused`, checked by `isCurrent`, until the table is opened again
 - **Files modified:** `apps/desktop/src/store/tableSlice.ts`
 - **Verification:** `tableSlice.test.ts`; the test fails without the check
-- **Committed in:** `64ec79e`
+- **Committed in:** `48aabb4`
 
 ### Differences from the plan's text
 
@@ -216,7 +216,7 @@ See `key-decisions` in the frontmatter.
 
 ## TDD Gate Compliance
 
-- Task 2: RED `ae24bdd` (10 failing: 1 core, 3 server, 6 desktop), GREEN `8849c83`. The RED commit does not typecheck on its own, because `moved` was not in the type yet.
+- Task 2: RED `e222e61` (10 failing: 1 core, 3 server, 6 desktop), GREEN `94b41d9`. The RED commit does not typecheck on its own, because `moved` was not in the type yet.
 - Task 1 is a tracer without `tdd`: tests and code are in the same commit. Taking out the reconnect option, the close listener or the late-answer check makes tests fail.
 
 ## Tracer gate
@@ -253,7 +253,7 @@ None. T-02-15-01 to T-02-15-04 have tests or the text on screen.
 
 ## Verification Results
 
-- `npm run typecheck`, `npm run lint`, `npm run build`, `npm run check:pins`: exit 0 (build and pins ran before `f328e00`, which touches only the server)
+- `npm run typecheck`, `npm run lint`, `npm run build`, `npm run check:pins`: exit 0 (build and pins ran before `3d0cf64`, which touches only the server)
 - `npx vitest run`: 87 files, 1531 tests passed
 - `npm run smoke:local`: passed; the local server was stopped
 - Every acceptance criterion was run again after the last commit and passed.
@@ -274,4 +274,4 @@ None.
 ## Self-Check: PASSED
 
 - The four created files exist.
-- Commits `64ec79e`, `ae24bdd`, `8849c83` and `f328e00` are on master.
+- Commits `48aabb4`, `e222e61`, `94b41d9` and `3d0cf64` are on master.

@@ -151,9 +151,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): whisper end to end and the leak test** - `ab12156` (feat)
-2. **Task 2 RED: recipients who left and the whispered reply** - `ea25131` (test)
-3. **Task 2 GREEN** - `438a56f` (feat)
+1. **Task 1 (tracer): whisper end to end and the leak test** - `fce346e` (feat)
+2. **Task 2 RED: recipients who left and the whispered reply** - `5a5aa0f` (test)
+3. **Task 2 GREEN** - `4e00303` (feat)
 
 ## What the leak test covers
 
@@ -208,29 +208,29 @@ See `key-decisions` in the frontmatter.
 - **Found during:** Task 1
 - **Issue:** `to` is now required, so the smoke posts were refused; the Composer now has a Tooltip, so a test that renders it needs `TooltipProvider`.
 - **Fix:** `to: []` in the smoke posts, provider in the test. In `tables.test.ts` only a comment changed.
-- **Commit:** ab12156
+- **Commit:** fce346e
 
 **2. [Rule 2 - Missing functionality] The sentence for more than one person who left**
 - **Found during:** Task 2
 - **Issue:** The UI-SPEC has only the singular "{nome} não está mais na mesa."
 - **Fix:** "{nomes} não estão mais na mesa." for two or more; the rest of the sentence is the same.
-- **Commit:** 438a56f
+- **Commit:** 4e00303
 
 **3. [Rule 2 - Missing functionality] "Responder em sussurro" hidden in the story with no open session**
 - **Found during:** Task 2
 - **Issue:** There is no story composer then, so the button would do nothing visible.
 - **Fix:** `WhisperReply` checks `openChapterOf`. The Conversa is not affected.
-- **Commit:** 438a56f
+- **Commit:** 4e00303
 
 `FeedItem.tsx` is in the plan's list and did not need a change. `ids.ts` was added to it (`COMPOSER_IDS`).
 
 ## TDD Gate Compliance
 
-Task 2: RED `ea25131` (12 failing tests), GREEN `438a56f`. Some tests of the RED commit already passed, because Task 1 had built the base they check: the recipients in the send signature, the destination derived on render and kept after a send, and no trace of other people's whispers. They stay as regression tests.
+Task 2: RED `5a5aa0f` (12 failing tests), GREEN `4e00303`. Some tests of the RED commit already passed, because Task 1 had built the base they check: the recipients in the send signature, the destination derived on render and kept after a send, and no trace of other people's whispers. They stay as regression tests.
 
 ## Tracer gate
 
-After `ab12156` the full `<verify>` of Task 1 ran again and passed (core, server, desktop, typecheck, lint, build, smoke). As in 02-01 to 02-03, the `<human-check>` goes to the end-of-phase UAT (`human_verify_mode: end-of-phase`).
+After `fce346e` the full `<verify>` of Task 1 ran again and passed (core, server, desktop, typecheck, lint, build, smoke). As in 02-01 to 02-03, the `<human-check>` goes to the end-of-phase UAT (`human_verify_mode: end-of-phase`).
 
 ## Visual check
 
@@ -263,5 +263,5 @@ None.
 ## Self-Check: PASSED
 
 - Created files exist: leak.test.ts, popover.tsx, checkbox.tsx and the features/whisper files.
-- Commits ab12156, ea25131 and 438a56f are on master.
+- Commits fce346e, 5a5aa0f and 4e00303 are on master.
 - `npm run typecheck`, `npm run lint`, `npx vitest run` (710) and `npm run smoke:local` passed after the last commit.

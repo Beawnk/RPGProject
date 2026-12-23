@@ -21,7 +21,7 @@ status: all_fixed
 
 ### WR-01: a second snapshot could drop a live message for good
 
-**Commit:** d380ed9
+**Commit:** 1e9ba48
 **Files:** `packages/core/src/sync.ts`, `apps/desktop/src/services/sync.ts`, `apps/desktop/src/store/tableSlice.ts`, and their tests
 **Applied fix:** with a sync cursor, `applySnapshot` takes only a newer chapter list. `startSync` catches up from the cursor when openTable's snapshot got there first. `isLateSnapshot` and `isSettled` are gone, since nothing needs them any more.
 **Tests:** cases A and B of the review failed before the fix. Tests that described the old rule were rewritten for the new one.
@@ -29,19 +29,19 @@ status: all_fixed
 
 ### WR-02: false "Não foi possível abrir a mesa" on a return visit
 
-**Commit:** 7b7a2b4
+**Commit:** 7aa89da
 **Files:** `apps/desktop/src/store/tableSlice.ts` and its test
 **Applied fix:** `catchUpApplied` sets the table ready and clears the error when the feed has a cursor. Both orders are tested.
 
 ### WR-03: "Responder em sussurro" in an old session changed the open session's composer
 
-**Commit:** 859604c
+**Commit:** f26fa58
 **Files:** `apps/desktop/src/features/whisper/WhisperReply.tsx`, `WhisperFrame.test.tsx`
 **Applied fix:** in the story, the button shows only when the open session is the one on screen.
 
 ### WR-04: two people with the same name could not be told apart
 
-**Commit:** e8f3b9b
+**Commit:** fd0e960
 **Files:** `apps/desktop/src/lib/distinctNames.ts` (new), `apps/desktop/src/components/SeatName.tsx` (new), `tableSlice.ts`, `RecipientPicker.tsx`, `ParticipantRow.tsx`, `lib/initials.ts`, and tests
 **Author's decision (2026-12-22):** tell them apart on screen; the server does not refuse repeated names.
 **Applied fix:** `takeSeats` numbers repeated names once, by order of joining: "Ana (1)", "Ana (2)". The picker, participants, messages, system lines and whisper sentences therefore agree. Names that differ only by case or invisible characters count as repeated. The number is never cut in the picker and in the participants list, and the avatar shows "A1", "A2".
@@ -51,14 +51,14 @@ status: all_fixed
 
 ### IN-01: look-alike names and invisible messages
 
-**Commit:** fb27d26
+**Commit:** bb406d8
 **Files:** `packages/core/src/text.ts` and its test
 **Applied fix:** `normalizeName` keeps U+200D and variation selectors only inside an emoji and removes every other invisible character. `normalizeText` turns a text with nothing visible (U+200B, U+3164, U+2800 and others) into an empty one, so the button stays off and the server refuses it. Names already stored change only at the next rename. Table names and session titles follow the same rule.
 **Known limit:** U+200D also shapes letters in some scripts (Sinhala, for example), and there it is removed.
 
 ### IN-02: new messages did not show in a session reread from its start and then reopened
 
-**Commit:** 8031258
+**Commit:** 9cda30d
 **Files:** `tableSlice.ts` (`showChapterEnd`), `useMessageSender.ts`, `ReopenButton.tsx`, and tests
 **Applied fix:** whoever clicks "Reabrir Sessão n" with that session on screen, or sends a message in it, goes to its end, where the new messages are.
 **Kept on purpose:** somebody only reading stays where they are, and new messages wait for the last page, as plan 02-08 asks. Worth a look in the UAT.
@@ -66,6 +66,6 @@ status: all_fixed
 
 ### IN-03: a repeated `clientCmdId` with other content got the old message back
 
-**Commit:** c624e88
+**Commit:** a2dcbf4
 **Files:** `packages/core/src/messages.ts` (`isSameMessage`), `apps/server/src/rooms/TableRoom.ts`, and tests
 **Applied fix:** type, text and people must match the stored message; otherwise the answer is `invalid_input` and nothing is stored. A real retry still works after the session closed or a recipient left. The comparison uses the row as first written, so the edits of plan 02-10 (separate events) do not affect it.

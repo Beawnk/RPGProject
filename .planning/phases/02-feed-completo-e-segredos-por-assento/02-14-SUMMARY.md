@@ -119,9 +119,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): S2 explains a recovery code before it is sent** - `c668d41` (feat)
-2. **Task 2 RED: failing tests for the complete D3** - `d5074b5` (test)
-3. **Task 2 GREEN: message, validity and cancel** - `3c41f63` (feat)
+1. **Task 1 (tracer): S2 explains a recovery code before it is sent** - `5368039` (feat)
+2. **Task 2 RED: failing tests for the complete D3** - `a57091f` (test)
+3. **Task 2 GREEN: message, validity and cancel** - `faa7e6a` (feat)
 
 ## Decisions Made
 
@@ -139,7 +139,7 @@ No bug or missing piece had to be fixed outside the two tasks. These are the dif
 
 ## TDD Gate Compliance
 
-- Task 2: RED `d5074b5` (7 failing, 6 passing already: 02-13 had built the load failure, generating and its error, and the code copy), GREEN `3c41f63`. The RED commit does not typecheck on its own, because the test passes the new `tableName` prop.
+- Task 2: RED `a57091f` (7 failing, 6 passing already: 02-13 had built the load failure, generating and its error, and the code copy), GREEN `faa7e6a`. The RED commit does not typecheck on its own, because the test passes the new `tableName` prop.
 - Task 1 is a tracer without `tdd`: its tests were run failing (6) before the code, and are in the same commit.
 
 ## Tracer gate
@@ -191,4 +191,4 @@ None.
 ## Self-Check: PASSED
 
 - `RecoveryDialog.test.tsx` exists.
-- Commits `c668d41`, `d5074b5` and `3c41f63` are on master.
+- Commits `5368039`, `a57091f` and `faa7e6a` are on master.
