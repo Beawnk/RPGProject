@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: Completed 02-11-PLAN.md
-last_updated: "2026-12-23T02:02:19.155Z"
-last_activity: 2026-12-22
+stopped_at: Completed 02-12-PLAN.md
+last_updated: "2026-12-23T06:33:57.685Z"
+last_activity: 2026-12-23
 last_activity_desc: Phase 02 execution started
-state_head: f2ded3ff39edcfd7cbf0a14ae20f34d76eefaab7
+state_head: 6b544ef4a50866da78c20b74f59ff16577a27691
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 27
-  completed_plans: 22
+  completed_plans: 23
   percent: 13
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 12 of 16
+Plan: 13 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 — Phase 02 execution started
+Last activity: 2026-12-23 — Phase 02 execution started
 
 Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of the planned phases)
 
@@ -80,6 +80,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P09 | 13min | 2 tasks | 17 files |
 | Phase 02 P10 | 24min | 2 tasks | 45 files |
 | Phase 02 P11 | 16min | 2 tasks | 26 files |
+| Phase 02 P12 | 20min | 2 tasks | 36 files |
 
 ## Accumulated Context
 
@@ -161,6 +162,9 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-11: an edit caught by a closing session stays read-only to be copied, or closes when nothing changed; a 409 chapter_closed counts only for the chapter revision the author held (refusedRevision)
 - [Phase 02]: 02-11: recovery is proven by comparing the whole feed of a client that dropped with one that stayed (test/fakeRoom.ts); a new event kind goes into playWhileAway
 - [Phase 02]: after 02-11 (author, 2026-12-23): an edit left open when the next session opens over the current one stays as it is (text in memory only, no notice); the notice waits until after v2, see SEED-003
+- [Phase 02]: 02-12: a seat's read cursor (POST /read-cursor) goes only in the answers to that seat, never in a frame; the count goes through readVisible and stops at UNREAD_CAP
+- [Phase 02]: 02-12: what is marked as read never passes the sync cursor, and a client that read further than the server's count keeps its own (core unread.ts)
+- [Phase 02]: 02-12: 'on the screen' is the shown prop of the column (a closing Sheet is still mounted); useConversationUnread is the only source of the pill
 
 ### Pending Todos
 
@@ -200,6 +204,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T02:02:18.890Z
-Stopped at: Completed 02-11-PLAN.md
+Last session: 2026-12-23T06:33:57.383Z
+Stopped at: Completed 02-12-PLAN.md
 Resume file: None

@@ -189,7 +189,7 @@ See `key-decisions` in the frontmatter.
 ## TDD Gate Compliance
 
 - Task 2: RED `df0b87a` (10 tests failing), GREEN `90be5b1`.
-- Four of the new tests passed at once in RED, because Task 1 already read by scroll position and sent something on leaving. They are guards.
+- Five of the new tests passed at once in RED, because Task 1 already read by scroll position and ignored failures and own messages. They are guards.
 - The RED commit does not pass `npm run typecheck`: its tests use the `shown` prop, which GREEN adds.
 - Task 1 is a tracer without `tdd`: its tests are in the same commit.
 

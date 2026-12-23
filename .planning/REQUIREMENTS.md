@@ -24,7 +24,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [x] **FEED-01**: Mestre publica narração no feed da sessão
 - [x] **FEED-02**: Jogador publica ação ou fala da personagem
-- [ ] **FEED-03**: Qualquer participante escreve fora da personagem (OOC), com visual mais discreto e fora do diário
+- [x] **FEED-03**: Qualquer participante escreve fora da personagem (OOC), com visual mais discreto e fora do diário
 - [ ] **FEED-04**: Qualquer participante sussurra para um ou mais participantes; só eles e o mestre veem a mensagem (ampliado pela autora na discussão da Fase 2, 2026-12-17; antes: só mestre para um jogador)
 - [x] **FEED-05**: Autor edita a própria mensagem de texto, que fica marcada como editada; rolagens não podem ser editadas nem apagadas
 - [x] **FEED-06**: Mestre abre e encerra sessões (capítulos), que podem durar vários dias
@@ -160,7 +160,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACCS-10 | Phase 3.1 | Pending |
 | FEED-01 | Phase 1 | Complete |
 | FEED-02 | Phase 1 | Complete |
-| FEED-03 | Phase 2 | Pending |
+| FEED-03 | Phase 2 | Complete |
 | FEED-04 | Phase 2 | Pending |
 | FEED-05 | Phase 2 | Complete |
 | FEED-06 | Phase 2 | Complete |
