@@ -422,6 +422,8 @@ export function postWhisper(
  */
 export class SeatRecorder {
 	readonly bodies: string[] = [];
+	/** True once a recovery code took this device's seat (ACCS-05): every read must answer 410. */
+	moved = false;
 	/** Every socket this device opened. */
 	readonly sockets: Client[] = [];
 
@@ -558,14 +560,15 @@ export const READ_PATHS: ReadPath[] = [
  *    read fails). A `whisperOnly` read has no marker: any 200 of it needs both canaries;
  * 3. for every other seat the body holds neither;
  * 4. a 404 is exactly the refusal for something that does not exist: not_found to a member,
- *    not_member to a device of another table.
+ *    not_member to a device of another table;
+ * 5. a device whose seat moved hears 410 seat_moved on every path, and nothing else.
  */
 export async function checkReadPath(
 	path: ReadPath,
 	seat: SeatRecorder,
 	scenario: WhisperScenario,
 ): Promise<void> {
-	const status = path.expectedStatus(seat, scenario);
+	const status = seat.moved ? 410 : path.expectedStatus(seat, scenario);
 	const answer = path.read(seat.token, scenario.tableId, scenario);
 	const body = await seat.record(path.name, answer, status);
 	const where = `${path.name} read by ${seat.name}`;
@@ -582,6 +585,9 @@ export async function checkReadPath(
 	if (!mayRead) {
 		expect(body.includes(scenario.canary), `${where} leaks the whisper`).toBe(false);
 		expect(body.includes(scenario.editCanary), `${where} leaks the edit`).toBe(false);
+	}
+	if (status === 410) {
+		expect(body, `${where} says only that the seat moved`).toBe('{"error":"seat_moved"}');
 	}
 	if (status === 404) {
 		const error = seat.tableId === scenario.tableId ? "not_found" : "not_member";

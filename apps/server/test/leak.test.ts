@@ -11,8 +11,11 @@ import {
 	checkReadPath,
 	checkReadPaths,
 	cmdId,
+	createDevice,
 	createGmTable,
 	createInvite,
+	createRecovery,
+	joinWith,
 	openChapter,
 	postConversation,
 	postEdit,
@@ -316,6 +319,87 @@ describe("what a person has read is theirs alone (FEED-03, Phase 2 D-29, T-02-12
 	});
 });
 
+describe("whispers after a seat moved to another device (ACCS-05, ACCS-06, Phase 2 D-22, D-26)", () => {
+	/** A new device takes Ana's seat with a code from the GM. The old one stays as `old`. */
+	async function moveAna(table: Table, device?: { token: string }) {
+		const { tableId, seats, seatIds } = table;
+		const old = new SeatRecorder("Ana, aparelho antigo", seats.Ana.token, tableId);
+		const oldSocket = await old.openSocket();
+		opened.push(old);
+		const { code } = await createRecovery(seats.Bea.token, tableId, seatIds.Ana);
+		const { token } = device ?? (await createDevice("Ana"));
+		expect((await joinWith(token, code)).status).toBe(200);
+		old.moved = true;
+		await waitFor(() => oldSocket.closed.length > 0);
+		expect(oldSocket.closed).toEqual([4001]);
+
+		const ana = new SeatRecorder("Ana", token, tableId);
+		opened.push(ana);
+		await ana.openSocket();
+		// The recorder of the old device leaves the table, so checkFrames does not wait for it.
+		seats.Ana = ana;
+		table.everyone = [...Object.values(seats), table.outsider];
+		return old;
+	}
+
+	it.each(CHANNELS)(
+		"%s: a new whisper to Ana reaches her new device and never the old one, live or read",
+		async (channel) => {
+			const table = await setUpTable();
+			const old = await moveAna(table);
+			const framesBefore = old.frames.length;
+
+			const scenario = await sendWhisper(table, { channel, from: "Bea", to: ["Ana"] });
+			await checkFrames(table, scenario);
+			await checkReadPaths([...table.everyone, old], scenario);
+			// Positive control: whoever has the seat now read the whisper on every path that has it.
+			const read = table.seats.Ana.bodies.filter((body) => body.includes(scenario.canary));
+			expect(read).toHaveLength(READ_PATHS.filter((path) => path.covers(scenario)).length);
+
+			await old.record("POST /ws-ticket", ticketFor(old.token, table.tableId), 410);
+			await old.record("GET /me/tables", call("/api/me/tables", authed(old.token)), 200);
+			expect(old.frames).toHaveLength(framesBefore);
+			checkEverythingReceived({ ...table, everyone: [...table.everyone, old] }, scenario);
+		},
+	);
+
+	it("whispers sent to the seat it replaced stay with their author and the GM", async () => {
+		const table = await setUpTable();
+		const { tableId, seats, seatIds } = table;
+		// Ana's new computer first joined with the group's invite: a seat of its own.
+		const { code } = await createInvite(seats.Bea.token, tableId);
+		const second = await createDevice("Ana nova");
+		expect((await joinWith(second.token, code)).status).toBe(200);
+		const anaSeat = seatIds.Ana;
+		seatIds.Ana = await seatIdOf(second.token, tableId);
+		const scenario = await sendWhisper(table, {
+			channel: "conversation",
+			from: "Caio",
+			to: ["Ana"],
+		});
+		// Positive control: that seat could read it while somebody sat there.
+		const sitting = new SeatRecorder("Ana", second.token, tableId);
+		await sitting.record(
+			"GET /snapshot",
+			call(`/api/tables/${tableId}/snapshot`, authed(second.token)),
+			200,
+		);
+		expect(sitting.bodies[0]).toContain(scenario.canary);
+
+		seatIds.Ana = anaSeat;
+		const old = await moveAna(table, second);
+		expect(await seatIdOf(second.token, tableId)).toBe(anaSeat);
+		// The message's readers now: nobody sits in the seat it was sent to.
+		const now = { ...scenario, readers: ["Bea", "Caio"] };
+		const gm = seats.Bea.token;
+		expect((await postStory(gm, tableId, { type: "narration", text: now.marker })).status).toBe(
+			201,
+		);
+		expect((await postConversation(gm, tableId, { text: now.marker })).status).toBe(201);
+		await checkReadPaths([...Object.values(seats), old], now);
+	});
+});
+
 describe("the matrix itself cannot pass by failing", () => {
 	const scenario: WhisperScenario = {
 		tableId: "t1",
@@ -370,6 +454,18 @@ describe("the matrix itself cannot pass by failing", () => {
 		await expect(checkReadPath(answering("marker second"), third(), scenario)).rejects.toThrow(
 			"leaks the edit",
 		);
+	});
+
+	it("a device whose seat moved needs the exact 410, on every path", async () => {
+		const old = () => Object.assign(reader(), { moved: true });
+		await checkReadPath(answering('{"error":"seat_moved"}', 410), old(), scenario);
+		await expect(
+			checkReadPath(answering("marker canary second"), old(), scenario),
+		).rejects.toThrow();
+		await expect(checkReadPath(answering("{}", 401), old(), scenario)).rejects.toThrow();
+		await expect(
+			checkReadPath(answering('{"error":"recovery_used"}', 410), old(), scenario),
+		).rejects.toThrow("only that the seat moved");
 	});
 
 	it("the right answers pass", async () => {

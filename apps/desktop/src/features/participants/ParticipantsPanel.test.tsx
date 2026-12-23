@@ -136,6 +136,16 @@ describe("ParticipantsPanel (D-14, D-15)", () => {
 		expect(screen.queryByText(/Use Convidar/)).not.toBeInTheDocument();
 	});
 
+	it("an inactive seat is in no list and in no number (Phase 2 D-23)", () => {
+		const left = makeSeat({ id: "p2", role: "player", displayName: "Marina", status: "inactive" });
+		setup([seat("gm", "Bea", "gm"), seat("p1", "Ana"), left], ["gm", "p2"], "gm");
+		expect(screen.getByText("1 de 2 online")).toBeInTheDocument();
+		expect(screen.getByRole("heading", { name: "Jogadores (1)" })).toBeInTheDocument();
+		expect(rows()).toHaveLength(2);
+		expect(screen.queryByText(/Marina/)).toBeNull();
+		expect(screen.queryByRole("button", { name: "Opções de Marina" })).toBeNull();
+	});
+
 	it("shows three row skeletons while the table opens", () => {
 		setup([], [], "gm", false);
 		expect(screen.getByTestId("participants-skeleton").children).toHaveLength(3);

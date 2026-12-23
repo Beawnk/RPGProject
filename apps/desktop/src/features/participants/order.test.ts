@@ -33,6 +33,13 @@ describe("groupSeats (D-15)", () => {
 		expect(players.find((p) => p.isMe)?.id).toBe("p1");
 	});
 
+	it("leaves out an inactive seat, even one the presence still names (Phase 2 D-23)", () => {
+		const left = makeSeat({ id: "old", role: "player", displayName: "Ana", status: "inactive" });
+		const { gm, players } = groupSeats([...seats, left], ["gm", "old"], "p1");
+		expect(gm?.id).toBe("gm");
+		expect(players.map((p) => p.id)).toEqual(["p3", "p2", "p4", "p1"]);
+	});
+
 	it("handles a table with only the GM", () => {
 		expect(groupSeats([seat("gm", "Bea", "gm")], ["gm"], "gm")).toEqual({
 			gm: { id: "gm", displayName: "Bea", role: "gm", online: true, isMe: true },
@@ -45,5 +52,10 @@ describe("countOnline", () => {
 	it("counts only known seats that are online", () => {
 		expect(countOnline(seats, ["gm", "p1", "ghost"])).toBe(2);
 		expect(countOnline(seats, [])).toBe(0);
+	});
+
+	it("does not count an inactive seat (Phase 2 D-23)", () => {
+		const left = makeSeat({ id: "old", role: "player", displayName: "Ana", status: "inactive" });
+		expect(countOnline([...seats, left], ["gm", "old"])).toBe(1);
 	});
 });
