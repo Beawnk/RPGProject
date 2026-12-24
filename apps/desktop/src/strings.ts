@@ -298,6 +298,9 @@ export const strings = {
 		speech: "fala",
 		/** Author of an event whose seat is no longer in the seat list. */
 		unknownAuthor: "Alguém",
+		/** Next to the pencil on touch, where holding a message does not select its text. */
+		copyText: "Copiar texto",
+		copyTextFailed: "Não deu para copiar.",
 		newMessages: "Novas mensagens",
 		/** Phase 2 UI-SPEC "Estados vazios do feed do capítulo": a table with no session yet. */
 		noChapterGmTitle: "A mesa está pronta",

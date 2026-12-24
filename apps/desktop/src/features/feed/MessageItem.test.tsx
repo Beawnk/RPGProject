@@ -153,6 +153,7 @@ describe("MessageItem edits (FEED-05, UI-SPEC Edição)", () => {
 	const EDITED_AT = new Date(2026, 11, 16, 9, 5).getTime();
 	const mark = () => screen.queryByRole("button", { name: "Mensagem editada. Ver versões" });
 	const pencil = () => screen.queryByRole("button", { name: "Editar mensagem" });
+	const copy = () => screen.queryByRole("button", { name: "Copiar texto" });
 
 	it.each(["narration", "action", "speech"] as const)(
 		"%s: everybody sees 'editada' after the time, with when it was in the Tooltip",
@@ -195,9 +196,16 @@ describe("MessageItem edits (FEED-05, UI-SPEC Edição)", () => {
 		expect(screen.queryByRole("tooltip")).toBeNull();
 	});
 
+	it("'Copiar texto' goes along with the pencil", () => {
+		renderMessage("action", "Meu.", "Ana", { mySeatId: "s1" });
+		expect(copy()).not.toBeNull();
+	});
+
 	it("not the message of somebody else, not even for the GM", () => {
 		renderMessage("action", "Da Ana.", "Ana", { mySeatId: "gm" });
 		expect(pencil()).toBeNull();
+		// No action at all, so a finger still selects this text as usual.
+		expect(copy()).toBeNull();
 	});
 
 	it("goes away when the session closes and comes back when it reopens", () => {

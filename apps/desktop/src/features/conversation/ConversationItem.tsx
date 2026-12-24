@@ -1,7 +1,7 @@
 import type { CurrentEvent } from "@rpg/core";
-import { EditButton } from "@/features/edit/EditButton";
 import { EditedMark } from "@/features/edit/EditedMark";
 import { MessageText } from "@/features/edit/MessageText";
+import { MessageActions } from "@/features/feed/MessageActions";
 import { MessageArticle } from "@/features/feed/MessageArticle";
 import { AuthorName, HeaderDot, MessageHeader } from "@/features/feed/MessageHeader";
 import { MessageTime } from "@/features/feed/MessageTime";
@@ -37,7 +37,7 @@ export function ConversationItem({
 						<HeaderDot />
 						<MessageTime createdAt={event.createdAt} />
 						<EditedMark event={event} />
-						<EditButton event={event} />
+						<MessageActions event={event} />
 					</MessageHeader>
 					<MessageText event={event} className="text-sm" />
 				</>

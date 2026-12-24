@@ -3,11 +3,11 @@ import { Footprints, MessageCircle, ScrollText, type LucideIcon } from "lucide-r
 import type { ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { initials } from "@/lib/initials";
-import { EditButton } from "@/features/edit/EditButton";
 import { EditedMark } from "@/features/edit/EditedMark";
 import { MessageText } from "@/features/edit/MessageText";
 import { WhisperFrame } from "@/features/whisper/WhisperFrame";
 import { strings } from "@/strings";
+import { MessageActions } from "./MessageActions";
 import { MessageArticle } from "./MessageArticle";
 import { AuthorName, HeaderDot, MessageHeader } from "./MessageHeader";
 import { MessageTime } from "./MessageTime";
@@ -32,13 +32,13 @@ function TypeLabel({
 	);
 }
 
-/** What every message has at the end of its header: the time, the mark of an edit, the pencil. */
+/** What every message has at the end of its header: the time, the mark of an edit, its actions. */
 function HeaderEnd({ event }: { event: MessageEvent }) {
 	return (
 		<>
 			<MessageTime createdAt={event.createdAt} />
 			<EditedMark event={event} />
-			<EditButton event={event} />
+			<MessageActions event={event} />
 		</>
 	);
 }
