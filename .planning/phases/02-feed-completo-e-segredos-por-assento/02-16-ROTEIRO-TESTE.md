@@ -20,7 +20,7 @@ Siga na ordem. Dá para parar no fim de qualquer bloco e continuar outro dia.
 
 ## Bloco 0: Preparar
 
-- [ ] **0.1** Baixe `mesa-de-rpg-windows-nsis` no fim da [página do CI](https://github.com/Beawnk/RPGProject/actions/runs/51439067140) (logada no GitHub), extraia o `.zip` e instale por cima do app antigo.
+- [ ] **0.1** Baixe `mesa-de-rpg-windows-nsis` no fim da [página do CI](https://github.com/Beawnk/RPGProject/actions/runs/51535899781) (logada no GitHub), extraia o `.zip` e instale por cima do app antigo.
   **Esperado:** o app abre, com o seu nome e as mesas antigas em "Minhas mesas".
 - [ ] **0.2** O SmartScreen ou o Kaspersky reclamaram? Anote o que disseram.
 - [ ] **0.3** No app, clique em "Criar mesa" e dê um nome.
