@@ -30,7 +30,7 @@ Os códigos dos anexos são a base. Texto secundário, narração, ação, fala,
 para continuar distintos e legíveis.
 
 ## O que foi medido
-- Contraste de cada texto contra os pixels do fundo, nas 36 combinações: pior caso 4,79:1 (mínimo 4,5:1). Botões desligados ficam fora.
+- Contraste de cada texto contra os pixels do fundo, nas 36 combinações: pior caso 4,55:1 (mínimo 4,5:1). Botões desligados ficam fora.
 - Posição e tamanho das áreas: iguais ao atual. Só a largura do "Enviar" muda, até 5px, por causa da fonte.
 
 ## O que olhar
