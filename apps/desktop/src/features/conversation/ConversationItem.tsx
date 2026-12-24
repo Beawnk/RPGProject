@@ -2,6 +2,7 @@ import type { CurrentEvent } from "@rpg/core";
 import { EditButton } from "@/features/edit/EditButton";
 import { EditedMark } from "@/features/edit/EditedMark";
 import { MessageText } from "@/features/edit/MessageText";
+import { MessageArticle } from "@/features/feed/MessageArticle";
 import { AuthorName, HeaderDot, MessageHeader } from "@/features/feed/MessageHeader";
 import { MessageTime } from "@/features/feed/MessageTime";
 import { SystemLine } from "@/features/feed/SystemLine";
@@ -46,7 +47,7 @@ export function ConversationItem({
 					{message}
 				</WhisperFrame>
 			) : (
-				<article className="flex flex-col gap-1">{message}</article>
+				<MessageArticle className="flex flex-col gap-1">{message}</MessageArticle>
 			);
 		}
 		default:

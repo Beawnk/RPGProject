@@ -8,6 +8,7 @@ import { EditedMark } from "@/features/edit/EditedMark";
 import { MessageText } from "@/features/edit/MessageText";
 import { WhisperFrame } from "@/features/whisper/WhisperFrame";
 import { strings } from "@/strings";
+import { MessageArticle } from "./MessageArticle";
 import { AuthorName, HeaderDot, MessageHeader } from "./MessageHeader";
 import { MessageTime } from "./MessageTime";
 
@@ -50,7 +51,9 @@ function NarrationBlock({ event, children }: { event: MessageEvent; children: Re
 			{children}
 		</WhisperFrame>
 	) : (
-		<article className={`flex flex-col gap-1 rounded-lg ${block}`}>{children}</article>
+		<MessageArticle className={`flex flex-col gap-1 rounded-lg ${block}`}>
+			{children}
+		</MessageArticle>
 	);
 }
 
@@ -82,7 +85,7 @@ function PlayerRow({
 			<div className="flex gap-2">{row}</div>
 		</WhisperFrame>
 	) : (
-		<article className="flex gap-2">{row}</article>
+		<MessageArticle className="flex gap-2">{row}</MessageArticle>
 	);
 }
 

@@ -14,6 +14,7 @@ import {
 	makeSeatList,
 	makeSnapshot,
 } from "@/test/fixtures";
+import { MESSAGE_ACTION_CLASS } from "./messageAction";
 import { MessageItem } from "./MessageItem";
 
 type MessageType = "narration" | "action" | "speech";
@@ -178,16 +179,20 @@ describe("MessageItem edits (FEED-05, UI-SPEC Edição)", () => {
 		expect(await screen.findByRole("tooltip")).toHaveTextContent("Editar");
 	});
 
-	it("the pencil shows over the message, by keyboard and always on touch", () => {
+	it("the pencil is an action of the message: shown by mouse, keyboard or a finger that holds", () => {
 		renderMessage("action", "Meu.", "Ana", { mySeatId: "s1" });
-		// jsdom applies no CSS: the classes are the contract, and it must sit inside the article.
-		expect(pencil()).toHaveClass(
-			"opacity-0",
-			"in-[article:hover]:opacity-100",
-			"focus-visible:opacity-100",
-			"pointer-coarse:opacity-100",
-		);
+		// jsdom applies no CSS: the shared class is the contract, and it needs the MessageArticle.
+		expect(pencil()).toHaveClass(...MESSAGE_ACTION_CLASS.split(" "));
+		expect(pencil()).toHaveAttribute("data-message-action");
 		expect(pencil()?.closest("article")).not.toBeNull();
+	});
+
+	it("the pencil's tip does not come with the focus that an ended edit gives back", async () => {
+		renderMessage("action", "Meu.", "Ana", { mySeatId: "s1" });
+		act(() => pencil()!.focus());
+		await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+		expect(pencil()).toHaveFocus();
+		expect(screen.queryByRole("tooltip")).toBeNull();
 	});
 
 	it("not the message of somebody else, not even for the GM", () => {

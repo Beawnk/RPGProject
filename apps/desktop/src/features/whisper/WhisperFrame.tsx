@@ -2,6 +2,7 @@ import type { TableEvent } from "@rpg/core";
 import { cn } from "cn";
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
+import { MessageArticle } from "@/features/feed/MessageArticle";
 import { useAppSelector } from "@/store/hooks";
 import { partsText, whisperSentence } from "./labels";
 import { TextParts } from "./TextParts";
@@ -26,7 +27,7 @@ export function WhisperFrame({
 	const { seats, mySeatId } = useAppSelector((state) => state.table);
 	const sentence = whisperSentence({ event, seats, mySeatId });
 	return (
-		<article
+		<MessageArticle
 			className={cn(
 				"relative flex flex-col gap-1 rounded-lg border border-dashed border-whisper-border",
 				className,
@@ -46,6 +47,6 @@ export function WhisperFrame({
 				<WhisperReply event={event} />
 			</div>
 			{children}
-		</article>
+		</MessageArticle>
 	);
 }
