@@ -444,7 +444,14 @@ Para o mestre conseguir focar nos sussurros sem que a conversa particular dos jo
 - A **Conversa** fica fora dos capítulos (D-08), então as mensagens dela continuam editáveis a qualquer momento.
 - A marca "editada" e o diálogo de versões (D6) continuam funcionando em sessão encerrada, porque são só leitura.
 
-**Botão de editar:** só nas minhas mensagens, no fim do cabeçalho da mensagem. Com mouse, aparece só com o cursor sobre a mensagem ou com o foco do teclado; no toque, sempre visível (decisão da autora em 2026-12-24, no teste da fase; antes era sempre visível): botão `ghost` de ícone `Pencil`, `--muted-foreground` (hover `--foreground`), 32px no desktop / 44px no toque, `aria-label` "Editar mensagem" + Tooltip "Editar".
+**Botão de editar:** só nas minhas mensagens, no fim do cabeçalho da mensagem. Segue a regra das **opções de mensagem** (decisão da autora em 2026-12-24, no teste da fase; antes era sempre visível): botão `ghost` de ícone `Pencil`, `--muted-foreground` (hover `--foreground`), 32px no desktop / 44px no toque, `aria-label` "Editar mensagem" + Tooltip "Editar".
+
+**Opções de mensagem (vale para o lápis e para toda opção futura de uma mensagem):** ficam escondidas, sem mudar o layout nem aceitar clique, e aparecem:
+- com o **mouse** sobre a mensagem;
+- quando o **teclado** chega na opção (Tab);
+- no **toque**, ao segurar a mensagem por 0,5 s. Continuam à vista até um toque fora dela; arrastar para rolar não conta.
+- No toque, a mensagem que tem opções não seleciona texto (é o mesmo gesto); as outras continuam selecionáveis para copiar.
+- No código: `MessageArticle` em volta da mensagem, `MESSAGE_ACTION` e `MESSAGE_ACTION_CLASS` (`features/feed/messageAction.ts`) no botão.
 
 **Edição no lugar:**
 - O texto da mensagem vira um `Textarea` do mesmo tamanho de fonte do texto original (Body 16/24 na história, Label 14/20 na Conversa), preenchido, com o cursor no fim, 1 a 12 linhas.
