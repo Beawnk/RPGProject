@@ -451,7 +451,8 @@ Para o mestre conseguir focar nos sussurros sem que a conversa particular dos jo
 - quando o **teclado** chega na opção (Tab);
 - no **toque**, ao segurar a mensagem por 0,5 s. Continuam à vista até um toque fora dela; arrastar para rolar não conta.
 - No toque, a mensagem que tem opções não seleciona texto (é o mesmo gesto). Por isso ela ganha **"Copiar texto"** (ícone `Copy`, 44px, antes do lápis), que copia a mensagem inteira: `Check` por 2 s e "Copiado!" para leitor de tela; se falhar, "Não deu para copiar." (`--destructive`) no cabeçalho. Com o mouse o botão não existe, porque o texto se seleciona normalmente. As mensagens sem opções continuam selecionáveis.
-- Para a próxima UI-SPEC: com mais opções, os ícones de 44px não cabem no cabeçalho em tela de celular. Já hoje, na narração editada, eles descem para uma segunda linha, que fica vazia enquanto estão escondidos. Avaliar uma barra flutuante ou um menu ao segurar.
+- **Quando houver mais opções (decisão da autora, 2026-12-24, para uma próxima UI-SPEC):** no toque, segurar a mensagem a destaca das outras: o fundo escurece e fica um pouco desfocado, e um menu pequeno com as opções abre acima ou abaixo da mensagem. Com só Copiar texto e Editar, fica como está: a autora testou e funciona bem.
+- O menu também resolve um limite de hoje: na narração editada, em tela de celular, os ícones não cabem ao lado de "editada" e descem para uma segunda linha, que fica vazia enquanto estão escondidos.
 - No código: opção nova entra em `MessageActions`; `MessageArticle` em volta da mensagem, `MESSAGE_ACTION` e `MESSAGE_ACTION_CLASS` (`features/feed/messageAction.ts`) no botão.
 
 **Edição no lugar:**

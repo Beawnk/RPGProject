@@ -200,6 +200,10 @@ Plans:
 
 **Plans**: TBD
 **UI hint**: yes
+**UI reminders** (autora, 2026-12-24, depois de testar no celular; entram na UI-SPEC desta fase):
+
+  - Revisar o app em tela de celular: os botões estão um pouco grandes e devem ficar um pouco menores. Hoje quase todos têm 44px no toque; a UI-SPEC propõe o novo tamanho e pode manter a área de toque maior que o desenho do botão.
+  - Menu de opções da mensagem no toque, **quando houver mais do que as duas opções de hoje** (Copiar texto e Editar): ver "Opções de mensagem" em 02-UI-SPEC.md. Se esta fase não criar opção nova, passar este item para a fase seguinte com tela.
 **Foundations**: dice engine in `core/dice` (ported from `Work/Utils/scripts/rolar.py`, seeded RNG in tests), CSPRNG with rejection sampling on the server, intent-only roll API with unique idempotency key, reveal as a new event, NSIS per-user installer + updater with the private key backed up outside the repo and the vaults, fixed bundle identifier and deep-link scheme.
 **Research flag**: yes — `tauri-action` setup, updater on a public vs private repo, deep link + single instance on Windows, Smart App Control / Kaspersky behavior (VirusTotal and false-positive routine).
 
