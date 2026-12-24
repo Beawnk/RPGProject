@@ -353,7 +353,7 @@ Visual dos estados vazios = o da Fase 1 (centralizado, respiro `2xl`, título He
 **Sem sessão aberta** (aviso do compositor, estado vazio ou rodapé da lista): abre direto, como antes.
 - Título: "Abrir a Sessão {n}".
 - Campo "Título da sessão (opcional)", `Input`, máx. 60 caracteres, placeholder "Ex.: O porão". Texto auxiliar: "Aparece como “Sessão {n}: O porão”. Dá para trocar depois."
-- Botões: "Voltar sem abrir" (`outline`) e "Abrir Sessão {n}" (primário; no envio "Abrindo…").
+- Botões: "Voltar" (`outline`) e "Abrir Sessão {n}" (primário; no envio "Abrindo…").
 
 **Com sessão aberta** (só pelo rodapé da lista de sessões):
 - Título: "Abrir Sessão {n+1}?".
@@ -444,7 +444,7 @@ Para o mestre conseguir focar nos sussurros sem que a conversa particular dos jo
 - A **Conversa** fica fora dos capítulos (D-08), então as mensagens dela continuam editáveis a qualquer momento.
 - A marca "editada" e o diálogo de versões (D6) continuam funcionando em sessão encerrada, porque são só leitura.
 
-**Botão de editar:** só nas minhas mensagens, sempre visível (sem depender de hover, PLAT-05), no fim do cabeçalho da mensagem: botão `ghost` de ícone `Pencil`, `--muted-foreground` (hover `--foreground`), 32px no desktop / 44px no toque, `aria-label` "Editar mensagem" + Tooltip "Editar".
+**Botão de editar:** só nas minhas mensagens, no fim do cabeçalho da mensagem. Com mouse, aparece só com o cursor sobre a mensagem ou com o foco do teclado; no toque, sempre visível (decisão da autora em 2026-12-24, no teste da fase; antes era sempre visível): botão `ghost` de ícone `Pencil`, `--muted-foreground` (hover `--foreground`), 32px no desktop / 44px no toque, `aria-label` "Editar mensagem" + Tooltip "Editar".
 
 **Edição no lugar:**
 - O texto da mensagem vira um `Textarea` do mesmo tamanho de fonte do texto original (Body 16/24 na história, Label 14/20 na Conversa), preenchido, com o cursor no fim, 1 a 12 linhas.
@@ -587,7 +587,7 @@ Tratamento da Fase 1: "você", frases curtas, sem jargão. O nome principal do p
 | Aviso do compositor | as 5 frases da tabela "Compositor da história fora de uma sessão aberta" · "Abrir Sessão {n}" · "Reabrir Sessão {n}" · "Ir para a Sessão {n}" · jogador: "Pedir a próxima sessão" · "Enviando…" · "Pedido enviado" · "Não foi possível enviar o pedido. Tente de novo." |
 | Pedido de próxima sessão (texto da mensagem enviada na Conversa) | "Estou disponível para jogar. Mestre, pode abrir a próxima sessão?" |
 | Abas do mestre no feed | "História" · "Sussurros" + pílula neutra "{n}" / "9+" · nome acessível "Sussurros, 1 novo" / "Sussurros, {n} novos" · linha "{nomes} estão sussurrando · Ver" / "{nomes} estão sussurrando ({n}) · Ver" · nome acessível de "Ver": "Ver sussurros de {nomes}" · vazio "Nenhum sussurro nesta sessão." |
-| D4 | "Abrir a Sessão {n}" · "Título da sessão (opcional)" · placeholder "Ex.: O porão" · "Aparece como “Sessão {n}: O porão”. Dá para trocar depois." · "Voltar sem abrir" · "Abrir Sessão {n}" · "Abrindo…" · com sessão aberta: "Abrir Sessão {n+1}?" · "A Sessão {n}: {título} vai ser encerrada. Depois disso, ela não pode ser reaberta." / "A Sessão {n} vai ser encerrada. Depois disso, ela não pode ser reaberta." · "Continuar na Sessão {n}" · "Encerrar e abrir a Sessão {n+1}" |
+| D4 | "Abrir a Sessão {n}" · "Título da sessão (opcional)" · placeholder "Ex.: O porão" · "Aparece como “Sessão {n}: O porão”. Dá para trocar depois." · "Voltar" · "Abrir Sessão {n}" · "Abrindo…" · com sessão aberta: "Abrir Sessão {n+1}?" · "A Sessão {n}: {título} vai ser encerrada. Depois disso, ela não pode ser reaberta." / "A Sessão {n} vai ser encerrada. Depois disso, ela não pode ser reaberta." · "Continuar na Sessão {n}" · "Encerrar e abrir a Sessão {n+1}" |
 | M1 Menu "⋯" | `aria-label` "Mais opções da mesa" · Tooltip "Mais opções" · itens "Convidar" · "Encerrar Sessão {n}" (vermelho) · confirmação "Encerrar a Sessão {n}?" / "Continuar a sessão" / "Encerrar sessão" (copy de antes; botão agora destrutivo) |
 | Participantes (dica) | "Use Convidar, no menu ⋯ do canto de cima, para chamar o grupo." (substitui `participants.noPlayersGmHint`) |
 | D5 | "Título da Sessão {n}" · "Título" · "Deixe vazio para ficar só “Sessão {n}”." · "Manter título" · "Salvar título" · "Salvando…" |

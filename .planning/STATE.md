@@ -4,10 +4,10 @@ current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
 stopped_at: 02-16 task 2 done (published), task 3 waits for the author (two-computer test)
-last_updated: "2026-12-23T18:00:49.345Z"
+last_updated: "2026-12-24T03:55:10.433Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 02 execution started
-state_head: e6acde85bedbe3dfd835fb98d885aaaddb318176
+state_head: 5f9252a9e08376c85fd64991243bfa18317639f0
 progress:
   total_phases: 8
   completed_phases: 1
@@ -202,6 +202,7 @@ None yet.
 | 6 | Teste de regressão dos cabeçalhos de segurança da versão web (public/_headers), decisão do item 5 do 01-UAT | 2026-12-17 | e143afd | — |
 | 7 | Stack do .claude/CLAUDE.md atualizada (React/TS/Tailwind, Vitest 5, contas na 3.1) e .gsd/ no .gitignore | 2026-12-18 | 15d5b14 | — |
 | 8 | Nome de quem recuperou o lugar sem número: o lugar inativo é que leva o (2) (distinctNames, decisão da autora) | 2026-12-23 | 7d5c656 | — |
+| 9 | Ajustes pedidos no teste da Fase 2: balão Sessões que ficava preso, lápis de edição só no hover da mensagem, botão Voltar no lugar de Voltar sem abrir | 2026-12-24 | 5f9252a | — |
 
 ### Roadmap Evolution
 
