@@ -171,12 +171,23 @@ describe("MessageItem edits (FEED-05, UI-SPEC Edição)", () => {
 		expect(mark()).toBeNull();
 	});
 
-	it("only my message has the pencil, always in sight, 32px and 44px on touch", async () => {
+	it("only my message has the pencil, 32px and 44px on touch", async () => {
 		renderMessage("action", "Meu.", "Ana", { mySeatId: "s1" });
 		expect(pencil()).toHaveClass("size-8", "pointer-coarse:size-11");
-		expect(pencil()?.className).not.toMatch(/group-hover|opacity-0/);
 		await userEvent.setup().hover(pencil()!);
 		expect(await screen.findByRole("tooltip")).toHaveTextContent("Editar");
+	});
+
+	it("the pencil shows over the message, by keyboard and always on touch", () => {
+		renderMessage("action", "Meu.", "Ana", { mySeatId: "s1" });
+		// jsdom applies no CSS: the classes are the contract, and it must sit inside the article.
+		expect(pencil()).toHaveClass(
+			"opacity-0",
+			"in-[article:hover]:opacity-100",
+			"focus-visible:opacity-100",
+			"pointer-coarse:opacity-100",
+		);
+		expect(pencil()?.closest("article")).not.toBeNull();
 	});
 
 	it("not the message of somebody else, not even for the GM", () => {

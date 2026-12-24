@@ -11,8 +11,10 @@ const s = strings.edit;
 
 /**
  * UI-SPEC "Botão de editar": only on what this seat may edit now (core editRefusal, the rule the
- * server applies), always in sight, at the end of the header. 32px with a mouse and 44px on touch;
- * the negative margin keeps the header as tall as its text.
+ * server applies), at the end of the header. With a mouse it shows only over the message (author,
+ * 2026-12-24) or when the keyboard reaches it; on touch, where nothing hovers, always. It keeps its
+ * place while hidden, so nothing moves. 32px with a mouse and 44px on touch; the negative margin
+ * keeps the header as tall as its text.
  *
  * One edit at a time: an open one with a new text is not thrown away, the focus goes back to it.
  * When its box is not on screen (another tab, a closed Sheet) there is nothing to go back to, so
@@ -47,7 +49,7 @@ export function EditButton({ event }: { event: CurrentEvent }) {
 						variant="ghost"
 						size="icon-sm"
 						aria-label={s.button}
-						className="-my-1.5 ml-auto text-muted-foreground hover:text-foreground pointer-coarse:-my-3 pointer-coarse:size-11"
+						className="-my-1.5 ml-auto text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 in-[article:hover]:opacity-100 pointer-coarse:-my-3 pointer-coarse:size-11 pointer-coarse:opacity-100"
 						onClick={({ currentTarget }) => start(currentTarget)}
 					>
 						<Pencil aria-hidden="true" />
