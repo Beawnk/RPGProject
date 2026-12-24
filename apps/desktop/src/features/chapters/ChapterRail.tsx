@@ -105,8 +105,18 @@ export function ChapterRail({
 							open && "z-30",
 						)}
 					>
-						<Tooltip>
-							<TooltipTrigger asChild>
+						{/*
+						 * By default the drawn tip itself notices that the mouse left. The open list takes this
+						 * one off the screen, so it would stay open and come back when the list closes.
+						 */}
+						<Tooltip disableHoverableContent>
+							<TooltipTrigger
+								asChild
+								onFocus={(event) => {
+									// Only the keyboard shows it by focus: close() gives the focus back after a click too.
+									if (!event.currentTarget.matches(":focus-visible")) event.preventDefault();
+								}}
+							>
 								<PopoverTrigger asChild aria-haspopup={undefined}>
 									<Button
 										ref={buttonRef}

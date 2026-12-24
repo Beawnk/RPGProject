@@ -78,6 +78,49 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
+describe('ChapterRail: the "Sessões" tip never outlives the mouse', () => {
+	const tip = () => screen.queryByRole("tooltip");
+
+	it("does not come back when the list that hid it closes behind the mouse", async () => {
+		const { user } = setup();
+		await user.hover(button());
+		// The tip opens on a timer of 0 ms and is drawn a moment later.
+		await act(async () => void vi.advanceTimersByTime(1));
+		expect(tip()).toBeInTheDocument();
+		wait(300);
+		expect(isOpen()).toBe(true);
+		expect(tip()).toBeNull();
+		await user.hover(composer());
+		wait(500);
+		expect(isOpen()).toBe(false);
+		expect(tip()).toBeNull();
+	});
+
+	it("does not come with the focus that a click outside gives back to the button", async () => {
+		const { user } = setup();
+		// jsdom matches :focus-visible on any focus; a browser does not after a click.
+		const target = button();
+		const matches = target.matches.bind(target);
+		target.matches = ((selector: string) =>
+			selector !== ":focus-visible" && matches(selector)) as typeof target.matches;
+		await user.click(button());
+		expect(isOpen()).toBe(true);
+		await user.click(layer()!);
+		await act(async () => void vi.advanceTimersByTime(1));
+		expect(isOpen()).toBe(false);
+		expect(button()).toHaveFocus();
+		expect(tip()).toBeNull();
+	});
+
+	it("shows when the keyboard reaches the button", async () => {
+		const { user } = setup();
+		await user.tab();
+		await act(async () => void vi.advanceTimersByTime(1));
+		expect(button()).toHaveFocus();
+		expect(tip()).toHaveTextContent("Sessões");
+	});
+});
+
 describe("ChapterRail: a mouse that stops on the rail opens the list (Phase 2 D-13)", () => {
 	it("a mouse that only crosses it (under 300 ms) does not open", async () => {
 		const { user } = setup();
