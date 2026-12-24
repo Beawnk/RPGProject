@@ -59,7 +59,7 @@ describe("OpenChapterDialog (D4, no session open)", () => {
 		expect(
 			screen.getByText("Aparece como “Sessão 1: O porão”. Dá para trocar depois."),
 		).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Voltar sem abrir" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Voltar" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Abrir Sessão 1" })).toBeInTheDocument();
 	});
 
@@ -104,9 +104,9 @@ describe("OpenChapterDialog (D4, no session open)", () => {
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 
-	it("closes without sending on 'Voltar sem abrir'", async () => {
+	it("closes without sending on 'Voltar'", async () => {
 		const { user, onOpenChange } = setup();
-		await user.click(screen.getByRole("button", { name: "Voltar sem abrir" }));
+		await user.click(screen.getByRole("button", { name: "Voltar" }));
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 		expect(openChapterMock).not.toHaveBeenCalled();
 	});
@@ -135,7 +135,7 @@ describe("OpenChapterDialog with a session open (D4, Phase 2 D-16)", () => {
 		);
 		expect(screen.getByRole("button", { name: "Continuar na Sessão 2" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Encerrar e abrir a Sessão 3" })).toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: "Voltar sem abrir" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
 	});
 
 	it("names a session without a title by its number", () => {
@@ -218,7 +218,7 @@ describe("OpenChapterDialog focus (D4 success)", () => {
 		const store = makeStore();
 		store.dispatch(snapshotLoaded(makeSnapshot({ chapters: makeChapterList([], 0) })));
 		render(<Controlled store={store} />);
-		await userEvent.setup().click(screen.getByRole("button", { name: "Voltar sem abrir" }));
+		await userEvent.setup().click(screen.getByRole("button", { name: "Voltar" }));
 		await waitFor(() => expect(onCancelled).toHaveBeenCalledTimes(1));
 	});
 });

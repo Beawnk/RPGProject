@@ -352,7 +352,7 @@ export const strings = {
 		titleLabel: "Título da sessão (opcional)",
 		titlePlaceholder: "Ex.: O porão",
 		titleHelper: (n: number) => `Aparece como “Sessão ${n}: O porão”. Dá para trocar depois.`,
-		cancel: "Voltar sem abrir",
+		cancel: "Voltar",
 		closingDialogTitle: (n: number) => `Abrir Sessão ${n}?`,
 		/** `name` is "Sessão 3: O porão" (or "Sessão 3"). */
 		closingWarning: (name: string) =>
