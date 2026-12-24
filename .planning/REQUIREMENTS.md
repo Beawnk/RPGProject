@@ -31,6 +31,8 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **FEED-06**: Mestre abre e encerra sessões (capítulos), que podem durar vários dias
 - [x] **FEED-07**: Mensagens novas aparecem para todos os conectados sem recarregar
 - [x] **FEED-08**: Ao reconectar, o app recupera tudo o que perdeu, sem duplicar nem pular eventos
+- [ ] **FEED-10**: Jogador junta vários blocos de ação e de fala, em qualquer ordem, numa mensagem só, com o limite de caracteres valendo para a soma
+- [ ] **FEED-11**: Participante responde a uma mensagem específica, na história e na Conversa; a resposta mostra um trecho da original e leva até ela, e a resposta a um sussurro fica entre quem está nele
 
 ### Dados
 
@@ -43,6 +45,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **DICE-09**: Mestre anula uma rolagem (de jogador ou dele), sem desfazer; o cartão continua no feed, marcado como anulado e com o número legível
 - [ ] **DICE-10**: Mestre põe uma dificuldade opcional nas próprias rolagens, visível ou escondida para os jogadores, e o cartão diz sucesso ou falha
 - [ ] **DICE-11**: Mestre pede um teste resistido entre um jogador e um NPC ou entre dois jogadores, e o cartão diz quem ganhou ou que houve empate *(último plano da Phase 3; pode passar para a fase seguinte sem travar a fase)*
+- [ ] **DICE-12**: Participante põe uma rolagem dentro da mensagem, junto com os blocos de texto, e tudo chega junto
 
 ### Modelos de ficha e fichas
 
@@ -171,6 +174,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FEED-06 | Phase 2 | Complete |
 | FEED-07 | Phase 1 | Complete |
 | FEED-08 | Phase 2 | Complete |
+| FEED-10 | Phase 2.1 | Pending |
+| FEED-11 | Phase 2.1 | Pending |
 | DICE-01 | Phase 3 | Pending |
 | DICE-02 | Phase 3 | Pending |
 | DICE-03 | Phase 3 | Pending |
@@ -180,6 +185,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DICE-09 | Phase 3 | Pending |
 | DICE-10 | Phase 3 | Pending |
 | DICE-11 | Phase 3 | Pending |
+| DICE-12 | Phase 3 | Pending |
 | SHEET-01 | Phase 4 | Pending |
 | SHEET-02 | Phase 4 | Pending |
 | SHEET-03 | Phase 4 | Pending |
@@ -220,16 +226,17 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 **Coverage:**
 
-- v1 requirements: 65 total
-- Mapped to phases: 65
+- v1 requirements: 68 total
+- Mapped to phases: 68
 - Unmapped: 0 ✓
 
 **Mapping notes:**
 
+- FEED-10 and FEED-11 (inserted Phase 2.1) and DICE-12 (Phase 3) were added by the author on 2026-12-24, after the Phase 3 discussion. FEED-09 is v2, so the v1 numbering continues at FEED-10.
 - DICE-09, DICE-10, DICE-11 and ACCS-11 were added by the author in the Phase 3 discussion (2026-12-24). DICE-07 and DICE-08 are v2, so the v1 numbering continues at DICE-09. DICE-11 is the last plan of Phase 3 and may move to the next phase; no success criterion depends on it.
 - ACCS-01 is mapped to Phase 4 because its literal condition (create the table *with the system's sheet template*) is only verifiable once the built-in templates exist; Phases 1-3 create tables with a name only.
 - PLAT-03, PLAT-05 and PLAT-06 are constraints: they are owned by the mapped phase and must stay true in every later phase.
 
 ---
 *Requirements defined: 2026-12-15*
-*Last updated: 2026-12-24 after Phase 3 discussion (DICE-09..11 and ACCS-11 added to Phase 3)*
+*Last updated: 2026-12-24 after Phase 3 discussion (DICE-09..12 and ACCS-11 added to Phase 3, FEED-10 and FEED-11 to the inserted Phase 2.1)*

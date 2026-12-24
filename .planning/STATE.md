@@ -4,16 +4,16 @@ current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
 stopped_at: 02-16 task 2 done (published), task 3 waits for the author (two-computer test); Phase 3 context gathered (03-CONTEXT.md)
-last_updated: "2026-12-24T09:15:39.231Z"
+last_updated: "2026-12-24T09:28:22.898Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 02 execution started
-state_head: 5fbbb561bc82ec39095cc57d063cb71cf9f41799
+state_head: 8c2eb227015ae45d2a2f5923a5540ff88355f2b4
 progress:
-  total_phases: 8
+  total_phases: 9
   completed_phases: 1
   total_plans: 27
   completed_plans: 26
-  percent: 13
+  percent: 11
 ---
 
 # Project State
@@ -209,6 +209,7 @@ None yet.
 ### Roadmap Evolution
 
 - Phase 3.1 inserted after Phase 3: Contas de usuário: conta obrigatória (e-mail e senha, Discord, Google), vários aparelhos por pessoa; decidido na discussão da Fase 2
+- Phase 2.1 inserted after Phase 2: Mensagens em blocos (ação + fala na mesma mensagem) e responder mensagens; decidido na discussão da Fase 3, antes dos dados para a rolagem já nascer como bloco
 
 ## Deferred Items
 

@@ -378,3 +378,16 @@ A autora não respondeu "você decide" em nenhuma pergunta. Os pontos em "Claude
 - Som dos dados, com botão de silenciar
 - Testes em que se tira por baixo do alvo (Fase 4)
 - Lista geral de pedidos pendentes do mestre (Fase 6, GM-05)
+
+---
+
+## Depois da discussão (2026-12-24): rolagem dentro da mensagem
+
+A autora pediu para a rolagem poder ficar dentro de uma mensagem com ação e fala, para nada ser cortado pela mensagem de outra pessoa. Virou DICE-12 (D-41 a D-44). A parte de blocos e de respostas virou a Phase 2.1.
+
+### Editar o texto depois do resultado
+
+| Option | Selected |
+|--------|----------|
+| Texto sim, rolagem não | ✓ |
+| Trava tudo |  |

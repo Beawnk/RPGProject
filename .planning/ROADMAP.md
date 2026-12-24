@@ -26,6 +26,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Mesa ao vivo** - Criar mesa, entrar por código e trocar narração e ações ao vivo, do app instalado e do navegador (completed 2026-12-17)
 - [ ] **Phase 2: Feed completo e segredos por assento** - Sussurros, OOC, edição, capítulos e reconexão sem perder nada, com cada assento recebendo só o que pode ver
+- [ ] **Phase 2.1: Mensagens em blocos e respostas** (INSERTED) - Ação e fala na mesma mensagem, sem ninguém cortar no meio, e responder a uma mensagem na história e na Conversa
 - [ ] **Phase 3: Dados e a primeira mesa com amigos** - Dados no servidor (públicos, secretos, testes pedidos pelo mestre) e amigos instalando e atualizando o app
 - [ ] **Phase 3.1: Contas de usuário** (INSERTED) - Conta obrigatória com e-mail e senha, Discord ou Google, a mesma conta em vários aparelhos
 - [ ] **Phase 4: Fichas de personagem** - Modelos prontos (Ordem Paranormal e genérico), criação guiada, rolar clicando na ficha e glossário
@@ -184,13 +185,38 @@ Plans:
 **UI hint**: yes
 **Foundations**: single `visibleTo(record, seat)` chokepoint on every outbound path (fan-out, catch-up, reads), automated player-payload leak test in CI, catch-up by `headSeq` (never by seq gaps), server-side read cursor per seat.
 
+### Phase 02.1: Mensagens em blocos e respostas (INSERTED)
+
+**Goal**: O jogador junta ações e falas numa mensagem só, que ninguém corta no meio, e qualquer participante responde a uma mensagem específica, na história e na Conversa.
+**Mode:** mvp
+**Depends on**: Phase 2
+**Requirements**: FEED-10, FEED-11
+**Success Criteria** (what must be TRUE):
+
+  1. Um jogador monta uma mensagem com vários blocos de ação e de fala, na ordem que quiser, e todos a recebem inteira, como uma mensagem só, mesmo com outra pessoa escrevendo ao mesmo tempo; o limite de 8.000 caracteres vale para a soma dos blocos.
+  2. O autor edita o texto de cada bloco, a ordem e os tipos não mudam, e as versões anteriores mostram a mensagem inteira; as mensagens antigas continuam legíveis e editáveis.
+  3. Qualquer participante responde a uma mensagem, na história ou na Conversa; a resposta mostra um trecho da original, que leva até ela.
+  4. A resposta a um sussurro vai só para quem está nele, o servidor recusa ampliar o público, e o teste automático de vazamento confere que ninguém de fora recebe a resposta nem o trecho.
+  5. Teste em dois computadores: um iniciante manda uma ação com uma fala na mesma mensagem e responde a uma mensagem, sem ajuda.
+
+**Plans**: TBD
+**UI hint**: yes
+**UI reminders** (autora, 2026-12-24, depois de testar no modo celular do navegador, com toque simulado; entram na UI-SPEC desta fase):
+
+  - Revisar o app em tela de celular: os botões estão um pouco grandes e devem ficar um pouco menores. Hoje quase todos têm 44px no toque; a UI-SPEC propõe o novo tamanho e pode manter a área de toque maior que o desenho do botão.
+  - Menu de opções da mensagem no toque, **quando houver mais do que as duas opções de hoje** (Copiar texto e Editar): ver "Opções de mensagem" em 02-UI-SPEC.md. Se esta fase não criar opção nova, passar este item para a fase seguinte com tela.
+
+  Responder (FEED-11) é a terceira opção, então o menu entra nesta fase.
+
+**Foundations**: a mensagem é uma lista ordenada de blocos num evento só, pronta para a rolagem entrar como mais um tipo de bloco na Phase 3; a resposta guarda só a referência da original, nunca uma cópia do texto.
+
 ### Phase 3: Dados e a primeira mesa com amigos
 
 **Goal**: Os amigos instalam o app no próprio Windows e jogam uma cena com dados rolados pelo servidor, que ninguém forja nem repete, incluindo rolagens secretas do mestre e testes pedidos por ele.
 **Mode:** mvp
-**Depends on**: Phase 2
-**Requirements**: DICE-01, DICE-02, DICE-03, DICE-04, DICE-05, DICE-06, DICE-09, DICE-10, DICE-11, ACCS-11, PLAT-01, PLAT-02, PLAT-04
-**Scope note** (autora, 2026-12-24): DICE-09 (anular rolagem), DICE-10 (dificuldade na rolagem do mestre), DICE-11 (teste resistido) e ACCS-11 (levar o lugar do navegador para o app) entraram na discussão da fase. DICE-11 é o último plano e pode passar para a fase seguinte sem travar esta: nenhum critério de sucesso nem outro plano depende dele.
+**Depends on**: Phase 2.1 (a rolagem é um bloco da mensagem)
+**Requirements**: DICE-01, DICE-02, DICE-03, DICE-04, DICE-05, DICE-06, DICE-09, DICE-10, DICE-11, DICE-12, ACCS-11, PLAT-01, PLAT-02, PLAT-04
+**Scope note** (autora, 2026-12-24): DICE-09 (anular rolagem), DICE-10 (dificuldade na rolagem do mestre), DICE-11 (teste resistido), DICE-12 (rolagem dentro da mensagem) e ACCS-11 (levar o lugar do navegador para o app) entraram na discussão da fase. DICE-11 é o último plano e pode passar para a fase seguinte sem travar esta: nenhum critério de sucesso nem outro plano depende dele.
 **Success Criteria** (what must be TRUE):
 
   1. Um participante rola uma expressão em notação (ex.: `2d20kh1+3`) e todos veem um cartão em linguagem simples com cada dado e o total, enquanto os dados animam mostrando o resultado que o servidor já decidiu; clique duplo ou reenvio depois de a rede cair nunca gera uma segunda rolagem.
@@ -201,10 +227,7 @@ Plans:
 
 **Plans**: TBD
 **UI hint**: yes
-**UI reminders** (autora, 2026-12-24, depois de testar no modo celular do navegador, com toque simulado; entram na UI-SPEC desta fase):
-
-  - Revisar o app em tela de celular: os botões estão um pouco grandes e devem ficar um pouco menores. Hoje quase todos têm 44px no toque; a UI-SPEC propõe o novo tamanho e pode manter a área de toque maior que o desenho do botão.
-  - Menu de opções da mensagem no toque, **quando houver mais do que as duas opções de hoje** (Copiar texto e Editar): ver "Opções de mensagem" em 02-UI-SPEC.md. Se esta fase não criar opção nova, passar este item para a fase seguinte com tela.
+**UI reminder**: Anular rolagem (DICE-09) é uma opção de mensagem nova e entra no menu de opções criado na Phase 2.1.
 **Foundations**: dice engine in `core/dice` (ported from `Work/Utils/scripts/rolar.py`, seeded RNG in tests), CSPRNG with rejection sampling on the server, intent-only roll API with unique idempotency key, reveal as a new event, NSIS per-user installer + updater with the private key backed up outside the repo and the vaults, fixed bundle identifier and deep-link scheme.
 **Research flag**: yes — `tauri-action` setup, updater on a public vs private repo, deep link + single instance on Windows, Smart App Control / Kaspersky behavior (VirusTotal and false-positive routine).
 
@@ -301,12 +324,13 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 3.1 → 4 → 5 → 6 → 7
+Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 3.1 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
 | 2. Feed completo e segredos por assento | 15/16 | In Progress|  |
+| 2.1. Mensagens em blocos e respostas | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
 | 4. Fichas de personagem | 0/TBD | Not started | - |

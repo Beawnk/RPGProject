@@ -1,16 +1,16 @@
 # Phase 3: Dados e a primeira mesa com amigos - Context
 
 **Gathered:** 2026-12-24
-**Status:** Ready for planning (rodar `/gsd-ui-phase 3` antes do `/gsd-plan-phase 3`, e planejar só depois de a Fase 2 fechar: o 02-16 ainda espera o teste em dois computadores)
+**Status:** Ready for planning (rodar `/gsd-ui-phase 3` antes do `/gsd-plan-phase 3`, e planejar só depois de as Fases 2 e 2.1 fecharem: a rolagem usa o formato de blocos criado na 2.1)
 
 <domain>
 ## Phase Boundary
 
 Os participantes rolam dados que o servidor decide, e todos leem o resultado num cartão em linguagem simples. O mestre rola em segredo e revela depois, e pede testes que o jogador resolve com um clique. Os amigos instalam o app no Windows por uma página do próprio site, o link de convite abre o app, e o app se atualiza sozinho.
 
-Requisitos: DICE-01, DICE-02, DICE-03, DICE-04, DICE-05, DICE-06, DICE-09, DICE-10, DICE-11, ACCS-11, PLAT-01, PLAT-02, PLAT-04.
+Requisitos: DICE-01, DICE-02, DICE-03, DICE-04, DICE-05, DICE-06, DICE-09, DICE-10, DICE-11, DICE-12, ACCS-11, PLAT-01, PLAT-02, PLAT-04.
 
-**Acréscimos da autora nesta discussão (já no REQUIREMENTS.md e no ROADMAP.md):** anular rolagem (DICE-09, D-15), dificuldade opcional na rolagem do mestre (DICE-10, D-24), teste resistido (DICE-11, D-25 a D-28) e levar o lugar do navegador para o app (ACCS-11, D-37).
+**Acréscimos da autora nesta discussão (já no REQUIREMENTS.md e no ROADMAP.md):** anular rolagem (DICE-09, D-15), dificuldade opcional na rolagem do mestre (DICE-10, D-24), teste resistido (DICE-11, D-25 a D-28), rolagem dentro da mensagem (DICE-12, D-41 a D-44) e levar o lugar do navegador para o app (ACCS-11, D-37).
 
 Fora desta fase (não planejar aqui): ficha, bônus vindo da ficha e rolar clicando nela (Fase 4), contas (Fase 3.1), tela do mestre com a lista geral de pedidos pendentes (Fase 6, GM-05), notificações e bandeja (Fase 7), rolagem cega (DICE-07, v2) e aviso "o mestre rolou algo em segredo" (DICE-08, v2).
 
@@ -71,7 +71,14 @@ Fora desta fase (não planejar aqui): ficha, bônus vindo da ficha e rolar clica
 - **D-39:** A atualização é **assinada no GitHub Actions**, com a chave e a senha como segredos do repositório. Muda a D-28 da Fase 1 ("sem segredo no CI") só para isso; o deploy do Worker continua manual. Antes da primeira versão, a autora guarda uma cópia da chave e da senha num gerenciador de senhas, fora do repositório e dos vaults (checkpoint humano). — **Reversibility:** one-way — a chave pública vai dentro de cada app instalado; perder a privada obriga todos a reinstalar à mão.
 - **D-40:** Uma tag gera um **rascunho** no GitHub Releases. A autora confere no VirusTotal, testa e publica à mão. Os apps instalados só enxergam a versão depois disso.
 
+### Rolagem dentro da mensagem (DICE-12; autora, 2026-12-24, depois da discussão)
+- **D-41:** A rolagem é **um tipo de bloco** da mensagem da Fase 2.1. Pode ir **junto com blocos de texto** ou **sozinha** (o Rolar do painel, D-02). O "+" do compositor ganha "rolagem": para o jogador, ao lado de ação e fala; para o mestre, com blocos de narração; na Conversa, só rolagem com o texto. — **Reversibility:** costly — define como a rolagem é guardada e como anular, revelar e editar a encontram.
+- **D-42:** Numa mensagem com rolagem, o servidor rola **quando a mensagem é enviada**, grava texto e resultado juntos num evento só, e um reenvio devolve a mesma mensagem com os mesmos dados. Quem escreve não vê o resultado antes de enviar.
+- **D-43:** Depois do resultado, o autor **edita o texto, nunca a rolagem**. A marca "editada" e as versões mostram se a intenção mudou depois do dado.
+- **D-44:** O "Para:" é da **mensagem inteira**. A rolagem secreta do mestre (D-29) é sempre separada, nunca um bloco de uma mensagem que os jogadores recebem.
+
 ### Claude's Discretion
+- Quantas rolagens cabem numa mensagem.
 - Gerador aleatório, gramática interna, formato dos eventos e das tabelas, e quando subir a versão do protocolo.
 - Mensagens de erro da notação inválida (em pt-BR, dizendo o que corrigir e com um exemplo).
 - Mudar um pedido de teste é cancelar e pedir de novo. Um teste cuja rolagem foi anulada pode ser pedido outra vez.
@@ -85,7 +92,8 @@ Fora desta fase (não planejar aqui): ficha, bônus vindo da ficha e rolar clica
 - **Um registro pode ter partes que só o mestre vê.** `visibleTo` decide por evento inteiro, e D-18, D-24 e D-28 escondem um **campo** (a dificuldade, o total do NPC) de quem recebe o resto. O número escondido não pode ir no evento que os jogadores recebem, em nenhum caminho (ao vivo, snapshot, páginas, recuperação).
 - **Falta um público "só o mestre".** Hoje `Audience` é `table` ou `whisper` com 1 a 6 destinatários, sem o autor. Uma rolagem secreta do mestre não cabe em nenhum dos dois.
 - O teste de vazamento da Fase 2 ganha os cenários: rolagem secreta, rolagem e teste sussurrados, dificuldade escondida e total escondido do NPC.
-- Rolagens e pedidos nunca entram em `EDITABLE_TYPES`.
+- Cada rolagem tem identidade própria: uma mensagem pode ter mais de uma, então anular, revelar e responder a um pedido apontam para a rolagem, não só para o `seq` da mensagem.
+- Blocos de rolagem e pedidos nunca são editáveis; o servidor recusa uma edição que mexa neles.
 - Reenvio com o mesmo `clientCmdId` devolve a rolagem já guardada (DICE-03). Dois cliques em Rolar no mesmo pedido, até com ids diferentes, também geram uma rolagem só.
 
 </decisions>
@@ -96,12 +104,13 @@ Fora desta fase (não planejar aqui): ficha, bônus vindo da ficha e rolar clica
 **Downstream agents MUST read these before planning or implementing.**
 
 ### Escopo e requisitos
-- `.planning/ROADMAP.md` §"Phase 3: Dados e a primeira mesa com amigos": objetivo, 5 critérios, fundações, research flag e os **lembretes para a UI-SPEC** (botões um pouco menores no celular e menu de opções da mensagem no toque)
+- `.planning/ROADMAP.md` §"Phase 3: Dados e a primeira mesa com amigos": objetivo, 5 critérios, fundações, research flag e o lembrete para a UI-SPEC
 - `.planning/ROADMAP.md` §"Cross-cutting Rules": teste em dois computadores com iniciante, mestre como assento, regras no `core`
-- `.planning/REQUIREMENTS.md`: DICE-01 a DICE-06, DICE-09 a DICE-11, ACCS-11, PLAT-01, PLAT-02, PLAT-04; DICE-07 e DICE-08 (v2, fora)
+- `.planning/REQUIREMENTS.md`: DICE-01 a DICE-06, DICE-09 a DICE-12, ACCS-11, PLAT-01, PLAT-02, PLAT-04; DICE-07 e DICE-08 (v2, fora)
 - `.planning/PROJECT.md`: Core Value, restrições e Key Decisions
 
 ### Fases anteriores
+- `.planning/phases/02.1-mensagens-em-blocos-e-respostas/02.1-CONTEXT.md`: formato de blocos (D-01 a D-06) e respostas, base de D-41 a D-44
 - `.planning/phases/02-feed-completo-e-segredos-por-assento/02-CONTEXT.md`: D-01 a D-03 (sussurro e destino), D-04 (buracos no `seq`), D-08, D-12, D-15, D-19, D-20 a D-23 (recuperar lugar), D-25 a D-27 (`visibleTo`, vazamento, `headSeq`), D-32
 - `.planning/phases/02-feed-completo-e-segredos-por-assento/02-UI-SPEC.md`: anatomia do feed, compositores, "Para:", §"Opções de mensagem"
 - `.planning/phases/01-mesa-ao-vivo/01-CONTEXT.md`: D-20 (link do convite), D-21 (endereço do servidor), D-26 (identidade do app), D-28 (deploy manual), D-29 (versões fixadas)
@@ -136,7 +145,7 @@ Fora desta fase (não planejar aqui): ficha, bônus vindo da ficha e rolar clica
 ### Established Patterns
 - Comando por HTTP com `clientCmdId`, evento pelo WebSocket. Eventos só saem da sala por `fanOutEvents` e `readVisible` (`apps/server/src/rooms/TableRoom.ts`)
 - Toda leitura nova entra em `READ_PATHS` (`apps/server/test/helpers.ts`), que alimenta o teste de vazamento
-- Migração v4 está congelada: o que esta fase precisar vai na **v5** (`apps/server/src/rooms/migrations.ts`)
+- Migrações publicadas estão congeladas: o que esta fase precisar vai numa **versão nova**, depois da que a Fase 2.1 criar (`apps/server/src/rooms/migrations.ts`)
 - O cliente **ignora em silêncio** frames que não reconhece (`services/socket.ts`, protocolo `v: 2`). Um app instalado antigo perderia eventos sem saber, e é por isso que D-36 existe
 - Texto visível em `apps/desktop/src/strings.ts`; versões fixadas (`npm run check:pins`)
 
@@ -161,7 +170,7 @@ Fora desta fase (não planejar aqui): ficha, bônus vindo da ficha e rolar clica
   └─────────────────────────────────┘
   ```
 - Dificuldade aberta ou escondida por pedido vem do vault: aberta fora de combate, secreta em combate.
-- **Menu de opções da mensagem:** o ROADMAP pede o menu ao segurar no toque quando houver mais que Copiar texto e Editar. Anular (D-15) é uma opção nova, então o menu entra na UI-SPEC desta fase.
+- **Menu de opções da mensagem:** nasce na Fase 2.1, com Responder. Anular (D-15) entra nele.
 
 </specifics>
 
