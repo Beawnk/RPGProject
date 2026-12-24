@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Referência visual — Fase 2.1 (UI-SPEC)</title>
+<style>
+  :root {
+    --warning-foreground: #F5C46B;
+    color-scheme: dark;
+    --background: #121212; --foreground: #e8e8e8;
+    --card: #1c1c1c; --popover: #1c1c1c; --secondary: #262626; --muted-foreground: #a3a3a3;
+    --primary: #b7dabb; --primary-foreground: #121212;
+    --destructive: #f2555a; --border: #2e2e2e; --input: #3a3a3a; --sidebar: #1c1c1c;
+    --feed-narration: #d9b26f; --feed-action: #c7a3e0; --feed-speech: #8fb3f0;
+    --whisper-border: #6b6b6b; --radius: 8px;
+    --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0a0a0a; color: var(--foreground); font: 400 16px/1.5 var(--font-sans); }
+  .doc { max-width: 1320px; margin: 0 auto; padding: 32px 24px 64px; }
+  .doc > header h1 { font-size: 24px; line-height: 32px; font-weight: 600; margin: 0 0 4px; }
+  .doc > header p, p.note, ul.notes { color: var(--muted-foreground); font-size: 14px; line-height: 20px; margin: 0 0 16px; max-width: 900px; }
+  ul.notes { padding-left: 20px; } ul.notes li { margin-bottom: 4px; }
+  .note b, .notes b { color: var(--foreground); font-weight: 600; }
+  h2 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 48px 0 8px; }
+  .cap { font-size: 14px; line-height: 20px; color: var(--muted-foreground); font-weight: 600; margin: 0 0 8px; }
+  .cap i { font-style: normal; font-weight: 400; }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  .w720 { width: 720px; max-width: 100%; } .w600 { width: 600px; max-width: 100%; }
+  .w560 { width: 560px; max-width: 100%; } .w304 { width: 304px; } .w320 { width: 320px; }
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+
+  svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .muted { color: var(--muted-foreground); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 6px; font: 600 14px/20px var(--font-sans); border: 1px solid transparent; color: var(--foreground); background: transparent; white-space: nowrap; flex: none; }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); }
+  .btn.outline { border-color: var(--input); background: rgb(58 58 58 / .3); }
+  .btn.secondary { background: var(--secondary); }
+  .btn.icon { width: 36px; padding: 0; color: var(--muted-foreground); }
+  .btn.icon.solid { color: var(--foreground); }
+  .btn.s32 { width: 32px; height: 32px; padding: 0; color: var(--muted-foreground); }
+   .btn.h44 { height: 44px; } .btn.icon.h44 { width: 44px; }
+  .btn.link { height: 20px; padding: 0; color: var(--primary); }
+  .btn.type { padding: 0 8px; }
+  .btn.type svg:last-child { color: var(--muted-foreground); }
+  .btn.off { opacity: .5; }
+  .btn.pill { border-radius: 999px; box-shadow: 0 2px 8px #0008; }
+  .action { color: var(--feed-action); } .speech { color: var(--feed-speech); } .narration { color: var(--feed-narration); }
+
+  /* Compositor */
+  .cmp { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .cmp.conv { background: var(--sidebar); }
+  .top, .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .acts .end { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+  .t14 { font-size: 14px; line-height: 20px; }
+  .box { width: 100%; min-height: 44px; border: 1px solid var(--input); border-radius: 6px; background: rgb(58 58 58 / .3); padding: 9px 12px; overflow-wrap: anywhere; }
+  .box.ph { color: var(--muted-foreground); }
+  .box.wh { border-style: dashed; border-color: var(--whisper-border); }
+  .box.focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgb(183 218 187 / .5); }
+  .box.bad { border-color: var(--destructive); }
+  .box.sm { font-size: 14px; line-height: 20px; padding: 11px 12px; }
+  .blk { display: flex; flex-direction: column; gap: 4px; }
+  .blk > .h { display: flex; align-items: center; gap: 8px; }
+  .blk > .h .sp { flex: 1; }
+  .kindtext { display: inline-flex; align-items: center; gap: 8px; font: 600 14px/20px var(--font-sans); }
+  .strip { display: flex; align-items: center; gap: 8px; height: 36px; background: var(--secondary); border-radius: 6px; padding-left: 8px; font-size: 14px; line-height: 20px; }
+  .strip .one { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted-foreground); }
+  .strip b, .quote b { font-weight: 600; color: var(--foreground); }
+  .hintw { display: flex; gap: 4px; align-items: flex-start; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+  .hintw svg { margin-top: 2px; }
+  .err { color: var(--destructive); font-size: 14px; line-height: 20px; margin: 0; }
+  .lb { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; align-self: stretch; }
+  .anchor { position: relative; }
+  .menuopen.up { position: absolute; left: 0; bottom: -4px; }
+  /* Computador: 44 como hoje. Celular (.phone, .mob): 36. */
+  .menuopen { background: var(--popover); border: 1px solid var(--border); border-radius: 6px; padding: 4px; width: 160px; box-shadow: 0 8px 24px #0009; }
+
+  /* Feed */
+  .feed { background: var(--background); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .feed.conv { background: var(--sidebar); gap: 8px; }
+  .pl { display: flex; gap: 8px; }
+  .av { width: 32px; height: 32px; border-radius: 50%; background: var(--secondary); display: grid; place-items: center; font-size: 14px; font-weight: 600; flex: none; }
+  .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .mh { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; font-size: 14px; line-height: 20px; }
+  .mh b { font-weight: 600; } .mh .k { display: inline-flex; gap: 4px; align-items: center; }
+  .mh .opt { margin: -6px 0 -6px auto; display: flex; }
+  .blocks { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .tx { overflow-wrap: anywhere; margin: 0; }
+  .tx.a { font-style: italic; border-left: 2px solid var(--feed-action); padding-left: 8px; align-self: stretch; }
+  .tx.s { background: var(--secondary); border-radius: var(--radius); padding: 8px 16px; max-width: 100%; }
+  .tx.s::before { content: "\201C"; } .tx.s::after { content: "\201D"; }
+  .tx.c { font-size: 14px; line-height: 20px; }
+  .narr { background: var(--card); border-radius: var(--radius); padding: 16px 24px; display: flex; flex-direction: column; gap: 4px; }
+  .quote { display: inline-flex; align-items: center; gap: 4px; height: 32px; max-width: 100%; align-self: flex-start; background: var(--background); border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; font: 400 14px/20px var(--font-sans); color: var(--muted-foreground); }
+  .quote.hot { background: var(--secondary); color: var(--foreground); }
+  .quote span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wf { border: 1px dashed var(--whisper-border); border-radius: var(--radius); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .wl { display: flex; gap: 4px; align-items: center; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+  .cm { display: flex; flex-direction: column; gap: 4px; }
+  .lit { background: var(--secondary); border-radius: var(--radius); }
+  .center { display: flex; justify-content: center; }
+  .foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .foot .r { margin-left: auto; display: flex; gap: 8px; }
+  .ver { padding: 16px 0; display: flex; flex-direction: column; gap: 8px; }
+  .ver + .ver { border-top: 1px solid var(--border); }
+  .ver h4 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+
+  /* Celular */
+  .phone { width: 360px; height: 640px; border: 1px solid var(--input); border-radius: 24px; overflow: hidden; position: relative; background: var(--background); display: flex; flex-direction: column; flex: none; }
+  .ptop { height: 56px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; padding: 0 16px; flex: none; }
+  .ptop b { flex: 1; font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pbody { flex: 1; display: flex; min-height: 0; }
+  .rail { width: 56px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 16px; font: 600 14px/20px var(--font-sans); flex: none; }
+  .pmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .pfeed { flex: 1; min-height: 0; overflow: hidden; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; }
+  .pcmp { border-top: 1px solid var(--border); background: var(--card); padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: none; }
+  .dim { position: absolute; inset: 0; background: rgb(0 0 0 / .6); backdrop-filter: blur(4px); }
+  .clone { position: absolute; left: 64px; right: 8px; background: var(--background); border-radius: var(--radius); padding: 8px; }
+  .mmenu { position: absolute; left: 64px; width: 200px; background: var(--popover); border: 1px solid var(--border); border-radius: 6px; padding: 4px; box-shadow: 0 8px 24px #0009; }
+  .mi { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 14px; border-radius: 4px; }
+  .mi svg { color: var(--muted-foreground); }
+  .mi.hl { background: var(--secondary); }
+
+  .area { display: inline-flex; padding: 4px; outline: 1px dashed var(--whisper-border); border-radius: 8px; }
+  table { border-collapse: collapse; font-size: 14px; line-height: 20px; }
+  td, th { text-align: left; padding: 8px 24px 8px 0; border-bottom: 1px solid var(--border); font-weight: 400; vertical-align: middle; }
+  th { color: var(--muted-foreground); font-weight: 600; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></symbol>
+    <symbol id="i-foot" viewBox="0 0 24 24"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/></symbol>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 24 24"><path d="M20 18v-2a4 4 0 0 0-4-4H4"/><path d="m9 17-5-5 5-5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-chevdown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-msgs" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></symbol>
+  </defs>
+</svg>
+
+<div class="doc">
+  <header>
+    <h1>Referência visual — Fase 2.1 · Mensagens em blocos e respostas</h1>
+    <p>Desenho parado do 02.1-UI-SPEC, com os tokens atuais do app. Aproxima a aparência; os componentes de verdade vêm do shadcn já instalado. Mesa "A Sala Escura": Bea mestra; Lucas, Marina e Bia jogam. Já com as escolhas da autora (2026-12-24): "+" com menu, tipos uma vez no cabeçalho, botões de 36px em tudo, "Para:" que continua no sussurro e aviso quando a resposta leva o texto a alguém novo. Os desenhos soltos são do computador; os de celular estão nas seções 7 e 8.</p>
+  </header>
+
+  <h2>1. Compositor com um bloco</h2>
+  <p class="note">O caso comum: abrir, escrever, Enter. O seletor Ação/Fala sai. O tipo do bloco vira um botão que <b>troca o tipo sem perder o texto</b>, e "Enviar" desce para a linha de baixo, onde vale para todos os blocos. A frase ao lado do "Para:" passa a explicar o "+".</p>
+  <div class="row">
+    <div class="w600">
+      <p class="cap">Hoje</p>
+      <div class="cmp">
+        <div class="top">
+          <span style="display:inline-flex"><button class="btn primary seg" style="border-radius:6px 0 0 6px"><svg class="i"><use href="#i-foot"/></svg>Ação</button><button class="btn outline seg" style="border-radius:0 6px 6px 0"><svg class="i"><use href="#i-msg"/></svg>Fala</button></span>
+          <button class="btn outline h44"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button>
+          <span class="t14 muted">Descreva o que sua personagem faz.</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:flex-end"><div class="box ph">O que sua personagem faz?</div><button class="btn primary h44"><svg class="i"><use href="#i-send"/></svg>Enviar</button></div>
+        <span class="t14 muted">Enter envia · Shift+Enter pula linha</span>
+      </div>
+    </div>
+    <div class="w600">
+      <p class="cap">Nesta fase</p>
+      <div class="cmp">
+        <div class="top">
+          <button class="btn type action"><svg class="i"><use href="#i-foot"/></svg>Ação<svg class="i"><use href="#i-swap"/></svg></button>
+          <button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button>
+          <span class="t14 muted">Use + para juntar outra ação ou fala.</span>
+        </div>
+        <div class="box ph focus">O que sua personagem faz?</div>
+        <div class="acts">
+          <button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button>
+          <span class="t14 muted">Enter envia · Shift+Enter pula linha</span>
+          <span class="end"><button class="btn primary off"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span>
+        </div>
+      </div>
+    </div>
+    <div class="w600">
+      <p class="cap">Nesta fase, mestre <i>(só o "Enviar" muda de lugar)</i></p>
+      <div class="cmp">
+        <div class="top">
+          <span class="kindtext narration"><svg class="i"><use href="#i-scroll"/></svg>Narração</span>
+          <button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button>
+          <span class="t14 muted">Narre a cena. Fala de NPC vai dentro do texto.</span>
+        </div>
+        <div class="box ph">Narre o que acontece…</div>
+        <div class="acts"><span class="t14 muted">Enter envia · Shift+Enter pula linha</span><span class="end"><button class="btn primary off"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>2. Compositor com vários blocos</h2>
+  <p class="note">Cada bloco ganha o próprio cabeçalho: tipo, <b>mover para cima</b> (do segundo em diante) e <b>remover</b>. Remover um bloco com texto mostra "Desfazer" em vez de perguntar antes. O contador é um só, da soma.</p>
+  <div class="row">
+    <div class="w600">
+      <div class="cmp">
+        <div class="top"><button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button></div>
+        <div class="blk"><div class="h"><button class="btn type action"><svg class="i"><use href="#i-foot"/></svg>Ação<svg class="i"><use href="#i-swap"/></svg></button><span class="sp"></span><button class="btn icon" aria-label="Remover ação"><svg class="i"><use href="#i-x"/></svg></button></div><div class="box">Encosto a mão na porta e espero o rangido parar.</div></div>
+        <div class="blk"><div class="h"><button class="btn type speech"><svg class="i"><use href="#i-msg"/></svg>Fala<svg class="i"><use href="#i-swap"/></svg></button><span class="sp"></span><button class="btn icon" aria-label="Mover fala para cima"><svg class="i"><use href="#i-up"/></svg></button><button class="btn icon" aria-label="Remover fala"><svg class="i"><use href="#i-x"/></svg></button></div><div class="box">Tem alguém aí?</div></div>
+        <div class="blk"><div class="h"><button class="btn type action"><svg class="i"><use href="#i-foot"/></svg>Ação<svg class="i"><use href="#i-swap"/></svg></button><span class="sp"></span><button class="btn icon" aria-label="Mover ação para cima"><svg class="i"><use href="#i-up"/></svg></button><button class="btn icon" aria-label="Remover ação"><svg class="i"><use href="#i-x"/></svg></button></div><div class="box focus">Sem resposta, empurro.</div></div>
+        <div class="acts">
+          <button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button>
+          <span class="t14 muted">Enter envia · Shift+Enter pula linha</span>
+          <span class="end"><button class="btn primary"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span>
+        </div>
+      </div>
+    </div>
+    <div class="w600">
+      <p class="cap">Depois de remover um bloco com texto, perto do limite</p>
+      <div class="cmp">
+        <div class="top"><button class="btn type action"><svg class="i"><use href="#i-foot"/></svg>Ação<svg class="i"><use href="#i-swap"/></svg></button><button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button><span class="t14 muted">Use + para juntar outra ação ou fala.</span></div>
+        <div class="box">Encosto a mão na porta e espero o rangido parar. […]</div>
+        <div class="foot"><span class="t14 muted">Fala removida.</span><button class="btn link">Desfazer</button></div>
+        <div class="acts">
+          <button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button>
+          <span class="end"><span class="t14 muted">6.512 / 8.000</span><button class="btn primary"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="note" style="margin-top:24px">O menu do "+": um clique para abrir, outro para escolher. O cursor vai direto para a caixa do bloco novo. Com o compositor vazio, escolher "Fala" troca o tipo do bloco vazio. <b>Para mandar só uma fala</b>, o mais curto é clicar no tipo do bloco: um clique, e o cursor já fica na caixa.</p>
+  <div class="w600">
+    <div class="cmp">
+      <div class="top"><button class="btn type action"><svg class="i"><use href="#i-foot"/></svg>Ação<svg class="i"><use href="#i-swap"/></svg></button><button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button><span class="t14 muted">Use + para juntar outra ação ou fala.</span></div>
+      <div class="anchor"><div class="box">Encosto a mão na porta e espero o rangido parar.</div><div class="menuopen up"><div class="mi hl"><svg class="i"><use href="#i-foot"/></svg>Ação</div><div class="mi"><svg class="i"><use href="#i-msg"/></svg>Fala</div></div></div>
+      <div class="acts"><button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button><span class="t14 muted">Enter envia · Shift+Enter pula linha</span><span class="end"><button class="btn primary"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span></div>
+    </div>
+  </div>
+
+  <h2>3. Mensagem de vários blocos e resposta, no feed</h2>
+  <p class="note">Uma mensagem só, com um cabeçalho que diz os tipos uma vez; cada bloco se reconhece pelo desenho. A resposta é uma mensagem comum no fim do feed, com uma linha que cita a original e leva até ela. Uma mensagem de um bloco fica igual a hoje.</p>
+  <div class="row">
+    <div class="w720">
+      <p class="cap">História <i>(mouse sobre a mensagem de Marina)</i></p>
+      <div class="feed">
+        <div class="narr"><div class="mh"><span class="k narration"><svg class="i"><use href="#i-scroll"/></svg><b>Narração</b></span><span class="muted">·</span><b>Bea</b><span class="muted">· 20:14</span></div><p class="tx">A escada do porão range a cada degrau. No fim dela, uma porta de madeira inchada pela umidade.</p></div>
+        <div class="pl"><div class="av">M</div><div class="col">
+          <div class="mh"><b>Marina</b><span class="muted">·</span><span class="k action"><svg class="i"><use href="#i-foot"/></svg>ação</span><span class="muted">·</span><span class="k speech"><svg class="i"><use href="#i-msg"/></svg>fala</span><span class="muted">· 20:16</span><span class="opt"><button class="btn s32" aria-label="Responder a Marina"><svg class="i"><use href="#i-reply"/></svg></button></span></div>
+          <div class="blocks"><p class="tx a">Encosto a mão na porta e espero o rangido parar.</p><p class="tx s">Tem alguém aí?</p><p class="tx a">Sem resposta, empurro.</p></div>
+        </div></div>
+        <div class="pl"><div class="av">L</div><div class="col">
+          <div class="mh"><b>Lucas</b><span class="muted">·</span><span class="k speech"><svg class="i"><use href="#i-msg"/></svg>fala</span><span class="muted">· 20:17 · editada</span></div>
+          <button class="quote"><svg class="i"><use href="#i-reply"/></svg><b>Marina</b><span>Encosto a mão na porta e espero o rangido parar. “Tem alguém aí?” Sem resposta, empurro.</span></button>
+          <div class="blocks"><p class="tx s">Espera! A gente nem sabe o que tem aí dentro.</p></div>
+        </div></div>
+      </div>
+    </div>
+    <div class="w320">
+      <p class="cap">Conversa</p>
+      <div class="feed conv">
+        <div class="cm"><div class="mh"><b>Bia</b><span class="muted">· 20:18</span></div><p class="tx c">Amanhã dá para continuar às 20h?</p></div>
+        <div class="cm"><div class="mh"><b>Bea</b><span class="muted">· 20:19</span></div><button class="quote"><svg class="i"><use href="#i-reply"/></svg><b>Bia</b><span>Amanhã dá para continuar às 20h?</span></button><p class="tx c">Dá sim, mas só até as 22h.</p></div>
+      </div>
+      <p class="cap" style="margin-top:24px">Compositor da Conversa, respondendo</p>
+      <div class="cmp conv">
+        <div class="strip"><svg class="i"><use href="#i-reply"/></svg><span class="one">Respondendo a <b>Bea</b> Dá sim, mas só até as 22h.</span><button class="btn icon" aria-label="Cancelar resposta"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <div><button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button></div>
+        <div style="display:flex;gap:8px;align-items:flex-end"><div class="box sm ph">Escreva para a mesa…</div><button class="btn secondary icon solid" style="margin-bottom:4px" aria-label="Enviar na Conversa"><svg class="i"><use href="#i-send"/></svg></button></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>4. Resposta a um sussurro</h2>
+  <p class="note">O "Para:" muda sozinho para quem está no sussurro e <b>trava</b>: sem seta, sem o X "Voltar para Todos". O motivo fica escrito acima da caixa, porque no celular não há dica ao passar o mouse. O botão "Responder em sussurro" sai da mensagem. A linha amarela só aparece quando já há texto e entra alguém novo no "Para:".</p>
+  <div class="row">
+    <div class="w600">
+      <p class="cap">Lucas responde a um sussurro de Marina para ele e Bia</p>
+      <div class="cmp">
+        <div class="strip"><svg class="i"><use href="#i-reply"/></svg><span class="one">Respondendo a <b>Marina</b> “Não confio nesse velho.” Mostro a chave escondida na mão.</span><button class="btn icon" aria-label="Cancelar resposta"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <div class="top"><button class="btn type speech"><svg class="i"><use href="#i-msg"/></svg>Fala<svg class="i"><use href="#i-swap"/></svg></button><button class="btn secondary" aria-disabled="true"><svg class="i"><use href="#i-lock"/></svg>Para: Marina e Bia</button><span class="t14 muted">Escreva sem aspas. Use + para juntar outra ação ou fala.</span></div>
+        <div class="hintw"><svg class="i"><use href="#i-lock"/></svg>Resposta a um sussurro: só quem está nele e o mestre veem.</div>
+        <div class="hintw" style="color:var(--warning-foreground)"><svg class="i" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>O destino mudou: Bia vai receber o que você já escreveu.</div>
+        <div class="box wh">Eu também não. Finge que não viu nada.</div>
+        <div class="acts"><button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button><span class="t14 muted">Enter envia · Shift+Enter pula linha</span><span class="end"><button class="btn primary"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span></div>
+      </div>
+    </div>
+    <div class="w600">
+      <p class="cap">No feed de Marina</p>
+      <div class="feed">
+        <div class="wf"><div class="wl"><svg class="i"><use href="#i-lock"/></svg>Seu sussurro para Bia e Lucas</div><div class="pl"><div class="av">M</div><div class="col"><div class="mh"><b>Marina</b><span class="muted">·</span><span class="k speech"><svg class="i"><use href="#i-msg"/></svg>fala</span><span class="muted">·</span><span class="k action"><svg class="i"><use href="#i-foot"/></svg>ação</span><span class="muted">· 20:21</span></div><div class="blocks"><p class="tx s">Não confio nesse velho.</p><p class="tx a">Mostro a chave escondida na mão.</p></div></div></div></div>
+        <div class="wf"><div class="wl"><svg class="i"><use href="#i-lock"/></svg>Sussurro de Lucas para você e Bia</div><div class="pl"><div class="av">L</div><div class="col"><div class="mh"><b>Lucas</b><span class="muted">·</span><span class="k speech"><svg class="i"><use href="#i-msg"/></svg>fala</span><span class="muted">· 20:22</span></div><button class="quote"><svg class="i"><use href="#i-reply"/></svg><b>Você</b><span>“Não confio nesse velho.” Mostro a chave escondida na mão.</span></button><div class="blocks"><p class="tx s">Eu também não. Finge que não viu nada.</p></div></div></div></div>
+      </div>
+    </div>
+    <div class="w600">
+      <p class="cap">Resposta que não vale mais <i>(a mesma frase para qualquer motivo)</i></p>
+      <div class="cmp">
+        <div class="strip"><svg class="i"><use href="#i-reply"/></svg><span class="one">Respondendo a <b>Marina</b> Encosto a mão na porta e espero…</span><button class="btn icon" aria-label="Cancelar resposta"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <div class="top"><button class="btn type action"><svg class="i"><use href="#i-foot"/></svg>Ação<svg class="i"><use href="#i-swap"/></svg></button><button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button></div>
+        <div class="box">Seguro o braço dela.</div>
+        <div class="acts"><button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button><span class="end"><button class="btn primary off"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span></div>
+        <p class="err">Não dá mais para responder a essa mensagem. Cancele a resposta para enviar só o texto.</p>
+      </div>
+    </div>
+    <div class="w600">
+      <p class="cap">Original que a pessoa não recebeu, ou que não existe</p>
+      <div class="feed"><div class="pl"><div class="av">L</div><div class="col"><div class="mh"><b>Lucas</b><span class="muted">·</span><span class="k action"><svg class="i"><use href="#i-foot"/></svg>ação</span><span class="muted">· 20:22</span></div><div class="blocks"><p class="tx a">Guardo a lanterna e volto para a escada.</p></div></div></div></div>
+      <p class="note" style="margin-top:8px">Nada: a mensagem fica idêntica a uma mensagem comum. Nenhum aviso conta que existe algo escondido.</p>
+    </div>
+  </div>
+
+  <div class="w600" style="margin-top:24px">
+    <p class="cap">Depois de enviar a resposta <i>(o "Para:" continua no sussurro, destravado)</i></p>
+    <div class="cmp"><div class="top"><button class="btn type speech"><svg class="i"><use href="#i-msg"/></svg>Fala<svg class="i"><use href="#i-swap"/></svg></button><button class="btn secondary"><svg class="i"><use href="#i-lock"/></svg>Para: Marina e Bia<svg class="i"><use href="#i-chevdown"/></svg></button><button class="btn icon" aria-label="Voltar para Todos"><svg class="i"><use href="#i-x"/></svg></button></div><div class="hintw"><svg class="i"><use href="#i-lock"/></svg>Sussurro: só os selecionados e o mestre veem.</div><div class="box wh ph">O que sua personagem diz?</div><div class="acts"><button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button><span class="t14 muted">Enter envia · Shift+Enter pula linha</span><span class="end"><button class="btn primary off"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span></div></div>
+  </div>
+
+  <h2>5. Pulo até a original e volta</h2>
+  <div class="row">
+    <div class="w600">
+      <p class="cap">Depois de clicar na citação</p>
+      <div class="feed">
+        <div class="pl lit"><div class="av">M</div><div class="col"><div class="mh"><b>Marina</b><span class="muted">·</span><span class="k action"><svg class="i"><use href="#i-foot"/></svg>ação</span><span class="muted">· 20:16</span></div><div class="blocks"><p class="tx a">Encosto a mão na porta e espero o rangido parar.</p></div></div></div>
+        <div class="narr"><div class="mh"><span class="k narration"><svg class="i"><use href="#i-scroll"/></svg><b>Narração</b></span><span class="muted">·</span><b>Bea</b><span class="muted">· 20:18</span></div><p class="tx">Do outro lado, algo pesado é arrastado pelo chão.</p></div>
+        <div class="center"><button class="btn secondary pill"><svg class="i"><use href="#i-down"/></svg>Voltar para a resposta</button></div>
+      </div>
+    </div>
+    <div class="w600">
+      <p class="cap">Não deu para carregar a original</p>
+      <div class="feed"><div class="pl"><div class="av">L</div><div class="col"><div class="mh"><b>Lucas</b><span class="muted">·</span><span class="k speech"><svg class="i"><use href="#i-msg"/></svg>fala</span><span class="muted">· 20:17</span></div><button class="quote"><svg class="i"><use href="#i-reply"/></svg><b>Marina</b><span>Encosto a mão na porta e espero o rangido parar.</span></button><div class="foot"><p class="err">Não foi possível abrir a mensagem original.</p><button class="btn link">Tentar de novo</button></div><div class="blocks"><p class="tx s">Espera! A gente nem sabe o que tem aí dentro.</p></div></div></div></div>
+    </div>
+  </div>
+
+  <h2>6. Edição por bloco e versões</h2>
+  <p class="note">Só o texto muda. Cada caixa tem o tipo escrito acima, porque nela não há itálico nem balão. Não há botões de mover, remover ou adicionar.</p>
+  <div class="row">
+    <div class="w600">
+      <div class="feed"><div class="pl"><div class="av">M</div><div class="col" style="gap:8px">
+        <div class="mh"><b>Marina</b><span class="muted">·</span><span class="k action"><svg class="i"><use href="#i-foot"/></svg>ação</span><span class="muted">·</span><span class="k speech"><svg class="i"><use href="#i-msg"/></svg>fala</span><span class="muted">· 20:16</span></div>
+        <div class="blk"><div class="mh"><span class="k action"><svg class="i"><use href="#i-foot"/></svg>ação</span></div><div class="box focus">Encosto a mão na porta e conto até dez.</div></div>
+        <div class="blk"><div class="mh"><span class="k speech"><svg class="i"><use href="#i-msg"/></svg>fala</span></div><div class="box bad">&nbsp;</div></div>
+        <p class="err">Nenhum bloco pode ficar vazio. Para desistir, use Descartar edição.</p>
+        <div class="foot"><span class="t14 muted">Enter salva · Esc descarta</span><span class="r"><button class="btn">Descartar edição</button><button class="btn primary off">Salvar edição</button></span></div>
+      </div></div></div>
+    </div>
+    <div class="w560">
+      <p class="cap">Versões da mensagem</p>
+      <div class="feed" style="gap:0">
+        <div style="display:flex;align-items:flex-start;gap:8px"><span class="t14 muted" style="flex:1">Todo mundo que recebeu esta mensagem pode ver as versões anteriores.</span><button class="btn icon " style="margin:-8px" aria-label="Fechar versões"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <div class="ver"><h4>Versão atual · 24 de dezembro de 2026, 20:19</h4><div class="blocks"><p class="tx a">Encosto a mão na porta e conto até dez.</p><p class="tx s">Tem alguém aí?</p></div></div>
+        <div class="ver"><h4>Original · 24 de dezembro de 2026, 20:16</h4><div class="blocks"><p class="tx a">Encosto a mão na porta e espero o rangido parar.</p><p class="tx s">Tem alguém aí?</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>7. Celular (360px): compositor e menu ao segurar</h2>
+  <p class="note">Segurar a mensagem por meio segundo escurece e desfoca o resto, e o menu abre abaixo dela, ou acima quando falta espaço. Os ícones somem do cabeçalho no toque. A dica do compositor ensina o gesto.</p>
+  <div class="row">
+    <div>
+      <p class="cap">Tela normal, dois blocos</p>
+      <div class="phone">
+        <div class="ptop"><button class="btn icon solid" aria-label="Minhas mesas"><svg class="i"><use href="#i-left"/></svg></button><b>A Sala Escura</b><button class="btn outline icon solid" aria-label="Conversa (OOC)"><svg class="i"><use href="#i-msgs"/></svg></button><button class="btn outline" aria-label="Participantes"><svg class="i"><use href="#i-users"/></svg></button></div>
+        <div class="pbody"><div class="rail"><svg class="i"><use href="#i-book"/></svg>3</div><div class="pmain">
+          <div class="pfeed"><div class="narr"><div class="mh"><span class="k narration"><svg class="i"><use href="#i-scroll"/></svg><b>Narração</b></span><span class="muted">·</span><b>Bea</b><span class="muted">· 20:14 · editada</span></div><p class="tx">No fim da escada, uma porta de madeira inchada pela umidade.</p></div></div>
+          <div class="pcmp">
+            <div class="top"><button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button></div>
+            <div class="blk"><div class="h"><button class="btn type action"><svg class="i"><use href="#i-foot"/></svg>Ação<svg class="i"><use href="#i-swap"/></svg></button><span class="sp"></span><button class="btn icon" aria-label="Remover ação"><svg class="i"><use href="#i-x"/></svg></button></div><div class="box">Encosto a mão na porta.</div></div>
+            <div class="blk"><div class="h"><button class="btn type speech"><svg class="i"><use href="#i-msg"/></svg>Fala<svg class="i"><use href="#i-swap"/></svg></button><span class="sp"></span><button class="btn icon" aria-label="Mover fala para cima"><svg class="i"><use href="#i-up"/></svg></button><button class="btn icon" aria-label="Remover fala"><svg class="i"><use href="#i-x"/></svg></button></div><div class="box">Tem alguém aí?</div></div>
+            <div class="acts"><button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button><span class="end"><button class="btn primary"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span></div>
+            <span class="t14 muted">Segure uma mensagem para responder.</span>
+          </div>
+        </div></div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">Segurando uma mensagem minha: menu abaixo</p>
+      <div class="phone">
+        <div class="ptop"><button class="btn icon solid"><svg class="i"><use href="#i-left"/></svg></button><b>A Sala Escura</b><button class="btn outline icon solid"><svg class="i"><use href="#i-msgs"/></svg></button><button class="btn outline"><svg class="i"><use href="#i-users"/></svg></button></div>
+        <div class="pbody"><div class="rail"><svg class="i"><use href="#i-book"/></svg>3</div><div class="pmain">
+          <div class="pfeed" style="justify-content:flex-start"><div class="narr"><div class="mh"><span class="k narration"><svg class="i"><use href="#i-scroll"/></svg><b>Narração</b></span></div><p class="tx">Uma porta de madeira.</p></div><div style="height:112px"></div><div class="narr"><div class="mh"><span class="k narration"><svg class="i"><use href="#i-scroll"/></svg><b>Narração</b></span></div><p class="tx">Do outro lado, algo pesado é arrastado pelo chão.</p></div></div>
+          <div class="pcmp"><div class="top"><button class="btn type action"><svg class="i"><use href="#i-foot"/></svg>Ação<svg class="i"><use href="#i-swap"/></svg></button><button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button></div><div class="box ph">O que sua personagem faz?</div><div class="acts"><button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button><span class="end"><button class="btn primary off"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span></div><span class="t14 muted">Use + para juntar outra ação ou fala.</span><span class="t14 muted">Segure uma mensagem para responder.</span></div>
+        </div></div>
+        <div class="dim"></div>
+        <div class="clone" style="top:120px"><div class="pl"><div class="av">M</div><div class="col"><div class="mh"><b>Marina</b><span class="muted">·</span><span class="k action"><svg class="i"><use href="#i-foot"/></svg>ação</span><span class="muted">·</span><span class="k speech"><svg class="i"><use href="#i-msg"/></svg>fala</span></div><div class="blocks"><p class="tx a">Encosto a mão na porta.</p><p class="tx s">Tem alguém aí?</p></div></div></div></div>
+        <div class="mmenu" style="top:240px"><div class="mi"><svg class="i"><use href="#i-reply"/></svg>Responder</div><div class="mi"><svg class="i"><use href="#i-copy"/></svg>Copiar texto</div><div class="mi"><svg class="i"><use href="#i-pencil"/></svg>Editar mensagem</div></div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">Mensagem de outra pessoa, no fim da tela: menu acima</p>
+      <div class="phone">
+        <div class="ptop"><button class="btn icon solid"><svg class="i"><use href="#i-left"/></svg></button><b>A Sala Escura</b><button class="btn outline icon solid"><svg class="i"><use href="#i-msgs"/></svg></button><button class="btn outline"><svg class="i"><use href="#i-users"/></svg></button></div>
+        <div class="pbody"><div class="rail"><svg class="i"><use href="#i-book"/></svg>3</div><div class="pmain">
+          <div class="pfeed" style="justify-content:flex-start"><div class="narr"><div class="mh"><span class="k narration"><svg class="i"><use href="#i-scroll"/></svg><b>Narração</b></span></div><p class="tx">Uma porta de madeira inchada pela umidade.</p></div><div class="pl"><div class="av">M</div><div class="col"><div class="mh"><b>Marina</b><span class="muted">·</span><span class="k action"><svg class="i"><use href="#i-foot"/></svg>ação</span><span class="muted">·</span><span class="k speech"><svg class="i"><use href="#i-msg"/></svg>fala</span></div><div class="blocks"><p class="tx a">Encosto a mão na porta.</p><p class="tx s">Tem alguém aí?</p></div></div></div></div>
+          <div class="pcmp"><div class="top"><button class="btn type action"><svg class="i"><use href="#i-foot"/></svg>Ação<svg class="i"><use href="#i-swap"/></svg></button><button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button></div><div class="box ph">O que sua personagem faz?</div><div class="acts"><button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button><span class="end"><button class="btn primary off"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span></div><span class="t14 muted">Use + para juntar outra ação ou fala.</span><span class="t14 muted">Segure uma mensagem para responder.</span></div>
+        </div></div>
+        <div class="dim"></div>
+        <div class="mmenu" style="top:154px"><div class="mi"><svg class="i"><use href="#i-reply"/></svg>Responder</div><div class="mi"><svg class="i"><use href="#i-copy"/></svg>Copiar texto</div></div>
+        <div class="clone" style="top:260px"><div class="pl"><div class="av">L</div><div class="col"><div class="mh"><b>Lucas</b><span class="muted">·</span><span class="k speech"><svg class="i"><use href="#i-msg"/></svg>fala</span><span class="muted">· 20:17</span></div><button class="quote"><svg class="i"><use href="#i-reply"/></svg><b>Marina</b><span>Encosto a mão na porta. “Tem alguém aí?”</span></button><div class="blocks"><p class="tx s">Espera! A gente nem sabe o que tem aí dentro.</p></div></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>8. Tamanho dos botões: antes e depois</h2>
+  <p class="note">36px em todo lugar, no computador e no celular. Com o dedo, a área que responde continua com 44px (o tracejado). Campos, itens de menu e linhas de lista continuam com 44px.</p>
+  <table style="margin-bottom:24px">
+    <tr><th></th><th>Hoje</th><th>Nesta fase</th></tr>
+    <tr><td class="muted">Enviar</td><td><button class="btn primary h44"><svg class="i"><use href="#i-send"/></svg>Enviar</button></td><td><span class="area"><button class="btn primary"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span></td></tr>
+    <tr><td class="muted">"+" (novo)</td><td class="muted">não existe</td><td><span class="area"><button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button></span></td></tr>
+    <tr><td class="muted">Para:</td><td><button class="btn outline h44"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button></td><td><span class="area"><button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button></span></td></tr>
+    <tr><td class="muted">Tipo, mover, remover (novos)</td><td class="muted">não existem</td><td><span class="area"><button class="btn type action"><svg class="i"><use href="#i-foot"/></svg>Ação<svg class="i"><use href="#i-swap"/></svg></button></span> <span class="area"><button class="btn icon" aria-label="Mover ação para cima"><svg class="i"><use href="#i-up"/></svg></button></span> <span class="area"><button class="btn icon" aria-label="Remover ação"><svg class="i"><use href="#i-x"/></svg></button></span></td></tr>
+    <tr><td class="muted">Enviar na Conversa</td><td><button class="btn secondary icon solid h44" aria-label="Enviar na Conversa"><svg class="i"><use href="#i-send"/></svg></button></td><td><span class="area"><button class="btn secondary icon solid" aria-label="Enviar na Conversa"><svg class="i"><use href="#i-send"/></svg></button></span></td></tr>
+    <tr><td class="muted">Edição</td><td><button class="btn h44">Descartar edição</button> <button class="btn primary h44">Salvar edição</button></td><td><button class="btn">Descartar edição</button> <button class="btn primary">Salvar edição</button></td></tr>
+  </table>
+  <div class="row">
+    <div>
+      <p class="cap">Compositor em 272px (tela de 360px), hoje</p>
+      <div class="cmp w304">
+        <div class="top"><span style="display:inline-flex"><button class="btn primary seg" style="border-radius:6px 0 0 6px"><svg class="i"><use href="#i-foot"/></svg>Ação</button><button class="btn outline seg" style="border-radius:0 6px 6px 0"><svg class="i"><use href="#i-msg"/></svg>Fala</button></span><button class="btn outline h44"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button><span class="t14 muted">Descreva o que sua personagem faz.</span></div>
+        <div style="display:flex;gap:8px;align-items:flex-end"><div class="box ph">O que sua personagem faz?</div><button class="btn primary h44"><svg class="i"><use href="#i-send"/></svg>Enviar</button></div>
+        <span class="t14 muted">Enter envia · Shift+Enter pula linha</span>
+      </div>
+    </div>
+    <div>
+      <p class="cap">Nesta fase</p>
+      <div class="cmp mob w304">
+        <div class="top"><button class="btn type action"><svg class="i"><use href="#i-foot"/></svg>Ação<svg class="i"><use href="#i-swap"/></svg></button><button class="btn outline"><svg class="i"><use href="#i-users"/></svg>Para: Todos<svg class="i"><use href="#i-chevdown"/></svg></button></div>
+        <div class="box ph">O que sua personagem faz?</div>
+        <div class="acts"><button class="btn outline icon solid" aria-label="Adicionar ação ou fala"><svg class="i"><use href="#i-plus"/></svg></button><span class="end"><button class="btn primary off"><svg class="i"><use href="#i-send"/></svg>Enviar</button></span></div>
+        <span class="t14 muted">Use + para juntar outra ação ou fala.</span><span class="t14 muted">Segure uma mensagem para responder.</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
