@@ -19,6 +19,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **ACCS-08**: Para entrar no app a pessoa cria uma conta com e-mail e senha (cadastro, entrar, sair, esqueci a senha)
 - [ ] **ACCS-09**: A pessoa também pode entrar com Discord ou com Google, ligados à mesma conta
 - [ ] **ACCS-10**: A mesma conta funciona em vários aparelhos ao mesmo tempo, com todas as mesas e o mesmo nome
+- [ ] **ACCS-11**: Quem já tem lugar numa mesa pelo navegador leva esse lugar para o app instalado com "Abrir no app", sem código do mestre; vale também para o mestre *(acrescentado pela autora na discussão da Fase 3, 2026-12-24; as contas da Phase 3.1 substituem)*
 
 ### Feed da sessão
 
@@ -39,6 +40,9 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **DICE-04**: Mestre rola em segredo (só ele vê o resultado) e revela depois para todos
 - [ ] **DICE-05**: Mestre pede um teste a um jogador com dificuldade guardada antes; o jogador resolve com um clique e o cartão diz sucesso ou falha
 - [ ] **DICE-06**: Os dados animam na tela reproduzindo o resultado que o servidor já decidiu
+- [ ] **DICE-09**: Mestre anula uma rolagem (de jogador ou dele), sem desfazer; o cartão continua no feed, marcado como anulado e com o número legível
+- [ ] **DICE-10**: Mestre põe uma dificuldade opcional nas próprias rolagens, visível ou escondida para os jogadores, e o cartão diz sucesso ou falha
+- [ ] **DICE-11**: Mestre pede um teste resistido entre um jogador e um NPC ou entre dois jogadores, e o cartão diz quem ganhou ou que houve empate *(último plano da Phase 3; pode passar para a fase seguinte sem travar a fase)*
 
 ### Modelos de ficha e fichas
 
@@ -158,6 +162,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACCS-08 | Phase 3.1 | Pending |
 | ACCS-09 | Phase 3.1 | Pending |
 | ACCS-10 | Phase 3.1 | Pending |
+| ACCS-11 | Phase 3 | Pending |
 | FEED-01 | Phase 1 | Complete |
 | FEED-02 | Phase 1 | Complete |
 | FEED-03 | Phase 2 | Complete |
@@ -172,6 +177,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DICE-04 | Phase 3 | Pending |
 | DICE-05 | Phase 3 | Pending |
 | DICE-06 | Phase 3 | Pending |
+| DICE-09 | Phase 3 | Pending |
+| DICE-10 | Phase 3 | Pending |
+| DICE-11 | Phase 3 | Pending |
 | SHEET-01 | Phase 4 | Pending |
 | SHEET-02 | Phase 4 | Pending |
 | SHEET-03 | Phase 4 | Pending |
@@ -212,15 +220,16 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 **Coverage:**
 
-- v1 requirements: 61 total
-- Mapped to phases: 61
+- v1 requirements: 65 total
+- Mapped to phases: 65
 - Unmapped: 0 ✓
 
 **Mapping notes:**
 
+- DICE-09, DICE-10, DICE-11 and ACCS-11 were added by the author in the Phase 3 discussion (2026-12-24). DICE-07 and DICE-08 are v2, so the v1 numbering continues at DICE-09. DICE-11 is the last plan of Phase 3 and may move to the next phase; no success criterion depends on it.
 - ACCS-01 is mapped to Phase 4 because its literal condition (create the table *with the system's sheet template*) is only verifiable once the built-in templates exist; Phases 1-3 create tables with a name only.
 - PLAT-03, PLAT-05 and PLAT-06 are constraints: they are owned by the mapped phase and must stay true in every later phase.
 
 ---
 *Requirements defined: 2026-12-15*
-*Last updated: 2026-12-17 after Phase 2 discussion (ACCS-08..10 for inserted Phase 3.1, FEED-04 widened, account line removed from Out of Scope)*
+*Last updated: 2026-12-24 after Phase 3 discussion (DICE-09..11 and ACCS-11 added to Phase 3)*

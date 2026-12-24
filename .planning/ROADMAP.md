@@ -189,7 +189,8 @@ Plans:
 **Goal**: Os amigos instalam o app no próprio Windows e jogam uma cena com dados rolados pelo servidor, que ninguém forja nem repete, incluindo rolagens secretas do mestre e testes pedidos por ele.
 **Mode:** mvp
 **Depends on**: Phase 2
-**Requirements**: DICE-01, DICE-02, DICE-03, DICE-04, DICE-05, DICE-06, PLAT-01, PLAT-02, PLAT-04
+**Requirements**: DICE-01, DICE-02, DICE-03, DICE-04, DICE-05, DICE-06, DICE-09, DICE-10, DICE-11, ACCS-11, PLAT-01, PLAT-02, PLAT-04
+**Scope note** (autora, 2026-12-24): DICE-09 (anular rolagem), DICE-10 (dificuldade na rolagem do mestre), DICE-11 (teste resistido) e ACCS-11 (levar o lugar do navegador para o app) entraram na discussão da fase. DICE-11 é o último plano e pode passar para a fase seguinte sem travar esta: nenhum critério de sucesso nem outro plano depende dele.
 **Success Criteria** (what must be TRUE):
 
   1. Um participante rola uma expressão em notação (ex.: `2d20kh1+3`) e todos veem um cartão em linguagem simples com cada dado e o total, enquanto os dados animam mostrando o resultado que o servidor já decidiu; clique duplo ou reenvio depois de a rede cair nunca gera uma segunda rolagem.

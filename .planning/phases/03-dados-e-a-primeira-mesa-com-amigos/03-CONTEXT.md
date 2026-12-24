@@ -8,9 +8,9 @@
 
 Os participantes rolam dados que o servidor decide, e todos leem o resultado num cartão em linguagem simples. O mestre rola em segredo e revela depois, e pede testes que o jogador resolve com um clique. Os amigos instalam o app no Windows por uma página do próprio site, o link de convite abre o app, e o app se atualiza sozinho.
 
-Requisitos: DICE-01, DICE-02, DICE-03, DICE-04, DICE-05, DICE-06, PLAT-01, PLAT-02, PLAT-04.
+Requisitos: DICE-01, DICE-02, DICE-03, DICE-04, DICE-05, DICE-06, DICE-09, DICE-10, DICE-11, ACCS-11, PLAT-01, PLAT-02, PLAT-04.
 
-**Acréscimos da autora nesta discussão (não estão no REQUIREMENTS.md; não tratar como engano):** anular rolagem (D-15), dificuldade opcional na rolagem do mestre (D-24), teste resistido (D-25 a D-28) e levar o lugar do navegador para o app (D-37).
+**Acréscimos da autora nesta discussão (já no REQUIREMENTS.md e no ROADMAP.md):** anular rolagem (DICE-09, D-15), dificuldade opcional na rolagem do mestre (DICE-10, D-24), teste resistido (DICE-11, D-25 a D-28) e levar o lugar do navegador para o app (ACCS-11, D-37).
 
 Fora desta fase (não planejar aqui): ficha, bônus vindo da ficha e rolar clicando nela (Fase 4), contas (Fase 3.1), tela do mestre com a lista geral de pedidos pendentes (Fase 6, GM-05), notificações e bandeja (Fase 7), rolagem cega (DICE-07, v2) e aviso "o mestre rolou algo em segredo" (DICE-08, v2).
 
@@ -98,7 +98,7 @@ Fora desta fase (não planejar aqui): ficha, bônus vindo da ficha e rolar clica
 ### Escopo e requisitos
 - `.planning/ROADMAP.md` §"Phase 3: Dados e a primeira mesa com amigos": objetivo, 5 critérios, fundações, research flag e os **lembretes para a UI-SPEC** (botões um pouco menores no celular e menu de opções da mensagem no toque)
 - `.planning/ROADMAP.md` §"Cross-cutting Rules": teste em dois computadores com iniciante, mestre como assento, regras no `core`
-- `.planning/REQUIREMENTS.md`: DICE-01 a DICE-06, PLAT-01, PLAT-02, PLAT-04; DICE-07 e DICE-08 (v2, fora)
+- `.planning/REQUIREMENTS.md`: DICE-01 a DICE-06, DICE-09 a DICE-11, ACCS-11, PLAT-01, PLAT-02, PLAT-04; DICE-07 e DICE-08 (v2, fora)
 - `.planning/PROJECT.md`: Core Value, restrições e Key Decisions
 
 ### Fases anteriores
