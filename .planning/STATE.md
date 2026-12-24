@@ -4,10 +4,10 @@ current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
 stopped_at: 02-16 task 2 done (published), task 3 waits for the author (two-computer test)
-last_updated: "2026-12-24T04:03:26.222Z"
+last_updated: "2026-12-24T07:14:18.731Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 02 execution started
-state_head: d34c7e95cce5d238bce5cf9b6a5536becfda773c
+state_head: 2a9f95f8b493befaa4dd4de77d48a0032159c35f
 progress:
   total_phases: 8
   completed_phases: 1
@@ -204,6 +204,7 @@ None yet.
 | 8 | Nome de quem recuperou o lugar sem número: o lugar inativo é que leva o (2) (distinctNames, decisão da autora) | 2026-12-23 | 7d5c656 | — |
 | 9 | Ajustes pedidos no teste da Fase 2: balão Sessões que ficava preso, lápis de edição só no hover da mensagem, botão Voltar no lugar de Voltar sem abrir | 2026-12-24 | 5f9252a | — |
 | 10 | No toque, segurar a mensagem mostra as opções dela (lápis e futuras); dica Editar não fica presa depois de editar | 2026-12-24 | d34c7e9 | — |
+| 11 | Copiar texto da mensagem no toque, ao lado do lápis | 2026-12-24 | 2a9f95f | — |
 
 ### Roadmap Evolution
 

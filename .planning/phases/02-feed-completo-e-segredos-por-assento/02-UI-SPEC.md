@@ -450,8 +450,9 @@ Para o mestre conseguir focar nos sussurros sem que a conversa particular dos jo
 - com o **mouse** sobre a mensagem;
 - quando o **teclado** chega na opção (Tab);
 - no **toque**, ao segurar a mensagem por 0,5 s. Continuam à vista até um toque fora dela; arrastar para rolar não conta.
-- No toque, a mensagem que tem opções não seleciona texto (é o mesmo gesto); as outras continuam selecionáveis para copiar.
-- No código: `MessageArticle` em volta da mensagem, `MESSAGE_ACTION` e `MESSAGE_ACTION_CLASS` (`features/feed/messageAction.ts`) no botão.
+- No toque, a mensagem que tem opções não seleciona texto (é o mesmo gesto). Por isso ela ganha **"Copiar texto"** (ícone `Copy`, 44px, antes do lápis), que copia a mensagem inteira: `Check` por 2 s e "Copiado!" para leitor de tela; se falhar, "Não deu para copiar." (`--destructive`) no cabeçalho. Com o mouse o botão não existe, porque o texto se seleciona normalmente. As mensagens sem opções continuam selecionáveis.
+- Para a próxima UI-SPEC: com mais opções, os ícones de 44px não cabem no cabeçalho em tela de celular. Já hoje, na narração editada, eles descem para uma segunda linha, que fica vazia enquanto estão escondidos. Avaliar uma barra flutuante ou um menu ao segurar.
+- No código: opção nova entra em `MessageActions`; `MessageArticle` em volta da mensagem, `MESSAGE_ACTION` e `MESSAGE_ACTION_CLASS` (`features/feed/messageAction.ts`) no botão.
 
 **Edição no lugar:**
 - O texto da mensagem vira um `Textarea` do mesmo tamanho de fonte do texto original (Body 16/24 na história, Label 14/20 na Conversa), preenchido, com o cursor no fim, 1 a 12 linhas.
