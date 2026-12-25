@@ -3,7 +3,7 @@
 ## Design Direction
 Visual padrão novo para o app, com mais personalidade que o atual (escuro, com uma opção clara em teste). Mudam cor, fonte e forma
 (cantos, bordas, sombras, transparência). Nada muda de lugar. As paletas que não ganharem podem virar
-temas de campanha na Fase 5.
+temas de campanha na Fase 5 (lista em `.planning/seeds/SEED-004-temas-visuais-da-campanha.md`).
 
 ## Reference Points
 Dezesseis imagens da autora (2026-12-24). Rodada 1: três de forma (painel com vidro e cápsulas, menu lateral grafite com
@@ -15,4 +15,4 @@ entrou um formato pixelado, sem referência.
 
 | # | Name | Design Question | Winner | Tags |
 |---|------|----------------|--------|------|
-| 001 | paleta-e-formato | Que paleta e que formato viram o visual padrão? | — | paleta, tipografia, forma, tema |
+| 001 | paleta-e-formato | Que paleta e que formato viram o visual padrão? | Estrelas + Vela | paleta, tipografia, forma, tema |

@@ -282,6 +282,8 @@ Plans:
   4. O mestre escolhe o tema da campanha e todos veem a mesa com esse visual com cara de jogo, sem nenhum controle necessário escondido ou ilegível (contraste conferido).
   5. Teste em dois computadores: um amigo iniciante adiciona uma perícia a um modelo sem ajuda e a vê aparecer na ficha.
 
+**Temas já escolhidos pela autora** (2026-12-25): formatos Cápsula, Aurora e Blocos; paletas Hora azul e Café e pêssego, além do padrão Estrelas + Vela. Detalhes e as outras ideias em `.planning/seeds/SEED-004-temas-visuais-da-campanha.md`.
+
 **Plans**: TBD
 **UI hint**: yes
 
