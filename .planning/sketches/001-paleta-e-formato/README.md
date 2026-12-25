@@ -32,7 +32,8 @@ O `02.1-UI-PREVIEW.html` original está no commit `0e621d3` e não foi alterado.
 - **Aurora:** superfícies chapadas; um degradê claro de três cores no cabeçalho, no "Enviar" e na aba ativa, Figtree.
 - **Blocos:** cartões chapados com uma cor por tipo, barra lateral em cápsula, botões de ícone redondos, DM Sans.
 - **Pixel:** a rodada 3 (`fdd0dca`) com as bordas da rodada 4. Linha de 1px que perde força no meio e ramo só nos cantos.
-  Paisagem no cabeçalho, vela na barra (só a chama se mexe) e pontilhado acima da caixa de escrever.
+  Paisagem no cabeçalho, vela na barra e pontilhado acima da caixa de escrever.
+  Movimento em passos de pixel: três estrelas piscam, a chaminé solta fumaça, a janela da torre apaga por uns 3 s a cada 19 s e a chama da vela oscila.
 
 "Reduzir movimento" no sistema para todas as animações. Os enfeites não aparecem no celular.
 Saíram a pedido da autora: Grafite (`6c6b28b`), Vidro e Blocos claro (`formatos-guardados.css`).
@@ -68,7 +69,7 @@ para continuar distintos e legíveis.
   [Blake Crosley](https://blakecrosley.com/blog/pixel-art-interfaces-on-iphone)
 
 ## O que falta olhar
-- Pixel: a autora ainda não avaliou a rodada 6. A paisagem do cabeçalho ganha movimento?
+- Pixel: a autora ainda não avaliou a versão com movimento na paisagem.
 - Eclipse: o "Enviar" vermelho fica quase igual ao botão de encerrar sessão. Se virar tema, o botão de perigo precisa se distinguir
   por mais do que a cor.
 - Das paletas novas, quais viram tema na Fase 5?
