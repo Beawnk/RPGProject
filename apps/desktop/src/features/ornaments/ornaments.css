@@ -1,0 +1,23 @@
+/*
+ * Ornaments (Phase 2.2 UI-SPEC "Enfeites"): sizes, places and colors. Every root has the class
+ * "ornament" and is mounted only while the person keeps "Enfeites" on, never hidden from here.
+ */
+
+/* Screens outside the table, narrow: the small moon beside the ⋯, above the card. */
+.outside-sky .moon {
+	position: absolute;
+	top: 8px;
+	right: 60px;
+	width: 32px;
+	overflow: visible;
+	fill: var(--deco-moon);
+	filter: drop-shadow(0 0 5px var(--deco-moon-glow));
+}
+
+@media (min-width: 72rem) {
+	.outside-sky .moon {
+		top: 104px;
+		right: 150px;
+		width: 84px;
+	}
+}

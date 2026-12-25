@@ -6,6 +6,8 @@
 //   diff <baseline.json>      measures again; exits 1 when something moved, appeared or disappeared
 //   shots [--out <dir>] [--only a,b] [--off] [--reduced] [--size WxH]
 //                             saves PNG files (--off: ornaments off; --reduced: reduced motion)
+//   ornaments [--only a,b]    exits 1 when turning the ornaments off moves anything, or when the
+//                             photos with and without them are equal (they are not being painted)
 //   themes                    exits 1 when a screen changes with the light or dark theme of the system
 // Screens: welcome, join, create, tables, table-gm, table-player.
 // UI_BROWSER points to another Chromium. Node built-ins only. Only the processes started here are
@@ -80,6 +82,7 @@ const MODES = {
 			size: { type: "string" },
 		},
 	},
+	ornaments: { run: runOrnaments, options: { only: { type: "string" } } },
 	themes: { run: runThemes, options: {} },
 };
 
@@ -96,10 +99,13 @@ function fail(message) {
 }
 
 function usage(problem) {
-	console.error(`${problem}\nuso: node scripts/ui-measure.mjs <layout|diff|shots|themes>`);
+	console.error(
+		`${problem}\nuso: node scripts/ui-measure.mjs <layout|diff|shots|ornaments|themes>`,
+	);
 	console.error("  layout --out <arquivo>");
 	console.error("  diff <referencia.json>");
 	console.error("  shots [--out <pasta>] [--only a,b] [--off] [--reduced] [--size LxA]");
+	console.error("  ornaments [--only a,b]");
 	console.error("  themes");
 	console.error(`telas: ${Object.keys(SCREENS).join(", ")}`);
 	process.exit(2);
@@ -655,10 +661,16 @@ async function runDiff(_options, file) {
 	});
 }
 
-async function runShots({ out, only, off = false, reduced = false, size }) {
+/** The screens of --only, or undefined for all of them. */
+function screensOf(only) {
 	const names = only?.split(",");
-	const unknown = names?.filter((name) => !(name in SCREENS)) ?? [];
+	const unknown = names?.filter((name) => !Object.hasOwn(SCREENS, name)) ?? [];
 	if (unknown.length > 0) usage(`tela desconhecida: ${unknown.join(", ")}`);
+	return names;
+}
+
+async function runShots({ out, only, off = false, reduced = false, size }) {
+	const names = screensOf(only);
 	const match = size === undefined ? null : /^(\d{2,4})x(\d{2,4})$/.exec(size);
 	if (size !== undefined && !match) usage(`tamanho inválido: ${size} (exemplo: 740x420)`);
 	const sizes = match ? [[Number(match[1]), Number(match[2])]] : SIZES;
@@ -674,6 +686,34 @@ async function runShots({ out, only, off = false, reduced = false, size }) {
 			console.log(file);
 		}
 		return 0;
+	});
+}
+
+async function runOrnaments({ only }) {
+	const names = screensOf(only);
+	return withApp(async ({ open, photo }) => {
+		const problems = [];
+		let count = 0;
+		for (const { name, size, id } of cases(names)) {
+			count++;
+			// Still drawings, so the only difference between the two photos is the ornaments.
+			const on = await open(name, size, { reduced: true });
+			const onPhoto = await photo();
+			const off = await open(name, size, { reduced: true, off: true });
+			const offPhoto = await photo();
+			for (const key of new Set([...Object.keys(on), ...Object.keys(off)])) {
+				if (JSON.stringify(on[key]) === JSON.stringify(off[key])) continue;
+				const [before, after] = [on, off].map((rects) => (rects[key] ? show(rects[key]) : "nada"));
+				problems.push(`${id}: ${key} com enfeites ${before}, sem enfeites ${after}`);
+			}
+			if (onPhoto.equals(offPhoto)) problems.push(`${id}: nenhum enfeite aparece na foto`);
+		}
+		if (problems.length === 0) {
+			ok(`${count} casos: os enfeites aparecem, e desligar não move nada`);
+			return 0;
+		}
+		for (const line of problems) console.log(`  ${line}`);
+		return fail("os enfeites movem a tela ou não aparecem");
 	});
 }
 

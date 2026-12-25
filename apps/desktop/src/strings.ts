@@ -12,6 +12,11 @@ export const strings = {
 		close: "Fechar",
 		back: "Voltar",
 	},
+	/** Phase 2.2 D-04: the "⋯" of every screen (accessible name and Tooltip) and its own item. */
+	menu: {
+		label: "Mais opções",
+		ornaments: "Enfeites",
+	},
 	identity: {
 		nameLabel: "Seu nome",
 		nameHelper: "É assim que o grupo vai ver você. Dá para mudar depois.",

@@ -1,5 +1,29 @@
 import { platform } from "@/platform";
 
+/**
+ * D-06: whether this person wants the ornaments, on this device. No server host in the key: the
+ * choice is not about one server.
+ */
+const ORNAMENTS_KEY = "rpg.ornaments";
+
+/** Only the exact text "off" means off: missing, damaged or out of reach reads as on. */
+export function getOrnaments(): boolean {
+	try {
+		return localStorage.getItem(ORNAMENTS_KEY) !== "off";
+	} catch {
+		return true;
+	}
+}
+
+/** Best effort: without storage the choice lasts until the app closes, and nothing is said. */
+export function setOrnaments(on: boolean): void {
+	try {
+		localStorage.setItem(ORNAMENTS_KEY, on ? "on" : "off");
+	} catch {
+		// What is on screen does not depend on the write.
+	}
+}
+
 /** Non-secret client state, scoped by server host like the token (D-13 last opened table). */
 function lastTableKey(): string {
 	return `rpg.lastTableId@${platform.serverHost()}`;

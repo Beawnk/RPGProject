@@ -3,6 +3,7 @@ import { setUnauthorizedHandler } from "@/services/api";
 import { composerReducer } from "./composerSlice";
 import { connectionReducer } from "./connectionSlice";
 import { forgetDevice, identityReducer } from "./identitySlice";
+import { preferencesReducer } from "./preferencesSlice";
 import { tableReducer } from "./tableSlice";
 import { tablesReducer } from "./tablesSlice";
 
@@ -15,6 +16,7 @@ export function makeStore() {
 			tables: tablesReducer,
 			connection: connectionReducer,
 			composer: composerReducer,
+			preferences: preferencesReducer,
 		},
 	});
 }

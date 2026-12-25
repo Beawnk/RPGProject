@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./features/ornaments/ornaments.css";
 
 /*
  * Design tokens (01-UI-SPEC.md, dark theme only in Phase 1).
@@ -9,6 +10,8 @@
 :root {
 	color-scheme: dark;
 	--radius: 0.5rem;
+
+	--palette-tint: #b96248;
 
 	--background: #121212;
 	--foreground: #e8e8e8;
@@ -43,6 +46,22 @@
 	--feed-speech: #8fb3f0;
 	/* Neutral on purpose: a whisper is a destination, not a type (Phase 2 D-03). */
 	--whisper-border: #6b6b6b;
+
+	/* Phase 2.2 (UI-SPEC "Céu"): the night behind every screen. Part of the theme, not an ornament. */
+	--sky:
+		radial-gradient(
+			45% 55% at 0% 100%,
+			color-mix(in srgb, var(--palette-tint) 34%, transparent),
+			transparent
+		),
+		radial-gradient(
+			50% 60% at 78% 0%,
+			color-mix(in srgb, var(--palette-tint) 30%, transparent),
+			transparent
+		),
+		var(--background);
+	--deco-moon: color-mix(in srgb, var(--feed-narration) 86%, #ffffff);
+	--deco-moon-glow: color-mix(in srgb, var(--feed-narration) 65%, transparent);
 }
 
 /* System font stacks, no downloaded font. --font-narration is reserved for Phase 5. */
@@ -100,6 +119,14 @@
 	}
 	body {
 		@apply bg-background text-foreground;
+	}
+	/* D-07: stays when the ornaments are off. A layer of its own, so nothing repaints on scroll. */
+	body::before {
+		content: "";
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+		background: var(--sky);
 	}
 }
 
