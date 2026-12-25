@@ -27,6 +27,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Mesa ao vivo** - Criar mesa, entrar por código e trocar narração e ações ao vivo, do app instalado e do navegador (completed 2026-12-17)
 - [ ] **Phase 2: Feed completo e segredos por assento** - Sussurros, OOC, edição, capítulos e reconexão sem perder nada, com cada assento recebendo só o que pode ver
 - [ ] **Phase 2.1: Mensagens em blocos e respostas** (INSERTED) - Ação e fala na mesma mensagem, sem ninguém cortar no meio, e responder a uma mensagem na história e na Conversa
+- [ ] **Phase 2.2: Visual padrão Estrelas** (INSERTED) - O app com o visual Estrelas + Vela e enfeites animados, que cada pessoa pode desligar
 - [ ] **Phase 3: Dados e a primeira mesa com amigos** - Dados no servidor (públicos, secretos, testes pedidos pelo mestre) e amigos instalando e atualizando o app
 - [ ] **Phase 3.1: Contas de usuário** (INSERTED) - Conta obrigatória com e-mail e senha, Discord ou Google, a mesma conta em vários aparelhos
 - [ ] **Phase 4: Fichas de personagem** - Modelos prontos (Ordem Paranormal e genérico), criação guiada, rolar clicando na ficha e glossário
@@ -210,6 +211,28 @@ Plans:
 
 **Foundations**: a mensagem é uma lista ordenada de blocos num evento só, pronta para a rolagem entrar como mais um tipo de bloco na Phase 3; a resposta guarda só a referência da original, nunca uma cópia do texto.
 
+### Phase 02.2: Visual padrão Estrelas (INSERTED)
+
+**Goal**: O app inteiro ganha o visual escolhido pela autora, Estrelas + Vela, com os enfeites animados ligados por padrão, e cada pessoa pode desligá-los e ficar só com o tema.
+**Mode:** mvp
+**Depends on**: Phase 2
+**Requirements**: PLAT-09
+**Success Criteria** (what must be TRUE):
+
+  1. Quem abre o app pela primeira vez vê todas as telas (início, entrada na mesa, mesa, diálogos e menus) no visual Estrelas + Vela, sem nenhum controle fora do lugar de hoje.
+  2. Os enfeites vêm ligados: lua, estrelas que piscam, serra com a casa no fundo do feed e lampião na barra lateral, como no formato "Estrelas" do sketch 001.
+  3. A pessoa desliga os enfeites no app e fica só com o tema normal; a escolha vale só para ela e continua depois de fechar e reabrir, no app instalado e no navegador.
+  4. Com "reduzir movimento" ligado no sistema, nada se mexe, mesmo com os enfeites ligados.
+  5. Todo texto tem contraste mínimo de 4,5:1, inclusive por cima da serra com o feed cheio, e rolar o feed continua fluido num computador fraco com os enfeites ligados.
+  6. Teste em dois computadores: um amigo encontra a opção e desliga os enfeites sem ajuda.
+
+**Plans**: TBD
+**UI hint**: yes
+**Referência**: `.planning/sketches/001-paleta-e-formato/index.html` (abre em Estrelas + Vela; "Estrelas sem enfeites" é o tema com a opção desligada). Decisões em `SEED-004`.
+**A decidir na discussão da fase**: onde fica a opção de desligar; se a tela de celular ganha algum enfeite (no sketch não aparecem); a fonte Quicksand dentro do app (arquivo novo, aprovação da autora).
+**Foundations**: cores, fonte e forma saem de variáveis CSS, para a Phase 5 trocar o tema por campanha sem mexer nos componentes; os enfeites ficam num componente à parte, que some inteiro quando desligado.
+**Ordem com a Phase 2.1**: as duas só dependem da Phase 2. Fazer esta antes evita mexer duas vezes nas telas de blocos e respostas; nesse caso a seção Color da 02.1-UI-SPEC.md precisa ser atualizada. A autora ainda não decidiu a ordem.
+
 ### Phase 3: Dados e a primeira mesa com amigos
 
 **Goal**: Os amigos instalam o app no próprio Windows e jogam uma cena com dados rolados pelo servidor, que ninguém forja nem repete, incluindo rolagens secretas do mestre e testes pedidos por ele.
@@ -282,7 +305,7 @@ Plans:
   4. O mestre escolhe o tema da campanha e todos veem a mesa com esse visual com cara de jogo, sem nenhum controle necessário escondido ou ilegível (contraste conferido).
   5. Teste em dois computadores: um amigo iniciante adiciona uma perícia a um modelo sem ajuda e a vê aparecer na ficha.
 
-**Temas já escolhidos pela autora** (2026-12-25): formatos Cápsula, Aurora e Blocos; paletas Hora azul e Café e pêssego, além do padrão Estrelas + Vela. Detalhes e as outras ideias em `.planning/seeds/SEED-004-temas-visuais-da-campanha.md`.
+**Temas já escolhidos pela autora** (2026-12-25): formatos Cápsula, Aurora e Blocos; paletas Hora azul e Café e pêssego, além do padrão Estrelas + Vela (Phase 2.2). Detalhes e as outras ideias em `.planning/seeds/SEED-004-temas-visuais-da-campanha.md`.
 
 **Plans**: TBD
 **UI hint**: yes
@@ -326,13 +349,14 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 3.1 → 4 → 5 → 6 → 7
+Phases execute in numeric order: 1 → 2 → 2.1 → 2.2 → 3 → 3.1 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
 | 2. Feed completo e segredos por assento | 15/16 | In Progress|  |
 | 2.1. Mensagens em blocos e respostas | 0/TBD | Not started | - |
+| 2.2. Visual padrão Estrelas | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
 | 4. Fichas de personagem | 0/TBD | Not started | - |

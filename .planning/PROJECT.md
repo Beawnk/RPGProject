@@ -86,7 +86,7 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 | Caderno privado de pistas: o mestre só vê se o jogador compartilhar | Privacidade por padrão; o que for compartilhado vira contexto da IA no v2 | — Pending |
 | Presença tolera aba escondida: alarme de 150 s (antes 60 s) | O Chrome limita timers de aba escondida a ~1/min e o ping de 25 s atrasava; o custo aceito é notebook que dorme aparecer online por até 2,5 min (Fase 1, 2026-12-17) | ✓ Good |
 | Reconexão tolerante: só reconecta após 2 pongs perdidos, aviso com 3 s de carência | Em rede instável o app reconectava demais e piscava "reconectando"; o envio continua por HTTP idempotente durante a carência (Fase 1, 2026-12-17) | — Observar no próximo teste |
-| Visual padrão: formato Estrelas + paleta Vela | A autora comparou 7 formatos e 10 paletas no sketch 001 (2026-12-25). Os outros temas ficam no SEED-004, para a Fase 5 | — Pending (ainda não está no app) |
+| Visual padrão: Estrelas + Vela, com enfeites animados ligados por padrão e opção de desligar | A autora comparou formatos e paletas no sketch 001 e escolheu a versão com lua, estrelas, serra e lampião; quem se distrair desliga e fica com o tema normal (2026-12-25). Os outros temas ficam no SEED-004, para a Fase 5 | — Pending (Fase 2.2) |
 
 ## Evolution
 

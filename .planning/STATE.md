@@ -4,16 +4,16 @@ current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
 stopped_at: 02-16 task 2 done (published), task 3 waits for the author (two-computer test); Phase 2.1 UI-SPEC approved (plan it after Phase 2 closes); Phase 3 context gathered (03-CONTEXT.md)
-last_updated: "2026-12-24T10:21:15.600Z"
+last_updated: "2026-12-25T06:43:22.133Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 02 execution started
-state_head: 0e621d323e8ed9f5806bb754a1407b8fb78f2f80
+state_head: 840a02d7038647fc88b7b79455318aba51f9d15e
 progress:
-  total_phases: 9
+  total_phases: 10
   completed_phases: 1
   total_plans: 27
   completed_plans: 26
-  percent: 11
+  percent: 10
 ---
 
 # Project State
@@ -210,6 +210,7 @@ None yet.
 
 - Phase 3.1 inserted after Phase 3: Contas de usuário: conta obrigatória (e-mail e senha, Discord, Google), vários aparelhos por pessoa; decidido na discussão da Fase 2
 - Phase 2.1 inserted after Phase 2: Mensagens em blocos (ação + fala na mesma mensagem) e responder mensagens; decidido na discussão da Fase 3, antes dos dados para a rolagem já nascer como bloco
+- Phase 2.2 inserted after Phase 2: Visual padrão Estrelas + Vela no app, com enfeites ligados por padrão e opção de desligar
 
 ## Deferred Items
 
