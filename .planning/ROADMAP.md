@@ -26,8 +26,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Mesa ao vivo** - Criar mesa, entrar por código e trocar narração e ações ao vivo, do app instalado e do navegador (completed 2026-12-17)
 - [ ] **Phase 2: Feed completo e segredos por assento** - Sussurros, OOC, edição, capítulos e reconexão sem perder nada, com cada assento recebendo só o que pode ver
-- [ ] **Phase 2.1: Mensagens em blocos e respostas** (INSERTED) - Ação e fala na mesma mensagem, sem ninguém cortar no meio, e responder a uma mensagem na história e na Conversa
 - [ ] **Phase 2.2: Visual padrão Estrelas** (INSERTED) - O app com o visual Estrelas + Vela e enfeites animados, que cada pessoa pode desligar
+- [ ] **Phase 2.1: Mensagens em blocos e respostas** (INSERTED) - Ação e fala na mesma mensagem, sem ninguém cortar no meio, e responder a uma mensagem na história e na Conversa
 - [ ] **Phase 3: Dados e a primeira mesa com amigos** - Dados no servidor (públicos, secretos, testes pedidos pelo mestre) e amigos instalando e atualizando o app
 - [ ] **Phase 3.1: Contas de usuário** (INSERTED) - Conta obrigatória com e-mail e senha, Discord ou Google, a mesma conta em vários aparelhos
 - [ ] **Phase 4: Fichas de personagem** - Modelos prontos (Ordem Paranormal e genérico), criação guiada, rolar clicando na ficha e glossário
@@ -186,31 +186,6 @@ Plans:
 **UI hint**: yes
 **Foundations**: single `visibleTo(record, seat)` chokepoint on every outbound path (fan-out, catch-up, reads), automated player-payload leak test in CI, catch-up by `headSeq` (never by seq gaps), server-side read cursor per seat.
 
-### Phase 02.1: Mensagens em blocos e respostas (INSERTED)
-
-**Goal**: O jogador junta ações e falas numa mensagem só, que ninguém corta no meio, e qualquer participante responde a uma mensagem específica, na história e na Conversa.
-**Mode:** mvp
-**Depends on**: Phase 2
-**Requirements**: FEED-10, FEED-11
-**Success Criteria** (what must be TRUE):
-
-  1. Um jogador monta uma mensagem com vários blocos de ação e de fala, na ordem que quiser, e todos a recebem inteira, como uma mensagem só, mesmo com outra pessoa escrevendo ao mesmo tempo; o limite de 8.000 caracteres vale para a soma dos blocos.
-  2. O autor edita o texto de cada bloco, a ordem e os tipos não mudam, e as versões anteriores mostram a mensagem inteira; as mensagens antigas continuam legíveis e editáveis.
-  3. Qualquer participante responde a uma mensagem, na história ou na Conversa; a resposta mostra um trecho da original, que leva até ela.
-  4. A resposta a um sussurro vai só para quem está nele, o servidor recusa ampliar o público, e o teste automático de vazamento confere que ninguém de fora recebe a resposta nem o trecho.
-  5. Teste em dois computadores: um iniciante manda uma ação com uma fala na mesma mensagem e responde a uma mensagem, sem ajuda.
-
-**Plans**: TBD
-**UI hint**: yes
-**UI reminders** (autora, 2026-12-24, depois de testar no modo celular do navegador, com toque simulado; entram na UI-SPEC desta fase):
-
-  - Revisar o app em tela de celular: os botões estão um pouco grandes e devem ficar um pouco menores. Hoje quase todos têm 44px no toque; a UI-SPEC propõe o novo tamanho e pode manter a área de toque maior que o desenho do botão.
-  - Menu de opções da mensagem no toque, **quando houver mais do que as duas opções de hoje** (Copiar texto e Editar): ver "Opções de mensagem" em 02-UI-SPEC.md. Se esta fase não criar opção nova, passar este item para a fase seguinte com tela.
-
-  Responder (FEED-11) é a terceira opção, então o menu entra nesta fase.
-
-**Foundations**: a mensagem é uma lista ordenada de blocos num evento só, pronta para a rolagem entrar como mais um tipo de bloco na Phase 3; a resposta guarda só a referência da original, nunca uma cópia do texto.
-
 ### Phase 02.2: Visual padrão Estrelas (INSERTED)
 
 **Goal**: O app inteiro ganha o visual escolhido pela autora, Estrelas + Vela, com os enfeites animados ligados por padrão, e cada pessoa pode desligá-los e ficar só com o tema.
@@ -231,7 +206,32 @@ Plans:
 **Referência**: `.planning/sketches/001-paleta-e-formato/index.html` (abre em Estrelas + Vela; "Estrelas sem enfeites" é o tema com a opção desligada). Decisões em `SEED-004`.
 **A decidir na discussão da fase**: onde fica a opção de desligar; se a tela de celular ganha algum enfeite (no sketch não aparecem); a fonte Quicksand dentro do app (arquivo novo, aprovação da autora).
 **Foundations**: cores, fonte e forma saem de variáveis CSS, para a Phase 5 trocar o tema por campanha sem mexer nos componentes; os enfeites ficam num componente à parte, que some inteiro quando desligado.
-**Ordem com a Phase 2.1**: as duas só dependem da Phase 2. Fazer esta antes evita mexer duas vezes nas telas de blocos e respostas; nesse caso a seção Color da 02.1-UI-SPEC.md precisa ser atualizada. A autora ainda não decidiu a ordem.
+**Ordem**: vem antes da Phase 2.1, por decisão da autora (2026-12-25), para as telas de blocos e respostas já nascerem no visual novo. Ao fechar esta fase, atualizar a seção Color da `02.1-UI-SPEC.md` e a prévia, que ainda mostram o visual antigo.
+
+### Phase 02.1: Mensagens em blocos e respostas (INSERTED)
+
+**Goal**: O jogador junta ações e falas numa mensagem só, que ninguém corta no meio, e qualquer participante responde a uma mensagem específica, na história e na Conversa.
+**Mode:** mvp
+**Depends on**: Phase 2.2 (o visual padrão vem antes, decisão da autora em 2026-12-25)
+**Requirements**: FEED-10, FEED-11
+**Success Criteria** (what must be TRUE):
+
+  1. Um jogador monta uma mensagem com vários blocos de ação e de fala, na ordem que quiser, e todos a recebem inteira, como uma mensagem só, mesmo com outra pessoa escrevendo ao mesmo tempo; o limite de 8.000 caracteres vale para a soma dos blocos.
+  2. O autor edita o texto de cada bloco, a ordem e os tipos não mudam, e as versões anteriores mostram a mensagem inteira; as mensagens antigas continuam legíveis e editáveis.
+  3. Qualquer participante responde a uma mensagem, na história ou na Conversa; a resposta mostra um trecho da original, que leva até ela.
+  4. A resposta a um sussurro vai só para quem está nele, o servidor recusa ampliar o público, e o teste automático de vazamento confere que ninguém de fora recebe a resposta nem o trecho.
+  5. Teste em dois computadores: um iniciante manda uma ação com uma fala na mesma mensagem e responde a uma mensagem, sem ajuda.
+
+**Plans**: TBD
+**UI hint**: yes
+**UI reminders** (autora, 2026-12-24, depois de testar no modo celular do navegador, com toque simulado; entram na UI-SPEC desta fase):
+
+  - Revisar o app em tela de celular: os botões estão um pouco grandes e devem ficar um pouco menores. Hoje quase todos têm 44px no toque; a UI-SPEC propõe o novo tamanho e pode manter a área de toque maior que o desenho do botão.
+  - Menu de opções da mensagem no toque, **quando houver mais do que as duas opções de hoje** (Copiar texto e Editar): ver "Opções de mensagem" em 02-UI-SPEC.md. Se esta fase não criar opção nova, passar este item para a fase seguinte com tela.
+
+  Responder (FEED-11) é a terceira opção, então o menu entra nesta fase.
+
+**Foundations**: a mensagem é uma lista ordenada de blocos num evento só, pronta para a rolagem entrar como mais um tipo de bloco na Phase 3; a resposta guarda só a referência da original, nunca uma cópia do texto.
 
 ### Phase 3: Dados e a primeira mesa com amigos
 
@@ -306,6 +306,7 @@ Plans:
   5. Teste em dois computadores: um amigo iniciante adiciona uma perícia a um modelo sem ajuda e a vê aparecer na ficha.
 
 **Temas já escolhidos pela autora** (2026-12-25): formatos Estrelas, Cápsula, Aurora, Blocos e Pixel; paletas Vela, Hora azul, Café e pêssego, Rosa antigo, Anoitecer, Cerejeira, Amanhecer e Eclipse. O padrão é Estrelas + Vela (Phase 2.2). Detalhes e as ideias guardadas em `.planning/seeds/SEED-004-temas-visuais-da-campanha.md`.
+**Acessibilidade das fontes** (autora, 2026-12-25): tirar a fonte pixelada do formato Pixel e usar uma fonte amigável para dislexia em qualquer formato. Entra com os temas ou num update logo depois; ver `.planning/seeds/SEED-005-acessibilidade-das-fontes.md`.
 
 **Plans**: TBD
 **UI hint**: yes
@@ -349,14 +350,14 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 2.1 → 2.2 → 3 → 3.1 → 4 → 5 → 6 → 7
+Phases execute in this order (2.2 comes before 2.1 by the author's decision, 2026-12-25): 1 → 2 → 2.2 → 2.1 → 3 → 3.1 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
 | 2. Feed completo e segredos por assento | 15/16 | In Progress|  |
-| 2.1. Mensagens em blocos e respostas | 0/TBD | Not started | - |
 | 2.2. Visual padrão Estrelas | 0/TBD | Not started | - |
+| 2.1. Mensagens em blocos e respostas | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
 | 4. Fichas de personagem | 0/TBD | Not started | - |

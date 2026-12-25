@@ -133,6 +133,13 @@ Deferred to future release. Tracked but not in current roadmap.
 - **PLAT-07**: App mobile (Tauri) a partir do mesmo frontend
 - **PLAT-08**: Importar conteúdo do vault Obsidian (sistemas, campanha)
 
+### Acessibilidade
+
+Update de acessibilidade pedido pela autora em 2026-12-25; pode ser adiantado para a Phase 5 (SEED-005).
+
+- **A11Y-01**: Quem usa o formato Pixel pode trocar a fonte pixelada pela fonte comum, sem perder o resto do tema
+- **A11Y-02**: A pessoa pode usar uma fonte amigável para dislexia em qualquer formato
+
 ## Out of Scope
 
 Explicitly excluded. Documented to prevent scope creep.

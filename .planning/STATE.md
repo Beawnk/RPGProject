@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Feed completo e segredos por assento
 status: executing
-stopped_at: 02-16 task 2 done (published), task 3 waits for the author (two-computer test); Phase 2.1 UI-SPEC approved (plan it after Phase 2 closes); Phase 3 context gathered (03-CONTEXT.md)
+stopped_at: 02-16 task 2 done (published), task 3 waits for the author (two-computer test); Phase 2.2 (default look) comes next, before 2.1 (author, 2026-12-25); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)
 last_updated: "2026-12-25T06:43:22.133Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 02 execution started
@@ -210,7 +210,7 @@ None yet.
 
 - Phase 3.1 inserted after Phase 3: Contas de usuário: conta obrigatória (e-mail e senha, Discord, Google), vários aparelhos por pessoa; decidido na discussão da Fase 2
 - Phase 2.1 inserted after Phase 2: Mensagens em blocos (ação + fala na mesma mensagem) e responder mensagens; decidido na discussão da Fase 3, antes dos dados para a rolagem já nascer como bloco
-- Phase 2.2 inserted after Phase 2: Visual padrão Estrelas + Vela no app, com enfeites ligados por padrão e opção de desligar
+- Phase 2.2 inserted after Phase 2: Visual padrão Estrelas + Vela no app, com enfeites ligados por padrão e opção de desligar; roda antes da 2.1 (autora, 2026-12-25)
 
 ## Deferred Items
 
@@ -223,5 +223,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-24T10:21:15.336Z
-Stopped at: 02-16 task 2 done (published), task 3 waits for the author (two-computer test); Phase 2.1 UI-SPEC approved (plan it after Phase 2 closes); Phase 3 context gathered (03-CONTEXT.md)
+Stopped at: 02-16 task 2 done (published), task 3 waits for the author (two-computer test); Phase 2.2 (default look) comes next, before 2.1 (author, 2026-12-25); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)
 Resume file: .planning/phases/02-feed-completo-e-segredos-por-assento/.continue-here.md
