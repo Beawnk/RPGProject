@@ -21,3 +21,15 @@
 
 /* 10 Crepúsculo: #2B193D #2C365E #484D6D #4B8F8C #C5979D */
 [data-p="10"]{--bg:#1c1029;--card:#2b193d;--raised:#2c365e;--fg:#f1e6e8;--muted:#b9aabd;--primary:#7fc4c0;--fill:#4b8f8c;--onfill:#140a1e;--line:#42305a;--input:#5a5f85;--narr:#e6c398;--act:#e3a9b2;--spk:#9fb6f2;--bad:#ff8288;--warn:#f3c97c;--tint:#3d7674;--a1:#3f7a77;--a2:#8a5a64;--a3:#484d6d;--whisper:#8280a2}
+
+/* 13 Pátina: #f7f3f4 #e4d3d6 #bee0d5 #cb9ca3 #88b8ab */
+[data-p="13"]{--bg:#121a19;--card:#1c2927;--raised:#2a3b38;--fg:#f7f3f4;--muted:#a9b9b5;--primary:#bee0d5;--fill:#88b8ab;--onfill:#0e1615;--line:#344846;--input:#4e6b64;--narr:#e3cf9f;--act:#e2acb3;--spk:#a5cbe8;--tint:#4b7268;--a1:#7c4f57;--a2:#3f6a60;--a3:#4d5a72;--whisper:#6f8b84;--bad:#ff858a;--warn:#f3c97c}
+
+/* 14 Damasco: #290024 #775533 #d4954d #e3dea4 #f2f5e2 */
+[data-p="14"]{--bg:#1c0019;--card:#290024;--raised:#42193a;--fg:#f2f5e2;--muted:#c6b5ab;--primary:#dfa562;--fill:#d4954d;--onfill:#290024;--line:#4d2a45;--input:#775533;--narr:#e3dea4;--act:#f0a08c;--spk:#b6bdf2;--tint:#775533;--a1:#7a4f26;--a2:#6a3560;--a3:#4a4f7a;--whisper:#9a7a5c;--bad:#ff858a;--warn:#f3c97c}
+
+/* 16 Manuscrito: #492e27 #8a4939 #7a303c #c29a6d #f0e1c9 */
+[data-p="16"]{--bg:#1c110f;--card:#2c1c18;--raised:#492e27;--fg:#f0e1c9;--muted:#c8ae98;--primary:#d6ac7b;--fill:#c29a6d;--onfill:#1c110f;--line:#4d332b;--input:#6e4636;--narr:#e9cc93;--act:#eb9b9c;--spk:#acc4e0;--tint:#8a4939;--a1:#8a4939;--a2:#7a303c;--a3:#4b5a6e;--whisper:#99705c;--bad:#ff858a;--warn:#f3c97c}
+
+/* 19 Lago: #0e1719 #1c2d2a #3b4a38 #6b765c #baba9e */
+[data-p="19"]{--bg:#0e1719;--card:#1c2d2a;--raised:#2b3d35;--fg:#eeeddc;--muted:#aab39d;--primary:#baba9e;--fill:#baba9e;--onfill:#0e1719;--line:#33463c;--input:#55654f;--narr:#e2cc90;--act:#e6b3a3;--spk:#9ccbd6;--tint:#4a5c46;--a1:#5a6a45;--a2:#7a5544;--a3:#3b6068;--whisper:#7c886c;--bad:#ff858a;--warn:#f3c97c}
