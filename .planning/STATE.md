@@ -1,17 +1,17 @@
 ---
 gsd_state_version: 1.0
-current_phase: 02
-current_phase_name: Feed completo e segredos por assento
+current_phase: 02.2
+current_phase_name: visual-padrao-estrelas
 status: executing
-stopped_at: "Phase 2.2 UI-SPEC approved (02.2-UI-SPEC.md, 02.2-UI-PREVIEW.html), next: /gsd-plan-phase 2.2; 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)"
-last_updated: "2026-12-25T15:43:26.727Z"
-last_activity: 2026-12-23
-last_activity_desc: Phase 02 execution started
-state_head: 76f194fc3a73c909a8f129e17d7fa43fdce81b0f
+stopped_at: "Phase 2.2 planned (12 plans, 8 waves, checker: 0 blockers), next: /gsd-execute-phase 2.2; 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)"
+last_updated: "2026-12-25T16:49:08.187Z"
+last_activity: 2026-12-25
+last_activity_desc: Phase 02.2 planned
+state_head: 09ce6762d7d4e606397f5a3cdce7df85ddfadd8e
 progress:
   total_phases: 10
   completed_phases: 1
-  total_plans: 27
+  total_plans: 39
   completed_plans: 26
   percent: 10
 ---
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 
 ## Current Position
 
-Phase: 02 (Feed completo e segredos por assento) — EXECUTING
-Plan: 16 of 16
+Phase: 02.2 (visual-padrao-estrelas) — READY TO EXECUTE
+Plan: 0 of 12
 Status: Ready to execute
-Last activity: 2026-12-23 — Phase 02 execution started
+Last activity: 2026-12-25 — Phase 02.2 planned (Phase 02 still has 02-16 open)
 
 Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of the planned phases)
 
@@ -186,6 +186,12 @@ None yet.
 
 - [Phase 2]: REVIEW IN-03 (inbound frames) is closed by 02-05; revisit any other open IN-* finding that touches the feed before the phase ends.
 - [Phase 2]: Reconnect tuning (2 missed pongs + 3 s grace) is unobserved on a flaky network with a second player; check it in the next two-person test.
+- [Phase 2.2]: plan-checker warnings, plans left as they are (author's rule: replan only for blockers); pass them to the executors:
+  - 02.2-06 Task 1 leaves apps/desktop/src/routes/TableScreen.test.tsx failing until Task 2 (menu label, ⋯ shown to everybody): update that file in Task 1 and run it in its verify.
+  - 02.2-02 Task 2: tabs.tsx also has `focus-visible:outline-1 focus-visible:outline-ring`, which would keep a 1px focus outline on the tabs: remove both classes and check the focus of a tab on table-gm.
+  - 02.2-09 Task 2: when the run with ornaments off breaks an absolute performance limit too, report it as the app's own cost and judge the ornaments by the difference.
+  - 02.2-11 Task 2: the verify is written for the .woff2; if the author picks the .ttf, check that path and 124,824 bytes instead.
+  - 02.2-12 Task 1: check:pins does not prove that no dependency came in; also diff package.json, apps/desktop/package.json and package-lock.json against the start of the phase (09ce676).
 - [Phase 3]: Smart App Control / Kaspersky behavior on friends' machines is only known at the install rehearsal (on the author's machine Kaspersky put the exe in its restricted group until marked trusted; the friend played through the web build, so no friend has installed yet); the updater private key + password must be backed up outside the repo and the vaults.
 - [Phase 4]: Template schema + safe evaluator need the two-system spike (Ordem Paranormal + generic as JSON) before any sheet UI.
 - [Phase 7]: WebView2 hidden in the tray holding a WebSocket is unverified; spike before relying on tray toasts.
@@ -223,5 +229,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-25T15:43:26.317Z
-Stopped at: Phase 2.2 UI-SPEC approved (02.2-UI-SPEC.md, 02.2-UI-PREVIEW.html), next: /gsd-plan-phase 2.2; 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)
-Resume file: .planning/phases/02.2-visual-padrao-estrelas/02.2-UI-SPEC.md
+Stopped at: Phase 2.2 planned (12 plans, 8 waves, checker: 0 blockers), next: /gsd-execute-phase 2.2; 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)
+Resume file: .planning/phases/02.2-visual-padrao-estrelas/02.2-01-PLAN.md

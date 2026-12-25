@@ -201,7 +201,46 @@ Plans:
   5. Todo texto tem contraste mínimo de 4,5:1, inclusive por cima da serra com o feed cheio, e rolar o feed continua fluido num computador fraco com os enfeites ligados.
   6. Teste em dois computadores: um amigo encontra a opção e desliga os enfeites sem ajuda.
 
-**Plans**: TBD
+**Plans:** 12 plans
+
+Plans:
+
+**Wave 1**
+
+- [ ] 02.2-01-PLAN.md — Retrato das medidas de hoje e o primeiro caminho inteiro: céu e lua em Boas-vindas, que o ⋯ desliga
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 02.2-02-PLAN.md — As variáveis de Vela e Estrelas, provadas por teste de contraste, e os controles nas cores novas
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 02.2-03-PLAN.md — Diálogos, menus e telas de fora no formato Estrelas
+- [ ] 02.2-04-PLAN.md — A mesa por fora: painéis, trilho e abas
+- [ ] 02.2-05-PLAN.md — A mesa por dentro: mensagens, cores das pessoas e ordem de chegada
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 02.2-06-PLAN.md — O ⋯ com "Enfeites" em todas as telas, para todos
+- [ ] 02.2-07-PLAN.md — O céu completo nas telas de fora
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 02.2-08-PLAN.md — A mesa com lua, serra e lampião, no computador e na tela estreita
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 02.2-09-PLAN.md — Pausa com a janela escondida ou minimizada e a medida de desempenho
+- [ ] 02.2-10-PLAN.md — O contrato e a prévia da Fase 2.1 no visual novo
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 02.2-11-PLAN.md — A Quicksand no repositório, com o ok da autora antes de baixar
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 02.2-12-PLAN.md — Conferência geral, publicação com aprovação e teste em dois computadores
+
 **UI hint**: yes
 **Referência**: `.planning/sketches/001-paleta-e-formato/index.html` (abre em Estrelas + Vela; "Estrelas sem enfeites" é o tema com a opção desligada). Decisões em `SEED-004`.
 **Decidido na discussão** (2026-12-25, `02.2-CONTEXT.md` e sketch 002): a opção fica no menu ⋯, em todas as telas e para todos; as telas de fora da mesa ganham o céu completo; a mesa no celular ganha lampião, estrelas e uma lua apagada no fundo do feed, sem serra; a Quicksand entra como arquivo no repositório.
@@ -356,7 +395,7 @@ Phases execute in this order (2.2 comes before 2.1 by the author's decision, 202
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
 | 2. Feed completo e segredos por assento | 15/16 | In Progress|  |
-| 2.2. Visual padrão Estrelas | 0/TBD | Not started | - |
+| 2.2. Visual padrão Estrelas | 0/12 | Not started | - |
 | 2.1. Mensagens em blocos e respostas | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
