@@ -30,22 +30,40 @@ O `02.1-UI-PREVIEW.html` original está no commit `0e621d3` e não foi alterado.
 - **4 Aurora:** superfícies chapadas e sem bordas; um degradê claro de três cores no cabeçalho, no "Enviar" e na aba ativa, Figtree.
 - **5 Blocos:** cartões chapados com uma cor por tipo (narração, ação, fala), barra lateral em cápsula, botões de ícone redondos, DM Sans.
 - **6 Blocos claro:** o mesmo 5 em fundo claro, como na referência. As cores claras são derivadas da paleta escolhida.
-- **7 Pixel (rodada 3):** refeito porque a primeira versão cansava a vista (letra grossa em tudo, molduras claras de 2px, fundo
-  quadriculado; está no commit `2dc993f`). Agora: linha de 1px um tom acima do painel, canto em degrau, ícones de linha 16x16,
-  DotGothic16 só em textos curtos (nome, botão, aba) e VT323 no título. Personalidade: casarão, pinheiros e lua no
-  cabeçalho, vela na barra lateral (a chama troca a cada 1,2 s e para com "reduzir movimento"), cruzes nos cantos da
-  narração e pontilhado no rodapé do feed.
+- **3B Estrelas vivo (rodada 4, experimento):** o mesmo 3 com enfeites: lua, estrelas que piscam devagar, serra com pinheiros
+  e uma casa com janelas acesas e fumaça no fundo do feed, lampião na barra lateral e uma estrela cadente a cada 26 s.
+  O 3 original continua separado, sem mudança.
+- **7 Pixel (rodada 4):** bordas e fontes refeitas pelas referências da autora (dois kits de interface de fantasia). Linha de 1px
+  que perde força no meio, ramo com voluta só nos cantos dos painéis, narração como faixa que some dos lados, botões com base de 3px.
+  A paisagem e a vela da rodada 3 ficaram. Versões anteriores: `2dc993f` (rodada 2) e `fdd0dca` (rodada 3).
+  Os enfeites foram desenhados para o sketch; nada foi copiado dos kits, que são pagos.
+
+"Reduzir movimento" no sistema para todas as animações. Os enfeites não aparecem no celular.
+
+## Fonte do Pixel
+`mesa-gotica-pixel.ttf` (embutida no `index.html`) foi gerada para o sketch: Grenze Gotisch em pixels, no tamanho nativo de 18px.
+As maiúsculas que confundiam (o "L" parecia "C", o "A" parecia "R", o "T" parecia "C") vieram da Grenze, da mesma família.
+Tem os acentos do português. As duas são livres (SIL Open Font License 1.1, https://openfontlicense.org), e a derivada segue
+a mesma licença: se for para o app, o texto da licença vai junto. Usar em 18px ou 36px, e só em textos curtos.
 
 O Grafite (rodada 1) saiu a pedido da autora; está no commit `6c6b28b`.
 
 ## Paletas
-1 Alta costura · 2 Água-viva · 3 Aquário · 4 Vela · 5 Hora azul · 6 Vinho · 7 Peônia · 8 Café e pêssego · 9 Ameixa · 10 Crepúsculo
+**Escolhidas:** Vela (padrão), Hora azul, Café e pêssego.
+**Em teste (rodada 4, anexos 3 a 11):** Sorvete · Rosa antigo · Pátina · Damasco · Anoitecer · Manuscrito · Cerejeira · Amanhecer · Lago
+
+As não escolhidas saíram da página e estão em `paletas-guardadas.css`, prontas para colar de volta: Alta costura, Água-viva,
+Aquário, Vinho, Peônia, Ameixa e Crepúsculo.
+
+Os códigos dos anexos são a base. Fundos escuros, texto secundário, narração, ação, fala, erro e aviso foram derivados,
+para continuar distintos e legíveis.
 
 Os códigos dos anexos são a base. Texto secundário, narração, ação, fala, erro e aviso foram derivados,
 para continuar distintos e legíveis.
 
 ## O que foi medido
-- Contraste de cada texto contra os pixels do fundo, nos 7 formatos com as 11 paletas (77 combinações): pior caso 4,55:1 (mínimo 4,5:1). O Pixel novo: pior caso 4,93:1.
+- Contraste de cada texto contra os pixels do fundo, nos 8 formatos (e no visual atual) com as 13 paletas da página: pior caso
+  4,59:1 (mínimo 4,5:1); Pixel 5,21:1; Estrelas vivo 5,28:1. Texto por cima da serra, com o feed cheio: pior caso 6,16:1.
   Fora da medição: botões desligados, a lista de sessões e o menu "+" abertos, e a opção de fonte com serifa.
 - Posição e tamanho das áreas, no desktop e no celular: iguais ao atual. Só a largura do "Enviar" muda, até 5px, por causa da fonte.
 - Nos formatos 5 e 6 a ação ganha fundo, então cada bloco de ação fica 16px mais alto.
@@ -59,6 +77,7 @@ para continuar distintos e legíveis.
   [Blake Crosley](https://blakecrosley.com/blog/pixel-art-interfaces-on-iphone)
 
 ## O que olhar
-- O "Enviar" se destaca? Nas paletas neutras (1, 2, 3 e 7) ele fica mais discreto, menos no 4 e no 6.
+- O "Enviar" se destaca? Na Cerejeira e no Lago ele fica mais discreto.
+- Os enfeites do 3B distraem numa conversa longa?
 - Dá para diferenciar narração, ação e fala de relance?
 - Cansa numa sessão de 3 horas?

@@ -26,10 +26,17 @@ Tudo está em `.planning/sketches/001-paleta-e-formato/index.html` (abrir no nav
 - **Formatos:** Cápsula (f2), Aurora (f4), Blocos (f5)
 - **Paletas:** Hora azul (p5), Café e pêssego (p8)
 
+## Em teste (rodada 4, a autora ainda vai escolher)
+
+- **Formatos:** Estrelas vivo (f8, o padrão com enfeites e movimento) e Pixel (f7, gótico)
+- **Paletas:** Sorvete (p11), Rosa antigo (p12), Pátina (p13), Damasco (p14), Anoitecer (p15), Manuscrito (p16),
+  Cerejeira (p17), Amanhecer (p18), Lago (p19)
+
 ## Ideias para depois
 
-- **Formatos:** Vidro (f1), Blocos claro (f6), Pixel (f7, refeito na rodada 3; a autora ainda não avaliou a versão nova)
-- **Paletas:** Alta costura (p1), Água-viva (p2), Aquário (p3), Vinho (p6), Peônia (p7), Ameixa (p9), Crepúsculo (p10)
+- **Formatos:** Vidro (f1), Blocos claro (f6)
+- **Paletas**, fora da página, em `.planning/sketches/001-paleta-e-formato/paletas-guardadas.css`: Alta costura (p1),
+  Água-viva (p2), Aquário (p3), Vinho (p6), Peônia (p7), Ameixa (p9), Crepúsculo (p10)
 - **Fora:** Grafite, retirado a pedido da autora (commit `6c6b28b`)
 
 ## O que a Fase 5 precisa decidir
@@ -38,3 +45,4 @@ Tudo está em `.planning/sketches/001-paleta-e-formato/index.html` (abrir no nav
 - Cada formato tem sua fonte. Elas precisam ir dentro do app (arquivos novos, aprovação da autora).
 - Vidro e Cápsula usam desfoque: medir em computador fraco antes de oferecer.
 - Vinho precisa de um token a mais, porque o fundo do botão é diferente da cor de destaque do texto.
+- Enfeites com movimento: medir o custo em computador fraco e dar um jeito de desligar dentro do app.

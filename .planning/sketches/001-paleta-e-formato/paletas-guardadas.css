@@ -1,0 +1,23 @@
+/* Paletas que saíram da página em 2026-12-25 e ficam para ideias futuras (ver SEED-004).
+   Para testar de novo: cole a linha no index.html, junto das outras [data-p], e ponha o nome na lista P. */
+
+/* 1 Alta costura: #633D3D #8B7E6D #D0CBB5 #2E2925 */
+[data-p="1"]{--bg:#1c1816;--card:#2e2925;--raised:#3b342f;--fg:#ebe6d6;--muted:#b3a897;--primary:#d0cbb5;--fill:#d0cbb5;--onfill:#2e2925;--line:#453d36;--input:#5c5147;--narr:#dcbd8c;--act:#e2a5a3;--spk:#a9c4cc;--bad:#ff8078;--warn:#f5c46b;--tint:#633d3d;--a1:#633d3d;--a2:#5e5445;--a3:#46565a;--whisper:#8b7e6d}
+
+/* 2 Água-viva: #0B1112 #314041 #6B7D7B #C9D3CA */
+[data-p="2"]{--bg:#0b1112;--card:#1b2628;--raised:#253233;--fg:#e0e8e1;--muted:#9fafa9;--primary:#c9d3ca;--fill:#c9d3ca;--onfill:#0b1112;--line:#314041;--input:#4c5d5c;--narr:#d9c18d;--act:#c9b0da;--spk:#93c3d4;--bad:#ff7a78;--warn:#f0c674;--tint:#4c5d5c;--a1:#4c5d5c;--a2:#574c63;--a3:#3a5964;--whisper:#6b7d7b}
+
+/* 3 Aquário: #08141B #132F37 #51727A #A6C0C6 */
+[data-p="3"]{--bg:#08141b;--card:#0e222a;--raised:#132f37;--fg:#d7e6ea;--muted:#8eacb3;--primary:#a6c0c6;--fill:#a6c0c6;--onfill:#08141b;--line:#1f434c;--input:#2a4f58;--narr:#e2c48f;--act:#ccb0e4;--spk:#82c9e2;--bad:#ff7b7b;--warn:#f0c674;--tint:#2a4f58;--a1:#2a4f58;--a2:#4b4668;--a3:#51625a;--whisper:#51727a}
+
+/* 6 Vinho: #0C0C14 #44142C #642444 #E4E4EC */
+[data-p="6"]{--bg:#0c0c14;--card:#17131d;--raised:#261a28;--fg:#f4f4f8;--muted:#aea8b8;--primary:#e09abd;--fill:#8a3360;--onfill:#ffffff;--line:#352334;--input:#55304a;--narr:#e5c492;--act:#dda3d2;--spk:#a3b8ee;--bad:#ff7a80;--warn:#f0c674;--tint:#642444;--a1:#642444;--a2:#3e3a5c;--a3:#6b4a3a;--whisper:#7d5470}
+
+/* 7 Peônia: #120F0F #624B3E #8B7A76 #BBB8B8 */
+[data-p="7"]{--bg:#120f0f;--card:#1e1a19;--raised:#2c2624;--fg:#edeae8;--muted:#a9a2a1;--primary:#bbb8b8;--fill:#bbb8b8;--onfill:#120f0f;--line:#3b332f;--input:#624b3e;--narr:#dcb893;--act:#dcabbb;--spk:#adbbd2;--bad:#ff7d76;--warn:#efc479;--tint:#624b3e;--a1:#624b3e;--a2:#6b4f58;--a3:#4d5564;--whisper:#8b7a76}
+
+/* 9 Ameixa: #190019 #2B124C #854F6C #DFB6B2 #FBE4D8 */
+[data-p="9"]{--bg:#190019;--card:#2b124c;--raised:#452559;--fg:#fbe4d8;--muted:#cdaab4;--primary:#dfb6b2;--fill:#dfb6b2;--onfill:#190019;--line:#4a2a60;--input:#854f6c;--narr:#f2c795;--act:#f0a9cc;--spk:#b9b8f5;--bad:#ff8a90;--warn:#f6c878;--tint:#854f6c;--a1:#854f6c;--a2:#4f4390;--a3:#8a5a48;--whisper:#a87892}
+
+/* 10 Crepúsculo: #2B193D #2C365E #484D6D #4B8F8C #C5979D */
+[data-p="10"]{--bg:#1c1029;--card:#2b193d;--raised:#2c365e;--fg:#f1e6e8;--muted:#b9aabd;--primary:#7fc4c0;--fill:#4b8f8c;--onfill:#140a1e;--line:#42305a;--input:#5a5f85;--narr:#e6c398;--act:#e3a9b2;--spk:#9fb6f2;--bad:#ff8288;--warn:#f3c97c;--tint:#3d7674;--a1:#3f7a77;--a2:#8a5a64;--a3:#484d6d;--whisper:#8280a2}
