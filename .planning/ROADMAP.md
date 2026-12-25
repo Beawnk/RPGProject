@@ -204,7 +204,7 @@ Plans:
 **Plans**: TBD
 **UI hint**: yes
 **Referência**: `.planning/sketches/001-paleta-e-formato/index.html` (abre em Estrelas + Vela; "Estrelas sem enfeites" é o tema com a opção desligada). Decisões em `SEED-004`.
-**A decidir na discussão da fase**: onde fica a opção de desligar; se a tela de celular ganha algum enfeite (no sketch não aparecem); a fonte Quicksand dentro do app (arquivo novo, aprovação da autora).
+**Decidido na discussão** (2026-12-25, `02.2-CONTEXT.md` e sketch 002): a opção fica no menu ⋯, em todas as telas e para todos; as telas de fora da mesa ganham o céu completo; a mesa no celular ganha lampião, estrelas e uma lua apagada no fundo do feed, sem serra; a Quicksand entra como arquivo no repositório.
 **Foundations**: cores, fonte e forma saem de variáveis CSS, para a Phase 5 trocar o tema por campanha sem mexer nos componentes; os enfeites ficam num componente à parte, que some inteiro quando desligado.
 **Ordem**: vem antes da Phase 2.1, por decisão da autora (2026-12-25), para as telas de blocos e respostas já nascerem no visual novo. Ao fechar esta fase, atualizar a seção Color da `02.1-UI-SPEC.md` e a prévia, que ainda mostram o visual antigo.
 
