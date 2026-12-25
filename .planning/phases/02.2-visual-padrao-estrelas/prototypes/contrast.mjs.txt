@@ -1,0 +1,29 @@
+import { readFileSync } from "node:fs";
+const css = readFileSync(new URL("./research-022-tokens.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const tokens = new Map([...css.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+// split on top-level commas
+function args(s){const out=[];let d=0,cur="";for(const c of s){if(c==="(")d++;if(c===")")d--;if(c===","&&!d){out.push(cur.trim());cur=""}else cur+=c}out.push(cur.trim());return out}
+export function color(v){ // -> [r,g,b,a] 0..1, not premultiplied
+  v=v.trim();
+  if(v==="transparent")return[0,0,0,0];
+  let m;
+  if((m=/^#([0-9a-f]{6})$/i.exec(v)))return[0,2,4].map(i=>parseInt(m[1].slice(i,i+2),16)/255).concat(1);
+  if((m=/^var\((--[\w-]+)\)$/.exec(v))){const t=tokens.get(m[1]);if(!t)throw Error("no token "+m[1]);return color(t)}
+  if(v.startsWith("color-mix(")){const [space,a,b]=args(v.slice(10,-1));if(space!=="in srgb")throw Error(space);
+    const [,ca,pa]=/^(.*?)(?:\s+([\d.]+)%)?$/.exec(a);const p=pa?+pa/100:.5;const A=color(ca),B=color(b);const al=A[3]*p+B[3]*(1-p);
+    return [0,1,2].map(i=>al?(A[i]*A[3]*p+B[i]*B[3]*(1-p))/al:0).concat(al)}
+  throw Error("cannot read "+v)}
+const over=(t,b)=>[0,1,2].map(i=>t[i]*t[3]+b[i]*(1-t[3])).concat(1);
+const lum=c=>{const l=c.slice(0,3).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*l[0]+.7152*l[1]+.0722*l[2]};
+const ratio=(t,b)=>{const T=lum(over(t,b)),B=lum(b);return (Math.max(T,B)+.05)/(Math.min(T,B)+.05)};
+const hex=c=>"#"+c.slice(0,3).map(x=>Math.round(x*255).toString(16).padStart(2,"0")).join("").toUpperCase();
+const T=n=>color(`var(--${n})`);
+for(const k of tokens.keys())if(/mix/.test(tokens.get(k)))console.log(k,hex(color(tokens.get(k))));
+const tint=T("palette-tint");
+const surf={sky:T("background"),worst:over([...tint.slice(0,3),.34],T("background")),card:T("card"),composer:T("composer"),accent:T("accent"),frame:T("frame"),bubble:T("bubble"),far:T("deco-hill-far"),near:T("deco-hill-near"),moon:T("deco-moon-dim")};
+const f=x=>(Math.floor(x*100)/100).toFixed(2);
+console.log("".padEnd(18),Object.keys(surf).join("  "));
+for(const t of ["foreground","muted-foreground","destructive","primary","feed-narration","feed-action","feed-speech","input","whisper-border","ring"])console.log(t.padEnd(18),Object.values(surf).map(s=>f(ratio(T(t),s))).join("  "));
+const w=[1,1,1,1],b=T("palette-base");
+for(let i=1;i<8;i++){const ink=i<4?w:b,av=T("avatar-"+i);console.log("avatar",i,f(ratio(ink,av)),"offline",f(ratio(over([...ink.slice(0,3),.75],T("card")),over([...av.slice(0,3),.75],T("card")))))}
+console.log("btn",f(ratio(b,T("primary"))),"hover on sky",f(ratio(b,over([...T("primary").slice(0,3),.9],T("background")))),"hover card",f(ratio(b,over([...T("primary").slice(0,3),.9],T("card")))),"destr",f(ratio(w,T("destructive-strong"))),"tip",f(ratio(T("background"),T("foreground"))),"warn",f(ratio(T("warning-foreground"),T("warning-surface"))),"online",f(ratio(T("presence-online"),T("warning-surface"))));

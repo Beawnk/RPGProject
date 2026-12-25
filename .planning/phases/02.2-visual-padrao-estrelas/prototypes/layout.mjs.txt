@@ -1,0 +1,63 @@
+// usage: node research-022-layout.mjs <dist dir> <out.json>
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { extname, join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+const here = dirname(fileURLToPath(import.meta.url)); const [dist, out] = process.argv.slice(2);
+const T = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e", D0 = Date.UTC(2026, 11, 24, 20, 0);
+const seat = (id, role, displayName, joinedAt) => ({ id, role, kind: "human", displayName, joinedAt, status: "active" });
+const seats = { revision: 1, items: [seat("gm", "gm", "Bea", 1), seat("p1", "player", "Marina", 2), seat("p2", "player", "Lucas", 3), seat("p3", "player", "Caio", 4)] };
+const chapters = { revision: 1, items: [{ number: 1, title: "O porão", openedAt: D0, closedAt: null }] };
+const kinds = [["narration", "gm", "No fim da escada, uma porta de madeira inchada pela umidade."], ["action", "p1", "Encosto a mão na porta e espero o rangido parar."], ["speech", "p2", "Espera! A gente nem sabe o que tem aí dentro."]];
+const ev = (seq, type, seatId, body, chapterNumber = 1) => ({ seq, type, seatId, body, createdAt: D0 + seq * 60000, chapterNumber, audience: { kind: "table" }, targetSeq: null });
+const story = Array.from({ length: 45 }, (_, i) => ev(i + 3, ...kinds[i % 3]));
+const page = (events) => ({ events: events.map((e) => ({ ...e })), hasMoreBefore: false, hasMoreAfter: false, beforeCursor: events[0]?.seq ?? null, afterCursor: events.at(-1)?.seq ?? null });
+let mySeatId = "gm", named = true, hasTables = true;
+const api = (url) => {
+  if (url === "/api/devices/me") return named ? { deviceId: "d", displayName: "Bea" } : null;
+  if (url === "/api/me/tables") return { tables: hasTables ? [1, 2, 3].map((n) => ({ tableId: n === 1 ? T : T.replace(/^6/, String(n)), tableName: "A Sala Escura " + n, role: n === 1 ? "gm" : "player", joinedAt: n })) : [], moved: [] };
+  if (url.endsWith("/snapshot")) return { table: { id: T, name: "A Sala Escura", createdAt: 1 }, mySeatId, seats, chapters, headSeq: 60, story: { chapterNumber: 1, page: page(story) }, conversation: page([ev(50, "ooc", "p1", "Alguém quer pizza?", null)]), conversationCursor: 60, conversationUnread: 0 };
+  if (url.includes("/events?after=")) return { events: [], scannedThrough: 60, headSeq: 60, mySeatId, seats, chapters, conversationCursor: 60, conversationUnread: 0 };
+  if (url.endsWith("/ws-ticket")) return { ticket: "x" };
+  if (url.endsWith("/read-cursor")) return { seq: 60 };
+  return undefined;
+};
+const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" }; const unknown = new Set();
+const srv = createServer((q, r) => {
+  if (q.url.startsWith("/api/")) { const b = api(q.url); if (b === undefined) unknown.add(q.method + " " + q.url); r.writeHead(b ? 200 : b === null ? 401 : 404, { "content-type": "application/json" }); return r.end(JSON.stringify(b ?? { error: "unauthorized" })); }
+  try { let f = q.url.split("?")[0]; if (f === "/") f = "/index.html"; const d = readFileSync(join(dist, f)); r.writeHead(200, { "content-type": mime[extname(f)] ?? "application/octet-stream" }); r.end(d); } catch { r.writeHead(404); r.end(); }
+});
+await new Promise((ok) => srv.listen(0, "127.0.0.1", ok)); const base = `http://127.0.0.1:${srv.address().port}`;
+const profile = mkdtempSync(join(here, "research-022-profile-"));
+const br = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--disable-extensions", "--disable-background-networking", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const wsUrl = await new Promise((ok, no) => { let b = ""; br.stderr.on("data", (d) => { b += d; const m = /DevTools listening on (ws:\S+)/.exec(b); if (m) ok(m[1]); }); setTimeout(() => no(Error("no devtools")), 15000); });
+const ws = new WebSocket(wsUrl); await new Promise((r) => (ws.onopen = r)); let id = 0; const pend = new Map();
+ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { const p = pend.get(m.id); m.error ? p.no(Error(m.error.message)) : p.ok(m.result); } };
+const send = (method, params = {}, sessionId) => new Promise((ok, no) => { pend.set(++id, { ok, no }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const result = {};
+try {
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" }); const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+  const S = (m, p) => send(m, p, sessionId); await S("Page.enable"); await S("Runtime.enable");
+  const js = async (x) => (await S("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true })).result.value;
+  await S("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("rpg.deviceToken@"+location.host,"t");
+    window.WebSocket=class extends EventTarget{static CONNECTING=0;static OPEN=1;static CLOSING=2;static CLOSED=3;CONNECTING=0;OPEN=1;CLOSING=2;CLOSED=3;readyState=0;binaryType="blob";
+      constructor(u){super();this.url=u;setTimeout(()=>{this.readyState=1;const e=new Event("open");this.onopen?.(e);this.dispatchEvent(e);this.say(JSON.stringify({v:2,type:"presence",online:["gm","p1"]}))},20)}
+      say(data){const e=new MessageEvent("message",{data});this.onmessage?.(e);this.dispatchEvent(e)} send(d){if(d==="ping")setTimeout(()=>this.say("pong"),5)} close(){this.readyState=3}}` });
+  const cases = [["welcome", "#/", () => { named = false; }], ["join", "#/entrar", () => { named = true; }], ["create", "#/criar", () => {}], ["tables", "#/mesas", () => {}], ["table-gm", `#/mesa/${T}`, () => { mySeatId = "gm"; }], ["table-player", `#/mesa/${T}`, () => { mySeatId = "p1"; }]];
+  for (const [w, h] of [[360, 740], [1024, 768], [1200, 800], [1920, 1080]]) {
+    await S("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+    for (const [name, hash, prep] of cases) {
+      prep(); await S("Page.navigate", { url: `${base}/?${name}${w}${hash}` });
+      for (let i = 0; i < 40; i++) { await sleep(50); if (await js(`document.readyState==="complete"&&!document.querySelector('[data-slot="skeleton"]')&&!!document.querySelector("main")&&(${!name.startsWith("table-")}||(!!document.querySelector("article")&&![...document.querySelectorAll("textarea")].some(t=>t.placeholder.startsWith("Conectando"))))`)) break; }
+      await js("document.fonts.ready.then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))");
+      result[`${w} ${name}`] = await js(`(()=>{const o={};const add=(k,e)=>{if(!e)return;const r=e.getBoundingClientRect();if(r.width||r.height)o[k]=[r.x,r.y,r.width,r.height].map(n=>Math.round(n*10)/10)};
+        for(const s of ["header","h1","main","[role=log]","footer","aside","[role=tablist]","[data-slot=card]","form"])document.querySelectorAll(s).forEach((e,i)=>add(s+(i?"#"+i:""),e));
+        document.querySelectorAll("button,a,input,textarea,[role=tab]").forEach(e=>{const n=(e.getAttribute("aria-label")||e.textContent||e.placeholder||"").trim().slice(0,40);if(!e.closest("[role=log]"))add(e.tagName.toLowerCase()+":"+n,e)});
+        return o})()`);
+      if (process.env.SHOT && process.env.SHOT === `${w} ${name}`) writeFileSync(join(here, "research-022-shot.png"), Buffer.from((await S("Page.captureScreenshot", { format: "png" })).data, "base64"));
+    }
+  }
+} catch (e) { console.log("ERR", e.message); }
+writeFileSync(join(here, out), JSON.stringify(result, null, 1)); console.log("cases", Object.keys(result).length, "unknown api", [...unknown]);
+await send("Browser.close").catch(() => {}); await sleep(700); br.kill(); srv.close(); try { rmSync(profile, { recursive: true, force: true }); } catch {} process.exit(0);

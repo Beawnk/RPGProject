@@ -1,0 +1,62 @@
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+const here = dirname(fileURLToPath(import.meta.url));
+const profile = mkdtempSync(join(here, "research-022-profile-"));
+const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+const br = spawn(edge, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-background-networking", "--disable-sync", "--window-size=1296,900", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const wsUrl = await new Promise((ok, no) => { let b = ""; br.stderr.on("data", d => { b += d; const m = /DevTools listening on (ws:\S+)/.exec(b); if (m) ok(m[1]); }); setTimeout(() => no(Error("no devtools: " + b.slice(-400))), 15000); });
+const ws = new WebSocket(wsUrl); await new Promise(r => (ws.onopen = r));
+let id = 0; const pend = new Map(), subs = [];
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { const p = pend.get(m.id); pend.delete(m.id); m.error ? p.no(Error(p.method + ": " + m.error.message)) : p.ok(m.result); } else subs.forEach(f => f(m)); };
+const send = (method, params = {}, sessionId) => new Promise((ok, no) => { const i = ++id; pend.set(i, { ok, no, method }); ws.send(JSON.stringify({ id: i, method, params, sessionId })); });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const HARD = setTimeout(() => { console.log("timeout"); br.kill(); process.exit(1); }, 110000);
+try {
+  const { product } = await send("Browser.getVersion"); console.log(product); const gi = (await send("SystemInfo.getInfo")).gpu; console.log("gpu", gi.devices.map(d => d.deviceString).join(","), gi.auxAttributes?.glRenderer, JSON.stringify(gi.featureStatus?.gpu_compositing), JSON.stringify(gi.featureStatus?.rasterization));
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+  const { sessionId: s } = await send("Target.attachToTarget", { targetId, flatten: true });
+  const S = (m, p) => send(m, p, s);
+  await S("Page.enable"); await S("Runtime.enable"); await S("Performance.enable");
+  const ev = async x => { const r = await S("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw Error(JSON.stringify(r.exceptionDetails).slice(0, 400)); return r.result.value; };
+  const cpu = async () => Object.fromEntries((await send("SystemInfo.getProcessInfo")).processInfo.filter(p => /GPU|renderer/.test(p.type)).map(p => [p.type + p.id, p.cpuTime]));
+  await S("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  const variants = JSON.parse(process.argv[2]);
+  for (const v of variants) {
+    await S("Page.navigate", { url: pathToFileURL(join(here, "research-022-sketch.html")).href + "?" + Math.random() + "#f=" + v.f + "&p=4" });
+    await sleep(900);
+    await ev(`(()=>{document.getElementById("bar").remove();const p=document.getElementById("pg");p.style.cssText="padding:0;max-width:none;display:block";document.querySelectorAll(".duo").forEach(d=>d.remove());
+      const s=document.querySelector(".scroll"),i=s.querySelector(".in");const one=[...i.children];for(let k=0;k<50;k++)one.forEach(n=>i.append(n.cloneNode(true)));s.scrollTop=1e6;
+      const st=document.createElement("style");st.textContent=${JSON.stringify(v.css ?? "")};document.head.append(st);${v.js ?? ""}})()`);
+    await sleep(400);
+    
+    let layers = null; const sub = m => { if (m.method === "LayerTree.layerTreeDidChange" && m.params.layers) layers = m.params.layers; }; subs.push(sub);
+    await S("LayerTree.enable"); await ev("document.body.style.outline=\"1px solid red\""); await sleep(400); await S("LayerTree.disable"); subs.pop();
+    const run = async (name, act) => {
+      const events = []; let done; const fin = new Promise(r => (done = r));
+      const h = m => { if (m.method === "Tracing.dataCollected") events.push(...m.params.value); if (m.method === "Tracing.tracingComplete") done(); }; subs.push(h);
+      await send("Tracing.start", { traceConfig: { includedCategories: ["devtools.timeline", "disabled-by-default-devtools.timeline", "devtools.timeline.frame", "toplevel", "blink.animations", "cc,benchmark", "cc", "benchmark"] }, transferMode: "ReportEvents" });
+      const c0 = await cpu(), t0 = performance.now(); await act(); const t = (performance.now() - t0) / 1000, c1 = await cpu();
+      await send("Tracing.end"); await fin; subs.pop();
+      const mainT = events.find(e => e.name === "thread_name" && e.args.name === "CrRendererMain" && events.some(x => x.pid === e.pid && x.name === "Paint")) ?? events.filter(e => e.name === "thread_name" && e.args.name === "CrRendererMain").at(-1);
+      const on = events.filter(e => e.pid === mainT.pid && e.tid === mainT.tid);
+      const n = k => on.filter(e => e.name === k).length, d = k => on.filter(e => e.name === k && e.dur).reduce((a, e) => a + e.dur, 0) / 1000;
+      const fr = events.filter(e => e.name === "PipelineReporter" && e.args?.chrome_frame_reporter); const states = {}; for (const e of fr) { const k = e.args.chrome_frame_reporter.state.replace("STATE_", ""); states[k] = (states[k] ?? 0) + 1; }
+      const any = k => events.filter(e => e.name === k).length;
+      const iv = on.filter(e => /RunTask/.test(e.name) && e.dur).map(e => [e.ts, e.ts + e.dur]).sort((a, b) => a[0] - b[0]); let top = 0, end = 0; for (const [a, b] of iv) { if (b <= end) continue; top += b - Math.max(a, end); end = b; } top /= 1000;
+      if (process.env.NAMES && name.startsWith("scroll")) { const c = {}; for (const e of events) if (/rame|Swap|Present/i.test(e.name)) { const k = e.name + "/" + e.ph + "/" + e.cat; c[k] = (c[k] ?? 0) + 1; } console.log(JSON.stringify(c)); process.env.NAMES = ""; }
+      const gpu = Object.keys(c1).reduce((a, k) => { const kind = k.replace(/\d+/, ""); a[kind] = (a[kind] ?? 0) + (c1[k] - (c0[k] ?? 0)); return a; }, {});
+      console.log(`${v.name} | ${name} | main ${(top / t / 10).toFixed(1)}% | per s: Paint ${(n("Paint") / t).toFixed(0)} PrePaint ${(n("PrePaint") / t).toFixed(0)} Layerize ${(n("Layerize") / t).toFixed(0)} Style ${(n("UpdateLayoutTree") / t).toFixed(0)} Commit ${(n("Commit") / t).toFixed(0)} | paint+layerize+style ms/s ${((d("Paint") + d("PrePaint") + d("Layerize") + d("UpdateLayoutTree") + d("Commit")) / t).toFixed(0)} | Raster ${(any("RasterTask") / t).toFixed(0)}/s shown ${(any("Display::FrameDisplayed") / t).toFixed(0)}fps aborted ${n("MainFrameAborted")||any("MainFrameAborted")} | cpu/s ${Object.entries(gpu).map(([k, x]) => k + " " + (x / t).toFixed(2)).join(" ")}`);
+      const fails = {}; for (const e of events) if (e.name === "Animation" && e.args?.data?.compositeFailed !== undefined) { const k = e.args.data.compositeFailed + ":" + (e.args.data.unsupportedProperties ?? ""); fails[k] = (fails[k] ?? 0) + 1; }
+      if (Object.keys(fails).length) console.log("   compositeFailed", JSON.stringify(fails));
+    };
+    console.log(`${v.name}: layers drawn ${layers?.filter(l => l.drawsContent).length} of ${layers?.length}, px ${(layers?.filter(l => l.drawsContent).reduce((a, l) => a + l.width * l.height, 0) / 1e6).toFixed(1)}M`);
+    await run("idle, no throttle", () => sleep(2000)); await S("Emulation.setCPUThrottlingRate", { rate: v.cpu ?? 4 });
+    await run("scroll " + (v.cpu ?? 4) + "x", () => S("Input.synthesizeScrollGesture", { x: 500, y: 350, yDistance: 1600, speed: 900, gestureSourceType: "mouse", repeatCount: 0 }));
+    console.log("   scrollTop moved to", await ev("Math.round(document.querySelector(\".scroll\").scrollTop)"), "of", await ev("document.querySelector(\".scroll\").scrollHeight")); await S("Emulation.setCPUThrottlingRate", { rate: 1 });
+  }
+} catch (e) { console.log("ERR", e.message); }
+clearTimeout(HARD);
+await send("Browser.close").catch(() => {}); await sleep(800); br.kill(); try { rmSync(profile, { recursive: true, force: true }); } catch { console.log("profile left", profile); }
+process.exit(0);
