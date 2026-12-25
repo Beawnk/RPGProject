@@ -22,6 +22,9 @@
 /* 10 Crepúsculo: #2B193D #2C365E #484D6D #4B8F8C #C5979D */
 [data-p="10"]{--bg:#1c1029;--card:#2b193d;--raised:#2c365e;--fg:#f1e6e8;--muted:#b9aabd;--primary:#7fc4c0;--fill:#4b8f8c;--onfill:#140a1e;--line:#42305a;--input:#5a5f85;--narr:#e6c398;--act:#e3a9b2;--spk:#9fb6f2;--bad:#ff8288;--warn:#f3c97c;--tint:#3d7674;--a1:#3f7a77;--a2:#8a5a64;--a3:#484d6d;--whisper:#8280a2}
 
+/* 11 Sorvete: #676376 #bbb4d8 #e0c2d4 #fdba9d #f4cbbe */
+[data-p="11"]{--bg:#1d1b26;--card:#2a2735;--raised:#3b3849;--fg:#f7e6df;--muted:#b9b1c6;--primary:#fdba9d;--fill:#fdba9d;--onfill:#1d1b26;--line:#454156;--input:#676376;--narr:#f2d09a;--act:#eab4cf;--spk:#bbb4ea;--tint:#676376;--a1:#6a5a86;--a2:#8a5468;--a3:#8a5a44;--whisper:#8c86a0;--bad:#ff858a;--warn:#f3c97c}
+
 /* 13 Pátina: #f7f3f4 #e4d3d6 #bee0d5 #cb9ca3 #88b8ab */
 [data-p="13"]{--bg:#121a19;--card:#1c2927;--raised:#2a3b38;--fg:#f7f3f4;--muted:#a9b9b5;--primary:#bee0d5;--fill:#88b8ab;--onfill:#0e1615;--line:#344846;--input:#4e6b64;--narr:#e3cf9f;--act:#e2acb3;--spk:#a5cbe8;--tint:#4b7268;--a1:#7c4f57;--a2:#3f6a60;--a3:#4d5a72;--whisper:#6f8b84;--bad:#ff858a;--warn:#f3c97c}
 

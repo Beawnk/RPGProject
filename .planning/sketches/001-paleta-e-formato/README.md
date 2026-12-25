@@ -12,10 +12,12 @@ tags: [paleta, tipografia, forma, tema]
 Que paleta e que formato viram o visual padrão do app, sem tirar nada do lugar?
 
 ## Resposta (autora, 2026-12-25)
-**Estrelas + Vela** é o visual padrão do app, na versão com enfeites e movimento, que a pessoa pode desligar e ficar com
-"Estrelas sem enfeites". Entrou no roadmap como Fase 2.2. Nada está no app ainda.
-Temas do futuro próximo: Cápsula, Aurora e Blocos; Hora azul e Café e pêssego.
-A lista completa está em `.planning/seeds/SEED-004-temas-visuais-da-campanha.md`.
+**Estrelas + Vela** é o visual padrão do app, com enfeites e movimento que a pessoa pode desligar (Fase 2.2). Nada está no app ainda.
+Tudo o que ficou na página vira opção de tema na Fase 5:
+- **Formatos:** Estrelas, Cápsula, Aurora, Blocos e Pixel.
+- **Paletas:** Vela, Hora azul, Café e pêssego, Rosa antigo, Anoitecer, Cerejeira, Amanhecer e Eclipse.
+
+O que saiu ficou guardado para ideias futuras. A lista completa está em `.planning/seeds/SEED-004-temas-visuais-da-campanha.md`.
 
 ## Como ver
 Abrir `index.html` no navegador. Um arquivo só; as fontes vêm do Google Fonts (sem internet, cai na fonte do Windows).
@@ -24,7 +26,7 @@ O endereço guarda a combinação (`#f=3&p=4`). "Segure: ver o atual" troca no m
 A referência é o visual de hoje: "Atual" + "Atual", com os tokens de `apps/desktop/src/index.css`.
 O `02.1-UI-PREVIEW.html` original está no commit `0e621d3` e não foi alterado.
 
-## Formatos na página (rodada 6, 2026-12-25)
+## Formatos na página (final, 2026-12-25)
 - **★ Estrelas:** céu com estrelas, moldura grossa, fala com sombra deslocada, avatares pastel, Quicksand. Enfeites: lua, estrelas
   que piscam devagar, serra com pinheiros e uma casa com janelas acesas e fumaça, lampião na barra lateral, estrela cadente a cada 26 s.
 - **Estrelas sem enfeites:** o mesmo tema com a opção desligada.
@@ -38,36 +40,26 @@ O `02.1-UI-PREVIEW.html` original está no commit `0e621d3` e não foi alterado.
 "Reduzir movimento" no sistema para todas as animações. Os enfeites não aparecem no celular.
 Saíram a pedido da autora: Grafite (`6c6b28b`), Vidro e Blocos claro (`formatos-guardados.css`).
 
-## Fonte do Pixel (em teste, rodada 7)
-A fonte da rodada 6 ainda incomoda a autora e os amigos. Com o Pixel escolhido, a página mostra a linha "Letra Pixel", só com fontes
-prontas e livres (SIL Open Font License 1.1), todas com os acentos do português. As mensagens ficam sempre em fonte comum.
+## Fonte do Pixel
+**Hero Scroll**, escolhida pela autora entre seis opções: pixel fina com serifa, feita para diálogo de RPG, com os acentos do português.
+20px nos textos curtos e 40px no título (só fica exata em múltiplos de 20px). As mensagens ficam em fonte comum.
+Autor: Casper (https://www.casper.tw/free-fonts/hero-scroll/). Licença SIL Open Font License 1.1: se for para o app, o texto da
+licença vai junto. Arquivo e licença em `fontes/hero-scroll/`; no `index.html` ela está embutida.
 
-| Opção | Título | Textos curtos | Observação |
-|---|---|---|---|
-| Atual | VT323 32px | DotGothic16 16px | rodada 6 |
-| [Hero Scroll](https://www.casper.tw/free-fonts/hero-scroll/) | 40px | 20px | pixel com serifa, traço de 1px; só fica exata em múltiplos de 20px |
-| [Geist Pixel](https://fontsource.org/fonts/geist-pixel/about) | 28px | 15px | pixel miúdo, a mais fácil de ler; nítida em 100%, 125% e 150% |
-| Mista | Pirata One 34px | Geist Pixel 15px | título gótico, resto fácil de ler (recomendada) |
-| [Pirata One](https://fonts.google.com/specimen/Pirata+One) | 34px | 18px | gótica, não é pixel; "L" e "I" se parecem |
-| [Grenze Gotisch](https://fonts.google.com/specimen/Grenze+Gotisch) | 34px | 18px | gótica, não é pixel; "L" parece "C" |
-
-A Hero Scroll foi baixada do site do autor (arquivo e licença em `fontes/hero-scroll/`) e está embutida no `index.html`.
-Testadas e deixadas de fora: Departure Mono e Fusion Pixel (pequenas demais no tamanho exato), Jersey 20 e 25 (grossas), Pixelify Sans
-("B" parece "G"), Jacquard 12 e 24 ("A" parece "X", "OOC" parece "DDC"), UnifrakturCook (pesada). A Fantasy Warrior e a Pixelcastle,
-góticas pixeladas, não foram testadas: a página delas não dá o arquivo direto, e a licença da segunda só aparece num agregador.
-A autora já recusou a gótica pixelada feita para o sketch (rodada 4, `840a02d`) e a Texturina (rodada 5, `62e1187`).
+Recusadas pela autora: DotGothic16 com VT323, gótica pixelada feita para o sketch (`840a02d`), Texturina (`62e1187`), Geist Pixel,
+Pirata One, Grenze Gotisch e a mistura de Pirata One no título com Geist Pixel no resto (as quatro últimas em `e9ee6b7`).
 
 ## Paletas
-**Na página:** Vela (padrão), Hora azul, Café e pêssego (escolhidas), Sorvete, Rosa antigo, Anoitecer, Cerejeira, Amanhecer, Eclipse.
+**Na página:** Vela (padrão), Hora azul, Café e pêssego, Rosa antigo, Anoitecer, Cerejeira, Amanhecer e Eclipse.
 
 As que saíram estão em `paletas-guardadas.css`, prontas para colar de volta: Alta costura, Água-viva, Aquário, Vinho, Peônia,
-Ameixa, Crepúsculo, Pátina, Damasco, Manuscrito e Lago.
+Ameixa, Crepúsculo, Sorvete, Pátina, Damasco, Manuscrito e Lago.
 
 Os códigos dos anexos são a base. Fundos escuros, texto secundário, narração, ação, fala, erro e aviso foram derivados,
 para continuar distintos e legíveis.
 
 ## O que foi medido
-- Contraste de cada texto contra os pixels do fundo, nos 6 formatos e no visual atual com as 10 paletas da página: pior caso
+- Contraste de cada texto contra os pixels do fundo, nos 6 formatos e no visual atual com as 9 paletas da página (contando a atual): pior caso
   4,59:1 (mínimo 4,5:1); Estrelas 5,28:1; Pixel 5,21:1. Texto por cima da serra, com o feed cheio: pior caso 6,16:1.
   Fora da medição: botões desligados, a lista de sessões e o menu "+" abertos, e a opção de fonte com serifa.
 - Posição e tamanho das áreas, no desktop e no celular: iguais ao atual. Só a largura do "Enviar" muda, até 3px, por causa da fonte.
@@ -82,8 +74,6 @@ para continuar distintos e legíveis.
 - Fonte pixel no tamanho nativo, e movimento lento em passos em vez de piscar:
   [Blake Crosley](https://blakecrosley.com/blog/pixel-art-interfaces-on-iphone)
 
-## O que falta olhar
-- Pixel: a autora gostou da paisagem com movimento; falta escolher a fonte.
-- Eclipse: o "Enviar" vermelho fica quase igual ao botão de encerrar sessão. Se virar tema, o botão de perigo precisa se distinguir
-  por mais do que a cor.
-- Das paletas novas, quais viram tema na Fase 5?
+## Para a Fase 5
+- Eclipse: o "Enviar" vermelho fica quase igual ao botão de encerrar sessão. O botão de perigo precisa se distinguir por mais do
+  que a cor.
