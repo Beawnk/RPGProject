@@ -24,28 +24,26 @@ O endereço guarda a combinação (`#f=3&p=4`). "Segure: ver o atual" troca no m
 A referência é o visual de hoje: "Atual" + "Atual", com os tokens de `apps/desktop/src/index.css`.
 O `02.1-UI-PREVIEW.html` original está no commit `0e621d3` e não foi alterado.
 
-## Formatos na página (rodada 5, 2026-12-25)
+## Formatos na página (rodada 6, 2026-12-25)
 - **★ Estrelas:** céu com estrelas, moldura grossa, fala com sombra deslocada, avatares pastel, Quicksand. Enfeites: lua, estrelas
   que piscam devagar, serra com pinheiros e uma casa com janelas acesas e fumaça, lampião na barra lateral, estrela cadente a cada 26 s.
 - **Estrelas sem enfeites:** o mesmo tema com a opção desligada.
 - **Cápsula:** cantos muito redondos, sem bordas, luz no topo, só o "Enviar" brilha, Inter.
 - **Aurora:** superfícies chapadas; um degradê claro de três cores no cabeçalho, no "Enviar" e na aba ativa, Figtree.
 - **Blocos:** cartões chapados com uma cor por tipo, barra lateral em cápsula, botões de ícone redondos, DM Sans.
-- **Pixel:** a rodada 3 (`fdd0dca`) com as bordas da rodada 4 e fonte nova. Linha de 1px que perde força no meio e ramo só nos cantos.
-  Paisagem no cabeçalho, vela na barra e pontilhado acima da caixa de escrever.
+- **Pixel:** a rodada 3 (`fdd0dca`) com as bordas da rodada 4. Linha de 1px que perde força no meio e ramo só nos cantos.
+  Paisagem no cabeçalho, vela na barra (só a chama se mexe) e pontilhado acima da caixa de escrever.
 
 "Reduzir movimento" no sistema para todas as animações. Os enfeites não aparecem no celular.
 Saíram a pedido da autora: Grafite (`6c6b28b`), Vidro e Blocos claro (`formatos-guardados.css`).
 
 ## Fonte do Pixel
-Textos curtos em **Texturina**: traço fino, ar medieval e nítida em qualquer escala. Só o título grande é pixelado:
-`mesa-titulo-pixel.ttf` (embutida no `index.html`), gerada da Texturina em 16px e usada em 32px. As duas são livres
-(SIL Open Font License 1.1, https://openfontlicense.org); se a derivada for para o app, o texto da licença vai junto.
-A gótica da rodada 4 (`840a02d`) saiu: em telas de 125% e 150% cada pixel da letra pequena caía entre dois pixels da tela
-e ela ficava grossa e borrada. Lição: letra pixelada só em tamanho grande, com células de 2px ou mais.
+**DotGothic16** em 16px nos textos curtos e **VT323** em 32px no título, como na rodada 3. As mensagens ficam em fonte comum.
+A autora testou e recusou duas outras: a gótica pixelada (rodada 4, `840a02d`), grossa e borrada em telas de 125% e 150%,
+e a Texturina (rodada 5, `62e1187`).
 
 ## Paletas
-**Na página:** Vela (padrão), Hora azul, Café e pêssego (escolhidas), Sorvete, Rosa antigo, Anoitecer, Cerejeira, Amanhecer.
+**Na página:** Vela (padrão), Hora azul, Café e pêssego (escolhidas), Sorvete, Rosa antigo, Anoitecer, Cerejeira, Amanhecer, Eclipse.
 
 As que saíram estão em `paletas-guardadas.css`, prontas para colar de volta: Alta costura, Água-viva, Aquário, Vinho, Peônia,
 Ameixa, Crepúsculo, Pátina, Damasco, Manuscrito e Lago.
@@ -54,7 +52,7 @@ Os códigos dos anexos são a base. Fundos escuros, texto secundário, narraçã
 para continuar distintos e legíveis.
 
 ## O que foi medido
-- Contraste de cada texto contra os pixels do fundo, nos 6 formatos e no visual atual com as 9 paletas da página: pior caso
+- Contraste de cada texto contra os pixels do fundo, nos 6 formatos e no visual atual com as 10 paletas da página: pior caso
   4,59:1 (mínimo 4,5:1); Estrelas 5,28:1; Pixel 5,21:1. Texto por cima da serra, com o feed cheio: pior caso 6,16:1.
   Fora da medição: botões desligados, a lista de sessões e o menu "+" abertos, e a opção de fonte com serifa.
 - Posição e tamanho das áreas, no desktop e no celular: iguais ao atual. Só a largura do "Enviar" muda, até 3px, por causa da fonte.
@@ -70,5 +68,7 @@ para continuar distintos e legíveis.
   [Blake Crosley](https://blakecrosley.com/blog/pixel-art-interfaces-on-iphone)
 
 ## O que falta olhar
-- Pixel: a autora ainda não avaliou a rodada 5.
+- Pixel: a autora ainda não avaliou a rodada 6. A paisagem do cabeçalho ganha movimento?
+- Eclipse: o "Enviar" vermelho fica quase igual ao botão de encerrar sessão. Se virar tema, o botão de perigo precisa se distinguir
+  por mais do que a cor.
 - Das paletas novas, quais viram tema na Fase 5?

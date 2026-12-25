@@ -29,8 +29,8 @@ sem eles, o tema é o "Estrelas sem enfeites" (f3).
 
 ## Em teste (a autora ainda vai escolher)
 
-- **Formato:** Pixel (f7, rodada 5)
-- **Paletas:** Sorvete (p11), Rosa antigo (p12), Anoitecer (p15), Cerejeira (p17), Amanhecer (p18)
+- **Formato:** Pixel (f7, rodada 6)
+- **Paletas:** Sorvete (p11), Rosa antigo (p12), Anoitecer (p15), Cerejeira (p17), Amanhecer (p18), Eclipse (p20)
 
 ## Ideias para depois
 
@@ -45,6 +45,7 @@ Fora da página, em `.planning/sketches/001-paleta-e-formato/`:
 
 - O mestre escolhe formato e paleta em separado, ou temas prontos com nome (menos opções para o iniciante)?
 - Cada formato tem sua fonte. Elas precisam ir dentro do app (arquivos novos, aprovação da autora).
+- Eclipse tem o "Enviar" vermelho, quase igual ao botão de perigo: distinguir os dois.
 - Vidro e Cápsula usam desfoque: medir em computador fraco antes de oferecer.
 - Vinho precisa de um token a mais, porque o fundo do botão é diferente da cor de destaque do texto.
 - Enfeites com movimento: medir o custo em computador fraco e dar um jeito de desligar dentro do app.
