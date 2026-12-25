@@ -38,10 +38,24 @@ O `02.1-UI-PREVIEW.html` original está no commit `0e621d3` e não foi alterado.
 "Reduzir movimento" no sistema para todas as animações. Os enfeites não aparecem no celular.
 Saíram a pedido da autora: Grafite (`6c6b28b`), Vidro e Blocos claro (`formatos-guardados.css`).
 
-## Fonte do Pixel
-**DotGothic16** em 16px nos textos curtos e **VT323** em 32px no título, como na rodada 3. As mensagens ficam em fonte comum.
-A autora testou e recusou duas outras: a gótica pixelada (rodada 4, `840a02d`), grossa e borrada em telas de 125% e 150%,
-e a Texturina (rodada 5, `62e1187`).
+## Fonte do Pixel (em teste, rodada 7)
+A fonte da rodada 6 ainda incomoda a autora e os amigos. Com o Pixel escolhido, a página mostra a linha "Letra Pixel", só com fontes
+prontas e livres (SIL Open Font License 1.1), todas com os acentos do português. As mensagens ficam sempre em fonte comum.
+
+| Opção | Título | Textos curtos | Observação |
+|---|---|---|---|
+| Atual | VT323 32px | DotGothic16 16px | rodada 6 |
+| [Hero Scroll](https://www.casper.tw/free-fonts/hero-scroll/) | 40px | 20px | pixel com serifa, traço de 1px; só fica exata em múltiplos de 20px |
+| [Geist Pixel](https://fontsource.org/fonts/geist-pixel/about) | 28px | 15px | pixel miúdo, a mais fácil de ler; nítida em 100%, 125% e 150% |
+| Mista | Pirata One 34px | Geist Pixel 15px | título gótico, resto fácil de ler (recomendada) |
+| [Pirata One](https://fonts.google.com/specimen/Pirata+One) | 34px | 18px | gótica, não é pixel; "L" e "I" se parecem |
+| [Grenze Gotisch](https://fonts.google.com/specimen/Grenze+Gotisch) | 34px | 18px | gótica, não é pixel; "L" parece "C" |
+
+A Hero Scroll foi baixada do site do autor (arquivo e licença em `fontes/hero-scroll/`) e está embutida no `index.html`.
+Testadas e deixadas de fora: Departure Mono e Fusion Pixel (pequenas demais no tamanho exato), Jersey 20 e 25 (grossas), Pixelify Sans
+("B" parece "G"), Jacquard 12 e 24 ("A" parece "X", "OOC" parece "DDC"), UnifrakturCook (pesada). A Fantasy Warrior e a Pixelcastle,
+góticas pixeladas, não foram testadas: a página delas não dá o arquivo direto, e a licença da segunda só aparece num agregador.
+A autora já recusou a gótica pixelada feita para o sketch (rodada 4, `840a02d`) e a Texturina (rodada 5, `62e1187`).
 
 ## Paletas
 **Na página:** Vela (padrão), Hora azul, Café e pêssego (escolhidas), Sorvete, Rosa antigo, Anoitecer, Cerejeira, Amanhecer, Eclipse.
@@ -69,7 +83,7 @@ para continuar distintos e legíveis.
   [Blake Crosley](https://blakecrosley.com/blog/pixel-art-interfaces-on-iphone)
 
 ## O que falta olhar
-- Pixel: a autora ainda não avaliou a versão com movimento na paisagem.
+- Pixel: a autora gostou da paisagem com movimento; falta escolher a fonte.
 - Eclipse: o "Enviar" vermelho fica quase igual ao botão de encerrar sessão. Se virar tema, o botão de perigo precisa se distinguir
   por mais do que a cor.
 - Das paletas novas, quais viram tema na Fase 5?
