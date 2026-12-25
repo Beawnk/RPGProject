@@ -16,3 +16,4 @@ entrou um formato pixelado, sem referência.
 | # | Name | Design Question | Winner | Tags |
 |---|------|----------------|--------|------|
 | 001 | paleta-e-formato | Que paleta e que formato viram o visual padrão? | Estrelas (com enfeites) + Vela | paleta, tipografia, forma, tema |
+| 002 | telas-fora-da-mesa | Que enfeites ganham as telas de início e a mesa no celular? | A: céu completo; no celular, lua no fundo do feed | enfeites, telas-de-inicio, celular, tema |
