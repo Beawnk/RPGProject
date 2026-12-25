@@ -4,10 +4,10 @@ current_phase: 02.2
 current_phase_name: visual-padrao-estrelas
 status: executing
 stopped_at: "Phase 2.2 planned (12 plans, 8 waves, checker: 0 blockers), next: /gsd-execute-phase 2.2; 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)"
-last_updated: "2026-12-25T16:49:08.187Z"
+last_updated: "2026-12-25T17:48:06.492Z"
 last_activity: 2026-12-25
-last_activity_desc: Phase 02.2 planned
-state_head: 09ce6762d7d4e606397f5a3cdce7df85ddfadd8e
+last_activity_desc: Phase 02.2 execution started
+state_head: 2dfbeed5fd6490df464530152af07a68a12938f0
 progress:
   total_phases: 10
   completed_phases: 1
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-17)
 
 **Core value:** Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inteira no app (ao vivo e no assíncrono) com narração, dados que ninguém forja e fichas do sistema, sem precisar entender notação de dados nem regras de cor.
-**Current focus:** Phase 02 — Feed completo e segredos por assento
+**Current focus:** Phase 02.2 — visual-padrao-estrelas
 
 ## Current Position
 
-Phase: 02.2 (visual-padrao-estrelas) — READY TO EXECUTE
-Plan: 0 of 12
-Status: Ready to execute
-Last activity: 2026-12-25 — Phase 02.2 planned (Phase 02 still has 02-16 open)
+Phase: 02.2 (visual-padrao-estrelas) — EXECUTING
+Plan: 1 of 12
+Status: Executing Phase 02.2
+Last activity: 2026-12-25 — Phase 02.2 execution started
 
 Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of the planned phases)
 
@@ -186,6 +186,8 @@ None yet.
 
 - [Phase 2]: REVIEW IN-03 (inbound frames) is closed by 02-05; revisit any other open IN-* finding that touches the feed before the phase ends.
 - [Phase 2]: Reconnect tuning (2 missed pongs + 3 s grace) is unobserved on a flaky network with a second player; check it in the next two-person test.
+- [Phase 2.2]: execution runs ONE WAVE PER SESSION (author, 2026-12-25): run `/gsd-execute-phase 2.2 --wave N`, then stop so she can /clear and switch /model before the next wave. Executors inherit the session's model. Model per wave (from each PLAN.md, "Model recommendation"):
+  - Wave 1 (01) Opus; wave 2 (02) Sonnet; wave 3 (03, 04, 05) Sonnet; wave 4 (06) Opus and (07) Sonnet; wave 5 (08) Sonnet; wave 6 (09) Opus and (10) Sonnet; wave 7 (11) Sonnet; wave 8 (12) Sonnet.
 - [Phase 2.2]: plan-checker warnings, plans left as they are (author's rule: replan only for blockers); pass them to the executors:
   - 02.2-06 Task 1 leaves apps/desktop/src/routes/TableScreen.test.tsx failing until Task 2 (menu label, ⋯ shown to everybody): update that file in Task 1 and run it in its verify.
   - 02.2-02 Task 2: tabs.tsx also has `focus-visible:outline-1 focus-visible:outline-ring`, which would keep a 1px focus outline on the tabs: remove both classes and check the focus of a tab on table-gm.
