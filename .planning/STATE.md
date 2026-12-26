@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.2
 current_phase_name: visual-padrao-estrelas
 status: executing
-stopped_at: "Phase 2.2 planned (12 plans, 8 waves, checker: 0 blockers), next: /gsd-execute-phase 2.2; 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)"
-last_updated: "2026-12-25T17:48:06.492Z"
+stopped_at: "Completed 02.2-01-PLAN.md (tracer approved by the author on 2026-12-25), wave 1 of 8 closed; next: /gsd-execute-phase 2.2 --wave 2 (plan 02, Sonnet) in a new session; 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)"
+last_updated: "2026-12-26T01:10:17.238Z"
 last_activity: 2026-12-25
-last_activity_desc: Phase 02.2 execution started
-state_head: 2dfbeed5fd6490df464530152af07a68a12938f0
+last_activity_desc: Plan 02.2-01 complete, wave 1 closed
+state_head: 4efa74186f28c4d9fe49dfb5e4ef4ac14ddc967d
 progress:
   total_phases: 10
   completed_phases: 1
   total_plans: 39
-  completed_plans: 26
+  completed_plans: 27
   percent: 10
 ---
 
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.2 (visual-padrao-estrelas) — EXECUTING
-Plan: 1 of 12
-Status: Executing Phase 02.2
-Last activity: 2026-12-25 — Phase 02.2 execution started
+Plan: 2 of 12
+Status: Ready to execute
+Last activity: 2026-12-25 — Plan 02.2-01 complete, wave 1 closed
 
-Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of the planned phases)
+Progress: [█░░░░░░░░░] 10% (1 of 7 phases; 11/11 plans of the planned phases)
 
 ## Performance Metrics
 
@@ -84,6 +84,7 @@ Progress: [█░░░░░░░░░] 13% (1 of 7 phases; 11/11 plans of th
 | Phase 02 P13 | 24min | 2 tasks | 41 files |
 | Phase 02 P14 | 7min | 2 tasks | 10 files |
 | Phase 02 P15 | 23min | 2 tasks | 33 files |
+| Phase 02.2 P01 | 10min + author check | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -177,6 +178,9 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-15: every /api answer carries Cache-Control: no-store (Chromium keeps a 410 for good, so a device that joined again still read seat_moved); a new refusal status is checked in a real browser too
 - [Phase 02]: 02-15: a failed request of the open table goes through reportRefusal (tableSlice); after tableRefused nothing of that table is taken until it is opened again. isFinalRefusal now lives in services/api.ts
 - [Phase 02]: 02-15: a table reopened at the start whose seat moves while in use is explained in S5; only one that never opened goes to S4 with the notice
+- [Phase 02.2]: 02.2-01: scripts/ui-measure.mjs is the proof that nothing moves: diff against 02.2-layout-baseline.json; an accepted change enters its EXCEPTIONS array with the UI-SPEC number
+- [Phase 02.2]: 02.2-01: an ornament is mounted only while preferences.ornaments is true, never hidden by CSS, and its negative z-index layer needs an isolated parent or it is painted behind body::before
+- [Phase 02.2]: 02.2-01: rpg.ornaments is read by the lazy initialState of preferencesSlice, before the first drawing; no inline script, no CSP change, never sent to the server
 
 ### Pending Todos
 
@@ -187,6 +191,7 @@ None yet.
 - [Phase 2]: REVIEW IN-03 (inbound frames) is closed by 02-05; revisit any other open IN-* finding that touches the feed before the phase ends.
 - [Phase 2]: Reconnect tuning (2 missed pongs + 3 s grace) is unobserved on a flaky network with a second player; check it in the next two-person test.
 - [Phase 2.2]: execution runs ONE WAVE PER SESSION (author, 2026-12-25): run `/gsd-execute-phase 2.2 --wave N`, then stop so she can /clear and switch /model before the next wave. Executors inherit the session's model. Model per wave (from each PLAN.md, "Model recommendation"):
+  - Progress: wave 1 (01) closed on 2026-12-25, tracer approved by the author; next is wave 2 (02), Sonnet.
   - Wave 1 (01) Opus; wave 2 (02) Sonnet; wave 3 (03, 04, 05) Sonnet; wave 4 (06) Opus and (07) Sonnet; wave 5 (08) Sonnet; wave 6 (09) Opus and (10) Sonnet; wave 7 (11) Sonnet; wave 8 (12) Sonnet.
 - [Phase 2.2]: plan-checker warnings, plans left as they are (author's rule: replan only for blockers); pass them to the executors:
   - 02.2-06 Task 1 leaves apps/desktop/src/routes/TableScreen.test.tsx failing until Task 2 (menu label, ⋯ shown to everybody): update that file in Task 1 and run it in its verify.
@@ -230,6 +235,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-25T15:43:26.317Z
-Stopped at: Phase 2.2 planned (12 plans, 8 waves, checker: 0 blockers), next: /gsd-execute-phase 2.2; 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)
-Resume file: .planning/phases/02.2-visual-padrao-estrelas/02.2-01-PLAN.md
+Last session: 2026-12-26T01:10:16.889Z
+Stopped at: Completed 02.2-01-PLAN.md (tracer approved by the author on 2026-12-25), wave 1 of 8 closed; next: /gsd-execute-phase 2.2 --wave 2 (plan 02, Sonnet) in a new session; 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)
+Resume file: .planning/phases/02.2-visual-padrao-estrelas/02.2-02-PLAN.md

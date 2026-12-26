@@ -201,13 +201,13 @@ Plans:
   5. Todo texto tem contraste mínimo de 4,5:1, inclusive por cima da serra com o feed cheio, e rolar o feed continua fluido num computador fraco com os enfeites ligados.
   6. Teste em dois computadores: um amigo encontra a opção e desliga os enfeites sem ajuda.
 
-**Plans:** 12 plans
+**Plans:** 1/12 plans executed
 
 Plans:
 
 **Wave 1**
 
-- [ ] 02.2-01-PLAN.md — Retrato das medidas de hoje e o primeiro caminho inteiro: céu e lua em Boas-vindas, que o ⋯ desliga
+- [x] 02.2-01-PLAN.md — Retrato das medidas de hoje e o primeiro caminho inteiro: céu e lua em Boas-vindas, que o ⋯ desliga
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -395,7 +395,7 @@ Phases execute in this order (2.2 comes before 2.1 by the author's decision, 202
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
 | 2. Feed completo e segredos por assento | 15/16 | In Progress|  |
-| 2.2. Visual padrão Estrelas | 0/12 | Not started | - |
+| 2.2. Visual padrão Estrelas | 1/12 | In Progress|  |
 | 2.1. Mensagens em blocos e respostas | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
