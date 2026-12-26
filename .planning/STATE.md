@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.2
 current_phase_name: visual-padrao-estrelas
 status: executing
-stopped_at: "Completed 02.2-05-PLAN.md (wave 3 of 8 closed; next is wave 4: 06 with Opus, 07 with Sonnet); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)"
-last_updated: "2026-12-26T02:24:39.973Z"
+stopped_at: "Completed 02.2-06-PLAN.md (wave 4 of 8 in progress; next is 07 with Sonnet, which closes the wave); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)"
+last_updated: "2026-12-26T02:41:39.693Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 02.2 execution started
-state_head: 4511b83cd69bd038466a7b7a4c52a69ba9e0b15f
+state_head: e5c70b7cca7b57f7ee35967efa4e353b203cd68f
 progress:
   total_phases: 10
   completed_phases: 1
   total_plans: 39
-  completed_plans: 31
+  completed_plans: 32
   percent: 10
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.2 (visual-padrao-estrelas) — EXECUTING
-Plan: 6 of 12
+Plan: 7 of 12
 Status: Ready to execute
 Last activity: 2026-12-25 — Phase 02.2 execution started
 
@@ -89,6 +89,7 @@ Progress: [█░░░░░░░░░] 10% (1 of 7 phases; 11/11 plans of th
 | Phase 02.2 P03 | 8min | 2 tasks | 13 files |
 | Phase 02.2 P04 | 8min | 2 tasks | 11 files |
 | Phase 02.2 P05 | 6min | 2 tasks | 12 files |
+| Phase 02.2 P06 | 14min | 2 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -191,6 +192,8 @@ Recent decisions affecting current work:
 - [Phase 02.2]: 02.2-03: the header of Minhas mesas is transparent and marked data-app-header; ornaments.css already places that screen's narrow moon (44px, 26px, 74px), plan 02.2-07 builds on it
 - [Phase 02.2]: 02.2-04: TAB_TRIGGER (lib/tabTrigger.ts) holds the look of the pill and each tab bar places it; inside a panel or the sheet nothing with its own background reaches the edge, or it covers the frame
 - [Phase 02.2]: 02.2-05: byArrival (lib/avatarTone.ts: joinedAt, then id) is the only order of seats, for the list and for the colors; the seventh player takes color 2 again, seats that left still count, and SeatAvatar is the only avatar of a seat
+- [Phase 02.2]: 02.2-06: the ⋯ of every screen is AppMenu; items of a screen go in as children behind their own can(mySeat, ...), undefined when there is none, and Enfeites stays last. Header-less screens draw it first in a relative wrapper (absolute top-1 right-4)
+- [Phase 02.2]: 02.2-06: a menu per role is tested by its whole list of lines, separators included (test/menu.ts: menuLines, readAppMenu)
 
 ### Pending Todos
 
@@ -247,6 +250,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-26T02:24:39.625Z
-Stopped at: Completed 02.2-05-PLAN.md (wave 3 of 8 closed; next is wave 4: 06 with Opus, 07 with Sonnet); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)
+Last session: 2026-12-26T02:41:39.413Z
+Stopped at: Completed 02.2-06-PLAN.md (wave 4 of 8 in progress; next is 07 with Sonnet, which closes the wave); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)
 Resume file: None
