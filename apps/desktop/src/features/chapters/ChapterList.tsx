@@ -85,7 +85,7 @@ export function ChapterList({
 										variant="ghost"
 										aria-current={current ? "true" : undefined}
 										title={name}
-										className="h-auto min-h-14 min-w-0 flex-1 flex-col items-start justify-center gap-0 rounded-none px-2 text-left whitespace-normal focus-visible:ring-inset"
+										className="h-auto min-h-14 min-w-0 flex-1 flex-col items-start justify-center gap-0 rounded-none px-2 text-left whitespace-normal focus-visible:-outline-offset-2"
 										onClick={() => onChoose(chapter.number)}
 									>
 										<span className="flex max-w-full flex-wrap items-center gap-x-2">

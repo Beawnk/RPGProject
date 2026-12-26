@@ -8,7 +8,8 @@
 //                             saves PNG files (--off: ornaments off; --reduced: reduced motion)
 //   ornaments [--only a,b]    exits 1 when turning the ornaments off moves anything, or when the
 //                             photos with and without them are equal (they are not being painted)
-//   themes                    exits 1 when a screen changes with the light or dark theme of the system
+//   themes                    exits 1 when a screen changes with the light or dark theme of the
+//                             system, or when the keyboard focus draws no outline
 // Screens: welcome, join, create, tables, table-gm, table-player.
 // UI_BROWSER points to another Chromium. Node built-ins only. Only the processes started here are
 // stopped, by their own PID, and the temporary folders are deleted at the end.
@@ -27,6 +28,7 @@ const BROWSER_START_TIMEOUT_MS = 20_000;
 const COMMAND_TIMEOUT_MS = 30_000;
 const SETTLE_TIMEOUT_MS = 15_000;
 const TOLERANCE_PX = 1;
+const PHOTO_ATTEMPTS = 4;
 const KASPERSKY_HINT = "suspeite primeiro do Kaspersky bloqueando o navegador ou o node";
 const isWindows = process.platform === "win32";
 const repoDir = fileURLToPath(new URL("..", import.meta.url));
@@ -498,6 +500,14 @@ const MEASURE = `(() => {
 	return rects;
 })()`;
 
+/** The control the keyboard is on, with the outline it draws. */
+const FOCUSED_OUTLINE = `(() => {
+	const element = document.activeElement;
+	const { outlineStyle, outlineWidth } = getComputedStyle(element);
+	const label = element.getAttribute("aria-label") || element.textContent;
+	return { name: element.tagName.toLowerCase() + ":" + label.trim(), style: outlineStyle, width: outlineWidth };
+})()`;
+
 const FONTS_AND_FRAME = `document.fonts.ready.then(() =>
 	new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))`;
 
@@ -558,8 +568,21 @@ async function withApp(work) {
 		return Buffer.from(data, "base64");
 	}
 
+	/** A real Tab key, so the browser counts the focus as coming from the keyboard. */
+	async function focusNext() {
+		for (const type of ["keyDown", "keyUp"]) {
+			await browser.tab("Input.dispatchKeyEvent", {
+				type,
+				key: "Tab",
+				code: "Tab",
+				windowsVirtualKeyCode: 9,
+			});
+		}
+		return browser.evaluate(FOCUSED_OUTLINE);
+	}
+
 	try {
-		const code = await work({ open, photo });
+		const code = await work({ open, photo, focusNext });
 		if (api.missing.size > 0) {
 			return fail(`o app pediu endereços sem resposta aqui: ${[...api.missing].join(", ")}`);
 		}
@@ -741,20 +764,39 @@ async function runOrnaments({ only }) {
 }
 
 async function runThemes() {
-	return withApp(async ({ open, photo }) => {
+	return withApp(async ({ open, photo, focusNext }) => {
 		const changed = [];
 		for (const { name, size, id } of cases()) {
-			await open(name, size, { reduced: true, scheme: "light" });
-			const light = await photo();
-			await open(name, size, { reduced: true, scheme: "dark" });
-			if (!light.equals(await photo())) changed.push(id);
+			// The browser does not always draw a rounded corner the same way twice (a few pixels, one
+			// or two levels apart), even with one theme. A real difference never gives an equal pair.
+			const photos = { light: [], dark: [] };
+			let equal = false;
+			for (let attempt = 0; attempt < PHOTO_ATTEMPTS && !equal; attempt++) {
+				for (const scheme of ["light", "dark"]) {
+					await open(name, size, { reduced: true, scheme });
+					photos[scheme].push(await photo());
+				}
+				equal = photos.light.some((light) => photos.dark.some((dark) => light.equals(dark)));
+			}
+			if (!equal) changed.push(id);
 		}
+		let code = 0;
 		if (changed.length === 0) {
 			ok("nenhuma tela muda com o tema claro ou escuro do sistema");
-			return 0;
+		} else {
+			for (const id of changed) console.log(`  ${id}`);
+			code = fail(`${changed.length} casos mudam com o tema claro ou escuro do sistema`);
 		}
-		for (const id of changed) console.log(`  ${id}`);
-		return fail(`${changed.length} casos mudam com o tema claro ou escuro do sistema`);
+
+		// jsdom draws no outline: only a browser sees a class that turns the focus off.
+		await open("welcome", SIZES[2], { reduced: true });
+		const focus = await focusNext();
+		const drawn = `${focus.name}: contorno ${focus.style} de ${focus.width}`;
+		if (focus.style !== "solid" || focus.width !== "2px") {
+			return fail(`o foco do teclado não aparece (${drawn})`);
+		}
+		ok(`foco do teclado visível (${drawn})`);
+		return code;
 	});
 }
 

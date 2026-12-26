@@ -94,7 +94,8 @@ function CloseChapterBody({
 			<AlertDialogFooter>
 				<AlertDialogCancel className="h-11">{s.keepOpen}</AlertDialogCancel>
 				<AlertDialogAction
-					className="h-11 bg-destructive-strong text-destructive-strong-foreground hover:bg-destructive-strong/90"
+					variant="destructive"
+					className="h-11"
 					disabled={pending}
 					onClick={(event) => {
 						// Radix would close the dialog now; it stays until the server answers.

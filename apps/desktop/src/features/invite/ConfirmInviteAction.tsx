@@ -47,11 +47,8 @@ export function ConfirmInviteAction({
 				<AlertDialogFooter>
 					<AlertDialogCancel className="h-11">{cancelLabel}</AlertDialogCancel>
 					<AlertDialogAction
-						className={
-							variant === "destructive"
-								? "h-11 bg-destructive-strong text-destructive-strong-foreground hover:bg-destructive-strong/90"
-								: "h-11"
-						}
+						variant={variant === "destructive" ? "destructive" : "default"}
+						className="h-11"
 						onClick={onConfirm}
 					>
 						{confirmLabel}
