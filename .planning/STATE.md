@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 current_phase: 02.2
 current_phase_name: visual-padrao-estrelas
 status: executing
-stopped_at: Completed 02.2-09-PLAN.md and 02.2-10-PLAN.md (wave 6 of 8 closed; next is wave 7, plan 11 with Sonnet, which stops for the author before the font is downloaded); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, colors and preview updated, author still to check the preview; Phase 3 context gathered (03-CONTEXT.md)
+stopped_at: Completed 02.2-09-PLAN.md and 02.2-10-PLAN.md (wave 6 of 8 closed; next is wave 7, plan 11 with Sonnet, which stops for the author before the font is downloaded); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, colors and preview updated and approved by the author (2026-12-26); Phase 3 context gathered (03-CONTEXT.md)
 last_updated: "2026-12-26T05:08:06.236Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 02.2 wave 6 closed (plans 09 and 10)
@@ -204,7 +204,7 @@ Recent decisions affecting current work:
 - [Phase 02.2]: 02.2-09: the "90% of the frames" part of perf also counts frames the ornaments make by themselves; at 6x the main thread commits about 31 frames per second with ornaments and 44 without, so that part alone does not prove smooth scrolling
 - [Phase 02.2]: 02.2-09: nothing in the app may listen to animationiteration (one listener wakes the main thread at each turn of each star); animationTurns.ts keeps React from doing it by replacing addEventListener on the root and body, review it when React is updated
 - [Phase 02.2]: 02.2-09: Platform.watchHidden is the only source of "hidden or minimized"; installMotionPause turns it into data-motion=paused on html
-- [Phase 02.2]: 02.2-10: 02.1-UI-SPEC.md and its preview describe the Estrelas + Vela look; the UI checker did not run again, and the author still has to look at the preview
+- [Phase 02.2]: 02.2-10: 02.1-UI-SPEC.md and its preview describe the Estrelas + Vela look; the UI checker did not run again; the author checked the preview and approved it on 2026-12-26
 
 ### Pending Todos
 
@@ -218,7 +218,7 @@ None yet.
   - Progress: wave 1 (01) closed on 2026-12-25, tracer approved by the author; wave 2 (02) closed on 2026-12-25; wave 3 (03, 04, 05) closed on 2026-12-25; wave 4 (06, 07) closed on 2026-12-25; wave 5 (08) closed on 2026-12-26; wave 6 (09, 10) closed on 2026-12-26; next is wave 7: (11) Sonnet.
   - Wave 1 (01) Opus; wave 2 (02) Sonnet; wave 3 (03, 04, 05) Sonnet; wave 4 (06) Opus and (07) Sonnet; wave 5 (08) Sonnet; wave 6 (09) Opus and (10) Sonnet; wave 7 (11) Sonnet; wave 8 (12) Sonnet.
 - [Phase 2]: 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md). Kept here because state.record-session overwrites "Stopped at".
-- [Phase 2.1]: UI-SPEC approved; its colors, font and preview were updated in 02.2-10, and the author still has to check the preview (02.1-UI-PREVIEW.html). Phase 3 context is gathered (03-CONTEXT.md).
+- [Phase 2.1]: UI-SPEC approved; its colors, font and preview were updated in 02.2-10, and the author approved the preview on 2026-12-26 (02.1-UI-PREVIEW.html). Phase 3 context is gathered (03-CONTEXT.md).
 - [Phase 2.2]: plan-checker warnings, plans left as they are (author's rule: replan only for blockers); pass them to the executors:
   - 02.2-06 Task 1 leaves apps/desktop/src/routes/TableScreen.test.tsx failing until Task 2 (menu label, ⋯ shown to everybody): update that file in Task 1 and run it in its verify.
   - 02.2-02 Task 2: tabs.tsx also has `focus-visible:outline-1 focus-visible:outline-ring`, which would keep a 1px focus outline on the tabs: remove both classes and check the focus of a tab on table-gm.
@@ -262,5 +262,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-26T05:08:06.236Z
-Stopped at: Completed 02.2-09-PLAN.md and 02.2-10-PLAN.md (wave 6 of 8 closed; next is wave 7, plan 11 with Sonnet, which stops for the author before the font is downloaded); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, colors and preview updated, author still to check the preview; Phase 3 context gathered (03-CONTEXT.md)
+Stopped at: Completed 02.2-09-PLAN.md and 02.2-10-PLAN.md (wave 6 of 8 closed; next is wave 7, plan 11 with Sonnet, which stops for the author before the font is downloaded); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, colors and preview updated and approved by the author (2026-12-26); Phase 3 context gathered (03-CONTEXT.md)
 Resume file: None
