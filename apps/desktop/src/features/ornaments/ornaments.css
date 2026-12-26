@@ -87,26 +87,60 @@
 	height: 100%;
 }
 
-.outside-sky .meteor {
-	top: 70px;
-	left: 8%;
-	width: 200px;
-	height: 80px;
-}
-
 /* At the foot of the window: what is long scrolls over it. */
 .outside-sky .hills {
 	right: 0;
 	bottom: -3px;
 	width: 100%;
+	/* A narrow window keeps the house at this size and cuts the hills on the left. */
+	min-width: 844px;
 }
 
-/* Minhas mesas, narrow: under its transparent header, so the moon never goes behind its text. */
+/* A phone lying down has no room for them. */
+@media (height < 480px) {
+	.outside-sky .hills {
+		display: none;
+	}
+}
+
+/*
+ * The shooting star takes a shorter way on a narrow window, always over a band without text. Its
+ * line starts at 20, 8 of the 200 x 80 drawing: here at 0.8, so the light goes from 12px, 4px.
+ */
+.outside-sky .meteor {
+	top: -2.4px;
+	left: -4px;
+	width: 160px;
+	height: 64px;
+}
+
+/*
+ * Minhas mesas, narrow: under its transparent header, so neither the moon nor the shooting star goes
+ * behind its text. The route does not tell the two cases apart, because /mesas may be showing
+ * Boas-vindas: the header does.
+ */
 @media (width < 72rem) {
 	.outside:has([data-app-header]) .outside-sky .moon {
 		top: 74px;
 		right: 26px;
 		width: 44px;
+	}
+
+	/* At 0.6: the light ends 78px from the right and starts 57px from the top. */
+	.outside:has([data-app-header]) .outside-sky .meteor {
+		top: 52.2px;
+		right: 62.4px;
+		left: auto;
+		width: 120px;
+		height: 48px;
+	}
+
+	.outside:has([data-app-header]) .outside-sky .star-top {
+		display: none;
+	}
+
+	.outside-sky .stars-wide {
+		display: none;
 	}
 }
 
@@ -115,6 +149,17 @@
 		top: 104px;
 		right: 150px;
 		width: 84px;
+	}
+
+	.outside-sky .meteor {
+		top: 70px;
+		left: 8%;
+		width: 200px;
+		height: 80px;
+	}
+
+	.outside-sky .stars-narrow {
+		display: none;
 	}
 }
 

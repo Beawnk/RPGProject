@@ -28,6 +28,7 @@ function openApp() {
 }
 
 const sky = () => document.querySelector(".outside-sky");
+const dots = () => document.querySelector(".sky-dots");
 const ornamentsItem = () => screen.getByRole("menuitemcheckbox", { name: "Enfeites" });
 
 /** Waits for Boas-vindas: the ⋯ of "Conectando…", which comes before it, leaves with that screen. */
@@ -75,6 +76,23 @@ describe("OutsideLayout (Phase 2.2: D-04 to D-07)", () => {
 
 		expect(await screen.findByLabelText(strings.join.codeLabel)).toBeInTheDocument();
 		expect(sky()).toBe(before);
+	});
+
+	// D-07: the still dots are part of the theme, so the switch does not take them.
+	it("keeps the still star dots with the ornaments on and off, outside their layer", async () => {
+		const user = userEvent.setup();
+		openApp();
+		const before = dots();
+		expect(before).toHaveAttribute("aria-hidden", "true");
+		expect(before).toHaveClass("pointer-events-none");
+		expect(sky()).not.toContainElement(before as HTMLElement);
+
+		await openMenuOfWelcome(user);
+		await user.click(ornamentsItem());
+
+		expect(sky()).not.toBeInTheDocument();
+		expect(dots()).toBeInTheDocument();
+		expect(dots()).not.toHaveClass("ornament");
 	});
 
 	it("draws the sky as decoration: hidden from screen readers and out of the Tab order", () => {

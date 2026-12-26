@@ -287,6 +287,38 @@
 	}
 }
 
+/*
+ * D-07: the still star dots of the screens outside the table, part of the theme. In a narrow window
+ * their centers are 8px from the edges, in the margins.
+ */
+.sky-dots {
+	background-image:
+		radial-gradient(circle at 8px 12%, var(--sky-dot) 1px, transparent 1.6px),
+		radial-gradient(circle at 8px 41%, var(--sky-dot) 1px, transparent 1.6px),
+		radial-gradient(circle at 8px 63%, var(--sky-dot) 1px, transparent 1.6px),
+		radial-gradient(circle at 8px 88%, var(--sky-dot) 1px, transparent 1.6px),
+		radial-gradient(circle at calc(100% - 8px) 9%, var(--sky-dot) 1px, transparent 1.6px),
+		radial-gradient(circle at calc(100% - 8px) 33%, var(--sky-dot) 1px, transparent 1.6px),
+		radial-gradient(circle at calc(100% - 8px) 57%, var(--sky-dot) 1px, transparent 1.6px),
+		radial-gradient(circle at calc(100% - 8px) 80%, var(--sky-dot) 1px, transparent 1.6px);
+}
+
+@media (min-width: 72rem) {
+	.sky-dots {
+		background-image:
+			radial-gradient(circle at 3% 12%, var(--sky-dot) 1px, transparent 1.6px),
+			radial-gradient(circle at 12% 44%, var(--sky-dot) 1.4px, transparent 2px),
+			radial-gradient(circle at 20% 63%, var(--sky-dot) 1px, transparent 1.6px),
+			radial-gradient(circle at 8% 84%, var(--sky-dot) 1px, transparent 1.6px),
+			radial-gradient(circle at 21% 24%, var(--sky-dot) 1px, transparent 1.6px),
+			radial-gradient(circle at 94% 9%, var(--sky-dot) 1.4px, transparent 2px),
+			radial-gradient(circle at 87% 33%, var(--sky-dot) 1px, transparent 1.6px),
+			radial-gradient(circle at 79% 57%, var(--sky-dot) 1px, transparent 1.6px),
+			radial-gradient(circle at 96% 78%, var(--sky-dot) 1.4px, transparent 2px),
+			radial-gradient(circle at 78% 26%, var(--sky-dot) 1px, transparent 1.6px);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
