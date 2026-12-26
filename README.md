@@ -8,10 +8,11 @@ O público principal são grupos em que a maioria nunca jogou RPG: toda a interf
 
 ## Status
 
-**Fase 2 de 8: feed completo e segredos por assento.** O código está pronto. Para fechar a fase falta o teste com amigos, em dois computadores.
+**Fase 2 de 8: feed completo e segredos por assento.** O código está pronto. Para fechar a fase falta o teste com amigos, em dois computadores. O visual novo (Fase 2.2, Estrelas + Vela) também está pronto no código e ainda falta testá-lo com um amigo.
 
 O que o app já faz:
 
+- **Visual Estrelas + Vela:** um céu de noite, com lua, estrelas, serra e lampião. Os enfeites animados vêm ligados, e cada pessoa pode desligá-los em "Enfeites", no menu ⋯, e ficar só com o tema. A escolha fica guardada no aparelho.
 - **Mesa ao vivo:** criar uma mesa, convidar por código ou link, entrar só com um nome, trocar narração, ações e falas na hora e ver quem está online.
 - **Sussurros:** uma mensagem só para quem você escolher. O servidor nem manda o texto para os outros jogadores; o mestre lê todos.
 - **Conversa:** um espaço para falar fora da história, com aviso do que você ainda não leu.
@@ -43,6 +44,8 @@ Nas próximas fases entram: dados rolados pelo servidor (que ninguém consegue f
 | Tempo real            | WebSocket com a Hibernation API (conexão parada não custa nada)                           |
 | Regras compartilhadas | Pacote `packages/core` em TypeScript puro, com validação em Zod                           |
 | Testes                | Vitest (inclusive testes com Durable Objects e WebSockets reais no runtime da Cloudflare) |
+
+A letra do app é a [Quicksand](https://github.com/google/fonts/tree/main/ofl/quicksand), baixada do repositório google/fonts e usada sem cortes nem conversão, sob a licença SIL Open Font License 1.1 (texto em [`apps/desktop/src/fonts/OFL.txt`](apps/desktop/src/fonts/OFL.txt)).
 
 ## Estrutura
 
