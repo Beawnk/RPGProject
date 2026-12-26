@@ -1,5 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,13 +30,19 @@ function openApp() {
 const sky = () => document.querySelector(".outside-sky");
 const ornamentsItem = () => screen.getByRole("menuitemcheckbox", { name: "Enfeites" });
 
+/** Waits for Boas-vindas: the ⋯ of "Conectando…", which comes before it, leaves with that screen. */
+async function openMenuOfWelcome(user: UserEvent) {
+	await screen.findByRole("heading", { name: strings.welcome.title });
+	await user.click(screen.getByRole("button", { name: "Mais opções" }));
+}
+
 describe("OutsideLayout (Phase 2.2: D-04 to D-07)", () => {
 	it("turns the ornaments off in the ⋯ and keeps them off the next time the app opens", async () => {
 		const user = userEvent.setup();
 		const first = openApp();
 		expect(sky()).toBeInTheDocument();
 
-		await user.click(await screen.findByRole("button", { name: "Mais opções" }));
+		await openMenuOfWelcome(user);
 		expect(ornamentsItem()).toHaveAttribute("aria-checked", "true");
 
 		await user.click(ornamentsItem());
@@ -50,7 +56,7 @@ describe("OutsideLayout (Phase 2.2: D-04 to D-07)", () => {
 		openApp();
 		expect(sky()).not.toBeInTheDocument();
 
-		await user.click(await screen.findByRole("button", { name: "Mais opções" }));
+		await openMenuOfWelcome(user);
 		expect(sky()).not.toBeInTheDocument();
 		await user.click(ornamentsItem());
 		expect(ornamentsItem()).toHaveAttribute("aria-checked", "true");

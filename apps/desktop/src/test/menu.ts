@@ -19,3 +19,6 @@ export async function readAppMenu(user: UserEvent): Promise<string[]> {
 	await user.keyboard("{Escape}");
 	return lines;
 }
+
+/** The first control the Tab key reaches in the page. */
+export const firstControl = () => document.querySelector("a[href], button, input, textarea");

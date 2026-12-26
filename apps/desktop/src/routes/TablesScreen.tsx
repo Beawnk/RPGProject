@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NameDialog } from "@/features/identity/NameDialog";
+import { AppMenu } from "@/features/menu/AppMenu";
 import { CreateTableDialog } from "@/features/tables/CreateTableDialog";
 import { orderMyTables } from "@/lib/orderTables";
 import { sameTableId } from "@/lib/sameTableId";
@@ -88,15 +89,24 @@ export function TablesScreen() {
 				<p className="truncate text-sm font-semibold tracking-(--tracking-title) text-muted-foreground">
 					{strings.app.name}
 				</p>
-				{identity.displayName && (
-					<Button variant="ghost" className="min-w-0 font-normal" onClick={() => setNameOpen(true)}>
-						<Pencil aria-hidden="true" />
-						<span className="truncate">
-							{strings.identity.youBefore}
-							<strong className="font-semibold">{identity.displayName}</strong>
-						</span>
-					</Button>
-				)}
+				{/* One group, so the ⋯ stays in the corner while the name is not known. */}
+				<div className="flex min-w-0 items-center gap-2">
+					{identity.displayName && (
+						<Button
+							variant="ghost"
+							// `shrink`: a button never does by itself, and a long name would push the ⋯ out.
+							className="min-w-0 shrink font-normal"
+							onClick={() => setNameOpen(true)}
+						>
+							<Pencil aria-hidden="true" />
+							<span className="truncate">
+								{strings.identity.youBefore}
+								<strong className="font-semibold">{identity.displayName}</strong>
+							</span>
+						</Button>
+					)}
+					<AppMenu />
+				</div>
 			</header>
 			<NameDialog open={nameOpen} onOpenChange={setNameOpen} />
 			<CreateTableDialog open={createOpen} onOpenChange={setCreateOpen} />

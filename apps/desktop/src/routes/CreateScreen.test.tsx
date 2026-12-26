@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, createDevice, createTable } from "@/services/api";
 import { makeStore } from "@/store/store";
 import { strings } from "@/strings";
+import { firstControl, readAppMenu } from "@/test/menu";
 import { CreateScreen } from "./CreateScreen";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -59,6 +60,13 @@ beforeEach(() => {
 });
 
 describe("CreateScreen (S3 Criar mesa)", () => {
+	it("has the ⋯ as its first control, and still takes no focus when it opens (Phase 2.2 D-04)", async () => {
+		const { user } = renderScreen();
+		expect(document.body).toHaveFocus();
+		expect(firstControl()).toHaveAccessibleName("Mais opções");
+		expect(await readAppMenu(user)).toEqual(["Enfeites"]);
+	});
+
 	it("asks for a table name when it is empty", async () => {
 		const { user } = renderScreen();
 		await user.type(displayNameInput(), "Bea");

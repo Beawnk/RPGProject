@@ -102,6 +102,11 @@ function renderTable(state?: unknown, store = makeStore()) {
 	return router;
 }
 
+/** Phase 2.2 D-04: one ⋯ on the screen, and nothing of the table in it. */
+async function expectOnlyOrnamentsInMenu() {
+	expect(await readAppMenu(userEvent.setup())).toEqual(["Enfeites"]);
+}
+
 async function expectOffline() {
 	expect(
 		await screen.findByRole("heading", { name: strings.table.openErrorTitle }),
@@ -135,7 +140,7 @@ async function expectSeatMoved(name?: string) {
 	expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 	// Phase 2.2 D-04: the ⋯ is on every screen, here without anything of the table.
 	expect(screen.getAllByRole("button")).toHaveLength(1);
-	expect(await readAppMenu(userEvent.setup())).toEqual(["Enfeites"]);
+	await expectOnlyOrnamentsInMenu();
 	expect(live.open).toBe(0);
 	// The device is still good for its other tables.
 	expect(localStorage.getItem(tokenKey(location.host))).toBe("stored-token");
@@ -167,6 +172,7 @@ describe("TableScreen open errors (UI-SPEC Estados de conexão)", () => {
 		answerSnapshot("offline");
 		renderTable();
 		await expectOffline();
+		await expectOnlyOrnamentsInMenu();
 	});
 
 	it("reads a server failure (internal) as the same connection problem", async () => {
@@ -181,6 +187,7 @@ describe("TableScreen open errors (UI-SPEC Estados de conexão)", () => {
 			answerSnapshot({ status: 404, body: { error: code } });
 			const router = renderTable();
 			await expectNotFound();
+			await expectOnlyOrnamentsInMenu();
 
 			await userEvent.click(screen.getByRole("link", { name: strings.table.backToTablesLong }));
 			expect(await screen.findByTestId("tables-screen")).toBeInTheDocument();
@@ -415,6 +422,7 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 			expect(box).toBeDisabled();
 			expect(box).toHaveAttribute("placeholder", strings.composer.connecting);
 		}
+		await expectOnlyOrnamentsInMenu();
 
 		release(
 			new Response(JSON.stringify(snapshot), {
@@ -847,6 +855,8 @@ describe("TableScreen after a drop (FEED-08, Phase 2 D-33)", () => {
 			store.dispatch(tableRefused({ tableId: TABLE_ID, code: "not_member" }));
 		});
 		await expectNotFound();
+		// This was the GM: "Convidar" and "Encerrar Sessão 1" left with the seat.
+		await expectOnlyOrnamentsInMenu();
 		expect(screen.queryByTestId("connection-banner")).not.toBeInTheDocument();
 		expect(screen.queryByText(NARRATION)).not.toBeInTheDocument();
 	});

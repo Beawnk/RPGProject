@@ -15,6 +15,7 @@ import {
 } from "@/services/api";
 import { makeStore } from "@/store/store";
 import { strings } from "@/strings";
+import { firstControl, readAppMenu } from "@/test/menu";
 import { JoinRoute, JoinScreen } from "./JoinScreen";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -233,6 +234,13 @@ describe("JoinScreen (S2 Entrar numa mesa)", () => {
 		renderScreen("/entrar/K7M3QX");
 		expect(await screen.findByText("Ana")).toBeInTheDocument();
 		await waitFor(() => expect(submitButton()).toHaveFocus());
+	});
+
+	it("has the ⋯ as its first control, and the focus still starts in the code (Phase 2.2 D-04)", async () => {
+		const { user } = renderScreen();
+		await waitFor(() => expect(codeInput()).toHaveFocus());
+		expect(firstControl()).toHaveAccessibleName("Mais opções");
+		expect(await readAppMenu(user)).toEqual(["Enfeites"]);
 	});
 
 	it("without a code focuses the code field and offers Voltar", async () => {

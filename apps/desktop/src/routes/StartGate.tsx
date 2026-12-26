@@ -1,6 +1,7 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { AppMenu } from "@/features/menu/AppMenu";
 import { getLastTableId } from "@/services/prefs";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { loadIdentity } from "@/store/identitySlice";
@@ -57,15 +58,21 @@ export function StartGate() {
 	return welcome ? <WelcomeScreen /> : <StartLoading />;
 }
 
-/** WR-58: what the window shows while the start decides (never an empty window). */
+/**
+ * WR-58: what the window shows while the start decides (never an empty window). The "⋯" stays out
+ * of the live region, or a screen reader would announce the button with "Conectando…".
+ */
 function StartLoading() {
 	return (
-		<div
-			role="status"
-			className="flex h-svh items-center justify-center gap-2 text-sm text-muted-foreground"
-		>
-			<Loader2 className="size-4 animate-spin" aria-hidden="true" />
-			{strings.start.connecting}
+		<div className="relative">
+			<AppMenu className="absolute top-1 right-4" />
+			<div
+				role="status"
+				className="flex h-svh items-center justify-center gap-2 text-sm text-muted-foreground"
+			>
+				<Loader2 className="size-4 animate-spin" aria-hidden="true" />
+				{strings.start.connecting}
+			</div>
 		</div>
 	);
 }

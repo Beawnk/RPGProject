@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -45,6 +45,12 @@ function openAppAt(path: string) {
 		</Provider>,
 	);
 	return { ...view, store };
+}
+
+/** Waits for Boas-vindas: the ⋯ of "Conectando…", which comes before it, leaves with that screen. */
+async function openMenuOfWelcome(user: UserEvent) {
+	await screen.findByRole("heading", { name: strings.welcome.title });
+	await user.click(screen.getByRole("button", { name: "Mais opções" }));
 }
 
 describe("AppMenu (Phase 2.2 D-04, D-05)", () => {
@@ -111,7 +117,7 @@ describe("the choice of the ornaments (Phase 2.2 D-06)", () => {
 		const user = userEvent.setup();
 		const first = openAppAt("/");
 		expect(ornaments()).not.toHaveLength(0);
-		await user.click(await screen.findByRole("button", { name: "Mais opções" }));
+		await openMenuOfWelcome(user);
 		await user.click(ornamentsItem());
 		expect(ornaments()).toHaveLength(0);
 		first.unmount();
@@ -121,6 +127,8 @@ describe("the choice of the ornaments (Phase 2.2 D-06)", () => {
 		expect(ornaments()).toHaveLength(0);
 		expect(second.store.getState().preferences.ornaments).toBe(false);
 		expect(await screen.findByLabelText(strings.join.codeLabel)).toBeInTheDocument();
+		await user.click(trigger());
+		expect(ornamentsItem()).toHaveAttribute("aria-checked", "false");
 		expect(ornaments()).toHaveLength(0);
 
 		expect(fetchMock).not.toHaveBeenCalled();
@@ -132,7 +140,7 @@ describe("the choice of the ornaments (Phase 2.2 D-06)", () => {
 		});
 		const user = userEvent.setup();
 		openAppAt("/");
-		await user.click(await screen.findByRole("button", { name: "Mais opções" }));
+		await openMenuOfWelcome(user);
 		await user.click(ornamentsItem());
 		expect(ornamentsItem()).toHaveAttribute("aria-checked", "false");
 		expect(ornaments()).toHaveLength(0);

@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +8,7 @@ import { getMe, getMyTables } from "@/services/api";
 import { getLastTableId } from "@/services/prefs";
 import { makeStore } from "@/store/store";
 import { strings } from "@/strings";
+import { readAppMenu } from "@/test/menu";
 import { StartGate } from "./StartGate";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -120,5 +122,17 @@ describe("StartGate (UI-SPEC first-open tree)", () => {
 		renderGate();
 
 		expect(await screen.findByRole("status")).toHaveTextContent(strings.start.connecting);
+	});
+
+	it("has the ⋯ on 'Conectando…' too, outside what the screen reader announces (Phase 2.2 D-04)", async () => {
+		localStorage.setItem(tokenKey(location.host), "stored-token");
+		getMeMock.mockReturnValue(new Promise(() => {}));
+		renderGate();
+
+		const status = await screen.findByRole("status");
+		expect(within(status).queryByRole("button")).toBeNull();
+		expect(status).toHaveTextContent(/^Conectando…$/);
+		expect(screen.getAllByRole("button")).toHaveLength(1);
+		expect(await readAppMenu(userEvent.setup())).toEqual(["Enfeites"]);
 	});
 });

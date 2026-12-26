@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { deviceIdentitySchema, type MyTable } from "@rpg/core";
 import { Provider } from "react-redux";
@@ -10,6 +10,7 @@ import { getLastTableId, setLastTableId } from "@/services/prefs";
 import { loadIdentity } from "@/store/identitySlice";
 import { installUnauthorizedHandler, makeStore, type AppStore } from "@/store/store";
 import { strings } from "@/strings";
+import { readAppMenu } from "@/test/menu";
 import { TablesScreen } from "./TablesScreen";
 
 const s = strings.tables;
@@ -198,12 +199,39 @@ describe("TablesScreen over the sky (Phase 2.2)", () => {
 		expect(appHeader()).not.toHaveClass("bg-card");
 	});
 
-	it("has no marked header when it shows the welcome screen", async () => {
+	it("has no marked header when it shows the welcome screen, and only that screen's ⋯", async () => {
 		answerTables({ status: 200, body: { tables: [], moved: [] } });
 		renderTables();
 
 		expect(await screen.findByRole("heading", { name: strings.welcome.title })).toBeInTheDocument();
 		expect(appHeader()).toBeNull();
+		expect(screen.getAllByRole("button", { name: "Mais opções" })).toHaveLength(1);
+	});
+
+	it("has the ⋯ as the last control of the header, before and after the name arrives", async () => {
+		let release: () => void = () => {};
+		const identity = new Promise<void>((resolve) => (release = resolve));
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (!String(input).endsWith("/api/devices/me"))
+				return json(200, { tables: [TABLE], moved: [] });
+			await identity;
+			return json(200, { deviceId: "dev-bea", displayName: "Bea" });
+		});
+		renderTables();
+		expect(await screen.findByRole("heading", { name: s.title })).toBeInTheDocument();
+		const names = () =>
+			within(appHeader() as HTMLElement)
+				.getAllByRole("button")
+				.map((button) => button.getAttribute("aria-label") ?? button.textContent);
+		expect(names()).toEqual(["Mais opções"]);
+
+		release();
+		expect(await screen.findByRole("button", { name: "Você: Bea" })).toBeInTheDocument();
+		expect(names()).toEqual(["Você: Bea", "Mais opções"]);
+		// A long name gives way to the ⋯, instead of pushing it out of a narrow screen.
+		expect(screen.getByRole("button", { name: "Você: Bea" })).toHaveClass("min-w-0", "shrink");
+		expect(screen.getByRole("button", { name: "Você: Bea" })).not.toHaveClass("shrink-0");
+		expect(await readAppMenu(userEvent.setup())).toEqual(["Enfeites"]);
 	});
 });
 

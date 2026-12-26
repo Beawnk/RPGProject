@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NameLine } from "@/features/identity/NameLine";
+import { AppMenu } from "@/features/menu/AppMenu";
 import { formatDayMonth } from "@/lib/format";
 import { ApiError, joinInvite, previewInvite } from "@/services/api";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -276,150 +277,154 @@ export function JoinScreen() {
 	}
 
 	return (
-		<main className="flex min-h-svh justify-center px-4 pt-12">
-			<Card className="h-fit w-full max-w-[440px]">
-				<CardHeader className="gap-4">
-					{/* Hidden only for someone who arrived by link and has no tables yet. */}
-					{(!fromLink || hasTables) && (
-						<Button asChild variant="ghost" className="w-fit">
-							<Link to={hasTables ? "/mesas" : "/"}>
-								<ArrowLeft aria-hidden="true" />
-								{strings.common.back}
-							</Link>
-						</Button>
-					)}
-					<CardTitle className="text-2xl font-semibold tracking-(--tracking-display)">
-						{s.title}
-					</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<form className="flex flex-col gap-6" noValidate onSubmit={handleSubmit}>
-						<div className="flex flex-col gap-2">
-							<Label htmlFor={ids.code}>{s.codeLabel}</Label>
-							<Input
-								ref={codeRef}
-								id={ids.code}
-								className="h-11 text-center font-mono text-2xl tracking-widest md:text-2xl"
-								autoComplete="off"
-								autoCapitalize="characters"
-								spellCheck={false}
-								inputMode="text"
-								placeholder={s.codePlaceholder}
-								value={formatted}
-								aria-invalid={shownCodeError ? true : undefined}
-								aria-describedby={describedBy(shownCodeError && ids.codeError, ids.codeHint)}
-								onChange={(e) => handleCodeChange(e.target.value)}
-							/>
-							{shownCodeError && (
-								<p id={ids.codeError} role="alert" className="text-sm text-destructive">
-									{shownCodeError}
-								</p>
-							)}
-							<p id={ids.codeHint} className="text-sm text-muted-foreground">
-								{s.recoveryHint}
-							</p>
-						</div>
-
-						{preview.status === "loading" && <Skeleton className="h-14 w-full" />}
-						{loadedPreview && !refusal && (
-							<div
-								data-testid="invite-preview"
-								className="flex gap-2 rounded-lg bg-secondary p-4 text-sm"
-							>
-								{loadedPreview.kind === "recovery" ? (
-									<>
-										<KeyRound className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
-										<div className="flex min-w-0 flex-col gap-2 break-words">
-											<p>
-												{s.recoveryBefore}
-												<BoldName name={loadedPreview.seatName} />
-												{s.recoveryMiddle}
-												<BoldName name={loadedPreview.tableName} />
-												{s.recoveryAfter}
-											</p>
-											{/* Phase 2 D-23: the seat this device took later leaves the table. */}
-											{loadedPreview.replacesSeatName !== null && (
-												<p>
-													{s.replacesBefore}
-													<BoldName name={loadedPreview.seatName} />
-													{s.replacesMiddle}
-													<BoldName name={loadedPreview.replacesSeatName} />
-													{s.replacesAfter}
-												</p>
-											)}
-										</div>
-									</>
-								) : (
-									<>
-										<Users className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
-										<p className="min-w-0 break-words">
-											{s.previewBefore}
-											<BoldName name={loadedPreview.gmName} />
-											{s.previewMiddle}
-											<BoldName name={loadedPreview.tableName} />
-											{s.previewAfter}
-										</p>
-									</>
+		<div className="relative">
+			{/* First in the document, so first in the Tab order; the focus still starts below. */}
+			<AppMenu className="absolute top-1 right-4" />
+			<main className="flex min-h-svh justify-center px-4 pt-12">
+				<Card className="h-fit w-full max-w-[440px]">
+					<CardHeader className="gap-4">
+						{/* Hidden only for someone who arrived by link and has no tables yet. */}
+						{(!fromLink || hasTables) && (
+							<Button asChild variant="ghost" className="w-fit">
+								<Link to={hasTables ? "/mesas" : "/"}>
+									<ArrowLeft aria-hidden="true" />
+									{strings.common.back}
+								</Link>
+							</Button>
+						)}
+						<CardTitle className="text-2xl font-semibold tracking-(--tracking-display)">
+							{s.title}
+						</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<form className="flex flex-col gap-6" noValidate onSubmit={handleSubmit}>
+							<div className="flex flex-col gap-2">
+								<Label htmlFor={ids.code}>{s.codeLabel}</Label>
+								<Input
+									ref={codeRef}
+									id={ids.code}
+									className="h-11 text-center font-mono text-2xl tracking-widest md:text-2xl"
+									autoComplete="off"
+									autoCapitalize="characters"
+									spellCheck={false}
+									inputMode="text"
+									placeholder={s.codePlaceholder}
+									value={formatted}
+									aria-invalid={shownCodeError ? true : undefined}
+									aria-describedby={describedBy(shownCodeError && ids.codeError, ids.codeHint)}
+									onChange={(e) => handleCodeChange(e.target.value)}
+								/>
+								{shownCodeError && (
+									<p id={ids.codeError} role="alert" className="text-sm text-destructive">
+										{shownCodeError}
+									</p>
 								)}
-							</div>
-						)}
-						{(refusal || preview.status === "failed") && (
-							<div
-								data-testid="invite-preview"
-								role="alert"
-								className="flex gap-2 rounded-lg bg-secondary p-4 text-sm text-destructive"
-							>
-								<CircleAlert className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
-								<p className="min-w-0 break-words">
-									{refusal
-										? errorText[refusal](errorContext(code, loadedPreview))
-										: messageForError(
-												preview.status === "failed" ? preview.error : undefined,
-												errorContext(code, null),
-											)}
+								<p id={ids.codeHint} className="text-sm text-muted-foreground">
+									{s.recoveryHint}
 								</p>
 							</div>
-						)}
 
-						{/* A recovery asks for no name: a device that has one reads it, and may change it. */}
-						{(!recovering || (knownName && !refusal)) && (
-							<NameLine
-								knownName={knownName}
-								sentence={
-									recovering ? { before: s.returningBefore, after: s.returningAfter } : undefined
-								}
-								editing={editingName}
-								onEdit={() => {
-									setDisplayName(knownName ?? "");
-									setEditingName(true);
-								}}
-								value={displayName}
-								onChange={setDisplayName}
-								error={displayNameError}
-								inputRef={displayNameRef}
-							/>
-						)}
-
-						<Button
-							ref={submitRef}
-							type="submit"
-							className="h-11 w-full"
-							disabled={pending || unknownCode || (recovering && refusal !== null)}
-						>
-							{pending ? (
-								<>
-									<Loader2 className="animate-spin" aria-hidden="true" />
-									{recovering ? s.recovering : s.submitting}
-								</>
-							) : recovering ? (
-								s.recover
-							) : (
-								s.submit
+							{preview.status === "loading" && <Skeleton className="h-14 w-full" />}
+							{loadedPreview && !refusal && (
+								<div
+									data-testid="invite-preview"
+									className="flex gap-2 rounded-lg bg-secondary p-4 text-sm"
+								>
+									{loadedPreview.kind === "recovery" ? (
+										<>
+											<KeyRound className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
+											<div className="flex min-w-0 flex-col gap-2 break-words">
+												<p>
+													{s.recoveryBefore}
+													<BoldName name={loadedPreview.seatName} />
+													{s.recoveryMiddle}
+													<BoldName name={loadedPreview.tableName} />
+													{s.recoveryAfter}
+												</p>
+												{/* Phase 2 D-23: the seat this device took later leaves the table. */}
+												{loadedPreview.replacesSeatName !== null && (
+													<p>
+														{s.replacesBefore}
+														<BoldName name={loadedPreview.seatName} />
+														{s.replacesMiddle}
+														<BoldName name={loadedPreview.replacesSeatName} />
+														{s.replacesAfter}
+													</p>
+												)}
+											</div>
+										</>
+									) : (
+										<>
+											<Users className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
+											<p className="min-w-0 break-words">
+												{s.previewBefore}
+												<BoldName name={loadedPreview.gmName} />
+												{s.previewMiddle}
+												<BoldName name={loadedPreview.tableName} />
+												{s.previewAfter}
+											</p>
+										</>
+									)}
+								</div>
 							)}
-						</Button>
-					</form>
-				</CardContent>
-			</Card>
-		</main>
+							{(refusal || preview.status === "failed") && (
+								<div
+									data-testid="invite-preview"
+									role="alert"
+									className="flex gap-2 rounded-lg bg-secondary p-4 text-sm text-destructive"
+								>
+									<CircleAlert className="size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
+									<p className="min-w-0 break-words">
+										{refusal
+											? errorText[refusal](errorContext(code, loadedPreview))
+											: messageForError(
+													preview.status === "failed" ? preview.error : undefined,
+													errorContext(code, null),
+												)}
+									</p>
+								</div>
+							)}
+
+							{/* A recovery asks for no name: a device that has one reads it, and may change it. */}
+							{(!recovering || (knownName && !refusal)) && (
+								<NameLine
+									knownName={knownName}
+									sentence={
+										recovering ? { before: s.returningBefore, after: s.returningAfter } : undefined
+									}
+									editing={editingName}
+									onEdit={() => {
+										setDisplayName(knownName ?? "");
+										setEditingName(true);
+									}}
+									value={displayName}
+									onChange={setDisplayName}
+									error={displayNameError}
+									inputRef={displayNameRef}
+								/>
+							)}
+
+							<Button
+								ref={submitRef}
+								type="submit"
+								className="h-11 w-full"
+								disabled={pending || unknownCode || (recovering && refusal !== null)}
+							>
+								{pending ? (
+									<>
+										<Loader2 className="animate-spin" aria-hidden="true" />
+										{recovering ? s.recovering : s.submitting}
+									</>
+								) : recovering ? (
+									s.recover
+								) : (
+									s.submit
+								)}
+							</Button>
+						</form>
+					</CardContent>
+				</Card>
+			</main>
+		</div>
 	);
 }
