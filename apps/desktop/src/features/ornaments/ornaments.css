@@ -1,17 +1,104 @@
 /*
- * Ornaments (Phase 2.2 UI-SPEC "Enfeites"): sizes, places and colors. Every root has the class
- * "ornament" and is mounted only while the person keeps "Enfeites" on, never hidden from here.
+ * Ornaments (Phase 2.2 UI-SPEC "Enfeites"): sizes, places, colors and movement. Every root has the
+ * class "ornament" and is mounted only while the person keeps "Enfeites" on, never hidden from here.
+ *
+ * Movement: only opacity and transform, never on an element with a filter, and declared only when
+ * the system does not ask for less of it, so the base style of each piece is its resting one.
+ * ornamentsCss.test.ts checks these rules in this file.
  */
 
-/* Screens outside the table, narrow: the small moon beside the ⋯, above the card. */
-.outside-sky .moon {
+/* The drawings, wherever they are. */
+.star {
+	fill: var(--deco-star);
+}
+
+.moon {
 	position: absolute;
-	top: 8px;
-	right: 60px;
-	width: 32px;
 	overflow: visible;
 	fill: var(--deco-moon);
 	filter: drop-shadow(0 0 5px var(--deco-moon-glow));
+}
+
+.meteor {
+	position: absolute;
+	overflow: visible;
+	fill: none;
+	stroke: var(--deco-meteor);
+	stroke-width: 1.4;
+	stroke-linecap: round;
+	/* Exists only while it moves. */
+	opacity: 0;
+}
+
+/* The hills keep the proportion of their drawing, so the smoke stays on the chimney at any width. */
+.hills {
+	position: absolute;
+	aspect-ratio: 904 / 120;
+}
+
+.hill {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.hill-far {
+	fill: var(--deco-hill-far);
+}
+
+.hill-near {
+	fill: var(--deco-hill-near);
+}
+
+/* Dark like the hill, so only its glow shows: the light of the window is the copy above it. */
+.window-glow {
+	fill: var(--deco-hill-near);
+	filter: drop-shadow(0 0 4px var(--deco-light-glow));
+}
+
+.window-light {
+	fill: var(--deco-light);
+}
+
+/* A circle at 843.5, 49.24 with a radius of 2.6 in the 904 x 120 drawing. */
+.puff {
+	position: absolute;
+	top: 38.87%;
+	left: 93.02%;
+	width: 0.575%;
+	aspect-ratio: 1;
+	fill: var(--deco-smoke);
+	/* Exists only while it moves. */
+	opacity: 0;
+}
+
+/* Screens outside the table, narrow: the small moon beside the ⋯, above the card. */
+.outside-sky .moon {
+	top: 8px;
+	right: 60px;
+	width: 32px;
+}
+
+.outside-sky .stars {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.outside-sky .meteor {
+	top: 70px;
+	left: 8%;
+	width: 200px;
+	height: 80px;
+}
+
+/* At the foot of the window: what is long scrolls over it. */
+.outside-sky .hills {
+	right: 0;
+	bottom: -3px;
+	width: 100%;
 }
 
 /* Minhas mesas, narrow: under its transparent header, so the moon never goes behind its text. */
@@ -29,4 +116,146 @@
 		right: 150px;
 		width: 84px;
 	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	/* Three rhythms in turns, and each star starts at its own point of the cycle. */
+	.outside-sky .star {
+		animation: ornament-twinkle 4.6s ease-in-out infinite;
+	}
+
+	.outside-sky .stars > :nth-child(3n + 2) > .star {
+		animation-duration: 6.1s;
+	}
+
+	.outside-sky .stars > :nth-child(3n) > .star {
+		animation-duration: 7.6s;
+	}
+
+	.outside-sky .stars > :nth-child(1) > .star {
+		animation-delay: -0.3s;
+	}
+
+	.outside-sky .stars > :nth-child(2) > .star {
+		animation-delay: -2.1s;
+	}
+
+	.outside-sky .stars > :nth-child(3) > .star {
+		animation-delay: -3.8s;
+	}
+
+	.outside-sky .stars > :nth-child(4) > .star {
+		animation-delay: -1.4s;
+	}
+
+	.outside-sky .stars > :nth-child(5) > .star {
+		animation-delay: -4.2s;
+	}
+
+	.outside-sky .stars > :nth-child(6) > .star {
+		animation-delay: -0.9s;
+	}
+
+	.outside-sky .stars > :nth-child(7) > .star {
+		animation-delay: -2.9s;
+	}
+
+	.outside-sky .stars > :nth-child(8) > .star {
+		animation-delay: -5.1s;
+	}
+
+	.outside-sky .stars > :nth-child(9) > .star {
+		animation-delay: -1.8s;
+	}
+
+	.outside-sky .stars > :nth-child(10) > .star {
+		animation-delay: -3.3s;
+	}
+
+	.outside-sky .stars > :nth-child(11) > .star {
+		animation-delay: -4.7s;
+	}
+
+	.outside-sky .stars > :nth-child(12) > .star {
+		animation-delay: -0.6s;
+	}
+
+	.outside-sky .stars > :nth-child(13) > .star {
+		animation-delay: -2.5s;
+	}
+
+	.outside-sky .stars > :nth-child(14) > .star {
+		animation-delay: -5.6s;
+	}
+
+	.window-light {
+		animation: ornament-window 7s ease-in-out infinite;
+	}
+
+	.puff {
+		will-change: transform, opacity;
+		animation: ornament-smoke 7.8s linear infinite;
+	}
+
+	.hills > .puff:nth-child(3) {
+		animation-delay: -2.6s;
+	}
+
+	.hills > .puff:nth-child(4) {
+		animation-delay: -5.2s;
+	}
+
+	.meteor {
+		will-change: transform, opacity;
+		animation: ornament-meteor 26s linear infinite;
+	}
+}
+
+@keyframes ornament-twinkle {
+	50% {
+		opacity: 0.25;
+	}
+}
+
+@keyframes ornament-window {
+	50% {
+		opacity: 0.72;
+	}
+}
+
+/* 9px to the right and 34px up in the drawing, as shares of the circle's own 5.2 units. */
+@keyframes ornament-smoke {
+	0% {
+		transform: none;
+		opacity: 0;
+	}
+	15% {
+		opacity: 0.8;
+	}
+	100% {
+		transform: translate(173%, -654%) scale(2.4);
+		opacity: 0;
+	}
+}
+
+/* 120px by 39px of the 200 x 80 drawing, in the last second or so of the cycle. */
+@keyframes ornament-meteor {
+	0%,
+	96% {
+		transform: none;
+		opacity: 0;
+	}
+	97% {
+		opacity: 0.85;
+	}
+	100% {
+		transform: translate(60%, 48.75%);
+		opacity: 0;
+	}
+}
+
+/* One rule stops everything (plan 02.2-09 writes the attribute). */
+html[data-motion="paused"] .ornament,
+html[data-motion="paused"] .ornament * {
+	animation-play-state: paused !important;
 }
