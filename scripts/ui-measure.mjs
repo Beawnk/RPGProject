@@ -8,6 +8,9 @@
 //                             saves PNG files (--off: ornaments off; --reduced: reduced motion)
 //   ornaments [--only a,b]    exits 1 when turning the ornaments off moves anything, or when the
 //                             photos with and without them are equal (they are not being painted)
+//   text                      at 360px: exits 1 when a pt-BR letter is not drawn by the Quicksand,
+//                             or when a label does not fit its place with a full table
+//                             (--out: also saves a picture of each label)
 //   themes                    exits 1 when a screen changes with the light or dark theme of the
 //                             system, or when the keyboard focus draws no outline
 //   motion                    exits 1 when an ornament moves under reduced motion, does not move
@@ -77,20 +80,27 @@ const EXCEPTIONS = [
 	},
 	{
 		uiSpec: 5,
-		reason: "o peso 500 do texto (plano 02.2-02) quebra uma frase em duas linhas; rever no 02.2-11",
+		reason: "a Quicksand, no peso 500, é mais larga: quebra duas frases e alarga alguns textos",
 		renamed: {},
 		mayAppear: [],
 		moves: [
 			// Join, 1024px or more: "Recebeu um código de recuperação? Use este mesmo campo." takes a
-			// second line, and what is below it goes 20px down.
+			// second line, and what is below it goes 20px down. "Trocar nome" also starts after a
+			// wider text.
 			{ screen: "join", key: /^(\[data-slot=card\]|form)$/, dh: 20, from: 1024 },
 			{ screen: "join", key: /^button:Entrar na mesa$/, dy: 20, from: 1024 },
-			{ screen: "join", key: /^button:Trocar nome$/, dx: 4.2, dy: 20, from: 1024 },
+			{ screen: "join", key: /^button:Trocar nome$/, dx: 14.2, dy: 20, dw: 6.2, from: 1024 },
 			// Table, 360px: "Sem conexão. Seu texto fica guardado aqui." (composer, while the table
 			// opens) takes a second line. The feed goes to its end with that taller composer, so the
 			// messages stay scrolled 20px further. The final layout is the same.
 			{ screen: "table-gm", key: /^header#\d+$/, dy: -20, at: [360] },
 			{ screen: "table-player", key: /^header#\d+$/, dy: -20, at: [360] },
+			// Widths only, nothing wraps. The GM's tabs "História | Sussurros" are as wide as their
+			// words. The table's name starts after "Minhas mesas" (1024px or more), which grew 4.3px;
+			// the player's also gives the ⋯ its 52px (exception 1).
+			{ screen: "table-gm", key: /^\[role=tablist\]$/, dw: 5.9 },
+			{ screen: "table-gm", key: /^h1$/, dx: 4.3, dw: -4.3, from: 1024 },
+			{ screen: "table-player", key: /^h1$/, dx: 4.3, dw: -56.3, from: 1024 },
 		],
 	},
 ];
@@ -109,6 +119,7 @@ const MODES = {
 		},
 	},
 	ornaments: { run: runOrnaments, options: { only: { type: "string" } } },
+	text: { run: runText, options: { out: { type: "string" } } },
 	themes: { run: runThemes, options: {} },
 	motion: { run: runMotion, options: {} },
 	perf: { run: runPerf, options: { out: { type: "string" } } },
@@ -128,12 +139,13 @@ function fail(message) {
 
 function usage(problem) {
 	console.error(
-		`${problem}\nuso: node scripts/ui-measure.mjs <layout|diff|shots|ornaments|themes|motion|perf>`,
+		`${problem}\nuso: node scripts/ui-measure.mjs <layout|diff|shots|ornaments|text|themes|motion|perf>`,
 	);
 	console.error("  layout --out <arquivo>");
 	console.error("  diff <referencia.json>");
 	console.error("  shots [--out <pasta>] [--only a,b] [--off] [--reduced] [--size LxA]");
 	console.error("  ornaments [--only a,b]");
+	console.error("  text [--out <pasta>]");
 	console.error("  themes");
 	console.error("  motion");
 	console.error("  perf [--out <arquivo>]");
@@ -284,6 +296,23 @@ const conversation = [event(50, "ooc", "p1", "Alguém quer pizza?", null)];
 const FEED = { story: storyOf(45, 3), headSeq: 60 };
 /** The feed of `perf`: longer than a session usually is on the screen. */
 const FULL_FEED = { story: storyOf(150, 61), headSeq: 220 };
+/** The most a label has to hold (mode `text`): 7 seats online and 12 messages not read yet. */
+const CROWD = [
+	...seats.items,
+	...["Ana", "Davi", "Júlia"].map((name, i) => seat(`p${i + 4}`, "player", name, i + 5)),
+];
+const CROWDED_FEED = {
+	story: FEED.story,
+	headSeq: 70,
+	people: { revision: 1, items: CROWD },
+	online: CROWD.map(({ id }) => id),
+	talk: Array.from({ length: 12 }, (_, i) =>
+		event(50 + i, "ooc", `p${1 + (i % 6)}`, "Alguém quer pizza?", null),
+	),
+	readSeq: 49,
+	// The server stops counting at UNREAD_CAP (core), and the pill shows "9+".
+	unread: 10,
+};
 
 const myTables = [1, 2, 3].map((n) => ({
 	tableId: n === 1 ? TABLE_ID : TABLE_ID.replace(/^6/, String(n)),
@@ -294,9 +323,10 @@ const myTables = [1, 2, 3].map((n) => ({
 
 /** The answer of one address: a body, null for "device unknown" (401), undefined when missing. */
 function answer(url, { named = true, seatId = "gm", feed = FEED }) {
-	const { story, headSeq } = feed;
-	const cursors = { conversationCursor: headSeq, conversationUnread: 0 };
-	const room = { mySeatId: seatId, seats, chapters, headSeq, ...cursors };
+	const { story, headSeq, people = seats, talk = conversation } = feed;
+	const { readSeq = headSeq, unread = 0 } = feed;
+	const cursors = { conversationCursor: readSeq, conversationUnread: unread };
+	const room = { mySeatId: seatId, seats: people, chapters, headSeq, ...cursors };
 	if (url === "/api/devices/me") return named ? { deviceId: "d", displayName: "Bea" } : null;
 	if (url === "/api/me/tables") return { tables: myTables, moved: [] };
 	if (url.endsWith("/snapshot")) {
@@ -304,7 +334,7 @@ function answer(url, { named = true, seatId = "gm", feed = FEED }) {
 			...room,
 			table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
 			story: { chapterNumber: 1, page: page(story) },
-			conversation: page(conversation),
+			conversation: page(talk),
 		};
 	}
 	if (url.includes("/events?after=")) return { ...room, events: [], scannedThrough: headSeq };
@@ -471,7 +501,7 @@ async function openBrowser() {
 // Code that runs in the page (strings: this file only knows Node's globals)
 
 /** Before the app: a clean storage with a device, no text caret, and a room that always answers. */
-const beforeApp = (ornamentsOff) => `
+const beforeApp = (ornamentsOff, online = ["gm", "p1"]) => `
 	localStorage.clear();
 	localStorage.setItem("rpg.deviceToken@" + location.host, "t");
 	${ornamentsOff ? 'localStorage.setItem("rpg.ornaments", "off");' : ""}
@@ -490,7 +520,7 @@ const beforeApp = (ornamentsOff) => `
 			setTimeout(() => {
 				this.readyState = 1;
 				this.emit(new Event("open"));
-				this.say(JSON.stringify({ v: 2, type: "presence", online: ["gm", "p1"] }));
+				this.say(JSON.stringify({ v: 2, type: "presence", online: ${JSON.stringify(online)} }));
 			}, 20);
 		}
 		emit(event) { this["on" + event.type]?.(event); this.dispatchEvent(event); }
@@ -609,6 +639,98 @@ const FRAME_RATE = `new Promise((done) => {
 const FONTS_AND_FRAME = `document.fonts.ready.then(() =>
 	new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))`;
 
+/** The letters of pt-BR and the marks the app writes (UI-SPEC "Typography"). */
+const LETTERS = "áãâàéêíóõôúçÁÃÇ“”…·";
+/** Not in the Quicksand: the one visible text that has it falls to the Windows font. */
+const OUTSIDE = "⋯";
+
+/** A line of text in the body font, with an id the DevTools protocol can ask about. */
+const writeSample = (id, text) => `(() => {
+	const sample = document.createElement("p");
+	sample.id = "${id}";
+	sample.textContent = "${text}";
+	document.body.append(sample);
+	sample.getBoundingClientRect();
+})()`;
+
+/** The first visible element of `selector` whose text starts with `text`, as an expression. */
+const find = (selector, text = "") =>
+	`[...document.querySelectorAll(${JSON.stringify(selector)})].find((element) =>
+		element.checkVisibility() &&
+		element.textContent.replace(/\\s+/g, " ").trim().startsWith(${JSON.stringify(text)}))`;
+
+/**
+ * The label inside its box: the pill, when the tab draws one, and the control otherwise. Answers
+ * the two widths and everything that is wrong around it.
+ */
+const fitOf = ({ target, text, within, badge }) => `(() => {
+	const element = ${find(target, text)};
+	const container = element.closest(${JSON.stringify(within)});
+	const box = element.getBoundingClientRect();
+	const range = document.createRange();
+	range.selectNodeContents(element);
+	const content = range.getBoundingClientRect();
+	const pill = element.matches('[role="tab"][data-state="active"]')
+		? parseFloat(getComputedStyle(element, "::after").width)
+		: undefined;
+	const width = pill ?? box.width;
+	const problems = [];
+	const inside = (inner, outer) => inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5 &&
+		inner.top >= outer.top - 0.5 && inner.bottom <= outer.bottom + 0.5;
+	const screen = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+	if (content.width > width + 0.5) problems.push("o conteúdo é mais largo que a caixa");
+	if (element.scrollWidth > element.clientWidth + 1) problems.push("o conteúdo está cortado");
+	if (!inside(box, screen)) problems.push("a caixa sai da janela");
+	if (!inside(box, element.parentElement.getBoundingClientRect())) problems.push("a caixa sai do pai");
+	const badge = ${JSON.stringify(badge ?? "")};
+	if (!element.textContent.includes(badge)) problems.push("sem o contador " + badge);
+	for (const other of container.querySelectorAll("button, a, input, textarea, [role=tab]")) {
+		if (other === element || !other.checkVisibility()) continue;
+		const rect = other.getBoundingClientRect();
+		const name = other.getAttribute("aria-label") || other.textContent.trim() || other.tagName;
+		if (!inside(rect, screen) || !inside(rect, container.getBoundingClientRect())) {
+			problems.push("o vizinho " + name + " sai do lugar");
+		}
+		if (Math.min(rect.right, box.right) - Math.max(rect.left, box.left) > 0.5 &&
+			Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top) > 0.5) {
+			problems.push("encosta no vizinho " + name);
+		}
+	}
+	if (document.documentElement.scrollWidth > innerWidth) problems.push("a página ganhou rolagem lateral");
+	return { content: Math.round(content.width * 10) / 10, box: Math.round(width * 10) / 10, problems };
+})()`;
+
+const OPEN_PARTICIPANTS = [['header button[aria-label^="Participantes"]']];
+const COLUMN = '[data-slot="sheet-content"]';
+
+/** The labels the UI-SPEC names (backstop "Rótulos com a Quicksand"), and how to reach each. */
+const LABELS = [
+	{ screen: "welcome", text: "Entrar com código", target: "main a, main button", within: "main" },
+	{ screen: "table-gm", text: "Enviar", target: "footer button", within: "footer" },
+	{
+		screen: "table-gm",
+		clicks: OPEN_PARTICIPANTS,
+		text: "Conversa (OOC)",
+		badge: "9+",
+		target: '[role="tab"]',
+		within: COLUMN,
+	},
+	{
+		screen: "table-gm",
+		clicks: OPEN_PARTICIPANTS,
+		text: "Participantes · 7",
+		target: '[role="tab"]',
+		within: COLUMN,
+	},
+	{
+		screen: "table-gm",
+		clicks: [["button:has(.lucide-book-open)"], ["nav button", "Abrir Sessão 2"]],
+		text: "Encerrar e abrir a Sessão 2",
+		target: '[role="dialog"] button',
+		within: '[role="dialog"]',
+	},
+];
+
 // ---------------------------------------------------------------------------------------------
 // One screen at one size
 
@@ -633,7 +755,9 @@ async function withApp(work) {
 		const { off = false, reduced = false, scheme = "dark", feed = FEED } = options;
 		const { tab, evaluate } = browser;
 		if (script) await tab("Page.removeScriptToEvaluateOnNewDocument", { identifier: script });
-		const added = await tab("Page.addScriptToEvaluateOnNewDocument", { source: beforeApp(off) });
+		const added = await tab("Page.addScriptToEvaluateOnNewDocument", {
+			source: beforeApp(off, feed.online),
+		});
 		script = added.identifier;
 		await tab("Emulation.setDeviceMetricsOverride", {
 			width,
@@ -771,6 +895,80 @@ function compareCase(name, width, before, now) {
 
 // ---------------------------------------------------------------------------------------------
 // Modes
+
+/** Which fonts drew this text, as the browser itself tells. */
+async function fontsOf(browser, id, text) {
+	await browser.evaluate(writeSample(id, text));
+	await browser.evaluate(FONTS_AND_FRAME);
+	const { root } = await browser.tab("DOM.getDocument");
+	const { nodeId } = await browser.tab("DOM.querySelector", {
+		nodeId: root.nodeId,
+		selector: `#${id}`,
+	});
+	const { fonts } = await browser.tab("CSS.getPlatformFontsForNode", { nodeId });
+	return fonts;
+}
+
+/** Waits for what the expression looks for, and for the frame that draws it. */
+async function until(browser, expression, what) {
+	const deadline = Date.now() + SETTLE_TIMEOUT_MS;
+	while (Date.now() < deadline) {
+		if (await browser.evaluate(`!!(${expression})`)) {
+			await browser.evaluate(FONTS_AND_FRAME);
+			return;
+		}
+		await sleep(50);
+	}
+	throw new Error(`não apareceu: ${what}`);
+}
+
+async function runText({ out }) {
+	const dir = out && resolve(out);
+	if (dir) mkdirSync(dir, { recursive: true });
+	return withApp(async ({ open, photo, browser }) => {
+		const problems = [];
+		await browser.tab("DOM.enable");
+		await browser.tab("CSS.enable");
+
+		await open("welcome", SIZES[0], { reduced: true });
+		const names = (fonts) => fonts.map(({ familyName }) => familyName).join(", ");
+		const drawn = await fontsOf(browser, "letters", LETTERS);
+		const fromFile = (font) => font.isCustomFont && font.familyName.startsWith("Quicksand");
+		if (drawn.length === 0 || !drawn.every(fromFile)) {
+			problems.push(`as letras ${LETTERS} saem em: ${names(drawn)}`);
+		} else {
+			ok(`as ${[...LETTERS].length} letras e sinais saem só na ${names(drawn)}, do arquivo`);
+		}
+		const outside = await fontsOf(browser, "outside", OUTSIDE);
+		console.log(
+			`informação: ${OUTSIDE} (aviso "sem jogadores" do mestre) sai na ${names(outside)}`,
+		);
+
+		for (const [index, label] of LABELS.entries()) {
+			await open(label.screen, SIZES[0], { reduced: true, feed: CROWDED_FEED });
+			for (const [selector, text] of label.clicks ?? []) {
+				await until(browser, find(selector, text), text ?? selector);
+				await browser.evaluate(`${find(selector, text)}.click()`);
+			}
+			await until(browser, find(label.target, label.text), label.text);
+			const fit = await browser.evaluate(fitOf(label));
+			if (dir) writeFileSync(join(dir, `label-${index + 1}-${label.screen}.png`), await photo());
+			console.log(`"${label.text}": conteúdo ${fit.content}px, caixa ${fit.box}px`);
+			for (const problem of fit.problems) {
+				problems.push(
+					`"${label.text}": ${problem} (conteúdo ${fit.content}px, caixa ${fit.box}px)`,
+				);
+			}
+		}
+
+		if (problems.length === 0) {
+			ok(`os ${LABELS.length} rótulos cabem em ${SIZES[0][0]}px`);
+			return 0;
+		}
+		for (const line of problems) console.log(`  ${line}`);
+		return fail("um texto não está na Quicksand ou um rótulo não cabe");
+	});
+}
 
 async function runLayout({ out }) {
 	if (!out) usage("diga onde gravar: --out <arquivo>");
