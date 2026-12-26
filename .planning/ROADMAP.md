@@ -201,7 +201,7 @@ Plans:
   5. Todo texto tem contraste mínimo de 4,5:1, inclusive por cima da serra com o feed cheio, e rolar o feed continua fluido num computador fraco com os enfeites ligados.
   6. Teste em dois computadores: um amigo encontra a opção e desliga os enfeites sem ajuda.
 
-**Plans:** 8/12 plans executed
+**Plans:** 10/12 plans executed
 
 Plans:
 
@@ -230,8 +230,8 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 02.2-09-PLAN.md — Pausa com a janela escondida ou minimizada e a medida de desempenho
-- [ ] 02.2-10-PLAN.md — O contrato e a prévia da Fase 2.1 no visual novo
+- [x] 02.2-09-PLAN.md — Pausa com a janela escondida ou minimizada e a medida de desempenho
+- [x] 02.2-10-PLAN.md — O contrato e a prévia da Fase 2.1 no visual novo
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
@@ -395,7 +395,7 @@ Phases execute in this order (2.2 comes before 2.1 by the author's decision, 202
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
 | 2. Feed completo e segredos por assento | 15/16 | In Progress|  |
-| 2.2. Visual padrão Estrelas | 8/12 | In Progress|  |
+| 2.2. Visual padrão Estrelas | 10/12 | In Progress|  |
 | 2.1. Mensagens em blocos e respostas | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
