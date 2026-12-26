@@ -3,28 +3,35 @@ import { describe, expect, it } from "vitest";
 import { makeSeat } from "@/test/fixtures";
 import { countOnline, groupSeats } from "./order";
 
-const seat = (id: string, displayName: string, role: Seat["role"] = "player"): Seat =>
-	makeSeat({ id, role, displayName });
+const seat = (
+	id: string,
+	displayName: string,
+	joinedAt: number,
+	role: Seat["role"] = "player",
+): Seat => makeSeat({ id, role, displayName, joinedAt });
 
+// Shuffled on purpose, and neither the names nor the ids tell the order of arrival.
 const seats: Seat[] = [
-	seat("gm", "Bea", "gm"),
-	seat("p1", "Caio"),
-	seat("p2", "ana"),
-	seat("p3", "Ágata"),
-	seat("p4", "Bruno"),
+	seat("p4", "Bruno", 50),
+	seat("p1", "Caio", 30),
+	seat("gm", "Bea", 10, "gm"),
+	seat("p3", "Ágata", 20),
+	seat("p2", "ana", 40),
 ];
 
-describe("groupSeats (D-15)", () => {
-	it("puts the GM apart and lists players online first, then by name", () => {
-		const { gm, players } = groupSeats(seats, ["gm", "p4", "p1"], "p2");
+describe("groupSeats (D-14)", () => {
+	it("puts the GM apart and lists players by arrival, whoever is online", () => {
+		const { gm, players } = groupSeats(seats, ["gm", "p4", "p2"], "p2");
 		expect(gm).toEqual({ id: "gm", displayName: "Bea", role: "gm", online: true, isMe: false });
-		expect(players.map((p) => p.displayName)).toEqual(["Bruno", "Caio", "Ágata", "ana"]);
-		expect(players.map((p) => p.online)).toEqual([true, true, false, false]);
+		expect(players.map((p) => p.displayName)).toEqual(["Ágata", "Caio", "ana", "Bruno"]);
+		expect(players.map((p) => p.online)).toEqual([false, false, true, true]);
 	});
 
-	it("sorts names with pt-BR collation, ignoring accents and case", () => {
-		const { players } = groupSeats(seats, [], null);
-		expect(players.map((p) => p.displayName)).toEqual(["Ágata", "ana", "Bruno", "Caio"]);
+	it("moves nobody when somebody goes offline", () => {
+		const before = groupSeats(seats, ["p1", "p2", "p3", "p4"], null).players;
+		const after = groupSeats(seats, ["p1", "p2", "p4"], null).players;
+		expect(after.map((p) => p.id)).toEqual(before.map((p) => p.id));
+		expect(after).toEqual(before.map((p) => (p.id === "p3" ? { ...p, online: false } : p)));
 	});
 
 	it("marks the own seat", () => {
@@ -34,14 +41,20 @@ describe("groupSeats (D-15)", () => {
 	});
 
 	it("leaves out an inactive seat, even one the presence still names (Phase 2 D-23)", () => {
-		const left = makeSeat({ id: "old", role: "player", displayName: "Ana", status: "inactive" });
+		const left = makeSeat({
+			id: "old",
+			role: "player",
+			displayName: "Ana",
+			joinedAt: 25,
+			status: "inactive",
+		});
 		const { gm, players } = groupSeats([...seats, left], ["gm", "old"], "p1");
 		expect(gm?.id).toBe("gm");
-		expect(players.map((p) => p.id)).toEqual(["p3", "p2", "p4", "p1"]);
+		expect(players.map((p) => p.id)).toEqual(["p3", "p1", "p2", "p4"]);
 	});
 
 	it("handles a table with only the GM", () => {
-		expect(groupSeats([seat("gm", "Bea", "gm")], ["gm"], "gm")).toEqual({
+		expect(groupSeats([seat("gm", "Bea", 1, "gm")], ["gm"], "gm")).toEqual({
 			gm: { id: "gm", displayName: "Bea", role: "gm", online: true, isMe: true },
 			players: [],
 		});
