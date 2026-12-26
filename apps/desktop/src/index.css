@@ -3,51 +3,103 @@
 @import "./features/ornaments/ornaments.css";
 
 /*
- * Design tokens (01-UI-SPEC.md, dark theme only in Phase 1).
- * Components use only semantic classes (bg-background, text-feed-action...). A campaign theme
- * (Phase 5) only overrides these variables on a container, never touches components (D-25).
+ * Design tokens (02.2-UI-SPEC.md, dark theme only), in two layers: the palette (Vela) holds the
+ * colors, and the shape (Estrelas) derives from it by formula and adds radii and shadows.
+ * Components use only the role names (bg-background, text-feed-action...), so a campaign theme
+ * (Phase 5) changes values and never touches a component (D-03).
+ *
+ * A theme goes on `html`, not on a container: a derived variable is resolved where it is declared,
+ * and menus and dialogs are drawn in the body.
  */
 :root {
 	color-scheme: dark;
-	--radius: 0.5rem;
 
+	/* Palette (Vela) */
+	--palette-base: #0d1824;
+	--palette-surface: #1c2330;
+	--palette-raised: #35333c;
 	--palette-tint: #b96248;
+	--palette-danger: #ff7f8c;
 
-	--background: #121212;
-	--foreground: #e8e8e8;
-	--card: #1c1c1c;
-	--card-foreground: #e8e8e8;
-	--popover: #1c1c1c;
-	--popover-foreground: #e8e8e8;
-	--primary: #b7dabb;
-	--primary-foreground: #121212;
-	--secondary: #262626;
-	--secondary-foreground: #e8e8e8;
-	--muted: #262626;
-	--muted-foreground: #a3a3a3;
-	--accent: #262626;
-	--accent-foreground: #e8e8e8;
-	--destructive: #f2555a;
+	--foreground: #f6e9de;
+	--muted-foreground: #bfadab;
+	--primary: #f7a366;
+	--border: #3a3843;
+	--feed-narration: #eccb92;
+	--feed-action: #eaa9ae;
+	--feed-speech: #a3bfe8;
+	--warning: #ffd27a;
+	--warning-foreground: #ffd27a;
+	--presence-online: #4cc38a;
 	--destructive-strong: #b4232a;
 	--destructive-strong-foreground: #ffffff;
-	--border: #2e2e2e;
-	--input: #3a3a3a;
-	--ring: #b7dabb;
-	--sidebar: #1c1c1c;
-	--sidebar-foreground: #e8e8e8;
-	--sidebar-border: #2e2e2e;
 
-	--warning: #f5a524;
-	--warning-foreground: #f5c46b;
-	--warning-surface: #2a2112;
-	--presence-online: #4cc38a;
-	--feed-narration: #d9b26f;
-	--feed-action: #c7a3e0;
-	--feed-speech: #8fb3f0;
+	/* Avatars (D-14): 1 is the GM, 2 to 7 the players by arrival. Each has its initials' color. */
+	--avatar-1: #71758a;
+	--avatar-2: #7d3947;
+	--avatar-3: #a5646f;
+	--avatar-4: #b87867;
+	--avatar-5: #c29a6d;
+	--avatar-6: #c99a91;
+	--avatar-7: #d8c1a8;
+	--avatar-1-ink: #ffffff;
+	--avatar-2-ink: #ffffff;
+	--avatar-3-ink: #ffffff;
+	--avatar-4-ink: var(--palette-base);
+	--avatar-5-ink: var(--palette-base);
+	--avatar-6-ink: var(--palette-base);
+	--avatar-7-ink: var(--palette-base);
+
+	/* Shape (Estrelas): colors */
+	--background: color-mix(in srgb, var(--palette-base) 64%, var(--palette-raised));
+	--card: color-mix(in srgb, var(--palette-surface) 88%, var(--palette-base));
+	--card-foreground: var(--foreground);
+	--popover: color-mix(in srgb, var(--palette-surface) 88%, var(--palette-base));
+	--popover-foreground: var(--foreground);
+	--primary-foreground: var(--palette-base);
+	--secondary: var(--palette-raised);
+	--secondary-foreground: var(--foreground);
+	--muted: var(--palette-raised);
+	--accent: var(--palette-raised);
+	--accent-foreground: var(--foreground);
+	--destructive: color-mix(in srgb, var(--palette-danger) 82%, var(--foreground));
+	--input: color-mix(in srgb, var(--foreground) 46%, var(--card));
+	--ring: var(--primary);
+	--sidebar: color-mix(in srgb, var(--palette-surface) 88%, var(--palette-base));
+	--sidebar-foreground: var(--foreground);
+	--sidebar-border: var(--border);
+	--warning-surface: color-mix(in srgb, var(--warning) 12%, var(--palette-base));
 	/* Neutral on purpose: a whisper is a destination, not a type (Phase 2 D-03). */
-	--whisper-border: #6b6b6b;
+	--whisper-border: color-mix(in srgb, #8d6a69 81%, var(--foreground));
+	--composer: color-mix(in srgb, var(--palette-raised) 75%, var(--palette-base));
+	/* Opaque on purpose: the drawings behind the feed must not show through the text. */
+	--bubble: color-mix(in srgb, var(--palette-raised) 97%, var(--foreground));
+	--frame: color-mix(in srgb, var(--palette-raised) 84%, var(--foreground));
+	--rail-icon: var(--feed-narration);
+	--outline-icon: var(--feed-speech);
+	--primary-edge: color-mix(in srgb, var(--primary) 80%, #000000);
+	--destructive-edge: color-mix(in srgb, var(--destructive-strong) 80%, #000000);
+	--avatar-edge: color-mix(in srgb, #000000 13%, transparent);
 
-	/* Phase 2.2 (UI-SPEC "Céu"): the night behind every screen. Part of the theme, not an ornament. */
+	/* Shape (Estrelas): radii, frame, shadows and letters */
+	--radius-control: 10px;
+	--radius-card: 14px;
+	--radius-panel: 16px;
+	--radius-dialog: 20px;
+	--radius-bubble: 5px;
+	--frame-width: 3px;
+	--panel-gap: 3px;
+	--shadow-panel: 0 8px 24px color-mix(in srgb, #000000 27%, transparent);
+	--shadow-dialog: 0 16px 48px color-mix(in srgb, #000000 60%, transparent);
+	--shadow-bubble: 4px 4px 0 color-mix(in srgb, var(--palette-tint) 55%, transparent);
+	--glow-narration: 0 0 34px -6px color-mix(in srgb, var(--palette-tint) 80%, transparent);
+	--glow-primary: 0 0 22px -2px color-mix(in srgb, var(--primary) 45%, transparent);
+	--weight-text: 500;
+	--tracking-title: 0.05em;
+	--tracking-display: 0.03em;
+	--tracking-tab: -0.02em;
+
+	/* The night behind every screen (UI-SPEC "Céu"). Part of the theme, not an ornament (D-07). */
 	--sky:
 		radial-gradient(
 			45% 55% at 0% 100%,
@@ -60,8 +112,25 @@
 			transparent
 		),
 		var(--background);
+	--sky-dot: color-mix(in srgb, var(--foreground) 80%, transparent);
+
+	/* Colors of the drawings (UI-SPEC "Cores dos enfeites") */
+	--deco-star: color-mix(in srgb, var(--feed-narration) 45%, var(--foreground));
 	--deco-moon: color-mix(in srgb, var(--feed-narration) 86%, #ffffff);
+	/* 15% keeps the secondary text readable over it; at 26% it fails. */
+	--deco-moon-dim: color-mix(in srgb, var(--feed-narration) 15%, var(--background));
+	--deco-hill-far: color-mix(in srgb, var(--background) 84%, var(--palette-tint));
+	--deco-hill-near: color-mix(in srgb, var(--background) 45%, var(--palette-base));
+	--deco-light: color-mix(in srgb, var(--feed-narration) 88%, var(--primary));
+	--deco-light-glow: var(--feed-narration);
 	--deco-moon-glow: color-mix(in srgb, var(--feed-narration) 65%, transparent);
+	--deco-meteor: var(--foreground);
+	--deco-smoke: color-mix(in srgb, var(--foreground) 34%, transparent);
+	--deco-lamp: color-mix(in srgb, var(--frame) 60%, var(--foreground));
+	--deco-lamp-glass: color-mix(in srgb, var(--feed-narration) 20%, transparent);
+	--deco-lamp-glow: color-mix(in srgb, var(--feed-narration) 42%, transparent);
+	--deco-flame: color-mix(in srgb, var(--feed-narration) 55%, var(--palette-tint));
+	--deco-flame-core: color-mix(in srgb, var(--feed-narration) 50%, #ffffff);
 }
 
 /* System font stacks, no downloaded font. --font-narration is reserved for Phase 5. */
@@ -73,11 +142,19 @@
 	--font-narration: var(--font-sans);
 }
 
+/*
+ * The names the utilities use. The shape names stay only in :root (rounded-(--radius-dialog),
+ * shadow-(--shadow-panel)): repeating one here would point it to itself.
+ */
 @theme inline {
-	--radius-sm: calc(var(--radius) - 4px);
-	--radius-md: calc(var(--radius) - 2px);
-	--radius-lg: var(--radius);
-	--radius-xl: calc(var(--radius) + 4px);
+	--radius-sm: var(--radius-control);
+	--radius-md: var(--radius-control);
+	--radius-lg: var(--radius-card);
+	--radius-xl: var(--radius-panel);
+	--font-weight-normal: var(--weight-text);
+	/* sky: the screens outside the table; table: where the table shows its wide drawings. */
+	--breakpoint-sky: 72rem;
+	--breakpoint-table: 74.5rem;
 
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
@@ -87,6 +164,7 @@
 	--color-popover-foreground: var(--popover-foreground);
 	--color-primary: var(--primary);
 	--color-primary-foreground: var(--primary-foreground);
+	--color-primary-edge: var(--primary-edge);
 	--color-secondary: var(--secondary);
 	--color-secondary-foreground: var(--secondary-foreground);
 	--color-muted: var(--muted);
@@ -96,12 +174,18 @@
 	--color-destructive: var(--destructive);
 	--color-destructive-strong: var(--destructive-strong);
 	--color-destructive-strong-foreground: var(--destructive-strong-foreground);
+	--color-destructive-edge: var(--destructive-edge);
 	--color-border: var(--border);
 	--color-input: var(--input);
 	--color-ring: var(--ring);
 	--color-sidebar: var(--sidebar);
 	--color-sidebar-foreground: var(--sidebar-foreground);
 	--color-sidebar-border: var(--sidebar-border);
+	--color-composer: var(--composer);
+	--color-bubble: var(--bubble);
+	--color-frame: var(--frame);
+	--color-rail-icon: var(--rail-icon);
+	--color-outline-icon: var(--outline-icon);
 
 	--color-warning: var(--warning);
 	--color-warning-foreground: var(--warning-foreground);
@@ -111,14 +195,79 @@
 	--color-feed-action: var(--feed-action);
 	--color-feed-speech: var(--feed-speech);
 	--color-whisper-border: var(--whisper-border);
+
+	--color-avatar-1: var(--avatar-1);
+	--color-avatar-2: var(--avatar-2);
+	--color-avatar-3: var(--avatar-3);
+	--color-avatar-4: var(--avatar-4);
+	--color-avatar-5: var(--avatar-5);
+	--color-avatar-6: var(--avatar-6);
+	--color-avatar-7: var(--avatar-7);
+	--color-avatar-1-ink: var(--avatar-1-ink);
+	--color-avatar-2-ink: var(--avatar-2-ink);
+	--color-avatar-3-ink: var(--avatar-3-ink);
+	--color-avatar-4-ink: var(--avatar-4-ink);
+	--color-avatar-5-ink: var(--avatar-5-ink);
+	--color-avatar-6-ink: var(--avatar-6-ink);
+	--color-avatar-7-ink: var(--avatar-7-ink);
+	--color-avatar-edge: var(--avatar-edge);
+
+	--color-sky-dot: var(--sky-dot);
+	--color-deco-star: var(--deco-star);
+	--color-deco-moon: var(--deco-moon);
+	--color-deco-moon-dim: var(--deco-moon-dim);
+	--color-deco-hill-far: var(--deco-hill-far);
+	--color-deco-hill-near: var(--deco-hill-near);
+	--color-deco-light: var(--deco-light);
+	--color-deco-light-glow: var(--deco-light-glow);
+	--color-deco-moon-glow: var(--deco-moon-glow);
+	--color-deco-meteor: var(--deco-meteor);
+	--color-deco-smoke: var(--deco-smoke);
+	--color-deco-lamp: var(--deco-lamp);
+	--color-deco-lamp-glass: var(--deco-lamp-glass);
+	--color-deco-lamp-glow: var(--deco-lamp-glow);
+	--color-deco-flame: var(--deco-flame);
+	--color-deco-flame-core: var(--deco-flame-core);
+}
+
+/*
+ * The panel of the UI-SPEC: drawn behind a piece and inset by --panel-gap, so the piece keeps the
+ * box it had. `panel-composer` goes together with `panel` and only changes its values, so the
+ * order of the two classes does not matter.
+ */
+@utility panel {
+	position: relative;
+	isolation: isolate;
+	&::before {
+		content: "";
+		position: absolute;
+		inset: var(--panel-gap);
+		z-index: -10;
+		pointer-events: none;
+		border: var(--panel-frame-width, var(--frame-width)) solid var(--frame);
+		border-radius: var(--radius-panel);
+		background: var(--panel-background, var(--sidebar));
+		box-shadow: var(--shadow-panel);
+	}
+}
+
+@utility panel-composer {
+	&::before {
+		--panel-background: var(--composer);
+		--panel-frame-width: 0px;
+	}
 }
 
 @layer base {
 	* {
-		@apply border-border outline-ring/50;
+		@apply border-border outline-ring;
+	}
+	/* The scrollbar keeps its width: only the track and the thumb change color. */
+	html {
+		scrollbar-color: var(--frame) transparent;
 	}
 	body {
-		@apply bg-background text-foreground;
+		@apply bg-background font-normal text-foreground;
 	}
 	/* D-07: stays when the ornaments are off. A layer of its own, so nothing repaints on scroll. */
 	body::before {
@@ -127,6 +276,14 @@
 		inset: 0;
 		z-index: -1;
 		background: var(--sky);
+	}
+	/*
+	 * The keyboard focus of the whole app. A component must not reset the outline
+	 * (`outline-none`): in Tailwind 4 that also turns off any outline width put back later.
+	 */
+	:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
 	}
 }
 

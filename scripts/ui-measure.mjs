@@ -52,8 +52,8 @@ const SCREENS = {
  * What the UI-SPEC lets move ("Spacing Scale", exceptions to D-02). Nothing else is tolerated.
  * - renamed: a control that may have a new name (old key: new key);
  * - mayAppear: controls that may exist now and did not before, on any screen;
- * - moves: a key of one screen that may be `dx` to the side or have `dw` more width, optionally
- *   only below a window width.
+ * - moves: a key of one screen that may be `dx`/`dy` away or have `dw`/`dh` more width or
+ *   height, optionally only below a window width, from a width on, or at the widths in `at`.
  */
 const EXCEPTIONS = [
 	{
@@ -65,6 +65,24 @@ const EXCEPTIONS = [
 			{ screen: "tables", key: /^button:Você: Bea$/, dx: -52 },
 			{ screen: "table-player", key: /^button:(Conversa|Participantes)\b/, dx: -52, below: 1024 },
 			{ screen: "table-player", key: /^h1$/, dw: -52 },
+		],
+	},
+	{
+		uiSpec: 5,
+		reason: "o peso 500 do texto (plano 02.2-02) quebra uma frase em duas linhas; rever no 02.2-11",
+		renamed: {},
+		mayAppear: [],
+		moves: [
+			// Join, 1024px or more: "Recebeu um código de recuperação? Use este mesmo campo." takes a
+			// second line, and what is below it goes 20px down.
+			{ screen: "join", key: /^(\[data-slot=card\]|form)$/, dh: 20, from: 1024 },
+			{ screen: "join", key: /^button:Entrar na mesa$/, dy: 20, from: 1024 },
+			{ screen: "join", key: /^button:Trocar nome$/, dx: 4.2, dy: 20, from: 1024 },
+			// Table, 360px: "Sem conexão. Seu texto fica guardado aqui." (composer, while the table
+			// opens) takes a second line. The feed goes to its end with that taller composer, so the
+			// messages stay scrolled 20px further. The final layout is the same.
+			{ screen: "table-gm", key: /^header#\d+$/, dy: -20, at: [360] },
+			{ screen: "table-player", key: /^header#\d+$/, dy: -20, at: [360] },
 		],
 	},
 ];
@@ -582,9 +600,14 @@ function allowedRects(name, width, key, [x, y, w, h]) {
 		(move) =>
 			move.screen === name &&
 			move.key.test(key) &&
-			(move.below === undefined || width < move.below),
+			(move.below === undefined || width < move.below) &&
+			(move.from === undefined || width >= move.from) &&
+			(move.at === undefined || move.at.includes(width)),
 	);
-	return [[x, y, w, h], ...moves.map(({ dx = 0, dw = 0 }) => [x + dx, y, w + dw, h])];
+	return [
+		[x, y, w, h],
+		...moves.map(({ dx = 0, dy = 0, dw = 0, dh = 0 }) => [x + dx, y + dy, w + dw, h + dh]),
+	];
 }
 
 /** Compares one case; `moved` fails the check and `textWidth` does not. */
