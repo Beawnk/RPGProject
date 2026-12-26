@@ -153,6 +153,19 @@
 	min-width: 904px;
 }
 
+/*
+ * The table below 1192px: the dim moon at the back of the feed, on the right (D-10). One color, no
+ * glow and no movement; the last message may cover it.
+ */
+.feed-sky .dim-moon {
+	position: absolute;
+	right: 26px;
+	bottom: 18px;
+	width: 140px;
+	height: 80px;
+	fill: var(--deco-moon-dim);
+}
+
 .rail-lantern {
 	bottom: 20px;
 	left: 14px;

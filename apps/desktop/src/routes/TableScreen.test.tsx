@@ -535,6 +535,21 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		expect(within(sheet).getByRole("button", { name: strings.common.close })).toBeInTheDocument();
 	});
 
+	it.each(["on", "off"])(
+		"cuts a name of 60 characters before the sky of the header, ornaments %s",
+		async (choice) => {
+			localStorage.setItem("rpg.ornaments", choice);
+			const name = "As crônicas da casa no fim da rua onde ninguém entra à noite";
+			expect(name).toHaveLength(60);
+			answerSnapshot({ status: 200, body: { ...snapshot, table: { ...snapshot.table, name } } });
+			renderTable();
+			const heading = await screen.findByRole("heading", { name });
+			expect(heading).toHaveAttribute("title", name);
+			// The room is the title's own padding, so its box and the controls stay where they were.
+			expect(heading).toHaveClass("truncate", "min-w-0", "flex-1", "table:pr-86");
+		},
+	);
+
 	it("gives icon-only header buttons their names (below 640px)", async () => {
 		answerSnapshot({ status: 200, body: snapshot });
 		renderTable();

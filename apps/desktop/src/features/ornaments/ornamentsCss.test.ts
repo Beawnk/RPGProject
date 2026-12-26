@@ -138,6 +138,15 @@ describe("ornaments.css: the rules of motion (Phase 2.2 UI-SPEC, Movimento)", ()
 		]);
 	});
 
+	it("keeps the dim moon of a narrow table still and without glow (D-10)", () => {
+		const dim = styleRules
+			.filter((rule) => rule.selectors.some((s) => subject(s) === ".dim-moon"))
+			.flatMap((rule) => rule.declarations);
+		expect(dim).toContainEqual(["fill", "var(--deco-moon-dim)"]);
+		expect(dim.map(([property]) => property)).not.toContain("filter");
+		expect(subjectsWith(isAnimation)).not.toContain(".dim-moon");
+	});
+
 	it("stops every ornament with one rule, which no animation shorthand can undo", () => {
 		const pause = styleRules.find((rule) =>
 			rule.selectors.includes('html[data-motion="paused"] .ornament'),

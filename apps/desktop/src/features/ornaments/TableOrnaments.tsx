@@ -1,5 +1,5 @@
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { HeaderMoon, Hills, Lantern, Meteor, Star } from "./drawings";
+import { DimMoon, HeaderMoon, Hills, Lantern, MarginStars, Meteor, Star } from "./drawings";
 
 /** From 1192px on the table has the drawings of a computer: the single change of set (UI-SPEC). */
 const TABLE_WIDE = "(min-width: 74.5rem)";
@@ -49,12 +49,15 @@ export function HeaderSky() {
 	);
 }
 
-/** Behind the story, the same with the feed full, empty, loading or with an error to open. */
+/**
+ * Behind the story, the same with the feed full, empty, loading or with an error to open: hills from
+ * 1192px on (D-08), stars in the margins and the dim moon below (D-10).
+ */
 export function FeedOrnaments() {
 	const wide = useMediaQuery(TABLE_WIDE, true);
 	return (
 		<div aria-hidden="true" className={`${LAYER} feed-sky inset-0 overflow-hidden`}>
-			{wide && (
+			{wide ? (
 				<>
 					<svg className="stars stars-feed">
 						{FEED_STARS.map(([x, y, scale]) => (
@@ -62,6 +65,13 @@ export function FeedOrnaments() {
 						))}
 					</svg>
 					<Hills />
+				</>
+			) : (
+				<>
+					<svg className="stars">
+						<MarginStars />
+					</svg>
+					<DimMoon />
 				</>
 			)}
 		</div>

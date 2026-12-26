@@ -39,6 +39,20 @@ export function Star({ x, y, scale, dx = 0, className }: StarProps) {
 	);
 }
 
+/** Six stars in the margins of a narrow window, 8px from the left or from the right edge. */
+export function MarginStars() {
+	return (
+		<>
+			<Star x="8" y="9%" scale={0.6} />
+			<Star x="8" y="52%" scale={0.5} />
+			<Star x="8" y="80%" scale={0.55} />
+			<Star x="100%" y="24%" scale={0.5} dx={-8} />
+			<Star x="100%" y="38%" scale={0.5} dx={-8} />
+			<Star x="100%" y="66%" scale={0.55} dx={-8} />
+		</>
+	);
+}
+
 export function Moon() {
 	return (
 		<svg className="moon" viewBox="0 0 48 48">
@@ -85,6 +99,26 @@ export function Lantern() {
 				<path d={FLAME_CORE} />
 			</svg>
 		</>
+	);
+}
+
+/** The four small stars around the dim moon: where, and how big. */
+const DIM_STARS = [
+	"translate(-34 4)",
+	"translate(-14 34) scale(.7)",
+	"translate(58 -8) scale(.8)",
+	"translate(-62 26) scale(.7)",
+];
+
+/** The moon at the back of a narrow feed (sketch 002): one dim color, without glow or movement. */
+export function DimMoon() {
+	return (
+		<svg className="dim-moon" viewBox="-70 -20 140 80">
+			<path d={MOON} />
+			{DIM_STARS.map((transform) => (
+				<path key={transform} d={STAR} transform={transform} />
+			))}
+		</svg>
 	);
 }
 
