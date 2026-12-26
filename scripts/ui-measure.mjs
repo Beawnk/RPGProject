@@ -10,6 +10,11 @@
 //                             photos with and without them are equal (they are not being painted)
 //   themes                    exits 1 when a screen changes with the light or dark theme of the
 //                             system, or when the keyboard focus draws no outline
+//   motion                    exits 1 when an ornament moves under reduced motion, does not move
+//                             without it, or does not stop while the page is hidden
+//   perf [--out <file>]       what the ornaments cost, at rest and while a full feed scrolls with a
+//                             slower processor; exits 1 outside the pass line. Needs a quiet
+//                             machine, for about three minutes
 // Screens: welcome, join, create, tables, table-gm, table-player.
 // UI_BROWSER points to another Chromium. Node built-ins only. Only the processes started here are
 // stopped, by their own PID, and the temporary folders are deleted at the end.
@@ -29,6 +34,7 @@ const COMMAND_TIMEOUT_MS = 30_000;
 const SETTLE_TIMEOUT_MS = 15_000;
 const TOLERANCE_PX = 1;
 const PHOTO_ATTEMPTS = 4;
+const PERF_FILE = ".planning/phases/02.2-visual-padrao-estrelas/02.2-performance.json";
 const KASPERSKY_HINT = "suspeite primeiro do Kaspersky bloqueando o navegador ou o node";
 const isWindows = process.platform === "win32";
 const repoDir = fileURLToPath(new URL("..", import.meta.url));
@@ -104,6 +110,8 @@ const MODES = {
 	},
 	ornaments: { run: runOrnaments, options: { only: { type: "string" } } },
 	themes: { run: runThemes, options: {} },
+	motion: { run: runMotion, options: {} },
+	perf: { run: runPerf, options: { out: { type: "string" } } },
 };
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -120,13 +128,15 @@ function fail(message) {
 
 function usage(problem) {
 	console.error(
-		`${problem}\nuso: node scripts/ui-measure.mjs <layout|diff|shots|ornaments|themes>`,
+		`${problem}\nuso: node scripts/ui-measure.mjs <layout|diff|shots|ornaments|themes|motion|perf>`,
 	);
 	console.error("  layout --out <arquivo>");
 	console.error("  diff <referencia.json>");
 	console.error("  shots [--out <pasta>] [--only a,b] [--off] [--reduced] [--size LxA]");
 	console.error("  ornaments [--only a,b]");
 	console.error("  themes");
+	console.error("  motion");
+	console.error("  perf [--out <arquivo>]");
 	console.error(`telas: ${Object.keys(SCREENS).join(", ")}`);
 	process.exit(2);
 }
@@ -260,9 +270,12 @@ const page = (events) => ({
 	beforeCursor: events[0].seq,
 	afterCursor: events.at(-1).seq,
 });
-const story = Array.from({ length: 45 }, (_, i) => event(i + 3, ...STORY_KINDS[i % 3]));
+const storyOf = (length, firstSeq) =>
+	Array.from({ length }, (_, i) => event(i + firstSeq, ...STORY_KINDS[i % 3]));
 const conversation = [event(50, "ooc", "p1", "Alguém quer pizza?", null)];
-const HEAD_SEQ = 60;
+const FEED = { story: storyOf(45, 3), headSeq: 60 };
+/** The feed of `perf`: longer than a session usually is on the screen. */
+const FULL_FEED = { story: storyOf(150, 61), headSeq: 220 };
 
 const myTables = [1, 2, 3].map((n) => ({
 	tableId: n === 1 ? TABLE_ID : TABLE_ID.replace(/^6/, String(n)),
@@ -272,9 +285,10 @@ const myTables = [1, 2, 3].map((n) => ({
 }));
 
 /** The answer of one address: a body, null for "device unknown" (401), undefined when missing. */
-function answer(url, { named = true, seatId = "gm" }) {
-	const cursors = { conversationCursor: HEAD_SEQ, conversationUnread: 0 };
-	const room = { mySeatId: seatId, seats, chapters, headSeq: HEAD_SEQ, ...cursors };
+function answer(url, { named = true, seatId = "gm", feed = FEED }) {
+	const { story, headSeq } = feed;
+	const cursors = { conversationCursor: headSeq, conversationUnread: 0 };
+	const room = { mySeatId: seatId, seats, chapters, headSeq, ...cursors };
 	if (url === "/api/devices/me") return named ? { deviceId: "d", displayName: "Bea" } : null;
 	if (url === "/api/me/tables") return { tables: myTables, moved: [] };
 	if (url.endsWith("/snapshot")) {
@@ -285,9 +299,9 @@ function answer(url, { named = true, seatId = "gm" }) {
 			conversation: page(conversation),
 		};
 	}
-	if (url.includes("/events?after=")) return { ...room, events: [], scannedThrough: HEAD_SEQ };
+	if (url.includes("/events?after=")) return { ...room, events: [], scannedThrough: headSeq };
 	if (url.endsWith("/ws-ticket")) return { ticket: "x" };
-	if (url.endsWith("/read-cursor")) return { seq: HEAD_SEQ };
+	if (url.endsWith("/read-cursor")) return { seq: headSeq };
 	return undefined;
 }
 
@@ -380,6 +394,7 @@ async function openBrowser() {
 
 	const socket = new WebSocket(address);
 	const pending = new Map();
+	const listeners = new Set();
 	let lastId = 0;
 	await new Promise((done, reject) => {
 		socket.onopen = done;
@@ -387,6 +402,7 @@ async function openBrowser() {
 	});
 	socket.onmessage = ({ data }) => {
 		const message = JSON.parse(data);
+		if (message.id === undefined) for (const listener of listeners) listener(message);
 		const call = pending.get(message.id);
 		if (!call) return;
 		pending.delete(message.id);
@@ -413,6 +429,9 @@ async function openBrowser() {
 	await tab("Emulation.setFocusEmulationEnabled", { enabled: true });
 	return {
 		tab,
+		/** A command to the browser itself (`tab` is for the page), and the events of both. */
+		send,
+		listeners,
 		async evaluate(expression) {
 			const { result, exceptionDetails } = await tab("Runtime.evaluate", {
 				expression,
@@ -508,6 +527,72 @@ const FOCUSED_OUTLINE = `(() => {
 	return { name: element.tagName.toLowerCase() + ":" + label.trim(), style: outlineStyle, width: outlineWidth };
 })()`;
 
+/** What moves in an ornament. The shooting star and the smoke exist only while they move. */
+const MOVING = ".stars .star, .flame, .window-light, .puff, .meteor";
+
+/** The ornaments on the page: what should move, the animations there are, and what only moves. */
+const ORNAMENTS_MOTION = `(() => {
+	const isOrnament = (element) => !!element?.closest(".ornament");
+	const drawn = (selector) => [...document.querySelectorAll(selector)]
+		.filter((element) => isOrnament(element) && element.checkVisibility());
+	const animations = document.getAnimations().filter(({ effect }) => isOrnament(effect?.target));
+	const animated = new Set(animations.map(({ effect }) => effect.target));
+	return {
+		attribute: document.documentElement.getAttribute("data-motion"),
+		drawn: document.querySelectorAll(".ornament").length,
+		moving: drawn("${MOVING}").length,
+		still: drawn("${MOVING}").filter((element) => !animated.has(element))
+			.map((element) => element.getAttribute("class")),
+		states: animations.map(({ playState }) => playState),
+		times: animations.map(({ currentTime }) => currentTime),
+		opacities: drawn(".puff, .meteor").map((element) => getComputedStyle(element).opacity),
+	};
+})()`;
+
+/** The page is told that it was hidden or shown: the app's own listener does the rest. */
+const setHidden = (hidden) => `(() => {
+	Object.defineProperty(document, "visibilityState", {
+		configurable: true,
+		get: () => "${hidden ? "hidden" : "visible"}",
+	});
+	document.dispatchEvent(new Event("visibilitychange"));
+})()`;
+
+/** Where the feed is and how far it scrolled. */
+const FEED_BOX = `(() => {
+	const messages = document.querySelectorAll("main article");
+	let box = messages[0];
+	while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+	const { x, y, width, height } = box.getBoundingClientRect();
+	return { messages: messages.length, top: box.scrollTop, max: box.scrollHeight - box.clientHeight,
+		x: x + width / 2, y: y + height / 2 };
+})()`;
+
+/**
+ * `wait` ms before each measure: the feed at its end, and the shooting star about to pass (it shows
+ * for one second in 26, after 24.96 s, so a short measure would miss it most of the times).
+ */
+const beforeMeasure = (wait) => `(() => {
+	let box = document.querySelector("main article");
+	while (!/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+	box.scrollTop = box.scrollHeight;
+	for (const animation of document.getAnimations()) {
+		if (animation.effect.target.matches(".meteor")) animation.currentTime = ${24_800 - wait};
+	}
+})()`;
+
+/** The rate the browser draws at, which is the monitor's: frames in one second. */
+const FRAME_RATE = `new Promise((done) => {
+	let count = 0;
+	let start;
+	const tick = (now) => {
+		start ??= now;
+		if (now - start >= 1000) done(Math.round((count * 1000) / (now - start)));
+		else { count++; requestAnimationFrame(tick); }
+	};
+	requestAnimationFrame(tick);
+})`;
+
 const FONTS_AND_FRAME = `document.fonts.ready.then(() =>
 	new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))`;
 
@@ -524,7 +609,7 @@ async function withApp(work) {
 
 	/** Opens a screen from zero and waits until it stops changing; answers its measures. */
 	async function open(name, [width, height], options = {}) {
-		const { off = false, reduced = false, scheme = "dark" } = options;
+		const { off = false, reduced = false, scheme = "dark", feed = FEED } = options;
 		const { tab, evaluate } = browser;
 		if (script) await tab("Page.removeScriptToEvaluateOnNewDocument", { identifier: script });
 		const added = await tab("Page.addScriptToEvaluateOnNewDocument", { source: beforeApp(off) });
@@ -541,7 +626,7 @@ async function withApp(work) {
 				{ name: "prefers-color-scheme", value: scheme },
 			],
 		});
-		api.screen = SCREENS[name];
+		api.screen = { ...SCREENS[name], feed };
 		// The address changes on every visit: with the same one, only the hash would navigate.
 		await tab("Page.navigate", { url: `${base}/?visit=${++visit}${SCREENS[name].hash}` });
 
@@ -582,7 +667,7 @@ async function withApp(work) {
 	}
 
 	try {
-		const code = await work({ open, photo, focusNext });
+		const code = await work({ open, photo, focusNext, browser });
 		if (api.missing.size > 0) {
 			return fail(`o app pediu endereços sem resposta aqui: ${[...api.missing].join(", ")}`);
 		}
@@ -797,6 +882,348 @@ async function runThemes() {
 		}
 		ok(`foco do teclado visível (${drawn})`);
 		return code;
+	});
+}
+
+async function runMotion() {
+	return withApp(async ({ open, browser }) => {
+		const problems = [];
+		let count = 0;
+		const motion = () => browser.evaluate(ORNAMENTS_MOTION);
+		for (const { name, size, id } of cases(["welcome", "table-gm"], [SIZES[0], SIZES[2]])) {
+			count++;
+			const expect = (condition, problem) => condition || problems.push(`${id}: ${problem}`);
+			const all = (now, state) =>
+				now.states.length > 0 && now.states.every((playState) => playState === state);
+
+			await open(name, size, { reduced: true });
+			const reduced = await motion();
+			expect(reduced.drawn > 0, "nenhum enfeite na tela");
+			expect(
+				!reduced.states.includes("running"),
+				`${reduced.states.length} animações com "reduzir movimento"`,
+			);
+			expect(
+				reduced.opacities.every((opacity) => opacity === "0"),
+				`fumaça ou estrela cadente à vista com "reduzir movimento" (${reduced.opacities})`,
+			);
+
+			await open(name, size);
+			const moving = await motion();
+			expect(moving.moving > 0 && all(moving, "running"), "nem todo enfeite está andando");
+			expect(moving.still.length === 0, `sem animação: ${moving.still.join(", ")}`);
+
+			await browser.evaluate(setHidden(true));
+			await sleep(100);
+			const paused = await motion();
+			await sleep(300);
+			const later = await motion();
+			expect(paused.attribute === "paused", "a página escondida não recebeu data-motion");
+			expect(all(paused, "paused"), "há animação andando com a página escondida");
+			expect(
+				paused.times.every((time, i) => time === later.times[i]),
+				"o tempo das animações anda com a página escondida",
+			);
+
+			await browser.evaluate(setHidden(false));
+			await sleep(100);
+			const back = await motion();
+			expect(back.attribute === null, "data-motion ficou depois de a página voltar");
+			expect(all(back, "running"), "nem todo enfeite voltou a andar");
+			expect(
+				back.times.every((time, i) => time >= later.times[i] && time < later.times[i] + 1000),
+				"as animações não continuaram de onde estavam",
+			);
+			console.log(
+				`${id}: ${moving.moving} partes se mexem, ${reduced.states.length} com "reduzir movimento"`,
+			);
+		}
+		if (problems.length === 0) {
+			ok(`${count} casos: os enfeites se mexem, param e continuam quando devem`);
+			return 0;
+		}
+		for (const line of problems) console.log(`  ${line}`);
+		return fail("o movimento dos enfeites não é o da UI-SPEC");
+	});
+}
+
+const TRACE_CATEGORIES = [
+	"devtools.timeline",
+	"disabled-by-default-devtools.timeline",
+	"toplevel",
+	"cc",
+	"benchmark",
+];
+
+const oneDecimal = (value) => Math.round(value * 10) / 10;
+
+/** Seconds of processor used so far by each process of the browser: { id: { type, cpuTime } }. */
+async function processorTimes({ send }) {
+	const { processInfo } = await send("SystemInfo.getProcessInfo");
+	return Object.fromEntries(processInfo.map((one) => [one.id, one]));
+}
+
+/** Traces the browser while `act` runs, and counts what it drew. */
+async function trace(browser, act) {
+	const events = [];
+	let finished;
+	const complete = new Promise((done) => (finished = done));
+	const listener = ({ method, params }) => {
+		if (method === "Tracing.dataCollected") for (const one of params.value) events.push(one);
+		if (method === "Tracing.tracingComplete") finished();
+	};
+	browser.listeners.add(listener);
+	await browser.tab("Tracing.start", {
+		traceConfig: { includedCategories: TRACE_CATEGORIES },
+		transferMode: "ReportEvents",
+	});
+	const before = await processorTimes(browser);
+	const startedAt = performance.now();
+	await act();
+	const seconds = (performance.now() - startedAt) / 1000;
+	const after = await processorTimes(browser);
+	await browser.tab("Tracing.end");
+	await complete;
+	browser.listeners.delete(listener);
+
+	const pages = events.find((one) => one.name === "TracingStartedInBrowser")?.args.data.frames;
+	const pid = pages?.find(({ url }) => url.includes("?visit="))?.processId;
+	const main = events.find(
+		(one) => one.name === "thread_name" && one.args.name === "CrRendererMain" && one.pid === pid,
+	);
+	if (!main) throw new Error("a gravação não tem a linha principal da página");
+	const onMain = events.filter((one) => one.pid === main.pid && one.tid === main.tid);
+	const perSecond = (list, name) =>
+		oneDecimal(list.filter((one) => one.name === name).length / seconds);
+
+	// Tasks inside a task are not counted twice.
+	const tasks = onMain
+		.filter((one) => /RunTask$/.test(one.name) && one.dur)
+		.sort((a, b) => a.ts - b.ts || b.dur - a.dur);
+	const frames = onMain.filter((one) => one.name === "ProxyMain::BeginMainFrame" && one.dur);
+	const drawing = tasks.filter(({ ts, dur }) =>
+		frames.some((frame) => frame.ts >= ts && frame.ts + frame.dur <= ts + dur),
+	);
+	const longest = (list) => oneDecimal(Math.max(0, ...list.map(({ dur }) => dur)) / 1000);
+	let busy = 0;
+	let end = 0;
+	for (const { ts, dur } of tasks) {
+		if (ts + dur <= end) continue;
+		busy += ts + dur - Math.max(ts, end);
+		end = ts + dur;
+	}
+	const commits = onMain.filter((one) => one.name === "Commit").length;
+	/** Share of one core. */
+	const share = (id) =>
+		Math.round(((after[id].cpuTime - before[id].cpuTime) / seconds) * 100) / 100;
+	const gpuId = Object.values(before).find(({ type }) => type === "GPU").id;
+	return {
+		seconds: Math.round(seconds * 100) / 100,
+		framesShownPerSecond: perSecond(events, "Display::FrameDisplayed"),
+		rasterTasksPerSecond: perSecond(events, "RasterTask"),
+		paintPerSecond: perSecond(onMain, "Paint"),
+		updateLayoutTreePerSecond: perSecond(onMain, "UpdateLayoutTree"),
+		commitPerSecond: perSecond(onMain, "Commit"),
+		longestTaskMs: longest(tasks),
+		// The longest of the tasks that draw a frame: the others are the app's own code.
+		longestFrameTaskMs: longest(drawing),
+		mainThreadPercent: oneDecimal(busy / 10_000 / seconds),
+		// Of the frames that went through the main thread; the others cost it nothing.
+		mainThreadMsPerFrame: commits === 0 ? null : oneDecimal(busy / 1000 / commits),
+		processor: { renderer: share(pid), gpu: share(gpuId) },
+	};
+}
+
+const REST_MS = 2_000;
+const SCROLL_PX = 1_600;
+const SCROLL_PX_PER_SECOND = 900;
+const PERF_SIZE = [1280, 800];
+/**
+ * How many scrolls at each limit of the processor. The longest task of two equal scrolls may be 30%
+ * apart: with 5 at 6x, two runs in a row did not agree on the pass line.
+ */
+const SCROLLS = { 4: 5, 6: 12 };
+
+/** The table with a full feed, `wait` ms before a measure; answers where its feed is. */
+async function openFullFeed({ open, browser }, off, wait) {
+	await open("table-gm", PERF_SIZE, { off, feed: FULL_FEED });
+	await browser.evaluate(beforeMeasure(wait));
+	await sleep(wait);
+	const box = await browser.evaluate(FEED_BOX);
+	const messages = FULL_FEED.story.length;
+	if (box.messages !== messages) {
+		throw new Error(`o feed tem ${box.messages} mensagens, e não ${messages}`);
+	}
+	return box;
+}
+
+async function measureRest(app, off) {
+	await openFullFeed(app, off, 1_500);
+	// Without the limit: the limit itself keeps a core busy.
+	return trace(app.browser, () => sleep(REST_MS));
+}
+
+/** From zero every time: a feed that already scrolled has less left to draw. */
+async function measureScroll(app, off, rate) {
+	const { tab, evaluate } = app.browser;
+	const box = await openFullFeed(app, off, 600);
+	await tab("Emulation.setCPUThrottlingRate", { rate });
+	const scroll = await trace(app.browser, () =>
+		tab("Input.synthesizeScrollGesture", {
+			x: Math.round(box.x),
+			y: Math.round(box.y),
+			yDistance: SCROLL_PX,
+			speed: SCROLL_PX_PER_SECOND,
+			gestureSourceType: "mouse",
+		}),
+	);
+	await tab("Emulation.setCPUThrottlingRate", { rate: 1 });
+	const scrolled = box.top - (await evaluate(FEED_BOX)).top;
+	if (Math.abs(scrolled - SCROLL_PX) > 50) {
+		throw new Error(`o feed rolou ${Math.round(scrolled)}px, e não ${SCROLL_PX}px`);
+	}
+	// Nothing to learn from the share of a processor that is being held back.
+	delete scroll.processor;
+	return scroll;
+}
+
+/**
+ * The two runs, with the ornaments on and off, taking turns so that both get the same machine.
+ */
+async function measureCost(app) {
+	const runs = [false, true].map((off) => ({ off, rest: null, scroll4x: [], scroll6x: [] }));
+	for (const run of runs) run.rest = await measureRest(app, run.off);
+	for (const [rate, scrolls] of Object.entries(SCROLLS)) {
+		for (let i = 0; i < scrolls; i++) {
+			for (const run of i % 2 ? runs.toReversed() : runs) {
+				run[`scroll${rate}x`].push(await measureScroll(app, run.off, Number(rate)));
+			}
+		}
+	}
+	const withMean = (scrolls) => {
+		const mean = {};
+		for (const name of Object.keys(scrolls[0])) {
+			mean[name] = oneDecimal(scrolls.reduce((sum, one) => sum + one[name], 0) / scrolls.length);
+		}
+		return { mean, each: scrolls };
+	};
+	return runs.map(({ rest, scroll4x, scroll6x }) => ({
+		rest,
+		scroll4x: withMean(scroll4x),
+		scroll6x: withMean(scroll6x),
+	}));
+}
+
+/** How much more than the app alone the mean of the scrolls may be, and still be the same cost. */
+const SAME_COST = 1.25;
+
+/**
+ * The pass line (RESEARCH A3; the author judges "fluido"). A limit of time that the app breaks
+ * without the ornaments too is the app's own cost: the ornaments answer only for what they add.
+ */
+function judge(on, off) {
+	const atRest = (name, key, limit) => ({
+		part: `parado, ${name} por segundo`,
+		passed: on.rest[key] <= limit,
+		detail: `${on.rest[key]} (sem enfeites ${off.rest[key]}), limite ${limit}`,
+	});
+	const longest = (name, key, limit) => {
+		const [value, without] = [on, off].map(({ scroll6x }) => ({
+			worst: Math.max(...scroll6x.each.map((one) => one[key])),
+			mean: scroll6x.mean[key],
+		}));
+		const within = value.worst <= limit;
+		const appOwnCost = !within && without.worst > limit && value.mean <= without.mean * SAME_COST;
+		return {
+			part: `rolando a 6x, ${name}`,
+			passed: within || appOwnCost,
+			appOwnCost,
+			detail:
+				`pior ${value.worst} ms, média ${value.mean} ` +
+				`(sem enfeites: pior ${without.worst}, média ${without.mean}), limite ${limit}` +
+				(appOwnCost
+					? `; o app já passa do limite sem enfeites, e eles somam ${oneDecimal(value.mean - without.mean)} à média`
+					: ""),
+		};
+	};
+	const [frames, framesWithout] = [on, off].map((run) => run.scroll6x.mean.framesShownPerSecond);
+	return [
+		atRest("Paint", "paintPerSecond", 0),
+		atRest("UpdateLayoutTree", "updateLayoutTreePerSecond", 0),
+		atRest("Commit", "commitPerSecond", 0),
+		atRest("raster", "rasterTasksPerSecond", 5),
+		{
+			part: "rolando a 6x, quadros por segundo",
+			passed: frames >= framesWithout * 0.9,
+			detail: `${frames} (sem enfeites ${framesWithout}), mínimo de 90% deles`,
+		},
+		longest("maior tarefa que desenha um quadro", "longestFrameTaskMs", 50),
+		longest("maior tarefa de todas", "longestTaskMs", 50),
+	];
+}
+
+const VERDICTS = { true: "passa", false: "REPROVA", own: "passa, com o custo do próprio app" };
+
+/** The numbers of the two runs, in pt-BR. */
+function printCost(runs) {
+	const columns = {
+		"quadros/s": "framesShownPerSecond",
+		"raster/s": "rasterTasksPerSecond",
+		"Paint/s": "paintPerSecond",
+		"estilo/s": "updateLayoutTreePerSecond",
+		"Commit/s": "commitPerSecond",
+		"maior tarefa ms": "longestTaskMs",
+		"maior quadro ms": "longestFrameTaskMs",
+		"ms por quadro": "mainThreadMsPerFrame",
+		"linha principal %": "mainThreadPercent",
+	};
+	const table = [["momento", "enfeites", ...Object.keys(columns), "processador (página + vídeo)"]];
+	for (const [key, moment] of [
+		["rest", "parado"],
+		["scroll4x", "rolando 4x"],
+		["scroll6x", "rolando 6x"],
+	]) {
+		for (const [name, run] of Object.entries(runs)) {
+			const { processor, ...numbers } = run[key].mean ?? run[key];
+			table.push([
+				moment,
+				name,
+				...Object.values(columns).map((column) => String(numbers[column] ?? "-")),
+				processor ? `${processor.renderer} + ${processor.gpu}` : "-",
+			]);
+		}
+	}
+	const widths = table[0].map((_, i) => Math.max(...table.map((row) => row[i].length)));
+	for (const row of table) console.log(row.map((cell, i) => cell.padEnd(widths[i])).join("  "));
+}
+
+async function runPerf({ out = join(repoDir, PERF_FILE) }) {
+	return withApp(async (app) => {
+		const { browser } = app;
+		const { product } = await browser.send("Browser.getVersion");
+		const { gpu } = await browser.send("SystemInfo.getInfo");
+		const [ornamentsOn, ornamentsOff] = await measureCost(app);
+		const verdict = judge(ornamentsOn, ornamentsOff);
+		const result = {
+			date: new Date().toISOString(),
+			browser: product,
+			graphicsCard: gpu.auxAttributes?.glRenderer ?? gpu.devices[0]?.deviceString,
+			monitorHz: await browser.evaluate(FRAME_RATE),
+			window: PERF_SIZE.join("x"),
+			messages: FULL_FEED.story.length,
+			ornamentsOn,
+			ornamentsOff,
+			verdict,
+		};
+		writeFileSync(out, `${JSON.stringify(result, null, "\t")}\n`);
+		console.log(`${result.browser}, ${result.graphicsCard}, ${result.monitorHz} Hz`);
+		printCost({ ligados: ornamentsOn, desligados: ornamentsOff });
+		for (const { part, passed, appOwnCost, detail } of verdict) {
+			console.log(`${VERDICTS[appOwnCost ? "own" : String(passed)]}: ${part}: ${detail}`);
+		}
+		if (verdict.some(({ passed }) => !passed)) return fail("fora da linha de aprovação");
+		ok(`dentro da linha de aprovação; números em ${out}`);
+		return 0;
 	});
 }
 

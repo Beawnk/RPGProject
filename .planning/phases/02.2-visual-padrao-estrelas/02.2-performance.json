@@ -1,0 +1,555 @@
+{
+	"date": "2026-12-26T04:29:18.128Z",
+	"browser": "Edg/159.0.4402.78",
+	"graphicsCard": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 (0x00002D05) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.16.1088)",
+	"monitorHz": 165,
+	"window": "1280x800",
+	"messages": 150,
+	"ornamentsOn": {
+		"rest": {
+			"seconds": 2.01,
+			"framesShownPerSecond": 166,
+			"rasterTasksPerSecond": 0,
+			"paintPerSecond": 0,
+			"updateLayoutTreePerSecond": 0,
+			"commitPerSecond": 0,
+			"longestTaskMs": 1.1,
+			"longestFrameTaskMs": 0,
+			"mainThreadPercent": 0.7,
+			"mainThreadMsPerFrame": null,
+			"processor": {
+				"renderer": 0.12,
+				"gpu": 0.29
+			}
+		},
+		"scroll4x": {
+			"mean": {
+				"seconds": 1.9,
+				"framesShownPerSecond": 165.5,
+				"rasterTasksPerSecond": 229.5,
+				"paintPerSecond": 62.7,
+				"updateLayoutTreePerSecond": 61.4,
+				"commitPerSecond": 60.3,
+				"longestTaskMs": 261.7,
+				"longestFrameTaskMs": 37.1,
+				"mainThreadPercent": 78.1,
+				"mainThreadMsPerFrame": 13
+			},
+			"each": [
+				{
+					"seconds": 1.85,
+					"framesShownPerSecond": 165.6,
+					"rasterTasksPerSecond": 240,
+					"paintPerSecond": 62.6,
+					"updateLayoutTreePerSecond": 58.2,
+					"commitPerSecond": 57.2,
+					"longestTaskMs": 341.3,
+					"longestFrameTaskMs": 32.6,
+					"mainThreadPercent": 78.7,
+					"mainThreadMsPerFrame": 13.8
+				},
+				{
+					"seconds": 1.85,
+					"framesShownPerSecond": 165.4,
+					"rasterTasksPerSecond": 199.5,
+					"paintPerSecond": 62.7,
+					"updateLayoutTreePerSecond": 60,
+					"commitPerSecond": 58.9,
+					"longestTaskMs": 228.5,
+					"longestFrameTaskMs": 38.4,
+					"mainThreadPercent": 79.9,
+					"mainThreadMsPerFrame": 13.6
+				},
+				{
+					"seconds": 1.84,
+					"framesShownPerSecond": 165.6,
+					"rasterTasksPerSecond": 205.3,
+					"paintPerSecond": 63,
+					"updateLayoutTreePerSecond": 64.6,
+					"commitPerSecond": 63.5,
+					"longestTaskMs": 257.5,
+					"longestFrameTaskMs": 39.8,
+					"mainThreadPercent": 75.4,
+					"mainThreadMsPerFrame": 11.9
+				},
+				{
+					"seconds": 1.86,
+					"framesShownPerSecond": 165.3,
+					"rasterTasksPerSecond": 237,
+					"paintPerSecond": 62.5,
+					"updateLayoutTreePerSecond": 63,
+					"commitPerSecond": 61.9,
+					"longestTaskMs": 283.3,
+					"longestFrameTaskMs": 37.3,
+					"mainThreadPercent": 78.5,
+					"mainThreadMsPerFrame": 12.7
+				},
+				{
+					"seconds": 1.85,
+					"framesShownPerSecond": 165.6,
+					"rasterTasksPerSecond": 265.7,
+					"paintPerSecond": 62.8,
+					"updateLayoutTreePerSecond": 61.2,
+					"commitPerSecond": 60.1,
+					"longestTaskMs": 197.9,
+					"longestFrameTaskMs": 37.2,
+					"mainThreadPercent": 78.1,
+					"mainThreadMsPerFrame": 13
+				}
+			]
+		},
+		"scroll6x": {
+			"mean": {
+				"seconds": 1.9,
+				"framesShownPerSecond": 165.4,
+				"rasterTasksPerSecond": 197.7,
+				"paintPerSecond": 47.3,
+				"updateLayoutTreePerSecond": 32.4,
+				"commitPerSecond": 31.7,
+				"longestTaskMs": 511.2,
+				"longestFrameTaskMs": 62.7,
+				"mainThreadPercent": 91.1,
+				"mainThreadMsPerFrame": 28.9
+			},
+			"each": [
+				{
+					"seconds": 1.85,
+					"framesShownPerSecond": 165.2,
+					"rasterTasksPerSecond": 175,
+					"paintPerSecond": 42.3,
+					"updateLayoutTreePerSecond": 31.4,
+					"commitPerSecond": 30.9,
+					"longestTaskMs": 454.6,
+					"longestFrameTaskMs": 51.2,
+					"mainThreadPercent": 87.3,
+					"mainThreadMsPerFrame": 28.3
+				},
+				{
+					"seconds": 1.87,
+					"framesShownPerSecond": 165.5,
+					"rasterTasksPerSecond": 190.7,
+					"paintPerSecond": 42.8,
+					"updateLayoutTreePerSecond": 32.1,
+					"commitPerSecond": 31.1,
+					"longestTaskMs": 546.2,
+					"longestFrameTaskMs": 49.4,
+					"mainThreadPercent": 91.3,
+					"mainThreadMsPerFrame": 29.4
+				},
+				{
+					"seconds": 1.89,
+					"framesShownPerSecond": 165.5,
+					"rasterTasksPerSecond": 154.4,
+					"paintPerSecond": 62.6,
+					"updateLayoutTreePerSecond": 36.1,
+					"commitPerSecond": 35.5,
+					"longestTaskMs": 399.4,
+					"longestFrameTaskMs": 65.1,
+					"mainThreadPercent": 90.2,
+					"mainThreadMsPerFrame": 25.4
+				},
+				{
+					"seconds": 1.85,
+					"framesShownPerSecond": 165.4,
+					"rasterTasksPerSecond": 180.6,
+					"paintPerSecond": 42.2,
+					"updateLayoutTreePerSecond": 33.5,
+					"commitPerSecond": 33,
+					"longestTaskMs": 529.3,
+					"longestFrameTaskMs": 54.2,
+					"mainThreadPercent": 90.3,
+					"mainThreadMsPerFrame": 27.4
+				},
+				{
+					"seconds": 1.92,
+					"framesShownPerSecond": 165.2,
+					"rasterTasksPerSecond": 159.5,
+					"paintPerSecond": 61.5,
+					"updateLayoutTreePerSecond": 34.4,
+					"commitPerSecond": 33.9,
+					"longestTaskMs": 474,
+					"longestFrameTaskMs": 64.4,
+					"mainThreadPercent": 90.7,
+					"mainThreadMsPerFrame": 26.8
+				},
+				{
+					"seconds": 1.88,
+					"framesShownPerSecond": 165.6,
+					"rasterTasksPerSecond": 299.2,
+					"paintPerSecond": 61.8,
+					"updateLayoutTreePerSecond": 33,
+					"commitPerSecond": 32.5,
+					"longestTaskMs": 448.5,
+					"longestFrameTaskMs": 75.7,
+					"mainThreadPercent": 91.7,
+					"mainThreadMsPerFrame": 28.2
+				},
+				{
+					"seconds": 1.85,
+					"framesShownPerSecond": 165.3,
+					"rasterTasksPerSecond": 318.7,
+					"paintPerSecond": 43.8,
+					"updateLayoutTreePerSecond": 31.3,
+					"commitPerSecond": 30.2,
+					"longestTaskMs": 618.3,
+					"longestFrameTaskMs": 52.7,
+					"mainThreadPercent": 91.5,
+					"mainThreadMsPerFrame": 30.2
+				},
+				{
+					"seconds": 1.87,
+					"framesShownPerSecond": 165.5,
+					"rasterTasksPerSecond": 176.8,
+					"paintPerSecond": 41.8,
+					"updateLayoutTreePerSecond": 35.4,
+					"commitPerSecond": 34.3,
+					"longestTaskMs": 532.7,
+					"longestFrameTaskMs": 55.9,
+					"mainThreadPercent": 90.2,
+					"mainThreadMsPerFrame": 26.3
+				},
+				{
+					"seconds": 1.86,
+					"framesShownPerSecond": 165.5,
+					"rasterTasksPerSecond": 174,
+					"paintPerSecond": 41.9,
+					"updateLayoutTreePerSecond": 28.5,
+					"commitPerSecond": 27.4,
+					"longestTaskMs": 514,
+					"longestFrameTaskMs": 73.9,
+					"mainThreadPercent": 94.3,
+					"mainThreadMsPerFrame": 34.4
+				},
+				{
+					"seconds": 1.88,
+					"framesShownPerSecond": 165.6,
+					"rasterTasksPerSecond": 164.5,
+					"paintPerSecond": 40.9,
+					"updateLayoutTreePerSecond": 33.4,
+					"commitPerSecond": 32.9,
+					"longestTaskMs": 490,
+					"longestFrameTaskMs": 59.6,
+					"mainThreadPercent": 92.3,
+					"mainThreadMsPerFrame": 28.1
+				},
+				{
+					"seconds": 1.88,
+					"framesShownPerSecond": 165.1,
+					"rasterTasksPerSecond": 198,
+					"paintPerSecond": 43,
+					"updateLayoutTreePerSecond": 29.7,
+					"commitPerSecond": 29.2,
+					"longestTaskMs": 583.2,
+					"longestFrameTaskMs": 58.3,
+					"mainThreadPercent": 91.2,
+					"mainThreadMsPerFrame": 31.2
+				},
+				{
+					"seconds": 1.86,
+					"framesShownPerSecond": 165.5,
+					"rasterTasksPerSecond": 181.1,
+					"paintPerSecond": 43,
+					"updateLayoutTreePerSecond": 30.1,
+					"commitPerSecond": 29.6,
+					"longestTaskMs": 543.6,
+					"longestFrameTaskMs": 91.7,
+					"mainThreadPercent": 91.6,
+					"mainThreadMsPerFrame": 31
+				}
+			]
+		}
+	},
+	"ornamentsOff": {
+		"rest": {
+			"seconds": 2.01,
+			"framesShownPerSecond": 0.5,
+			"rasterTasksPerSecond": 0,
+			"paintPerSecond": 0,
+			"updateLayoutTreePerSecond": 0,
+			"commitPerSecond": 0,
+			"longestTaskMs": 0.7,
+			"longestFrameTaskMs": 0,
+			"mainThreadPercent": 0.2,
+			"mainThreadMsPerFrame": null,
+			"processor": {
+				"renderer": 0,
+				"gpu": 0
+			}
+		},
+		"scroll4x": {
+			"mean": {
+				"seconds": 1.8,
+				"framesShownPerSecond": 131.7,
+				"rasterTasksPerSecond": 263.2,
+				"paintPerSecond": 63.7,
+				"updateLayoutTreePerSecond": 0,
+				"commitPerSecond": 103,
+				"longestTaskMs": 273.2,
+				"longestFrameTaskMs": 30,
+				"mainThreadPercent": 81.6,
+				"mainThreadMsPerFrame": 7.9
+			},
+			"each": [
+				{
+					"seconds": 1.83,
+					"framesShownPerSecond": 134.2,
+					"rasterTasksPerSecond": 254.6,
+					"paintPerSecond": 63.5,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 94.7,
+					"longestTaskMs": 275.1,
+					"longestFrameTaskMs": 36,
+					"mainThreadPercent": 81.2,
+					"mainThreadMsPerFrame": 8.6
+				},
+				{
+					"seconds": 1.83,
+					"framesShownPerSecond": 130.3,
+					"rasterTasksPerSecond": 267.2,
+					"paintPerSecond": 63.5,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 102.4,
+					"longestTaskMs": 303.9,
+					"longestFrameTaskMs": 27.1,
+					"mainThreadPercent": 82.1,
+					"mainThreadMsPerFrame": 8
+				},
+				{
+					"seconds": 1.82,
+					"framesShownPerSecond": 132.2,
+					"rasterTasksPerSecond": 262.8,
+					"paintPerSecond": 63.6,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 102,
+					"longestTaskMs": 259.5,
+					"longestFrameTaskMs": 34.3,
+					"mainThreadPercent": 81.6,
+					"mainThreadMsPerFrame": 8
+				},
+				{
+					"seconds": 1.82,
+					"framesShownPerSecond": 136,
+					"rasterTasksPerSecond": 282.5,
+					"paintPerSecond": 63.6,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 108.6,
+					"longestTaskMs": 296.6,
+					"longestFrameTaskMs": 24.1,
+					"mainThreadPercent": 81.6,
+					"mainThreadMsPerFrame": 7.5
+				},
+				{
+					"seconds": 1.83,
+					"framesShownPerSecond": 125.9,
+					"rasterTasksPerSecond": 249.1,
+					"paintPerSecond": 64.1,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 107.3,
+					"longestTaskMs": 231.1,
+					"longestFrameTaskMs": 28.3,
+					"mainThreadPercent": 81.7,
+					"mainThreadMsPerFrame": 7.6
+				}
+			]
+		},
+		"scroll6x": {
+			"mean": {
+				"seconds": 1.8,
+				"framesShownPerSecond": 151.6,
+				"rasterTasksPerSecond": 248.6,
+				"paintPerSecond": 53.2,
+				"updateLayoutTreePerSecond": 0,
+				"commitPerSecond": 45.8,
+				"longestTaskMs": 485.4,
+				"longestFrameTaskMs": 53.1,
+				"mainThreadPercent": 88.7,
+				"mainThreadMsPerFrame": 19.5
+			},
+			"each": [
+				{
+					"seconds": 1.83,
+					"framesShownPerSecond": 151.4,
+					"rasterTasksPerSecond": 180.4,
+					"paintPerSecond": 42.6,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 44.3,
+					"longestTaskMs": 528.7,
+					"longestFrameTaskMs": 49.2,
+					"mainThreadPercent": 88.1,
+					"mainThreadMsPerFrame": 19.9
+				},
+				{
+					"seconds": 1.85,
+					"framesShownPerSecond": 151.7,
+					"rasterTasksPerSecond": 156,
+					"paintPerSecond": 63.4,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 46.6,
+					"longestTaskMs": 441,
+					"longestFrameTaskMs": 54.7,
+					"mainThreadPercent": 88.4,
+					"mainThreadMsPerFrame": 19
+				},
+				{
+					"seconds": 1.83,
+					"framesShownPerSecond": 150.5,
+					"rasterTasksPerSecond": 173.9,
+					"paintPerSecond": 42,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 46.3,
+					"longestTaskMs": 493.4,
+					"longestFrameTaskMs": 53.6,
+					"mainThreadPercent": 90.5,
+					"mainThreadMsPerFrame": 19.5
+				},
+				{
+					"seconds": 1.83,
+					"framesShownPerSecond": 147.8,
+					"rasterTasksPerSecond": 303.8,
+					"paintPerSecond": 63.8,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 45.3,
+					"longestTaskMs": 448.8,
+					"longestFrameTaskMs": 47.9,
+					"mainThreadPercent": 88.3,
+					"mainThreadMsPerFrame": 19.5
+				},
+				{
+					"seconds": 1.84,
+					"framesShownPerSecond": 150.1,
+					"rasterTasksPerSecond": 365.4,
+					"paintPerSecond": 44.6,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 41.9,
+					"longestTaskMs": 662.7,
+					"longestFrameTaskMs": 42.4,
+					"mainThreadPercent": 89,
+					"mainThreadMsPerFrame": 21.3
+				},
+				{
+					"seconds": 1.83,
+					"framesShownPerSecond": 147.6,
+					"rasterTasksPerSecond": 303.9,
+					"paintPerSecond": 63.4,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 52.5,
+					"longestTaskMs": 356.6,
+					"longestFrameTaskMs": 46,
+					"mainThreadPercent": 87,
+					"mainThreadMsPerFrame": 16.6
+				},
+				{
+					"seconds": 1.83,
+					"framesShownPerSecond": 155.5,
+					"rasterTasksPerSecond": 325.8,
+					"paintPerSecond": 44.7,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 43.7,
+					"longestTaskMs": 644.7,
+					"longestFrameTaskMs": 55.8,
+					"mainThreadPercent": 89.7,
+					"mainThreadMsPerFrame": 20.6
+				},
+				{
+					"seconds": 1.84,
+					"framesShownPerSecond": 154.1,
+					"rasterTasksPerSecond": 321.8,
+					"paintPerSecond": 62.9,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 41.2,
+					"longestTaskMs": 446.3,
+					"longestFrameTaskMs": 80.3,
+					"mainThreadPercent": 89.4,
+					"mainThreadMsPerFrame": 21.7
+				},
+				{
+					"seconds": 1.86,
+					"framesShownPerSecond": 151.9,
+					"rasterTasksPerSecond": 180.4,
+					"paintPerSecond": 63.3,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 45.1,
+					"longestTaskMs": 466.6,
+					"longestFrameTaskMs": 52.6,
+					"mainThreadPercent": 90.6,
+					"mainThreadMsPerFrame": 20.1
+				},
+				{
+					"seconds": 1.84,
+					"framesShownPerSecond": 150.3,
+					"rasterTasksPerSecond": 303.9,
+					"paintPerSecond": 63.2,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 49,
+					"longestTaskMs": 400.7,
+					"longestFrameTaskMs": 41.1,
+					"mainThreadPercent": 86.4,
+					"mainThreadMsPerFrame": 17.6
+				},
+				{
+					"seconds": 1.84,
+					"framesShownPerSecond": 154,
+					"rasterTasksPerSecond": 182.8,
+					"paintPerSecond": 41.8,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 46.6,
+					"longestTaskMs": 511,
+					"longestFrameTaskMs": 48.7,
+					"mainThreadPercent": 88.7,
+					"mainThreadMsPerFrame": 19
+				},
+				{
+					"seconds": 1.83,
+					"framesShownPerSecond": 154.5,
+					"rasterTasksPerSecond": 185.6,
+					"paintPerSecond": 42.6,
+					"updateLayoutTreePerSecond": 0,
+					"commitPerSecond": 47.5,
+					"longestTaskMs": 424,
+					"longestFrameTaskMs": 64.8,
+					"mainThreadPercent": 88.5,
+					"mainThreadMsPerFrame": 18.6
+				}
+			]
+		}
+	},
+	"verdict": [
+		{
+			"part": "parado, Paint por segundo",
+			"passed": true,
+			"detail": "0 (sem enfeites 0), limite 0"
+		},
+		{
+			"part": "parado, UpdateLayoutTree por segundo",
+			"passed": true,
+			"detail": "0 (sem enfeites 0), limite 0"
+		},
+		{
+			"part": "parado, Commit por segundo",
+			"passed": true,
+			"detail": "0 (sem enfeites 0), limite 0"
+		},
+		{
+			"part": "parado, raster por segundo",
+			"passed": true,
+			"detail": "0 (sem enfeites 0), limite 5"
+		},
+		{
+			"part": "rolando a 6x, quadros por segundo",
+			"passed": true,
+			"detail": "165.4 (sem enfeites 151.6), mínimo de 90% deles"
+		},
+		{
+			"part": "rolando a 6x, maior tarefa que desenha um quadro",
+			"passed": true,
+			"appOwnCost": true,
+			"detail": "pior 91.7 ms, média 62.7 (sem enfeites: pior 80.3, média 53.1), limite 50; o app já passa do limite sem enfeites, e eles somam 9.6 à média"
+		},
+		{
+			"part": "rolando a 6x, maior tarefa de todas",
+			"passed": true,
+			"appOwnCost": true,
+			"detail": "pior 618.3 ms, média 511.2 (sem enfeites: pior 662.7, média 485.4), limite 50; o app já passa do limite sem enfeites, e eles somam 25.8 à média"
+		}
+	]
+}
