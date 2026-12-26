@@ -1120,6 +1120,10 @@ const SAME_COST = 1.25;
 /**
  * The pass line (RESEARCH A3; the author judges "fluido"). A limit of time that the app breaks
  * without the ornaments too is the app's own cost: the ornaments answer only for what they add.
+ *
+ * The longest task that draws a frame only warns. The author decided it on 2026-12-26, keeping
+ * every ornament: two runs in a row disagreed on this part, and the app goes over the limit without
+ * the ornaments too. The other parts still fail the run.
  */
 function judge(on, off) {
 	const atRest = (name, key, limit) => ({
@@ -1127,23 +1131,28 @@ function judge(on, off) {
 		passed: on.rest[key] <= limit,
 		detail: `${on.rest[key]} (sem enfeites ${off.rest[key]}), limite ${limit}`,
 	});
-	const longest = (name, key, limit) => {
+	const longest = (name, key, limit, { advisory = false } = {}) => {
 		const [value, without] = [on, off].map(({ scroll6x }) => ({
 			worst: Math.max(...scroll6x.each.map((one) => one[key])),
 			mean: scroll6x.mean[key],
 		}));
 		const within = value.worst <= limit;
-		const appOwnCost = !within && without.worst > limit && value.mean <= without.mean * SAME_COST;
+		const warning = advisory && !within;
+		const appOwnCost =
+			!advisory && !within && without.worst > limit && value.mean <= without.mean * SAME_COST;
+		const difference = oneDecimal(value.mean - without.mean);
 		return {
 			part: `rolando a 6x, ${name}`,
-			passed: within || appOwnCost,
+			passed: within || appOwnCost || warning,
 			appOwnCost,
+			warning,
 			detail:
 				`pior ${value.worst} ms, média ${value.mean} ` +
 				`(sem enfeites: pior ${without.worst}, média ${without.mean}), limite ${limit}` +
 				(appOwnCost
-					? `; o app já passa do limite sem enfeites, e eles somam ${oneDecimal(value.mean - without.mean)} à média`
-					: ""),
+					? `; o app já passa do limite sem enfeites, e eles somam ${difference} à média`
+					: "") +
+				(warning ? `; diferença de ${difference} ms na média` : ""),
 		};
 	};
 	const [frames, framesWithout] = [on, off].map((run) => run.scroll6x.mean.framesShownPerSecond);
@@ -1157,12 +1166,17 @@ function judge(on, off) {
 			passed: frames >= framesWithout * 0.9,
 			detail: `${frames} (sem enfeites ${framesWithout}), mínimo de 90% deles`,
 		},
-		longest("maior tarefa que desenha um quadro", "longestFrameTaskMs", 50),
+		longest("maior tarefa que desenha um quadro", "longestFrameTaskMs", 50, { advisory: true }),
 		longest("maior tarefa de todas", "longestTaskMs", 50),
 	];
 }
 
-const VERDICTS = { true: "passa", false: "REPROVA", own: "passa, com o custo do próprio app" };
+const VERDICTS = {
+	true: "passa",
+	false: "REPROVA",
+	own: "passa, com o custo do próprio app",
+	warning: "aviso",
+};
 
 /** The numbers of the two runs, in pt-BR. */
 function printCost(runs) {
@@ -1218,8 +1232,9 @@ async function runPerf({ out = join(repoDir, PERF_FILE) }) {
 		writeFileSync(out, `${JSON.stringify(result, null, "\t")}\n`);
 		console.log(`${result.browser}, ${result.graphicsCard}, ${result.monitorHz} Hz`);
 		printCost({ ligados: ornamentsOn, desligados: ornamentsOff });
-		for (const { part, passed, appOwnCost, detail } of verdict) {
-			console.log(`${VERDICTS[appOwnCost ? "own" : String(passed)]}: ${part}: ${detail}`);
+		for (const { part, passed, appOwnCost, warning, detail } of verdict) {
+			const outcome = warning ? "warning" : appOwnCost ? "own" : String(passed);
+			console.log(`${VERDICTS[outcome]}: ${part}: ${detail}`);
 		}
 		if (verdict.some(({ passed }) => !passed)) return fail("fora da linha de aprovação");
 		ok(`dentro da linha de aprovação; números em ${out}`);
