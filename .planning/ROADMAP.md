@@ -201,7 +201,7 @@ Plans:
   5. Todo texto tem contraste mínimo de 4,5:1, inclusive por cima da serra com o feed cheio, e rolar o feed continua fluido num computador fraco com os enfeites ligados.
   6. Teste em dois computadores: um amigo encontra a opção e desliga os enfeites sem ajuda.
 
-**Plans:** 1/12 plans executed
+**Plans:** 2/12 plans executed
 
 Plans:
 
@@ -211,7 +211,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 02.2-02-PLAN.md — As variáveis de Vela e Estrelas, provadas por teste de contraste, e os controles nas cores novas
+- [x] 02.2-02-PLAN.md — As variáveis de Vela e Estrelas, provadas por teste de contraste, e os controles nas cores novas
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -395,7 +395,7 @@ Phases execute in this order (2.2 comes before 2.1 by the author's decision, 202
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
 | 2. Feed completo e segredos por assento | 15/16 | In Progress|  |
-| 2.2. Visual padrão Estrelas | 1/12 | In Progress|  |
+| 2.2. Visual padrão Estrelas | 2/12 | In Progress|  |
 | 2.1. Mensagens em blocos e respostas | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
