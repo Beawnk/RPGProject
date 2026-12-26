@@ -193,6 +193,8 @@ None yet.
 - [Phase 2.2]: execution runs ONE WAVE PER SESSION (author, 2026-12-25): run `/gsd-execute-phase 2.2 --wave N`, then stop so she can /clear and switch /model before the next wave. Executors inherit the session's model. Model per wave (from each PLAN.md, "Model recommendation"):
   - Progress: wave 1 (01) closed on 2026-12-25, tracer approved by the author; next is wave 2 (02), Sonnet.
   - Wave 1 (01) Opus; wave 2 (02) Sonnet; wave 3 (03, 04, 05) Sonnet; wave 4 (06) Opus and (07) Sonnet; wave 5 (08) Sonnet; wave 6 (09) Opus and (10) Sonnet; wave 7 (11) Sonnet; wave 8 (12) Sonnet.
+- [Phase 2]: 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md). Kept here because state.record-session overwrites "Stopped at".
+- [Phase 2.1]: UI-SPEC approved; update its colors after Phase 2.2. Phase 3 context is gathered (03-CONTEXT.md).
 - [Phase 2.2]: plan-checker warnings, plans left as they are (author's rule: replan only for blockers); pass them to the executors:
   - 02.2-06 Task 1 leaves apps/desktop/src/routes/TableScreen.test.tsx failing until Task 2 (menu label, ⋯ shown to everybody): update that file in Task 1 and run it in its verify.
   - 02.2-02 Task 2: tabs.tsx also has `focus-visible:outline-1 focus-visible:outline-ring`, which would keep a 1px focus outline on the tabs: remove both classes and check the focus of a tab on table-gm.
