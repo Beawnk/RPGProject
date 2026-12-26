@@ -61,8 +61,25 @@ describe("TableColumn (Phase 2 D-06)", () => {
 			"Participantes · 1",
 		]);
 		expect(tab("Conversa (OOC)")).toHaveAttribute("aria-selected", "true");
-		expect(screen.getByText("(OOC)")).toHaveClass("font-normal", "text-muted-foreground");
+		// Over the pill of the active tab the secondary color would have 3.67:1.
+		expect(screen.getByText("(OOC)")).toHaveClass(
+			"font-normal",
+			"text-muted-foreground",
+			"in-data-[state=active]:text-foreground",
+		);
 		expect(screen.getByRole("log", { name: "Conversa da mesa" })).toBeInTheDocument();
+	});
+
+	it("draws the active tab as a pill, with nothing left of the underline", () => {
+		renderColumn(openStore());
+		for (const item of screen.getAllByRole("tab")) {
+			expect(item).toHaveClass("isolate", "after:-z-10", "after:bg-frame");
+			expect(item).not.toHaveClass(
+				"after:bg-foreground",
+				"group-data-[orientation=horizontal]/tabs:after:h-0.5",
+				"group-data-[orientation=horizontal]/tabs:after:bottom-[-5px]",
+			);
+		}
 	});
 
 	it("shows the participants in the second tab and remembers the tab per table", async () => {

@@ -12,6 +12,12 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 
 /**
+ * The pill leaves 10px above, 8px at the sides and 4px below (the trigger's 1px border is
+ * discounted). The tighter letters keep both labels inside 320px.
+ */
+const TRIGGER = `${TAB_TRIGGER} tracking-(--tracking-tab) group-data-[orientation=horizontal]/tabs:after:inset-x-[7px] group-data-[orientation=horizontal]/tabs:after:top-[9px] group-data-[orientation=horizontal]/tabs:after:bottom-[3px] group-data-[orientation=horizontal]/tabs:after:h-auto`;
+
+/**
  * Phase 2 D-06: the column beside the story, with the Conversa first and the participants
  * second. The last tab is remembered per table while the app is open. Each panel scrolls alone.
  * `shown` says whether the column is on the screen (the Conversa is only read when it is).
@@ -40,19 +46,19 @@ export function TableColumn({
 			<TabsList
 				variant="line"
 				className={cn(
-					"w-full shrink-0 gap-0 border-b border-sidebar-border p-0 group-data-[orientation=horizontal]/tabs:h-12",
+					"w-full shrink-0 gap-0 border-b border-transparent p-0 group-data-[orientation=horizontal]/tabs:h-12",
 					inSheet && "pr-12",
 				)}
 			>
 				<TabsTrigger
 					value="conversation"
 					aria-label={strings.conversation.accessibleName(unread)}
-					className={TAB_TRIGGER}
+					className={TRIGGER}
 				>
 					<ConversationName />
 					{unread && <UnreadPill label={unread} />}
 				</TabsTrigger>
-				<TabsTrigger value="participants" className={TAB_TRIGGER}>
+				<TabsTrigger value="participants" className={TRIGGER}>
 					{strings.participants.tab(onlineCount)}
 				</TabsTrigger>
 			</TabsList>

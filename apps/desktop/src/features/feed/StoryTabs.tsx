@@ -7,7 +7,11 @@ import { strings } from "@/strings";
 import type { FeedViewProps } from "./FeedList";
 import { useSeenWhispers } from "./useSeenWhispers";
 
-const TRIGGER = `${TAB_TRIGGER} px-4`;
+/** The pill is 36px tall in the middle of the 48px bar (the trigger's 1px border is discounted). */
+const PILL =
+	"group-data-[orientation=horizontal]/tabs:after:top-[5px] group-data-[orientation=horizontal]/tabs:after:bottom-auto group-data-[orientation=horizontal]/tabs:after:h-9";
+
+const TRIGGER = `${TAB_TRIGGER} ${PILL} px-4`;
 
 /**
  * UI-SPEC "Abas História | Sussurros": the GM, who receives every whisper, follows the story in
@@ -43,7 +47,7 @@ export function StoryTabs({
 			}}
 			className="min-h-0 flex-1 gap-0"
 		>
-			<div className="h-12 shrink-0 border-b bg-background">
+			<div className="h-12 shrink-0 border-b border-transparent">
 				<div className="mx-auto flex h-full w-full max-w-[720px] px-4">
 					<TabsList
 						variant="line"
