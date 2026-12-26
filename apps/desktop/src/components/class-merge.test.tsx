@@ -8,7 +8,9 @@ import {
 	AlertDialogContent,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { strings } from "@/strings";
 
 const s = strings.chapters;
@@ -57,5 +59,86 @@ describe("class merging", () => {
 
 	it("drops falsy values", () => {
 		expect(cn("text-sm", false, null, undefined, "")).toBe("text-sm");
+	});
+
+	// Phase 2.2: the framed surfaces rely on these forms replacing the standard class.
+	it.each([
+		["rounded-md", "rounded-(--radius-dialog)"],
+		["shadow-xs", "shadow-(--shadow-panel)"],
+		["border-border", "border-frame"],
+	])("keeps only the second of %s and %s", (base, override) => {
+		expect(cn(base, override)).toBe(override);
+	});
+});
+
+const box = (slot: string) => document.querySelector(`[data-slot="${slot}"]`);
+const frame = ["border-frame", "inset-ring-2", "inset-ring-frame"];
+
+// D-01: whatever opens over the screen is a framed panel, never drawn with the page background.
+describe("surfaces over the screen", () => {
+	it("an open dialog keeps the look with a screen's own width and padding", () => {
+		render(
+			<Dialog open>
+				<DialogContent aria-describedby={undefined} className="max-w-[480px] p-6 sm:max-w-[480px]">
+					<DialogTitle>{s.closeTitle(1)}</DialogTitle>
+				</DialogContent>
+			</Dialog>,
+		);
+		expect(box("dialog-content")).toHaveClass(
+			...frame,
+			"border",
+			"bg-popover",
+			"rounded-(--radius-dialog)",
+			"shadow-(--shadow-dialog)",
+			"max-w-[480px]",
+			"p-6",
+		);
+		expect(box("dialog-content")).not.toHaveClass("bg-background");
+		// The base focus rule draws the outline of the close button.
+		expect(screen.getByRole("button", { name: strings.common.close })).not.toHaveClass(
+			"focus:outline-hidden",
+			"focus:ring-2",
+		);
+	});
+
+	it("an open confirmation has the same look", () => {
+		render(
+			<AlertDialog open>
+				<AlertDialogContent aria-describedby={undefined}>
+					<AlertDialogTitle>{s.closeTitle(1)}</AlertDialogTitle>
+				</AlertDialogContent>
+			</AlertDialog>,
+		);
+		expect(box("alert-dialog-content")).toHaveClass(
+			...frame,
+			"border",
+			"bg-popover",
+			"rounded-(--radius-dialog)",
+			"shadow-(--shadow-dialog)",
+		);
+		expect(box("alert-dialog-content")).not.toHaveClass("bg-background");
+	});
+
+	it("an open sheet is framed on its left edge only", () => {
+		render(
+			<Sheet open>
+				<SheetContent aria-describedby={undefined}>
+					<SheetTitle>{s.closeTitle(1)}</SheetTitle>
+				</SheetContent>
+			</Sheet>,
+		);
+		expect(box("sheet-content")).toHaveClass(
+			"bg-sidebar",
+			"rounded-l-xl",
+			"border-l",
+			"border-frame",
+			"inset-shadow-[2px_0_0_var(--frame)]",
+			"shadow-(--shadow-dialog)",
+		);
+		expect(box("sheet-content")).not.toHaveClass("bg-background", "shadow-lg", "inset-ring-2");
+		expect(screen.getByRole("button", { name: strings.common.close })).not.toHaveClass(
+			"focus:outline-hidden",
+			"focus:ring-2",
+		);
 	});
 });
