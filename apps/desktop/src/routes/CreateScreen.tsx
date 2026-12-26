@@ -23,7 +23,9 @@ export function CreateScreen() {
 							{strings.common.back}
 						</Link>
 					</Button>
-					<CardTitle className="text-2xl font-semibold">{strings.create.title}</CardTitle>
+					<CardTitle className="text-2xl font-semibold tracking-(--tracking-display)">
+						{strings.create.title}
+					</CardTitle>
 				</CardHeader>
 				<CardContent>
 					<CreateTableForm />

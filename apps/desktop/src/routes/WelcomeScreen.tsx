@@ -31,8 +31,10 @@ export function WelcomeScreen() {
 				<Card className="h-fit w-full max-w-[440px]">
 					<CardContent className="flex flex-col gap-6">
 						<div className="flex flex-col gap-2">
-							<p className="text-sm font-semibold text-muted-foreground">{strings.app.name}</p>
-							<h1 className="text-2xl font-semibold">{s.title}</h1>
+							<p className="text-sm font-semibold tracking-(--tracking-title) text-muted-foreground">
+								{strings.app.name}
+							</p>
+							<h1 className="text-2xl font-semibold tracking-(--tracking-display)">{s.title}</h1>
 							<p className="text-muted-foreground">{s.body}</p>
 						</div>
 						<div className="flex flex-col gap-4">

@@ -170,6 +170,43 @@ describe("TablesScreen after a seat went to another device (ACCS-05, Phase 2 D-2
 	});
 });
 
+describe("TablesScreen over the sky (Phase 2.2)", () => {
+	const appHeader = () => document.querySelector("[data-app-header]");
+
+	it("keeps the notice of the last table clear of the small moon on a narrow screen", async () => {
+		answerTables({ status: 200, body: { tables: [TABLE], moved: [] } });
+		renderTables({ notice: "lastTableGone" });
+
+		expect(await screen.findByText(s.lastTableGone)).toHaveClass("max-sky:pr-20");
+	});
+
+	it("keeps the notice of the moved seat clear of it too", async () => {
+		answerTables({ status: 200, body: { tables: [TABLE], moved: [] } });
+		renderTables({ notice: "seatMoved", tableId: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d" });
+
+		expect(await screen.findByRole("status")).toHaveClass("max-sky:pr-20");
+	});
+
+	it("marks its header for the sky, without a background or a line", async () => {
+		answerTables({ status: 200, body: { tables: [TABLE], moved: [] } });
+		renderTables();
+
+		expect(await screen.findByRole("link", { name: /A Sala Escura/ })).toBeInTheDocument();
+		expect(appHeader()?.tagName).toBe("HEADER");
+		// The 1px of the line stays, so nothing moves (D-02).
+		expect(appHeader()).toHaveClass("border-b", "border-transparent");
+		expect(appHeader()).not.toHaveClass("bg-card");
+	});
+
+	it("has no marked header when it shows the welcome screen", async () => {
+		answerTables({ status: 200, body: { tables: [], moved: [] } });
+		renderTables();
+
+		expect(await screen.findByRole("heading", { name: strings.welcome.title })).toBeInTheDocument();
+		expect(appHeader()).toBeNull();
+	});
+});
+
 describe("unrecognized device (ACCS-04)", () => {
 	it("a 401 on the list clears the token and the last table and returns to S1", async () => {
 		setLastTableId(TABLE.tableId);

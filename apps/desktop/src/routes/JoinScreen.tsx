@@ -288,7 +288,9 @@ export function JoinScreen() {
 							</Link>
 						</Button>
 					)}
-					<CardTitle className="text-2xl font-semibold">{s.title}</CardTitle>
+					<CardTitle className="text-2xl font-semibold tracking-(--tracking-display)">
+						{s.title}
+					</CardTitle>
 				</CardHeader>
 				<CardContent>
 					<form className="flex flex-col gap-6" noValidate onSubmit={handleSubmit}>

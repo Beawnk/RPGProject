@@ -39,7 +39,7 @@ function SeatMovedNotice({ tableId }: { tableId: string }) {
 	const loading = status === "idle" || status === "loading";
 	if (items.some(isThisTable) || (loading && tableName === undefined)) return null;
 	return (
-		<p role="status" className="text-sm text-muted-foreground wrap-anywhere">
+		<p role="status" className="text-sm text-muted-foreground wrap-anywhere max-sky:pr-20">
 			{s.seatMovedBefore}
 			{tableName && (
 				<>
@@ -80,8 +80,14 @@ export function TablesScreen() {
 
 	return (
 		<div className="flex min-h-svh flex-col">
-			<header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-card px-4">
-				<p className="truncate text-sm font-semibold text-muted-foreground">{strings.app.name}</p>
+			{/* Transparent over the sky; `data-app-header` tells the sky that the screen has a header. */}
+			<header
+				data-app-header
+				className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-transparent px-4"
+			>
+				<p className="truncate text-sm font-semibold tracking-(--tracking-title) text-muted-foreground">
+					{strings.app.name}
+				</p>
 				{identity.displayName && (
 					<Button variant="ghost" className="min-w-0 font-normal" onClick={() => setNameOpen(true)}>
 						<Pencil aria-hidden="true" />
@@ -97,12 +103,12 @@ export function TablesScreen() {
 			<main className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-4 pt-8 pb-12">
 				{notice?.notice === "seatMoved" && <SeatMovedNotice tableId={notice.tableId} />}
 				{notice?.notice === "lastTableGone" && (
-					<p role="status" className="text-sm text-muted-foreground">
+					<p role="status" className="text-sm text-muted-foreground max-sky:pr-20">
 						{s.lastTableGone}
 					</p>
 				)}
 				<div className="flex flex-col gap-4">
-					<h1 className="text-2xl font-semibold">{s.title}</h1>
+					<h1 className="text-2xl font-semibold tracking-(--tracking-display)">{s.title}</h1>
 					<div className="flex flex-wrap gap-2">
 						<Button asChild variant="outline">
 							<Link to="/entrar">
@@ -136,7 +142,7 @@ export function TablesScreen() {
 								<li key={table.tableId}>
 									<Link
 										to={`/mesa/${table.tableId}`}
-										className="flex min-h-16 items-center gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+										className="flex min-h-16 items-center gap-4 rounded-xl border border-frame bg-card p-4 text-card-foreground inset-ring-2 inset-ring-frame transition-colors hover:bg-accent"
 									>
 										<span className="line-clamp-2 min-w-0 flex-1 text-base font-semibold break-words">
 											{table.tableName}

@@ -14,6 +14,15 @@
 	filter: drop-shadow(0 0 5px var(--deco-moon-glow));
 }
 
+/* Minhas mesas, narrow: under its transparent header, so the moon never goes behind its text. */
+@media (width < 72rem) {
+	.outside:has([data-app-header]) .outside-sky .moon {
+		top: 74px;
+		right: 26px;
+		width: 44px;
+	}
+}
+
 @media (min-width: 72rem) {
 	.outside-sky .moon {
 		top: 104px;
