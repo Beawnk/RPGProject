@@ -75,7 +75,7 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 				</div>
 				{showNew && <NewMessagesButton onClick={jumpToEnd} />}
 			</div>
-			<div className="shrink-0 border-t border-sidebar-border bg-sidebar p-4">
+			<div className="shrink-0 border-t border-transparent p-4">
 				<ConversationComposer tableId={tableId} />
 			</div>
 		</div>

@@ -101,7 +101,7 @@ export function ChapterRail({
 				<PopoverAnchor asChild>
 					<div
 						className={cn(
-							"group/rail relative z-20 flex w-14 shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar py-2 text-sidebar-foreground",
+							"panel group/rail relative z-20 flex w-14 shrink-0 flex-col items-center border-r border-transparent py-2 text-sidebar-foreground",
 							open && "z-30",
 						)}
 					>
@@ -121,7 +121,10 @@ export function ChapterRail({
 									<Button
 										ref={buttonRef}
 										variant="ghost"
-										className="h-auto min-h-11 w-11 flex-col gap-1 px-0 transition-none group-hover/rail:bg-accent"
+										className={cn(
+											"h-auto min-h-11 w-11 flex-col gap-1 px-0 transition-none group-hover/rail:bg-frame hover:bg-frame",
+											open && "bg-frame",
+										)}
 										aria-label={label}
 										onClick={(event) => {
 											// In place of Radix's own toggle.
@@ -129,7 +132,7 @@ export function ChapterRail({
 											handleButton();
 										}}
 									>
-										<BookOpen className="size-5" aria-hidden="true" />
+										<BookOpen className="size-5 text-rail-icon" aria-hidden="true" />
 										{viewed && (
 											<>
 												<span>{viewed.number}</span>
@@ -161,8 +164,10 @@ export function ChapterRail({
 					side="right"
 					align="start"
 					sideOffset={0}
+					// With 6px less than the rail, 3px of room above and below the list.
+					alignOffset={3}
 					avoidCollisions={false}
-					className="z-30 h-(--radix-popper-anchor-height) w-[280px] max-w-[calc(100vw-56px)] border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-md outline-hidden data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
+					className="z-30 h-[calc(var(--radix-popper-anchor-height)-6px)] w-[280px] max-w-[calc(100vw-56px)] overflow-hidden rounded-xl border border-frame bg-sidebar p-0.5 text-sidebar-foreground inset-ring-2 inset-ring-frame shadow-(--shadow-panel) outline-hidden data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
 					onOpenAutoFocus={(event) => {
 						// Opened by the mouse, the focus stays where it is. Opened by a command without a
 						// session on screen, Radix focuses the first control.

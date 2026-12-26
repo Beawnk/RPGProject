@@ -47,7 +47,9 @@ export function ChapterList({
 
 	return (
 		<nav aria-label={s.label} className="flex h-full flex-col text-sm">
-			<h2 className="p-4 font-semibold text-muted-foreground">{s.title}</h2>
+			<h2 className="p-4 font-semibold tracking-(--tracking-title) text-muted-foreground">
+				{s.title}
+			</h2>
 			<div className="min-h-0 flex-1 overflow-y-auto">
 				{listState === "loading" ? (
 					<div className="flex flex-col gap-2 px-2" data-testid="chapters-skeleton">
@@ -123,7 +125,7 @@ export function ChapterList({
 				)}
 			</div>
 			{canManage && listState === "ready" && (
-				<div className="flex flex-col gap-2 border-t border-sidebar-border p-4">
+				<div className="flex flex-col gap-2 border-t border-border p-4">
 					{last && canReopen(feed.chapters, last.number) && (
 						<ReopenButton
 							key={last.number}

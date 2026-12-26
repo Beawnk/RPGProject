@@ -105,7 +105,7 @@ function FeedSkeleton() {
 			<Skeleton className="h-24 w-full" />
 			{[0, 1].map((key) => (
 				<div key={key} className="flex h-14 gap-2">
-					<Skeleton className="size-8 shrink-0 rounded-full" />
+					<Skeleton className="size-8 shrink-0 rounded-md" />
 					<Skeleton className="h-full flex-1" />
 				</div>
 			))}
@@ -127,7 +127,7 @@ function StoryError({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * S5 Mesa: header, connection band, the rail of sessions (ChapterRail), the feed column (FeedList
+ * S5 Mesa: header (over the sky; the rail, the footer and the column are panels), connection band, the rail of sessions (ChapterRail), the feed column (FeedList
  * + composer) and the table's column (TableColumn, 320px from 1024px; a Sheet opened from the header below that). A failed open
  * shows "Não foi possível abrir a mesa" (retry), "Mesa não encontrada" or, on the old device of a
  * recovered seat, SeatMoved, all with the way back; a table gone while reopening it from the start
@@ -236,7 +236,7 @@ export function TableScreen() {
 	return (
 		<TooltipProvider>
 			<div className="flex h-svh flex-col">
-				<header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
+				<header className="relative isolate flex h-14 shrink-0 items-center gap-2 border-b border-transparent px-4">
 					{/* D-13: the way back to the list, always visible. */}
 					<HeaderButton
 						icon={ArrowLeft}
@@ -244,7 +244,10 @@ export function TableScreen() {
 						variant="ghost"
 						to="/mesas"
 					/>
-					<h1 className="min-w-0 flex-1 truncate text-xl font-semibold" title={table?.name}>
+					<h1
+						className="min-w-0 flex-1 truncate text-xl font-semibold tracking-(--tracking-title)"
+						title={table?.name}
+					>
 						{table?.name}
 					</h1>
 					{tableShown && !wide && (
@@ -307,7 +310,7 @@ export function TableScreen() {
 							onEscapeKeyDown={(event) => {
 								if ((event.target as Element | null)?.id === EDIT_BOX_ID) event.preventDefault();
 							}}
-							className="w-[320px] max-w-full gap-0 border-sidebar-border bg-sidebar text-sidebar-foreground"
+							className="w-[320px] max-w-full gap-0 bg-sidebar text-sidebar-foreground"
 						>
 							<SheetTitle className="sr-only">
 								{tab === "conversation" ? strings.conversation.name : strings.participants.title}
@@ -330,7 +333,12 @@ export function TableScreen() {
 						/>
 					)}
 					<div className="flex min-w-0 flex-1 flex-col">
-						<main ref={mainRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
+						{/* Clips and isolates what is drawn behind the feed (the ornaments of the table). */}
+						<main
+							ref={mainRef}
+							tabIndex={-1}
+							className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
+						>
 							{leaveForList ? null : seatMoved ? (
 								<SeatMoved tableName={table?.name ?? movedName} />
 							) : errorKind ? (
@@ -360,7 +368,7 @@ export function TableScreen() {
 						</main>
 
 						{tableShown && (
-							<footer className="shrink-0 border-t bg-card p-4">
+							<footer className="panel panel-composer shrink-0 border-t border-transparent p-4">
 								<div className="mx-auto w-full max-w-[720px]">
 									{notice ? (
 										<StoryNotice
@@ -379,7 +387,7 @@ export function TableScreen() {
 
 					{/* Phase 2 D-06: >= 1024px, the table's column (Conversa and participants) in sight. */}
 					{tableShown && wide && (
-						<aside className="w-[320px] shrink-0 border-l border-sidebar-border bg-sidebar text-sidebar-foreground">
+						<aside className="panel w-[320px] shrink-0 border-l border-transparent text-sidebar-foreground">
 							<TableColumn key={tableId} tableId={tableId} shown />
 						</aside>
 					)}

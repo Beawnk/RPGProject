@@ -177,7 +177,14 @@ describe("ChapterRail: a mouse that stops on the rail opens the list (Phase 2 D-
 	it("the button answers at once, without any transition", () => {
 		setup();
 		expect(rail()).toHaveClass("group/rail");
-		expect(button()).toHaveClass("group-hover/rail:bg-accent", "transition-none");
+		expect(button()).toHaveClass("group-hover/rail:bg-frame", "hover:bg-frame", "transition-none");
+		expect(button()).not.toHaveClass("bg-frame");
+	});
+
+	it("keeps the button in the frame color while the list is open", async () => {
+		const { user } = setup();
+		await user.click(button());
+		expect(button()).toHaveClass("bg-frame");
 	});
 
 	it("leaving the screen clears a timer that is still running", async () => {
