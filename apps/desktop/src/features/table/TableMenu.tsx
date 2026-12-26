@@ -1,23 +1,17 @@
 import { can, openChapterOf } from "@rpg/core";
-import { BookCheck, MoreHorizontal, UserPlus } from "lucide-react";
+import { BookCheck, UserPlus } from "lucide-react";
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { CloseChapterDialog } from "@/features/chapters/CloseChapterDialog";
+import { AppMenu } from "@/features/menu/AppMenu";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 
 /**
  * M1, the "⋯" menu of the table (Phase 2 UI-SPEC, D-16): "Convidar" and, with a session open,
- * "Encerrar Sessão {n}". Every item is the GM's in this phase, so nobody else gets the button: an
- * empty menu would be a control with no use. The server checks both commands again (D-19).
+ * "Encerrar Sessão {n}", both the GM's only. Everybody gets the menu, because AppMenu adds
+ * "Enfeites" (Phase 2.2 D-04), and nothing else while the person's seat is unknown. The server
+ * checks both commands again (D-19).
  */
 export function TableMenu({
 	tableId,
@@ -38,50 +32,33 @@ export function TableMenu({
 	const mySeat = seats.find((seat) => seat.id === mySeatId);
 	const canInvite = mySeat !== undefined && can(mySeat, "invite:manage");
 	const canManageChapters = mySeat !== undefined && can(mySeat, "chapter:manage");
-	if (!canInvite && !canManageChapters) return null;
 	const open = canManageChapters ? openChapterOf(feed.chapters) : null;
+
+	const items = (
+		<>
+			{canInvite && (
+				<DropdownMenuItem className="h-11" onSelect={onInvite}>
+					<UserPlus aria-hidden="true" />
+					{strings.invite.open}
+				</DropdownMenuItem>
+			)}
+			{canInvite && open && <DropdownMenuSeparator />}
+			{open && (
+				<DropdownMenuItem
+					className="h-11"
+					variant="destructive"
+					onSelect={() => setClosing({ number: open.number, open: true })}
+				>
+					<BookCheck aria-hidden="true" />
+					{strings.chapters.close(open.number)}
+				</DropdownMenuItem>
+			)}
+		</>
+	);
 
 	return (
 		<>
-			<DropdownMenu>
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<DropdownMenuTrigger asChild>
-							<Button
-								ref={triggerRef}
-								variant="ghost"
-								size="icon"
-								className="size-11"
-								aria-label={strings.table.menuLabel}
-							>
-								<MoreHorizontal aria-hidden="true" />
-							</Button>
-						</DropdownMenuTrigger>
-					</TooltipTrigger>
-					<TooltipContent>{strings.table.menuTooltip}</TooltipContent>
-				</Tooltip>
-				<DropdownMenuContent align="end" className="w-60">
-					{canInvite && (
-						<DropdownMenuItem className="h-11" onSelect={onInvite}>
-							<UserPlus aria-hidden="true" />
-							{strings.invite.open}
-						</DropdownMenuItem>
-					)}
-					{open && (
-						<>
-							{canInvite && <DropdownMenuSeparator />}
-							<DropdownMenuItem
-								className="h-11"
-								variant="destructive"
-								onSelect={() => setClosing({ number: open.number, open: true })}
-							>
-								<BookCheck aria-hidden="true" />
-								{strings.chapters.close(open.number)}
-							</DropdownMenuItem>
-						</>
-					)}
-				</DropdownMenuContent>
-			</DropdownMenu>
+			<AppMenu triggerRef={triggerRef}>{canInvite || open ? items : undefined}</AppMenu>
 			{/* Outside the menu, whose items unmount when it closes. */}
 			<CloseChapterDialog
 				tableId={tableId}

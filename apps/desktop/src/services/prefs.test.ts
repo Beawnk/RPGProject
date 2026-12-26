@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { platform } from "@/platform";
-import { addSeen, getSeenWhispers, markWhispersSeen } from "./prefs";
+import { addSeen, getOrnaments, getSeenWhispers, markWhispersSeen, setOrnaments } from "./prefs";
 
 const TABLE = "table-a";
 const KEY = `rpg.seenWhispers@${platform.serverHost()}`;
@@ -79,5 +79,47 @@ describe("seen whispers on this device (UI-SPEC Contador na aba)", () => {
 		});
 		expect(getSeenWhispers(TABLE, 1)).toEqual(NOTHING);
 		expect(() => markWhispersSeen(TABLE, 1, { through: 2 })).not.toThrow();
+	});
+});
+
+describe("the ornaments of this person on this device (Phase 2.2 D-06)", () => {
+	const ORNAMENTS_KEY = "rpg.ornaments";
+
+	it("are on while nothing was chosen", () => {
+		expect(localStorage.getItem(ORNAMENTS_KEY)).toBeNull();
+		expect(getOrnaments()).toBe(true);
+	});
+
+	it.each([
+		["on", true],
+		["OFF", true],
+		["{", true],
+		["", true],
+		["off", false],
+	])("reads %j as %s", (stored, on) => {
+		localStorage.setItem(ORNAMENTS_KEY, stored);
+		expect(getOrnaments()).toBe(on);
+	});
+
+	it("keeps what was chosen, both ways", () => {
+		setOrnaments(false);
+		expect(getOrnaments()).toBe(false);
+		setOrnaments(true);
+		expect(getOrnaments()).toBe(true);
+	});
+
+	it("are on when the storage throws on reading", () => {
+		localStorage.setItem(ORNAMENTS_KEY, "off");
+		vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+			throw new DOMException("blocked", "SecurityError");
+		});
+		expect(getOrnaments()).toBe(true);
+	});
+
+	it("never throws when the storage throws on writing", () => {
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new DOMException("full", "QuotaExceededError");
+		});
+		expect(() => setOrnaments(false)).not.toThrow();
 	});
 });

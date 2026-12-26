@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Chapter } from "@rpg/core";
 import { useState } from "react";
@@ -16,6 +16,7 @@ import {
 	makeSeatList,
 	makeSnapshot,
 } from "@/test/fixtures";
+import { menuLines, readAppMenu } from "@/test/menu";
 import { TableMenu } from "./TableMenu";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -46,20 +47,14 @@ function Harness() {
 	);
 }
 
-function setup(chapters: Chapter[], mySeatId = "gm") {
-	const store = makeStore();
-	store.dispatch(
-		snapshotLoaded(
-			makeSnapshot({
-				mySeatId,
-				seats: makeSeatList([
-					makeSeat(),
-					makeSeat({ id: "p1", role: "player", displayName: "Ana" }),
-				]),
-				chapters: makeChapterList(chapters, 1),
-			}),
-		),
-	);
+const tableWith = (chapters: Chapter[], mySeatId: string) =>
+	makeSnapshot({
+		mySeatId,
+		seats: makeSeatList([makeSeat(), makeSeat({ id: "p1", role: "player", displayName: "Ana" })]),
+		chapters: makeChapterList(chapters, 1),
+	});
+
+function renderMenu(store: ReturnType<typeof makeStore>) {
 	render(
 		<Provider store={store}>
 			<TooltipProvider>
@@ -67,10 +62,16 @@ function setup(chapters: Chapter[], mySeatId = "gm") {
 			</TooltipProvider>
 		</Provider>,
 	);
+}
+
+function setup(chapters: Chapter[], mySeatId = "gm") {
+	const store = makeStore();
+	store.dispatch(snapshotLoaded(tableWith(chapters, mySeatId)));
+	renderMenu(store);
 	return { store, user: userEvent.setup() };
 }
 
-const trigger = () => screen.getByRole("button", { name: "Mais opções da mesa" });
+const trigger = () => screen.getByRole("button", { name: "Mais opções" });
 const confirmation = () => screen.findByRole("alertdialog", { name: "Encerrar a Sessão 1?" });
 
 beforeEach(() => {
@@ -79,22 +80,48 @@ beforeEach(() => {
 });
 
 describe("TableMenu (M1, Phase 2 D-16)", () => {
-	it("does not exist for a player", () => {
-		setup([open], "p1");
-		expect(screen.queryByRole("button")).toBeNull();
+	it.each([
+		["a session open", [open]],
+		["the last session closed", [closed]],
+	])("a player has only 'Enfeites', without a separator, with %s", async (_, chapters) => {
+		const { user } = setup(chapters, "p1");
+		expect(await readAppMenu(user)).toEqual(["Enfeites"]);
 	});
 
-	it("with a session open: 'Convidar', a separator and 'Encerrar Sessão 1' in red", async () => {
+	it("so has anybody while the table has not opened yet", async () => {
+		const store = makeStore();
+		renderMenu(store);
+		expect(await readAppMenu(userEvent.setup())).toEqual(["Enfeites"]);
+	});
+
+	it("and anybody whose seat is not in the list", async () => {
+		const { user } = setup([open], "somebody-else");
+		expect(await readAppMenu(user)).toEqual(["Enfeites"]);
+	});
+
+	it("the GM's items enter when the seat is known", async () => {
+		const store = makeStore();
+		const user = userEvent.setup();
+		renderMenu(store);
+		expect(await readAppMenu(user)).toEqual(["Enfeites"]);
+		act(() => {
+			store.dispatch(snapshotLoaded(tableWith([open], "gm")));
+		});
+		expect(await readAppMenu(user)).toEqual([
+			"Convidar",
+			"—",
+			"Encerrar Sessão 1",
+			"—",
+			"Enfeites",
+		]);
+	});
+
+	it("the GM with a session open: 'Convidar', 'Encerrar Sessão 1' in red and 'Enfeites'", async () => {
 		const { user } = setup([open]);
 		expect(trigger()).toHaveAttribute("aria-haspopup", "menu");
 		await user.click(trigger());
 		const menu = await screen.findByRole("menu");
-		expect(
-			within(menu)
-				.getAllByRole("menuitem")
-				.map((item) => item.textContent),
-		).toEqual(["Convidar", "Encerrar Sessão 1"]);
-		expect(within(menu).getByRole("separator")).toBeInTheDocument();
+		expect(menuLines(menu)).toEqual(["Convidar", "—", "Encerrar Sessão 1", "—", "Enfeites"]);
 		expect(within(menu).getByRole("menuitem", { name: "Encerrar Sessão 1" })).toHaveAttribute(
 			"data-variant",
 			"destructive",
@@ -104,16 +131,9 @@ describe("TableMenu (M1, Phase 2 D-16)", () => {
 	it.each([
 		["the last session is closed", [closed]],
 		["the table has no session", []],
-	])("only 'Convidar' while %s", async (_, chapters) => {
+	])("the GM has 'Convidar' and 'Enfeites' while %s", async (_, chapters) => {
 		const { user } = setup(chapters);
-		await user.click(trigger());
-		const menu = await screen.findByRole("menu");
-		expect(
-			within(menu)
-				.getAllByRole("menuitem")
-				.map((item) => item.textContent),
-		).toEqual(["Convidar"]);
-		expect(within(menu).queryByRole("separator")).toBeNull();
+		expect(await readAppMenu(user)).toEqual(["Convidar", "—", "Enfeites"]);
 	});
 
 	it("'Convidar' opens D1", async () => {

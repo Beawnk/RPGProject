@@ -32,6 +32,7 @@ import {
 	makeSnapshot,
 } from "@/test/fixtures";
 import { AWAY_SEATS, fakeRoom, playBefore, playWhileAway, type FakeRoom } from "@/test/fakeRoom";
+import { readAppMenu } from "@/test/menu";
 import { stubNarrowWindow, stubWindowFocus } from "@/test/window";
 
 // The live connection is plan 01-06's; these cases exercise the HTTP open path only.
@@ -132,7 +133,9 @@ async function expectSeatMoved(name?: string) {
 	expect(screen.queryByRole("log")).not.toBeInTheDocument();
 	expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 	expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
-	expect(screen.queryAllByRole("button")).toEqual([]);
+	// Phase 2.2 D-04: the ⋯ is on every screen, here without anything of the table.
+	expect(screen.getAllByRole("button")).toHaveLength(1);
+	expect(await readAppMenu(userEvent.setup())).toEqual(["Enfeites"]);
 	expect(live.open).toBe(0);
 	// The device is still good for its other tables.
 	expect(localStorage.getItem(tokenKey(location.host))).toBe("stored-token");
@@ -533,7 +536,7 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 			"href",
 			"/mesas",
 		);
-		expect(screen.getByRole("button", { name: "Mais opções da mesa" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Mais opções" })).toBeInTheDocument();
 	});
 
 	it("'Convidar' moved to the '⋯' menu, the last control of the header, and opens D1", async () => {
@@ -547,12 +550,10 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		renderTable();
 		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
 		const header = screen.getByRole("heading", { name: "A Sala Escura" }).parentElement!;
-		expect(within(header).getAllByRole("button").at(-1)).toHaveAccessibleName(
-			"Mais opções da mesa",
-		);
+		expect(within(header).getAllByRole("button").at(-1)).toHaveAccessibleName("Mais opções");
 		expect(screen.queryByRole("button", { name: "Convidar" })).toBeNull();
 
-		await userEvent.click(within(header).getByRole("button", { name: "Mais opções da mesa" }));
+		await userEvent.click(within(header).getByRole("button", { name: "Mais opções" }));
 		await userEvent.click(await screen.findByRole("menuitem", { name: "Convidar" }));
 		expect(await screen.findByRole("dialog", { name: "Convidar para a mesa" })).toBeInTheDocument();
 	});

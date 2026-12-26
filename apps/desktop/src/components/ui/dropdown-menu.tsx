@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn } from "cn"
-import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
+import { ChevronRightIcon, CircleIcon } from "lucide-react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
 function DropdownMenu({
@@ -79,6 +79,7 @@ function DropdownMenuItem({
   )
 }
 
+/** The mark is a sliding switch at the end of the line: only a drawing, the whole line is the target. */
 function DropdownMenuCheckboxItem({
   className,
   children,
@@ -89,18 +90,20 @@ function DropdownMenuCheckboxItem({
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       className={cn(
-        "relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "group/checkbox-item relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
         className
       )}
       checked={checked}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
-        <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
-        </DropdownMenuPrimitive.ItemIndicator>
-      </span>
       {children}
+      <span
+        data-slot="menu-switch"
+        aria-hidden="true"
+        className="ml-auto h-5 w-9 shrink-0 rounded-full p-[3px] inset-ring inset-ring-input group-data-[state=checked]/checkbox-item:bg-primary group-data-[state=checked]/checkbox-item:inset-ring-transparent"
+      >
+        <span className="block size-3.5 rounded-full bg-muted-foreground transition-transform duration-[120ms] group-data-[state=checked]/checkbox-item:translate-x-4 group-data-[state=checked]/checkbox-item:bg-primary-foreground" />
+      </span>
     </DropdownMenuPrimitive.CheckboxItem>
   )
 }

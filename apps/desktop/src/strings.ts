@@ -192,9 +192,6 @@ export const strings = {
 		seatMovedTitle: "Seu lugar foi para outro aparelho",
 		seatMovedBefore: "Alguém usou um código de recuperação para levar seu lugar na mesa",
 		seatMovedAfter: " para outro aparelho. Se não foi você, fale com quem mestra a mesa.",
-		/** M1, the "⋯" menu of the header: accessible name and Tooltip. */
-		menuLabel: "Mais opções da mesa",
-		menuTooltip: "Mais opções",
 	},
 	connection: {
 		reconnecting: "Conexão perdida. Tentando reconectar…",
