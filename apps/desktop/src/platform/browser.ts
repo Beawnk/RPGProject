@@ -25,7 +25,16 @@ export const browserPlatform: Platform = {
 	serverHost: () => location.host,
 	webBaseUrl: () => location.origin,
 	wsBase: () => sameOriginWsBase(),
+	watchHidden: watchPageHidden,
 };
+
+/** What the page itself knows; the installed app asks its window too. */
+export function watchPageHidden(onChange: (hidden: boolean) => void): () => void {
+	const report = () => onChange(document.visibilityState === "hidden");
+	document.addEventListener("visibilitychange", report);
+	report();
+	return () => document.removeEventListener("visibilitychange", report);
+}
 
 /** ws:// or wss:// matching the page protocol, same host (the Worker, or the Vite proxy in dev). */
 export function sameOriginWsBase(): string {

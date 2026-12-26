@@ -17,4 +17,10 @@ export interface Platform {
 	webBaseUrl(): string;
 	/** WebSocket origin (ws:// or wss:// + host) for the live table connection (plan 01-06). */
 	wsBase(): string;
+	/**
+	 * Tells if nobody can see the window: its tab is hidden, or it is minimized. A visible window
+	 * behind another one is not hidden. It reports the state of now and then each change, may repeat
+	 * itself, and returns the cleanup.
+	 */
+	watchHidden(onChange: (hidden: boolean) => void): () => void;
 }
