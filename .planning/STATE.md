@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.2
 current_phase_name: visual-padrao-estrelas
 status: executing
-stopped_at: Completed 02.2-09-PLAN.md and 02.2-10-PLAN.md (wave 6 of 8 closed; next is wave 7, plan 11 with Sonnet, which stops for the author before the font is downloaded); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, colors and preview updated and approved by the author (2026-12-26); Phase 3 context gathered (03-CONTEXT.md)
-last_updated: "2026-12-26T05:08:06.236Z"
+stopped_at: Completed 02.2-11-PLAN.md (wave 7 of 8 closed; next is wave 8, plan 12 with Sonnet); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); the author still checks the reading comfort of the Quicksand
+last_updated: "2026-12-26T05:46:41.032Z"
 last_activity: 2026-12-26
-last_activity_desc: Phase 02.2 wave 6 closed (plans 09 and 10)
-state_head: 9d51ea6ec64d133005fa16001c8c867b2daa3a18
+last_activity_desc: Phase 02.2 wave 7 closed (plan 11)
+state_head: 39d29f49f7d200d725a631a8902333ee15a6c039
 progress:
   total_phases: 10
   completed_phases: 1
   total_plans: 39
-  completed_plans: 36
+  completed_plans: 37
   percent: 10
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.2 (visual-padrao-estrelas) — EXECUTING
-Plan: 11 of 12
+Plan: 12 of 12
 Status: Ready to execute
-Last activity: 2026-12-26 — Phase 02.2 wave 6 closed (plans 09 and 10)
+Last activity: 2026-12-26 — Phase 02.2 wave 7 closed (plan 11)
 
 Progress: [█░░░░░░░░░] 10% (1 of 7 phases; 11/11 plans of the planned phases)
 
@@ -94,6 +94,7 @@ Progress: [█░░░░░░░░░] 10% (1 of 7 phases; 11/11 plans of th
 | Phase 02.2 P08 | 12min | 2 tasks | 10 files |
 | Phase 02.2 P09 | 54min + author decision | 2 tasks | 14 files |
 | Phase 02.2 P10 | 7min | 2 tasks | 2 files |
+| Phase 02.2 P11 | 10min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -205,6 +206,8 @@ Recent decisions affecting current work:
 - [Phase 02.2]: 02.2-09: nothing in the app may listen to animationiteration (one listener wakes the main thread at each turn of each star); animationTurns.ts keeps React from doing it by replacing addEventListener on the root and body, review it when React is updated
 - [Phase 02.2]: 02.2-09: Platform.watchHidden is the only source of "hidden or minimized"; installMotionPause turns it into data-motion=paused on html
 - [Phase 02.2]: 02.2-10: 02.1-UI-SPEC.md and its preview describe the Estrelas + Vela look; the UI checker did not run again; the author checked the preview and approved it on 2026-12-26
+- [Phase 02.2]: 02.2-11 (author, 2026-12-26, 'O original'): the Quicksand is the untouched variable .ttf of google/fonts, not the .woff2 (changes D-11); the file is never cut, converted or renamed, and OFL.txt stays beside it
+- [Phase 02.2]: 02.2-11: a font is never inlined (assetsInlineLimit, .ttf and .woff2); ui-measure fails when the preload is not the file of the CSS or it is asked for twice, and mode text proves letters and labels at 360px
 
 ### Pending Todos
 
@@ -215,7 +218,7 @@ None yet.
 - [Phase 2]: REVIEW IN-03 (inbound frames) is closed by 02-05; revisit any other open IN-* finding that touches the feed before the phase ends.
 - [Phase 2]: Reconnect tuning (2 missed pongs + 3 s grace) is unobserved on a flaky network with a second player; check it in the next two-person test.
 - [Phase 2.2]: execution runs ONE WAVE PER SESSION (author, 2026-12-25): run `/gsd-execute-phase 2.2 --wave N`, then stop so she can /clear and switch /model before the next wave. Executors inherit the session's model. Model per wave (from each PLAN.md, "Model recommendation"):
-  - Progress: wave 1 (01) closed on 2026-12-25, tracer approved by the author; wave 2 (02) closed on 2026-12-25; wave 3 (03, 04, 05) closed on 2026-12-25; wave 4 (06, 07) closed on 2026-12-25; wave 5 (08) closed on 2026-12-26; wave 6 (09, 10) closed on 2026-12-26; next is wave 7: (11) Sonnet.
+  - Progress: wave 1 (01) closed on 2026-12-25, tracer approved by the author; wave 2 (02) closed on 2026-12-25; wave 3 (03, 04, 05) closed on 2026-12-25; wave 4 (06, 07) closed on 2026-12-25; wave 5 (08) closed on 2026-12-26; wave 6 (09, 10) closed on 2026-12-26; wave 7 (11) closed on 2026-12-26; next is wave 8: (12) Sonnet.
   - Wave 1 (01) Opus; wave 2 (02) Sonnet; wave 3 (03, 04, 05) Sonnet; wave 4 (06) Opus and (07) Sonnet; wave 5 (08) Sonnet; wave 6 (09) Opus and (10) Sonnet; wave 7 (11) Sonnet; wave 8 (12) Sonnet.
 - [Phase 2]: 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md). Kept here because state.record-session overwrites "Stopped at".
 - [Phase 2.1]: UI-SPEC approved; its colors, font and preview were updated in 02.2-10, and the author approved the preview on 2026-12-26 (02.1-UI-PREVIEW.html). Phase 3 context is gathered (03-CONTEXT.md).
@@ -261,6 +264,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-26T05:08:06.236Z
-Stopped at: Completed 02.2-09-PLAN.md and 02.2-10-PLAN.md (wave 6 of 8 closed; next is wave 7, plan 11 with Sonnet, which stops for the author before the font is downloaded); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, colors and preview updated and approved by the author (2026-12-26); Phase 3 context gathered (03-CONTEXT.md)
+Last session: 2026-12-26T05:46:40.741Z
+Stopped at: Completed 02.2-11-PLAN.md (wave 7 of 8 closed; next is wave 8, plan 12 with Sonnet); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); the author still checks the reading comfort of the Quicksand
 Resume file: None
