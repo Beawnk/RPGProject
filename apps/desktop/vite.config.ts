@@ -28,6 +28,9 @@ export default defineConfig({
 			: undefined,
 		minify: !process.env.TAURI_ENV_DEBUG,
 		sourcemap: !!process.env.TAURI_ENV_DEBUG,
+		// A font is never inlined, whatever its size: the CSP (font-src 'self') refuses a data: URI.
+		// undefined keeps Vite's default for the other assets.
+		assetsInlineLimit: (file) => (/\.(ttf|woff2)$/.test(file) ? false : undefined),
 	},
 	test: {
 		name: "desktop",

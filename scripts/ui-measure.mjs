@@ -215,12 +215,20 @@ async function buildApp() {
 	if (code !== 0) throw new Error(`o build não terminou:\n${output}`);
 
 	const assets = join(outDir, "assets");
-	const inlined = readdirSync(assets).filter(
-		(name) =>
-			name.endsWith(".css") && readFileSync(join(assets, name), "utf8").includes("data:font"),
+	const css = readdirSync(assets)
+		.filter((name) => name.endsWith(".css"))
+		.map((name) => readFileSync(join(assets, name), "utf8"))
+		.join("");
+	if (css.includes("data:font")) {
+		throw new Error("fonte embutida no CSS: a CSP (font-src 'self') a bloqueia");
+	}
+	// A preload of another address downloads a file nobody uses, and the font comes late.
+	const html = readFileSync(join(outDir, "index.html"), "utf8");
+	const preloaded = (html.match(/<link\b[^>]*\bas="font"[^>]*>/g) ?? []).map(
+		(link) => /\bhref="([^"]+)"/.exec(link)?.[1],
 	);
-	if (inlined.length > 0) {
-		throw new Error(`fonte embutida em ${inlined.join(", ")}: a CSP (font-src 'self') a bloqueia`);
+	if (preloaded.length === 0 || !preloaded.every((href) => css.includes(href))) {
+		throw new Error(`o preload da fonte não é o arquivo que o CSS usa: ${preloaded.join(", ")}`);
 	}
 	return outDir;
 }
@@ -309,13 +317,17 @@ const MIME = {
 	".html": "text/html",
 	".js": "text/javascript",
 	".css": "text/css",
+	".ttf": "font/ttf",
 	".woff2": "font/woff2",
 	".svg": "image/svg+xml",
 };
 
-/** `api.screen` picks the answers; `api.lastAt` tells when the page last asked for something. */
+/**
+ * `api.screen` picks the answers; `api.lastAt` tells when the page last asked for something;
+ * `api.fonts` logs each request of a font file.
+ */
 async function serveApp(dist) {
-	const api = { screen: SCREENS.welcome, lastAt: 0, missing: new Set() };
+	const api = { screen: SCREENS.welcome, lastAt: 0, missing: new Set(), fonts: [] };
 	const server = createServer((request, response) => {
 		const url = request.url ?? "/";
 		if (url.startsWith("/api/")) {
@@ -330,6 +342,7 @@ async function serveApp(dist) {
 		}
 		const path = decodeURIComponent(url.split("?")[0]);
 		const file = resolve(dist, `.${path === "/" ? "/index.html" : path}`);
+		if (/\.(ttf|woff2)$/.test(path)) api.fonts.push(path);
 		try {
 			if (!file.startsWith(dist + sep)) throw new Error("outside the build");
 			const content = readFileSync(file);
@@ -599,6 +612,14 @@ const FONTS_AND_FRAME = `document.fonts.ready.then(() =>
 // ---------------------------------------------------------------------------------------------
 // One screen at one size
 
+/** A preload without `crossorigin` makes the browser download the font a second time. */
+function checkFontRequests(requests) {
+	if (requests.length === 0 || new Set(requests).size !== requests.length) {
+		throw new Error(`a fonte devia ser pedida uma vez: ${requests.join(", ") || "não foi pedida"}`);
+	}
+	ok(`fonte pedida uma vez: ${requests.join(", ")}`);
+}
+
 /** Runs `work` with the app built, served and a browser open, and undoes everything at the end. */
 async function withApp(work) {
 	const dist = await buildApp();
@@ -643,7 +664,10 @@ async function withApp(work) {
 			const now = JSON.stringify(rects);
 			same = now === last && Date.now() - api.lastAt > 150 ? same + 1 : 0;
 			last = now;
-			if (same >= 2) return rects;
+			if (same < 2) continue;
+			// Only the first visit of the fresh profile: after it the browser may keep the file.
+			if (visit === 1) checkFontRequests(api.fonts);
+			return rects;
 		}
 		throw new Error(`${width} ${name}: a tela não parou de mudar em ${SETTLE_TIMEOUT_MS / 1000} s`);
 	}

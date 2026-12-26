@@ -3,6 +3,19 @@
 @import "./features/ornaments/ornaments.css";
 
 /*
+ * Quicksand (D-01, D-11): the variable font exactly as google/fonts publishes it, with its license
+ * beside it (fonts/OFL.txt). The name "Quicksand" is reserved, so the file is never cut, converted
+ * or renamed. The preload of index.html points to the same file.
+ */
+@font-face {
+	font-family: "Quicksand";
+	font-style: normal;
+	font-weight: 300 700;
+	font-display: swap;
+	src: url("./fonts/Quicksand[wght].ttf") format("truetype");
+}
+
+/*
  * Design tokens (02.2-UI-SPEC.md, dark theme only), in two layers: the palette (Vela) holds the
  * colors, and the shape (Estrelas) derives from it by formula and adds radii and shadows.
  * Components use only the role names (bg-background, text-feed-action...), so a campaign theme
@@ -133,11 +146,14 @@
 	--deco-flame-core: color-mix(in srgb, var(--feed-narration) 50%, #ffffff);
 }
 
-/* System font stacks, no downloaded font. --font-narration is reserved for Phase 5. */
+/*
+ * Quicksand first; the system fonts show while it loads and draw what it does not have. The codes
+ * stay in the mono font. --font-narration is reserved for Phase 5.
+ */
 @theme {
 	--font-sans:
-		"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial,
-		sans-serif;
+		"Quicksand", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue",
+		Arial, sans-serif;
 	--font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
 	--font-narration: var(--font-sans);
 }

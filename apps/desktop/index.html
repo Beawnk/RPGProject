@@ -4,6 +4,14 @@
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>Mesa de RPG</title>
+		<!-- Without crossorigin the browser downloads the font twice. -->
+		<link
+			rel="preload"
+			as="font"
+			type="font/ttf"
+			crossorigin
+			href="/src/fonts/Quicksand[wght].ttf"
+		/>
 	</head>
 	<body>
 		<div id="root"></div>
