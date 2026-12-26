@@ -6,6 +6,7 @@ import { useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { RailLantern } from "@/features/ornaments/TableOrnaments";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import { ChapterList } from "./ChapterList";
@@ -48,6 +49,7 @@ export function ChapterRail({
 }) {
 	const feed = useAppSelector((state) => state.table.feed);
 	const listState = useAppSelector((state) => chapterListState(state.table));
+	const ornaments = useAppSelector((state) => state.preferences.ornaments);
 	const hover = useHoverOpen({ openDelay: 300, closeDelay: 500 });
 	const open = hover.openedBy !== null;
 	const listRef = useRef<HTMLDivElement>(null);
@@ -152,6 +154,8 @@ export function ChapterRail({
 							</TooltipTrigger>
 							{!open && <TooltipContent side="right">{s.title}</TooltipContent>}
 						</Tooltip>
+						{/* Inside the rail's own stacking context: over its panel, under its button. */}
+						{ornaments && <RailLantern />}
 					</div>
 				</PopoverAnchor>
 				{/*

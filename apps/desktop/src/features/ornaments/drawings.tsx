@@ -6,6 +6,14 @@
 const STAR = "M0-5C.5-1 1-.5 5 0 1 .5.5 1 0 5-.5 1-1 .5-5 0-1-.5-.5-1 0-5Z";
 const MOON = "M20 6a18 18 0 1 0 17 26A15 15 0 0 1 20 6Z";
 const METEOR = "M20 8l34 11";
+/* The moon of the header, in the 340 x 52 drawing of sketch 001. */
+const HEADER_MOON = "M250 9a17 17 0 1 0 15.5 24A14 14 0 0 1 250 9Z";
+/* The lantern of the rail, in a drawing of 28 x 46: handle, posts, top and foot, two flames. */
+const LANTERN_HANDLE = "M8 12a6 7 0 0 1 12 0";
+const LANTERN_POSTS = "M7 17v21M21 17v21";
+const LANTERN_CAPS = "M8 12h12l3 5H5ZM5 38h18l2 4H3Z";
+const FLAME_OUTER = "M14 21c3 4 4 6.5 4 9a4 4 0 0 1-8 0c0-2.5 1-5 4-9Z";
+const FLAME_CORE = "M14 27c1.5 2 2 3 2 4a2 2 0 0 1-4 0c0-1 .5-2 2-4Z";
 
 /* The hills of sketch 001, in a drawing of 904 × 120: the far one, and the near one with the house. */
 const FAR_HILL =
@@ -45,6 +53,38 @@ export function Meteor() {
 		<svg className="meteor" viewBox="0 0 200 80">
 			<path d={METEOR} />
 		</svg>
+	);
+}
+
+/** The moon where the header has it: the whole 340 x 52 box, so the glow has room around it. */
+export function HeaderMoon() {
+	return (
+		<svg className="moon" viewBox="0 0 340 52">
+			<path d={HEADER_MOON} />
+		</svg>
+	);
+}
+
+/**
+ * The still lantern, with its glow, and the two flames. Each flame is a root `svg` over it, at its
+ * own place in the 28 x 46 drawing: it changes scale, and nothing with a filter may.
+ */
+export function Lantern() {
+	return (
+		<>
+			<svg className="lantern-body" viewBox="0 0 28 46">
+				<path className="lantern-line" d={LANTERN_HANDLE} />
+				<path d={LANTERN_CAPS} />
+				<path className="lantern-line" d={LANTERN_POSTS} />
+				<rect className="lantern-glass" x="7" y="17" width="14" height="21" />
+			</svg>
+			<svg className="flame flame-outer" viewBox="10 21 8 13">
+				<path d={FLAME_OUTER} />
+			</svg>
+			<svg className="flame flame-core" viewBox="12 27 4 6">
+				<path d={FLAME_CORE} />
+			</svg>
+		</>
 	);
 }
 

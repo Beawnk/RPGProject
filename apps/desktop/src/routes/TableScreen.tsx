@@ -19,6 +19,7 @@ import { FeedList, type FeedViewProps } from "@/features/feed/FeedList";
 import { StoryTabs } from "@/features/feed/StoryTabs";
 import { InviteDialog } from "@/features/invite/InviteDialog";
 import { SeatMoved } from "@/features/recovery/SeatMoved";
+import { FeedOrnaments, HeaderSky } from "@/features/ornaments/TableOrnaments";
 import { countOnline } from "@/features/participants/order";
 import { EDIT_BOX_ID } from "@/features/edit/editing";
 import { TableColumn } from "@/features/table/TableColumn";
@@ -141,6 +142,7 @@ export function TableScreen() {
 	const fromStart = cameFromStart(location.state);
 	const { table, seats, feed, feedError, status, loadError, refused, mySeatId, online } =
 		useAppSelector((state) => state.table);
+	const ornaments = useAppSelector((state) => state.preferences.ornaments);
 	const mainRef = useRef<HTMLElement>(null);
 	const { chapters } = feed;
 	const [inviteOpen, setInviteOpen] = useState(false);
@@ -237,6 +239,7 @@ export function TableScreen() {
 		<TooltipProvider>
 			<div className="flex h-svh flex-col">
 				<header className="relative isolate flex h-14 shrink-0 items-center gap-2 border-b border-transparent px-4">
+					{ornaments && <HeaderSky />}
 					{/* D-13: the way back to the list, always visible. */}
 					<HeaderButton
 						icon={ArrowLeft}
@@ -244,8 +247,9 @@ export function TableScreen() {
 						variant="ghost"
 						to="/mesas"
 					/>
+					{/* From 1192px on, a long name ends before the sky of the header, drawn or not. */}
 					<h1
-						className="min-w-0 flex-1 truncate text-xl font-semibold tracking-(--tracking-title)"
+						className="min-w-0 flex-1 truncate text-xl font-semibold tracking-(--tracking-title) table:pr-86"
 						title={table?.name}
 					>
 						{table?.name}
@@ -339,6 +343,12 @@ export function TableScreen() {
 							tabIndex={-1}
 							className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
 						>
+							{ornaments && <FeedOrnaments />}
+							{/* D-07: the still dots of the feed are part of the theme, behind the ornaments. */}
+							<div
+								aria-hidden="true"
+								className="feed-dots pointer-events-none absolute inset-0 -z-20"
+							/>
 							{leaveForList ? null : seatMoved ? (
 								<SeatMoved tableName={table?.name ?? movedName} />
 							) : errorKind ? (

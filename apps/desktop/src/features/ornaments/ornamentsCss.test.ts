@@ -77,9 +77,9 @@ const seconds = (value: string) =>
 	[...value.matchAll(/(?<![\w.])(-?\d*\.?\d+)m?s\b/g)].map((match) => Number(match[1]));
 
 describe("ornaments.css: the rules of motion (Phase 2.2 UI-SPEC, Movimento)", () => {
-	it("animates the stars, the windows, the smoke and the shooting star", () => {
+	it("animates the stars, the windows, the smoke, the shooting star and the flame", () => {
 		const animated = subjectsWith(isAnimation);
-		for (const name of [".star", ".window-light", ".puff", ".meteor"]) {
+		for (const name of [".star", ".window-light", ".puff", ".meteor", ".flame"]) {
 			expect(animated, name).toContain(name);
 		}
 	});

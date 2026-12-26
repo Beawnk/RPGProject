@@ -12,6 +12,14 @@
 	fill: var(--deco-star);
 }
 
+/* A drawing of stars fills the layer or the box that holds it. */
+.stars {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
 .moon {
 	position: absolute;
 	overflow: visible;
@@ -73,18 +81,90 @@
 	opacity: 0;
 }
 
+/* The lantern of the rail: the still drawing carries the glow, the flames sit on top of it. */
+.lantern-body {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	fill: var(--deco-lamp);
+	filter: drop-shadow(0 0 10px var(--deco-lamp-glow));
+}
+
+.lantern-line {
+	fill: none;
+	stroke: var(--deco-lamp);
+	stroke-width: 1.6;
+}
+
+.lantern-glass {
+	fill: var(--deco-lamp-glass);
+}
+
+/* Each flame leans and stretches from its foot. */
+.flame {
+	position: absolute;
+	transform-origin: 50% 100%;
+}
+
+.flame-outer {
+	top: 45.65%;
+	left: 35.71%;
+	width: 28.57%;
+	fill: var(--deco-flame);
+}
+
+.flame-core {
+	top: 58.7%;
+	left: 42.86%;
+	width: 14.29%;
+	fill: var(--deco-flame-core);
+}
+
+/* The table, from 1192px on: the sky of the header, to the left of the ⋯ (D-08), cut at its box. */
+.header-sky {
+	top: 2px;
+	right: 64px;
+	width: 340px;
+	height: 52px;
+}
+
+/* The line of the shooting star starts at 20, 8 of its drawing: the top left corner of this box. */
+.header-sky .meteor {
+	top: 0;
+	left: 0;
+	width: 200px;
+	height: 80px;
+}
+
+.header-sky .moon {
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	filter: drop-shadow(0 0 7px var(--deco-moon-glow));
+}
+
+/* At the foot of the feed. A narrow feed keeps the house at this size and cuts on the left. */
+.feed-sky .hills {
+	right: 0;
+	bottom: -3px;
+	width: 100%;
+	min-width: 904px;
+}
+
+.rail-lantern {
+	bottom: 20px;
+	left: 14px;
+	width: 28px;
+	height: 46px;
+}
+
 /* Screens outside the table, narrow: the small moon beside the ⋯, above the card. */
 .outside-sky .moon {
 	top: 8px;
 	right: 60px;
 	width: 32px;
-}
-
-.outside-sky .stars {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
 }
 
 /* At the foot of the window: what is long scrolls over it. */
@@ -165,72 +245,90 @@
 
 @media (prefers-reduced-motion: no-preference) {
 	/* Three rhythms in turns, and each star starts at its own point of the cycle. */
-	.outside-sky .star {
+	.stars .star {
 		animation: ornament-twinkle 4.6s ease-in-out infinite;
 	}
 
-	.outside-sky .stars > :nth-child(3n + 2) > .star {
+	.stars > :nth-child(3n + 2) > .star {
 		animation-duration: 6.1s;
 	}
 
-	.outside-sky .stars > :nth-child(3n) > .star {
+	.stars > :nth-child(3n) > .star {
 		animation-duration: 7.6s;
 	}
 
-	.outside-sky .stars > :nth-child(1) > .star {
+	.stars > :nth-child(1) > .star {
 		animation-delay: -0.3s;
 	}
 
-	.outside-sky .stars > :nth-child(2) > .star {
+	.stars > :nth-child(2) > .star {
 		animation-delay: -2.1s;
 	}
 
-	.outside-sky .stars > :nth-child(3) > .star {
+	.stars > :nth-child(3) > .star {
 		animation-delay: -3.8s;
 	}
 
-	.outside-sky .stars > :nth-child(4) > .star {
+	.stars > :nth-child(4) > .star {
 		animation-delay: -1.4s;
 	}
 
-	.outside-sky .stars > :nth-child(5) > .star {
+	.stars > :nth-child(5) > .star {
 		animation-delay: -4.2s;
 	}
 
-	.outside-sky .stars > :nth-child(6) > .star {
+	.stars > :nth-child(6) > .star {
 		animation-delay: -0.9s;
 	}
 
-	.outside-sky .stars > :nth-child(7) > .star {
+	.stars > :nth-child(7) > .star {
 		animation-delay: -2.9s;
 	}
 
-	.outside-sky .stars > :nth-child(8) > .star {
+	.stars > :nth-child(8) > .star {
 		animation-delay: -5.1s;
 	}
 
-	.outside-sky .stars > :nth-child(9) > .star {
+	.stars > :nth-child(9) > .star {
 		animation-delay: -1.8s;
 	}
 
-	.outside-sky .stars > :nth-child(10) > .star {
+	.stars > :nth-child(10) > .star {
 		animation-delay: -3.3s;
 	}
 
-	.outside-sky .stars > :nth-child(11) > .star {
+	.stars > :nth-child(11) > .star {
 		animation-delay: -4.7s;
 	}
 
-	.outside-sky .stars > :nth-child(12) > .star {
+	.stars > :nth-child(12) > .star {
 		animation-delay: -0.6s;
 	}
 
-	.outside-sky .stars > :nth-child(13) > .star {
+	.stars > :nth-child(13) > .star {
 		animation-delay: -2.5s;
 	}
 
-	.outside-sky .stars > :nth-child(14) > .star {
+	.stars > :nth-child(14) > .star {
 		animation-delay: -5.6s;
+	}
+
+	/* The feed of a wide table twinkles a little slower, in the same turns. */
+	.feed-sky .stars-feed > :nth-child(n) > .star {
+		animation-duration: 5s;
+	}
+
+	.feed-sky .stars-feed > :nth-child(3n + 2) > .star {
+		animation-duration: 6.6s;
+	}
+
+	.feed-sky .stars-feed > :nth-child(3n) > .star {
+		animation-duration: 8.2s;
+	}
+
+	.flame {
+		will-change: transform;
+		animation: ornament-flame 3.4s ease-in-out infinite;
 	}
 
 	.window-light {
@@ -296,6 +394,19 @@
 	100% {
 		transform: translate(60%, 48.75%);
 		opacity: 0;
+	}
+}
+
+@keyframes ornament-flame {
+	0%,
+	100% {
+		transform: rotate(-2deg) scaleY(1);
+	}
+	40% {
+		transform: rotate(2.5deg) scaleY(1.06);
+	}
+	70% {
+		transform: rotate(-1deg) scaleY(0.96);
 	}
 }
 
