@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.2
 current_phase_name: visual-padrao-estrelas
 status: executing
-stopped_at: "Completed 02.2-06-PLAN.md (wave 4 of 8 in progress; next is 07 with Sonnet, which closes the wave); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)"
-last_updated: "2026-12-26T02:41:39.693Z"
+stopped_at: Completed 02.2-07-PLAN.md (wave 4 of 8 closed; next is wave 5, plan 08 with Sonnet); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)
+last_updated: "2026-12-26T02:53:30.728Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 02.2 execution started
-state_head: e5c70b7cca7b57f7ee35967efa4e353b203cd68f
+state_head: cdb3f69dc37d327e0e9937d04a8a2f3ed63378d5
 progress:
   total_phases: 10
   completed_phases: 1
   total_plans: 39
-  completed_plans: 32
+  completed_plans: 33
   percent: 10
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.2 (visual-padrao-estrelas) — EXECUTING
-Plan: 7 of 12
+Plan: 8 of 12
 Status: Ready to execute
 Last activity: 2026-12-25 — Phase 02.2 execution started
 
@@ -90,6 +90,7 @@ Progress: [█░░░░░░░░░] 10% (1 of 7 phases; 11/11 plans of th
 | Phase 02.2 P04 | 8min | 2 tasks | 11 files |
 | Phase 02.2 P05 | 6min | 2 tasks | 12 files |
 | Phase 02.2 P06 | 14min | 2 tasks | 17 files |
+| Phase 02.2 P07 | 11min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -194,6 +195,7 @@ Recent decisions affecting current work:
 - [Phase 02.2]: 02.2-05: byArrival (lib/avatarTone.ts: joinedAt, then id) is the only order of seats, for the list and for the colors; the seventh player takes color 2 again, seats that left still count, and SeatAvatar is the only avatar of a seat
 - [Phase 02.2]: 02.2-06: the ⋯ of every screen is AppMenu; items of a screen go in as children behind their own can(mySeat, ...), undefined when there is none, and Enfeites stays last. Header-less screens draw it first in a relative wrapper (absolute top-1 right-4)
 - [Phase 02.2]: 02.2-06: a menu per role is tested by its whole list of lines, separators included (test/menu.ts: menuLines, readAppMenu)
+- [Phase 02.2]: 02.2-07: in ornaments.css a drawing's colors and movement go by class and its place is scoped to its layer (.outside-sky), so 02.2-08 reuses drawings.tsx; no filter or SVG-child scale on what animates, and a glow that dims uses a still dark copy under it
 
 ### Pending Todos
 
@@ -204,7 +206,7 @@ None yet.
 - [Phase 2]: REVIEW IN-03 (inbound frames) is closed by 02-05; revisit any other open IN-* finding that touches the feed before the phase ends.
 - [Phase 2]: Reconnect tuning (2 missed pongs + 3 s grace) is unobserved on a flaky network with a second player; check it in the next two-person test.
 - [Phase 2.2]: execution runs ONE WAVE PER SESSION (author, 2026-12-25): run `/gsd-execute-phase 2.2 --wave N`, then stop so she can /clear and switch /model before the next wave. Executors inherit the session's model. Model per wave (from each PLAN.md, "Model recommendation"):
-  - Progress: wave 1 (01) closed on 2026-12-25, tracer approved by the author; wave 2 (02) closed on 2026-12-25; wave 3 (03, 04, 05) closed on 2026-12-25; next is wave 4, (06) Opus and (07) Sonnet.
+  - Progress: wave 1 (01) closed on 2026-12-25, tracer approved by the author; wave 2 (02) closed on 2026-12-25; wave 3 (03, 04, 05) closed on 2026-12-25; wave 4 (06, 07) closed on 2026-12-25; next is wave 5 (08) Sonnet.
   - Wave 1 (01) Opus; wave 2 (02) Sonnet; wave 3 (03, 04, 05) Sonnet; wave 4 (06) Opus and (07) Sonnet; wave 5 (08) Sonnet; wave 6 (09) Opus and (10) Sonnet; wave 7 (11) Sonnet; wave 8 (12) Sonnet.
 - [Phase 2]: 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md). Kept here because state.record-session overwrites "Stopped at".
 - [Phase 2.1]: UI-SPEC approved; update its colors after Phase 2.2. Phase 3 context is gathered (03-CONTEXT.md).
@@ -250,6 +252,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-26T02:41:39.413Z
-Stopped at: Completed 02.2-06-PLAN.md (wave 4 of 8 in progress; next is 07 with Sonnet, which closes the wave); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)
+Last session: 2026-12-26T02:53:30.447Z
+Stopped at: Completed 02.2-07-PLAN.md (wave 4 of 8 closed; next is wave 5, plan 08 with Sonnet); 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md); Phase 2.1 UI-SPEC approved, update its colors after 2.2; Phase 3 context gathered (03-CONTEXT.md)
 Resume file: None
