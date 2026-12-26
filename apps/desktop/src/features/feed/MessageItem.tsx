@@ -1,8 +1,7 @@
 import type { CurrentEvent } from "@rpg/core";
 import { Footprints, MessageCircle, ScrollText, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { initials } from "@/lib/initials";
+import { SeatAvatar } from "@/components/SeatAvatar";
 import { EditedMark } from "@/features/edit/EditedMark";
 import { MessageText } from "@/features/edit/MessageText";
 import { WhisperFrame } from "@/features/whisper/WhisperFrame";
@@ -43,7 +42,10 @@ function HeaderEnd({ event }: { event: MessageEvent }) {
 	);
 }
 
-/** GM's narration: a wide block. A whisper draws its outline on the block itself. */
+/**
+ * GM's narration: a wide block. For the table it has a frame, drawn inside so nothing moves, and a
+ * glow; a whisper draws its dashed outline on the block itself, in place of both (D-01).
+ */
 function NarrationBlock({ event, children }: { event: MessageEvent; children: ReactNode }) {
 	const block = "bg-card px-6 py-4";
 	return event.audience.kind === "whisper" ? (
@@ -51,7 +53,9 @@ function NarrationBlock({ event, children }: { event: MessageEvent; children: Re
 			{children}
 		</WhisperFrame>
 	) : (
-		<MessageArticle className={`flex flex-col gap-1 rounded-lg ${block}`}>
+		<MessageArticle
+			className={`flex flex-col gap-1 rounded-lg inset-ring-3 inset-ring-frame shadow-(--glow-narration) ${block}`}
+		>
 			{children}
 		</MessageArticle>
 	);
@@ -72,11 +76,7 @@ function PlayerRow({
 }) {
 	const row = (
 		<>
-			<Avatar aria-hidden="true">
-				<AvatarFallback className="bg-secondary text-sm font-semibold text-foreground">
-					{initials(authorName)}
-				</AvatarFallback>
-			</Avatar>
+			<SeatAvatar seatId={event.seatId} name={authorName} aria-hidden="true" />
 			<div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>
 		</>
 	);
@@ -92,7 +92,7 @@ function PlayerRow({
 /**
  * A narration, action or speech in the feed (UI-SPEC "Anatomia do feed", D-08/D-09). The three
  * differ by layout (wide block × avatar row × balloon), icon and written label; the type color
- * only paints the 16px icon, the 14px label and the action's 2px rule. The author is the seat's
+ * only paints the 16px icon, the 14px label and the action's 2px dotted rule. The author is the seat's
  * current display name (D-07). A whisper keeps all of it, inside WhisperFrame (Phase 2 D-03), also
  * while its author edits it (FEED-05).
  */
@@ -127,7 +127,7 @@ export function MessageItem({ event, authorName }: { event: MessageEvent; author
 					</MessageHeader>
 					<MessageText
 						event={event}
-						className="border-l-2 border-feed-action pl-2 text-base italic"
+						className="border-l-2 border-dotted border-feed-action pl-2 text-base italic"
 					/>
 				</PlayerRow>
 			);
@@ -148,7 +148,7 @@ export function MessageItem({ event, authorName }: { event: MessageEvent; author
 					{/* Curly quotes come from CSS and are never part of the stored text (UI-SPEC). */}
 					<MessageText
 						event={event}
-						className="w-fit max-w-full rounded-lg bg-secondary px-4 py-2 text-base before:content-['“'] after:content-['”']"
+						className="w-fit max-w-full rounded-(--radius-bubble) bg-bubble px-4 py-2 text-base shadow-(--shadow-bubble) before:content-['“'] after:content-['”']"
 					/>
 				</PlayerRow>
 			);

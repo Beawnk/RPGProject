@@ -1,8 +1,8 @@
 import { cn } from "cn";
 import { KeyRound, MoreHorizontal } from "lucide-react";
 import { useRef, useState } from "react";
+import { SeatAvatar } from "@/components/SeatAvatar";
 import { SeatName } from "@/components/SeatName";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RecoveryDialog } from "@/features/recovery/RecoveryDialog";
-import { initials } from "@/lib/initials";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import type { ParticipantView } from "./order";
@@ -41,11 +40,12 @@ export function ParticipantRow({
 			data-testid="participant-row"
 		>
 			<span className="relative shrink-0" aria-hidden="true">
-				<Avatar className={cn(!online && "opacity-50")} data-testid="participant-avatar">
-					<AvatarFallback className="bg-secondary text-sm font-semibold text-foreground">
-						{initials(displayName)}
-					</AvatarFallback>
-				</Avatar>
+				<SeatAvatar
+					seatId={participant.id}
+					name={displayName}
+					className={cn(!online && "opacity-75")}
+					data-testid="participant-avatar"
+				/>
 				<span
 					data-testid="presence-dot"
 					className={cn(

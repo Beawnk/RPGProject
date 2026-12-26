@@ -6,7 +6,7 @@ import { ParticipantRow } from "./ParticipantRow";
 import { countOnline, groupSeats } from "./order";
 
 const s = strings.participants;
-const SECTION = "text-sm font-semibold text-muted-foreground";
+const SECTION = "text-sm font-semibold tracking-(--tracking-title) text-muted-foreground";
 
 /** Three 32px row skeletons while the table opens (UI-SPEC "Participantes ao abrir a mesa"). */
 function RowSkeletons() {
@@ -14,7 +14,7 @@ function RowSkeletons() {
 		<div className="flex flex-col" data-testid="participants-skeleton">
 			{[0, 1, 2].map((key) => (
 				<div key={key} className="flex h-11 items-center gap-2">
-					<Skeleton className="size-8 rounded-full" />
+					<Skeleton className="size-8 rounded-md" />
 					<Skeleton className="h-4 flex-1" />
 				</div>
 			))}
@@ -24,7 +24,8 @@ function RowSkeletons() {
 
 /**
  * D-14/D-15: who sits at the table and who has it open right now, Discord style: the GM, then
- * the players (online first, then by name). Second tab of the table's column (TableColumn).
+ * the players in the order they arrived, which also gives the avatar colors; being offline moves
+ * nobody (groupSeats). Second tab of the table's column (TableColumn).
  */
 export function ParticipantsPanel() {
 	const { tableId, seats, online, mySeatId, status } = useAppSelector((state) => state.table);
@@ -37,7 +38,9 @@ export function ParticipantsPanel() {
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="flex flex-col gap-1">
-				<h2 className="text-sm font-semibold text-foreground">{s.title}</h2>
+				<h2 className="text-sm font-semibold tracking-(--tracking-title) text-foreground">
+					{s.title}
+				</h2>
 				{!loading && (
 					<p className="text-sm text-muted-foreground">
 						{s.summary(countOnline(seats, online), players.length + (gm ? 1 : 0))}

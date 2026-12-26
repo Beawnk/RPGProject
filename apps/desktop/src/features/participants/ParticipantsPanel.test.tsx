@@ -24,6 +24,8 @@ const copyTextMock = vi.mocked(copyText);
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const seat = (id: string, displayName: string, role: Seat["role"] = "player"): Seat =>
 	makeSeat({ id, role, displayName });
+const playerAt = (id: string, displayName: string, joinedAt: number): Seat =>
+	makeSeat({ id, role: "player", displayName, joinedAt });
 
 function setup(seats: Seat[], online: string[], mySeatId: string, loaded = true) {
 	const store = makeStore();
@@ -47,6 +49,9 @@ function setup(seats: Seat[], online: string[], mySeatId: string, loaded = true)
 }
 
 const rows = () => screen.getAllByTestId("participant-row");
+/** The square with the initials inside the avatar of a row. */
+const square = (row: HTMLElement) =>
+	within(row).getByTestId("participant-avatar").firstElementChild as HTMLElement;
 
 describe("ParticipantsPanel (D-14, D-15)", () => {
 	it("shows the title, the online summary and the GM and players sections", () => {
@@ -55,21 +60,45 @@ describe("ParticipantsPanel (D-14, D-15)", () => {
 		expect(screen.getByText("1 de 2 online")).toBeInTheDocument();
 		expect(screen.getByRole("heading", { name: "Mestre" })).toBeInTheDocument();
 		expect(screen.getByRole("heading", { name: "Jogadores (1)" })).toBeInTheDocument();
+		for (const heading of screen.getAllByRole("heading")) {
+			expect(heading).toHaveClass("tracking-(--tracking-title)");
+		}
 	});
 
-	it("orders players online first, then by name", () => {
+	it("lists the GM and then the players by arrival, online and offline mixed (D-14)", () => {
 		setup(
-			[seat("gm", "Bea", "gm"), seat("p1", "Caio"), seat("p2", "Ana"), seat("p3", "Bruno")],
-			["p1"],
+			[
+				playerAt("p1", "Ana", 40),
+				playerAt("p2", "Bruno", 20),
+				seat("gm", "Bea", "gm"),
+				playerAt("p3", "Caio", 30),
+			],
+			["p1", "p3"],
 			"gm",
 		);
 		expect(rows().map((row) => row.querySelector(".sr-only")?.textContent)).toEqual([
 			"Bea (você), mestre, offline",
-			"Caio, jogador, online",
-			"Ana, jogador, offline",
 			"Bruno, jogador, offline",
+			"Caio, jogador, online",
+			"Ana, jogador, online",
 		]);
 		expect(screen.getByRole("heading", { name: "Jogadores (3)" })).toBeInTheDocument();
+	});
+
+	it("gives the GM the first color and each player the next one by arrival (D-14)", () => {
+		setup(
+			[playerAt("p1", "Ana", 40), seat("gm", "Bea", "gm"), playerAt("p2", "Bruno", 20)],
+			["p1"],
+			"gm",
+		);
+		const [gmRow, brunoRow, anaRow] = rows();
+		expect(square(gmRow!)).toHaveClass("bg-avatar-1", "text-avatar-1-ink");
+		expect(square(brunoRow!)).toHaveClass("bg-avatar-2", "text-avatar-2-ink");
+		expect(square(anaRow!)).toHaveClass("bg-avatar-3", "text-avatar-3-ink");
+		for (const row of rows()) {
+			expect(square(row)).toHaveClass("inset-ring-3", "inset-ring-avatar-edge", "rounded-md");
+			expect(square(row)).not.toHaveClass("bg-secondary", "rounded-full");
+		}
 	});
 
 	it("dims offline seats without lowering the name's contrast", () => {
@@ -77,13 +106,16 @@ describe("ParticipantsPanel (D-14, D-15)", () => {
 		const [gmRow, anaRow] = rows();
 		expect(gmRow).toHaveAttribute("data-online", "true");
 		expect(within(gmRow!).getByTestId("presence-dot")).toHaveClass("bg-presence-online");
-		expect(within(gmRow!).getByTestId("participant-avatar")).not.toHaveClass("opacity-50");
+		expect(within(gmRow!).getByTestId("participant-avatar").outerHTML).not.toMatch(/opacity-/);
 
 		expect(anaRow).toHaveAttribute("data-online", "false");
 		const dot = within(anaRow!).getByTestId("presence-dot");
 		expect(dot).toHaveClass("border-2", "border-muted-foreground");
 		expect(dot).not.toHaveClass("bg-presence-online");
-		expect(within(anaRow!).getByTestId("participant-avatar")).toHaveClass("opacity-50");
+		expect(within(anaRow!).getByTestId("participant-avatar")).toHaveClass("opacity-75");
+		expect(within(anaRow!).getByTestId("participant-avatar")).not.toHaveClass("opacity-50");
+		// Offline keeps the color: only the transparency changes.
+		expect(square(anaRow!)).toHaveClass("bg-avatar-2", "text-avatar-2-ink");
 		const name = within(anaRow!).getByTitle("Ana");
 		expect(name).toHaveClass("text-muted-foreground");
 		expect(within(name).getByText("Ana")).toHaveClass("truncate");
@@ -127,6 +159,7 @@ describe("ParticipantsPanel (D-14, D-15)", () => {
 		expect(
 			screen.getByText("Use Convidar, no menu ⋯ do canto de cima, para chamar o grupo."),
 		).toBeInTheDocument();
+		expect(square(rows()[0]!)).toHaveClass("bg-avatar-1");
 	});
 
 	it("shows only 'Nenhum jogador ainda.' to someone who is not the GM", () => {
@@ -148,7 +181,12 @@ describe("ParticipantsPanel (D-14, D-15)", () => {
 
 	it("shows three row skeletons while the table opens", () => {
 		setup([], [], "gm", false);
-		expect(screen.getByTestId("participants-skeleton").children).toHaveLength(3);
+		const skeleton = screen.getByTestId("participants-skeleton");
+		expect(skeleton.children).toHaveLength(3);
+		// The avatar is a rounded square, not a circle.
+		const avatar = skeleton.firstElementChild!.firstElementChild;
+		expect(avatar).toHaveClass("size-8", "rounded-md");
+		expect(avatar).not.toHaveClass("rounded-full");
 		expect(screen.queryByText(/online/)).not.toBeInTheDocument();
 	});
 });

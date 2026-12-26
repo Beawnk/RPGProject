@@ -7,7 +7,9 @@ export function DayDivider({ label }: { label: string }) {
 			<div className="flex-1">
 				<Separator />
 			</div>
-			<span className="text-sm font-semibold text-muted-foreground">{label}</span>
+			<span className="text-sm font-semibold tracking-(--tracking-title) text-muted-foreground">
+				{label}
+			</span>
 			<div className="flex-1">
 				<Separator />
 			</div>

@@ -5,7 +5,7 @@ import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { formatFullDateTime, formatTime } from "@/lib/format";
 import { makeStore } from "@/store/store";
-import { chaptersUpdated, snapshotLoaded } from "@/store/tableSlice";
+import { chaptersUpdated, seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
 import {
 	makeChapter,
 	makeChapterList,
@@ -18,6 +18,8 @@ import { MESSAGE_ACTION_CLASS } from "./messageAction";
 import { MessageItem } from "./MessageItem";
 
 type MessageType = "narration" | "action" | "speech";
+
+const NARRATION_FRAME = ["inset-ring-3", "inset-ring-frame", "shadow-(--glow-narration)"];
 
 // Local date parts, so the expectations hold in any device time zone.
 const CREATED_AT = new Date(2026, 11, 15, 14, 32).getTime();
@@ -63,6 +65,21 @@ describe("MessageItem anatomy (UI-SPEC, D-08)", () => {
 		expect(screen.getByText("A porta range.")).toHaveClass("font-narration");
 	});
 
+	it("narration for the table: a frame drawn inside and the glow (D-01)", () => {
+		const { container } = renderMessage("narration");
+		expect(container.querySelector("article")).toHaveClass(...NARRATION_FRAME, "rounded-lg");
+		expect(container.querySelector("article")).not.toHaveClass("border-dashed");
+	});
+
+	it("whispered narration: the dashed outline takes the place of frame and glow (D-01)", () => {
+		const { container } = renderMessage("narration", "Só você ouve.", "Bea", {
+			audience: { kind: "whisper", to: ["s1"] },
+		});
+		const article = container.querySelector("article");
+		expect(article).toHaveClass("border", "border-dashed", "border-whisper-border", "bg-card");
+		for (const name of NARRATION_FRAME) expect(article).not.toHaveClass(name);
+	});
+
 	it("action: avatar initials, Footprints + 'ação', italic text with the action rule", () => {
 		const { container } = renderMessage("action", "Abro a porta devagar.", "Ana Clara");
 		expect(screen.getByText("ação")).toBeInTheDocument();
@@ -70,7 +87,7 @@ describe("MessageItem anatomy (UI-SPEC, D-08)", () => {
 		expect(container.querySelector("svg.lucide-footprints")).not.toBeNull();
 		expect(screen.getByText("AC")).toBeInTheDocument();
 		const body = screen.getByText("Abro a porta devagar.");
-		expect(body).toHaveClass("italic", "border-l-2", "border-feed-action");
+		expect(body).toHaveClass("italic", "border-l-2", "border-dotted", "border-feed-action");
 	});
 
 	it("speech: avatar, MessageCircle + 'fala' and a balloon whose quotes come from CSS", () => {
@@ -79,9 +96,42 @@ describe("MessageItem anatomy (UI-SPEC, D-08)", () => {
 		expect(screen.getByText("fala").parentElement).toHaveClass("text-feed-speech");
 		expect(container.querySelector("svg.lucide-message-circle")).not.toBeNull();
 		const body = screen.getByText("Quem está aí?");
-		expect(body).toHaveClass("bg-secondary");
+		expect(body).toHaveClass("bg-bubble", "rounded-(--radius-bubble)", "shadow-(--shadow-bubble)");
+		expect(body).not.toHaveClass("bg-secondary", "rounded-lg");
 		expect(body.textContent).toBe("Quem está aí?");
 		expect(container.textContent).not.toMatch(/[“”"]/);
+	});
+
+	it.each(["action", "speech"] as const)(
+		"%s: the avatar has the color of its author's seat (D-14)",
+		(type) => {
+			const { store } = renderMessage(type, "Oi.", "Ana", { mySeatId: "gm" });
+			const avatar = () => screen.getByText("AN");
+			expect(avatar()).toHaveClass("bg-avatar-2", "text-avatar-2-ink", "rounded-md");
+			expect(avatar()).toHaveClass("text-sm", "font-semibold");
+			expect(avatar()).toHaveClass("inset-ring-3", "inset-ring-avatar-edge");
+			expect(avatar()).not.toHaveClass("bg-secondary", "bg-muted", "rounded-full");
+			expect(avatar().parentElement).toHaveClass("size-8", "rounded-md");
+			expect(avatar().parentElement).not.toHaveClass("rounded-full");
+
+			// Somebody who sat down before Ana takes the first color: hers is the next one.
+			const seats = [
+				makeSeat(),
+				makeSeat({ id: "s1", role: "player", displayName: "Ana", joinedAt: 3 }),
+				makeSeat({ id: "s0", role: "player", displayName: "Caio", joinedAt: 2 }),
+			];
+			act(() => {
+				const { tableId } = store.getState().table;
+				store.dispatch(seatsUpdated({ tableId: tableId!, seats: makeSeatList(seats, 2) }));
+			});
+			expect(avatar()).toHaveClass("bg-avatar-3", "text-avatar-3-ink");
+			expect(avatar()).not.toHaveClass("bg-avatar-2");
+		},
+	);
+
+	it("a message drawn before the seats arrive has the first player color", () => {
+		renderMessage("action");
+		expect(screen.getByText("AN")).toHaveClass("bg-avatar-2", "text-avatar-2-ink");
 	});
 
 	it.each(["narration", "action", "speech"] as const)(
