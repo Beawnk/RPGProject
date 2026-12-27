@@ -15,6 +15,6 @@ Pedido do amigo no teste de 2026-12-27, adotado pela autora: depois de rolar mui
 
 ## Solution
 
-Fase sugerida: 2.1, junto com a pesquisa de UI das abas do mestre (G-02.2-8d em 02.2-UAT.md). A 02.1-UI-SPEC já põe "Voltar para a resposta" no mesmo lugar da tela, então os três botões precisam de uma ordem de prioridade.
+Decidido pela autora em 2026-12-27: entra na Fase 2.1, com o contrato em `02.1-UI-SPEC.md`, "Botão flutuante da lista". Texto no centro, um botão por vez: "Voltar para a resposta", depois "Novas mensagens", depois "Ir para o fim".
 
 Cuidados: `useFeedScroll` já tem `atBottom` e `jumpToEnd`. Numa sessão encerrada aberta no começo, o fim pode não estar carregado (`reachesEnd` falso): o botão precisa buscar a última página, e não só rolar.
