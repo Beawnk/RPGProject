@@ -25,7 +25,7 @@ These hold in every phase, on top of each phase's own success criteria:
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Mesa ao vivo** - Criar mesa, entrar por código e trocar narração e ações ao vivo, do app instalado e do navegador (completed 2026-12-17)
-- [ ] **Phase 2: Feed completo e segredos por assento** - Sussurros, OOC, edição, capítulos e reconexão sem perder nada, com cada assento recebendo só o que pode ver
+- [x] **Phase 2: Feed completo e segredos por assento** - Sussurros, OOC, edição, capítulos e reconexão sem perder nada, com cada assento recebendo só o que pode ver (completed 2026-12-27)
 - [ ] **Phase 2.2: Visual padrão Estrelas** (INSERTED) - O app com o visual Estrelas + Vela e enfeites animados, que cada pessoa pode desligar
 - [ ] **Phase 2.1: Mensagens em blocos e respostas** (INSERTED) - Ação e fala na mesma mensagem, sem ninguém cortar no meio, e responder a uma mensagem na história e na Conversa
 - [ ] **Phase 3: Dados e a primeira mesa com amigos** - Dados no servidor (públicos, secretos, testes pedidos pelo mestre) e amigos instalando e atualizando o app
@@ -269,6 +269,7 @@ Plans:
   - Menu de opções da mensagem no toque, **quando houver mais do que as duas opções de hoje** (Copiar texto e Editar): ver "Opções de mensagem" em 02-UI-SPEC.md. Se esta fase não criar opção nova, passar este item para a fase seguinte com tela.
 
   Responder (FEED-11) é a terceira opção, então o menu entra nesta fase.
+
   - Botão "Ir para o fim" na história e na Conversa (autora, 2026-12-27, pedido do amigo no teste): ver "Botão flutuante da lista" em 02.1-UI-SPEC.md.
 
 **Foundations**: a mensagem é uma lista ordenada de blocos num evento só, pronta para a rolagem entrar como mais um tipo de bloco na Phase 3; a resposta guarda só a referência da original, nunca uma cópia do texto.
@@ -395,7 +396,7 @@ Phases execute in this order (2.2 comes before 2.1 by the author's decision, 202
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
-| 2. Feed completo e segredos por assento | 16/16 | In Progress|  |
+| 2. Feed completo e segredos por assento | 16/16 | Complete    | 2026-12-27 |
 | 2.2. Visual padrão Estrelas | 12/12 | In Progress|  |
 | 2.1. Mensagens em blocos e respostas | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |

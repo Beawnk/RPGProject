@@ -16,11 +16,11 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 - ✓ Mesa online em tempo real: mestre e jogadores na mesma sessão, cada um no seu computador — Phase 1 (testado com um amigo em 2026-12-17)
 - ✓ Convite para entrar na mesa simples (link/código), sem cadastro complicado — Phase 1 (o amigo entrou sozinho pelo link)
 - ✓ Versão web do mesmo app como plano B para quem não conseguir instalar — Phase 1 (servida pelo próprio Worker, mesma origem da API)
+- ✓ Feed da sessão com narração do mestre e ações dos jogadores, sussurros, Conversa fora da personagem, edição e sessões — Phase 2 (testado com um amigo em dois computadores, 2026-12-27)
 
 ### Active
 
 - [ ] Mesa assíncrona: cada um joga quando pode, a mesa guarda o estado e avisa quem tem coisa nova
-- [ ] Feed da sessão com narração do mestre e ações dos jogadores
 - [ ] Dados confiáveis: rolagem feita pelo servidor, resultado visível para todos, sem como forjar ou repetir
 - [ ] Rolar clicando na ficha (atributo, perícia, ataque), sem precisar saber notação; notação livre continua disponível
 - [ ] Rolagem oculta do mestre (só o mestre vê), revelável depois
