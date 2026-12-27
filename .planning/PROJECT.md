@@ -63,6 +63,7 @@ Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inte
 - **Distribuição**: amigos instalam um executável sem assinatura paga; avisos do SmartScreen/antivírus (Kaspersky) precisam ser previstos, assim como atualização do app
 - **IA (v2)**: chave de API de cada mestre, nunca embutida no app nem paga pela autora
 - **Dependências**: toda dependência nova é aprovada pela autora antes de instalar
+- **Textos do app**: antes de escolher um texto que fala com o usuário (erro, aviso, botão, dica), pesquisar como outros apps dizem a mesma coisa em pt-BR e anotar de onde veio; soar natural, dizer só o que a pessoa ainda não está vendo, nada de "Não deu" para erro — pedido da autora em 2026-12-27, depois de vários textos estranhos
 
 ## Key Decisions
 

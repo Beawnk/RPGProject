@@ -13,6 +13,7 @@ These hold in every phase, on top of each phase's own success criteria:
 - **GM is a seat** (`role: gm`, `kind: human | ai`) from Phase 1; GM actions are server commands a non-UI seat could call (v2 AI GM).
 - **Rules in `packages/core`** (pure functions, Vitest); Redux Toolkit slices and server handlers stay thin shells.
 - **Constraint requirements stay true after their phase:** PLAT-03 (web version), PLAT-05 (welcoming visual, no hidden controls) and PLAT-06 (pt-BR text) are owned by the phase in the traceability table, and every later phase keeps them true.
+- **User-facing text is researched first** (author, 2026-12-27): before choosing an error, notice, button or hint, look up how other apps say the same thing in pt-BR and note the source; see "Textos do app" in PROJECT.md.
 - **Friends install only from Phase 3 on**, so the first build they receive already carries the updater; before that, friends test through the web version.
 
 ## Phases
