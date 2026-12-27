@@ -117,7 +117,8 @@ export function FeedList({
 					markIfAtEnd();
 				}}
 				// overflow-anchor off: useFeedPaging keeps the position, and the browser would move it again.
-				className="h-full overflow-y-auto -outline-offset-2 [overflow-anchor:none]"
+				// The scrollbar's place is always kept, so the first full screen moves nothing sideways.
+				className="h-full overflow-y-auto -outline-offset-2 [overflow-anchor:none] [scrollbar-gutter:stable]"
 			>
 				<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">
 					<PageEdge direction="older" status={paging.older} onRetry={paging.retryOlder} />

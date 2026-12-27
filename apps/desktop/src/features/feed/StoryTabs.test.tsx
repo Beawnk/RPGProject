@@ -280,6 +280,26 @@ describe("StoryTabs for a player", () => {
 	});
 });
 
+describe("StoryTabs, drawn as buttons (G-02.2-8d)", () => {
+	it("draws the active tab like 'Enviar', with the glow, and nothing of the line under it", () => {
+		setup();
+		expect(screen.getByRole("tablist")).toHaveAttribute("data-variant", "default");
+		for (const item of screen.getAllByRole("tab")) {
+			expect(item).toHaveClass(
+				"data-[state=active]:bg-primary",
+				"data-[state=active]:text-primary-foreground",
+				"group-data-[variant=default]/tabs-list:data-[state=active]:shadow-(--glow-primary)",
+				"data-[state=inactive]:bg-card",
+			);
+			// What components/ui/tabs.tsx would draw there instead.
+			expect(item).not.toHaveClass("data-[state=active]:bg-background");
+			expect(item).not.toHaveClass(
+				"group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm",
+			);
+		}
+	});
+});
+
 describe("StoryTabs, the counter of unseen whispers (UI-SPEC Contador na aba)", () => {
 	const pill = () => whispersTab().querySelector("span");
 	const between = (count: number, from = 1) =>

@@ -1,5 +1,5 @@
 /**
- * The tabs of the table screen (the table's column and the GM's story): the active one has a pill
+ * The tabs of the table's column (the GM's story has buttons, StoryTabs): the active one has a pill
  * in the frame color behind it and its text at full strength, never the accent. The pill is the
  * `after:` element that drew the underline in `components/ui/tabs.tsx`, so each bar places it
  * with the same variants used there.

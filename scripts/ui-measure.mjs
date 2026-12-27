@@ -96,12 +96,35 @@ const EXCEPTIONS = [
 			// messages stay scrolled 20px further. The final layout is the same.
 			{ screen: "table-gm", key: /^header#\d+$/, dy: -20, at: [360] },
 			{ screen: "table-player", key: /^header#\d+$/, dy: -20, at: [360] },
-			// Widths only, nothing wraps. The GM's tabs "História | Sussurros" are as wide as their
-			// words. The table's name starts after "Minhas mesas" (1024px or more), which grew 4.3px;
+			// Widths only, nothing wraps. The table's name starts after "Minhas mesas" (1024px or more), which grew 4.3px;
 			// the player's also gives the ⋯ its 52px (exception 1).
-			{ screen: "table-gm", key: /^\[role=tablist\]$/, dw: 5.9 },
 			{ screen: "table-gm", key: /^h1$/, dx: 4.3, dw: -4.3, from: 1024 },
 			{ screen: "table-player", key: /^h1$/, dx: 4.3, dw: -56.3, from: 1024 },
+		],
+	},
+	{
+		uiSpec: "Abas do mestre",
+		reason: "as abas do mestre viraram botões de 36px, alinhados com as mensagens (autora)",
+		renamed: {},
+		mayAppear: [],
+		// From 1200px on the bar is wider than the column, and the scrollbar moves its middle.
+		moves: [
+			...[
+				{ dx: 0, at: [360, 1024] },
+				{ dx: -7.5, at: [1200, 1920] },
+			].flatMap(({ dx, at }) => [
+				{ screen: "table-gm", key: /^\[role=tablist\]$/, dx, dy: 6, dw: 9.9, dh: -11, at },
+				{ screen: "table-gm", key: /^button:História$/, dx, dy: 6, dh: -11, at },
+				{
+					screen: "table-gm",
+					key: /^button:Sussurros$/,
+					dx: dx + 8.2,
+					dy: 6,
+					dw: 1.8,
+					dh: -11,
+					at,
+				},
+			]),
 		],
 	},
 ];
@@ -1091,7 +1114,7 @@ async function runOrnaments({ only }) {
 }
 
 async function runThemes() {
-	return withApp(async ({ open, photo, focusNext, press, click }) => {
+	return withApp(async ({ open, photo, focusNext, press, click, browser }) => {
 		const changed = [];
 		for (const { name, size, id } of cases()) {
 			// The browser does not always draw a rounded corner the same way twice (a few pixels, one
@@ -1128,7 +1151,10 @@ async function runThemes() {
 		await open("table-gm", SIZES[2], { reduced: true });
 		await click("[role=tab][aria-selected=false]");
 		const clicked = await press("Shift", "ShiftLeft", 16, 8);
-		const next = await press("ArrowLeft", "ArrowLeft", 37);
+		await press("ArrowLeft", "ArrowLeft", 37);
+		// The tabs move the focus a moment after the key.
+		await sleep(100);
+		const next = await browser.evaluate(FOCUSED_OUTLINE);
 		if (!clicked.name.startsWith("button:") || clicked.style !== "none") {
 			return fail(`Shift depois de um clique desenha o foco (${clicked.name}: ${clicked.style})`);
 		}

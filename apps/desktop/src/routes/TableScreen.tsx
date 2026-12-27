@@ -337,11 +337,14 @@ export function TableScreen() {
 						/>
 					)}
 					<div className="flex min-w-0 flex-1 flex-col">
-						{/* Clips and isolates what is drawn behind the feed (the ornaments of the table). */}
+						{/*
+						 * Clips and isolates what is drawn behind the feed (the ornaments of the table). The
+						 * margin lets the glow of the GM's tabs out; the ornaments have a clip of their own.
+						 */}
 						<main
 							ref={mainRef}
 							tabIndex={-1}
-							className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
+							className="relative isolate flex min-h-0 flex-1 flex-col overflow-clip outline-none [overflow-clip-margin:24px]"
 						>
 							{ornaments && <FeedOrnaments />}
 							{/* D-07: the still dots of the feed are part of the theme, behind the ornaments. */}

@@ -1,17 +1,22 @@
 import { useState, type ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { TAB_TRIGGER } from "@/lib/tabTrigger";
 import { storyTabChosen, type StoryTab } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import type { FeedViewProps } from "./FeedList";
 import { useSeenWhispers } from "./useSeenWhispers";
 
-/** The pill is 36px tall in the middle of the 48px bar (the trigger's 1px border is discounted). */
-const PILL =
-	"group-data-[orientation=horizontal]/tabs:after:top-[5px] group-data-[orientation=horizontal]/tabs:after:bottom-auto group-data-[orientation=horizontal]/tabs:after:h-9";
-
-const TRIGGER = `${TAB_TRIGGER} ${PILL} px-4`;
+/**
+ * UI-SPEC "Abas do mestre" (G-02.2-8d): two buttons of 36px, the active one drawn like "Enviar" with
+ * its glow, so they do not read as part of the story. The `before:` takes the click in the whole
+ * 48px of the bar.
+ */
+const TRIGGER = [
+	"h-full flex-none border-0 px-4 text-foreground before:absolute before:inset-x-0 before:-inset-y-1.5",
+	"data-[state=inactive]:bg-card data-[state=inactive]:inset-ring-2 data-[state=inactive]:inset-ring-frame data-[state=inactive]:hover:bg-accent",
+	"data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:inset-ring-3 data-[state=active]:inset-ring-primary-edge data-[state=active]:hover:text-primary-foreground",
+	"group-data-[variant=default]/tabs-list:data-[state=active]:shadow-(--glow-primary)",
+].join(" ");
 
 /**
  * UI-SPEC "Abas História | Sussurros": the GM, who receives every whisper, follows the story in
@@ -47,12 +52,9 @@ export function StoryTabs({
 			}}
 			className="min-h-0 flex-1 gap-0"
 		>
-			<div className="h-12 shrink-0 border-b border-transparent">
-				<div className="mx-auto flex h-full w-full max-w-[720px] px-4">
-					<TabsList
-						variant="line"
-						className="gap-0 p-0 group-data-[orientation=horizontal]/tabs:h-full"
-					>
+			<div className="flex h-12 shrink-0">
+				<div className="mx-auto flex h-full w-full max-w-[720px] items-center px-4">
+					<TabsList className="gap-2 bg-transparent p-0">
 						<TabsTrigger value="story" className={TRIGGER}>
 							{strings.whisper.storyTab}
 						</TabsTrigger>
@@ -71,6 +73,11 @@ export function StoryTabs({
 						</TabsTrigger>
 					</TabsList>
 				</div>
+				{/*
+				 * As wide as the scrollbar the feed reserves (FeedList), so the tabs start where the
+				 * messages do (G-02.2-8e). A `scrollbar-gutter` here would cut the glow.
+				 */}
+				<div aria-hidden="true" className="invisible h-0 shrink-0 overflow-y-scroll" />
 			</div>
 			<TabsContent value="story" className="flex min-h-0 flex-col">
 				{children({
