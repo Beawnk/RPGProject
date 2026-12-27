@@ -16,6 +16,13 @@ import { useHoverOpen } from "./useHoverOpen";
 
 const s = strings.chapterList;
 
+/**
+ * The button keeps its 44px, which reach the frame of the rail, and the background is drawn
+ * smaller, 4px away from the frame (G-02.2-8a): both have the frame color and would join.
+ */
+const BACKGROUND =
+	"relative isolate before:absolute before:inset-x-1 before:inset-y-0.5 before:-z-10 before:rounded-(--radius-control) group-hover/rail:before:bg-frame hover:bg-transparent hover:before:bg-frame";
+
 /** Focuses the row of the session on screen; false when the list has none. */
 function focusRow(list: HTMLElement | null): boolean {
 	const row = list?.querySelector<HTMLElement>("[aria-current=true]");
@@ -124,8 +131,9 @@ export function ChapterRail({
 										ref={buttonRef}
 										variant="ghost"
 										className={cn(
-											"h-auto min-h-11 w-11 flex-col gap-1 px-0 transition-none group-hover/rail:bg-frame hover:bg-frame",
-											open && "bg-frame",
+											"h-auto min-h-11 w-11 flex-col gap-1 px-0 transition-none",
+											BACKGROUND,
+											open && "before:bg-frame",
 										)}
 										aria-label={label}
 										onClick={(event) => {
