@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: planning
-stopped_at: "Phase 2 complete; Phase 02.2 waits for the author to look at the app (items 9 and 10 of 02.2-UAT.md) and for the push and deploy of the review fixes. Next: /gsd-plan-phase 2.1, in another session"
+stopped_at: "Phase 2 complete; Phase 02.2 waits only for the author to look at the published app (items 9 and 10 of 02.2-UAT.md). Next: /gsd-plan-phase 2.1, in another session"
 last_updated: "2026-12-27T08:59:21.119Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 2 complete, transitioned to Phase 02.1
@@ -226,7 +226,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
   - Progress: wave 1 (01) closed on 2026-12-25, tracer approved by the author; wave 2 (02) closed on 2026-12-25; wave 3 (03, 04, 05) closed on 2026-12-25; wave 4 (06, 07) closed on 2026-12-25; wave 5 (08) closed on 2026-12-26; wave 6 (09, 10) closed on 2026-12-26; wave 7 (11) closed on 2026-12-26; next is wave 8: (12) Sonnet.
   - Wave 1 (01) Opus; wave 2 (02) Sonnet; wave 3 (03, 04, 05) Sonnet; wave 4 (06) Opus and (07) Sonnet; wave 5 (08) Sonnet; wave 6 (09) Opus and (10) Sonnet; wave 7 (11) Sonnet; wave 8 (12) Sonnet.
 - [Phase 2]: complete on 2026-12-27 (02-VERIFICATION.md 5/5, 02-SECURITY.md, 02-REVIEW-10-16.md). For the next phases: a new read path on the server has to be added by hand to `READ_PATHS` (apps/server/test/helpers.ts), or the leak test does not see it; rolls must stay out of `EDITABLE_TYPES` (packages/core/src/edits.ts).
-- [Phase 2.2]: all 12 plans done; reviewed, audited and verified 6/6 on 2026-12-27, status human_needed. The five gap fixes are published since 2026-12-27 (`308b8a0`, version 6f189299; the author answered "Faz tudo" to push and deploy). The fixes of the final code review (`0bcb0b6`, `8292af9`, `c033a04`, `8265688`) are NOT pushed nor deployed. PLAT-09 and the phase close with her ok on items 9 and 10 of 02.2-UAT.md; then `phase.complete 02.2`.
+- [Phase 2.2]: all 12 plans done; reviewed, audited and verified 6/6 on 2026-12-27, status human_needed. The five gap fixes are published since 2026-12-27 (`308b8a0`, version 6f189299; the author answered "Faz tudo" to push and deploy). The fixes of the final code review (`0bcb0b6`, `8292af9`, `c033a04`, `8265688`) were published on the same day with her approval ("Faz e publica"): `2a469c6`, version a0f94e41, smoke:prod 27 ok, same asset names. PLAT-09 and the phase close with her ok on items 9 and 10 of 02.2-UAT.md; then `phase.complete 02.2`.
 - [Tests with the friend]: he only wants to play for real after v1 (accounts and sheets are required for him), and is glad to keep testing. He sees no point in testing what is about to be replaced, such as seat recovery. He is not a beginner: the beginner check of the next phases needs somebody else.
 - [Phase 2.1]: UI-SPEC approved; its colors, font and preview were updated in 02.2-10, and the author approved the preview on 2026-12-26 (02.1-UI-PREVIEW.html). Phase 3 context is gathered (03-CONTEXT.md).
 - [Phase 2.2]: plan-checker warnings, plans left as they are (author's rule: replan only for blockers); pass them to the executors:
@@ -274,5 +274,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-27T07:53:41.663Z
-Stopped at: Phase 2 complete; Phase 02.2 waits for the author to look at the app (items 9 and 10 of 02.2-UAT.md) and for the push and deploy of the review fixes. Next: /gsd-plan-phase 2.1, in another session
+Stopped at: Phase 2 complete; Phase 02.2 waits only for the author to look at the published app (items 9 and 10 of 02.2-UAT.md). Next: /gsd-plan-phase 2.1, in another session
 Resume file: .planning/phases/02.2-visual-padrao-estrelas/02.2-UAT.md
