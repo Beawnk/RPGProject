@@ -27,13 +27,13 @@ Nas próximas fases entram: dados rolados pelo servidor (que ninguém consegue f
 
 ![A mesa do mestre: narração, ação, fala e um sussurro na história, com a Conversa ao lado](docs/prints/mesa.png)
 
-| Primeira abertura | Um sussurro, como quem recebeu vê |
-| --- | --- |
-| ![Tela de início com "Entrar com código" e "Criar uma mesa"](docs/prints/inicio.png) | ![Mesa de uma jogadora com um sussurro do mestre só para ela](docs/prints/sussurro.png) |
-| **Convite por código ou link** | **Sessões da campanha** |
-| ![Janela de convite com o código, o link e a validade](docs/prints/convite.png) | ![Lista de sessões aberta ao lado da história](docs/prints/sessoes.png) |
-| **Quem está online** | **No celular** |
-| ![Lista de participantes, com quem está online e offline](docs/prints/participantes.png) | <img src="docs/prints/celular.png" alt="A mesa numa tela de celular" width="280"> |
+| Primeira abertura                                                                        | Um sussurro, como quem recebeu vê                                                       |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| ![Tela de início com "Entrar com código" e "Criar uma mesa"](docs/prints/inicio.png)     | ![Mesa de uma jogadora com um sussurro do mestre só para ela](docs/prints/sussurro.png) |
+| **Convite por código ou link**                                                           | **Sessões da campanha**                                                                 |
+| ![Janela de convite com o código, o link e a validade](docs/prints/convite.png)          | ![Lista de sessões aberta ao lado da história](docs/prints/sessoes.png)                 |
+| **Quem está online**                                                                     | **No celular**                                                                          |
+| ![Lista de participantes, com quem está online e offline](docs/prints/participantes.png) | <img src="docs/prints/celular.png" alt="A mesa numa tela de celular" width="280">       |
 
 A cena é inventada. As imagens saem de `node scripts/ui-measure.mjs prints`, que abre o app num navegador com dados de mentira.
 
