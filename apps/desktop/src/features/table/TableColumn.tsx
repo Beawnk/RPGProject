@@ -12,15 +12,25 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 
 /**
- * The pill has 4px of room on every side (G-02.2-8c): from the frame, which takes the first 6px of
- * the column, from the end of the bar and from the limit between the two tabs. The trigger's 1px
- * border is discounted. The text is centered in the pill, and the tighter letters keep both labels
- * inside 320px.
+ * The pill has 4px of room on every side (G-02.2-8c): from the frame, from the end of the bar and
+ * from the limit between the two tabs. Beside the story the frame takes the first 6px at the top
+ * and at the sides; in the Sheet there is only one at the left, of which 2px are inside the tab.
+ * The trigger's 1px border is discounted. The text is centered in the pill, and the tighter
+ * letters keep both labels inside 320px.
  */
-const TRIGGER = `${TAB_TRIGGER} pt-2.5 pb-1 tracking-(--tracking-tab) group-data-[orientation=horizontal]/tabs:after:top-[9px] group-data-[orientation=horizontal]/tabs:after:bottom-[3px] group-data-[orientation=horizontal]/tabs:after:h-auto`;
+const TRIGGER = `${TAB_TRIGGER} pb-1 tracking-(--tracking-tab) group-data-[orientation=horizontal]/tabs:after:bottom-[3px] group-data-[orientation=horizontal]/tabs:after:h-auto`;
 
-const FIRST = `${TRIGGER} pr-1 pl-2.5 group-data-[orientation=horizontal]/tabs:after:right-[3px] group-data-[orientation=horizontal]/tabs:after:left-[9px]`;
-const LAST = `${TRIGGER} pr-2.5 pl-1 group-data-[orientation=horizontal]/tabs:after:right-[9px] group-data-[orientation=horizontal]/tabs:after:left-[3px]`;
+const FIRST = `${TRIGGER} pr-1 group-data-[orientation=horizontal]/tabs:after:right-[3px]`;
+const LAST = `${TRIGGER} pl-1 group-data-[orientation=horizontal]/tabs:after:left-[3px]`;
+
+const COLUMN = {
+	first: `${FIRST} pt-2.5 pl-2.5 group-data-[orientation=horizontal]/tabs:after:top-[9px] group-data-[orientation=horizontal]/tabs:after:left-[9px]`,
+	last: `${LAST} pt-2.5 pr-2.5 group-data-[orientation=horizontal]/tabs:after:top-[9px] group-data-[orientation=horizontal]/tabs:after:right-[9px]`,
+};
+const SHEET = {
+	first: `${FIRST} pt-1 pl-1.5 group-data-[orientation=horizontal]/tabs:after:top-[3px] group-data-[orientation=horizontal]/tabs:after:left-[5px]`,
+	last: `${LAST} pt-1 pr-1 group-data-[orientation=horizontal]/tabs:after:top-[3px] group-data-[orientation=horizontal]/tabs:after:right-[3px]`,
+};
 
 /**
  * Phase 2 D-06: the column beside the story, with the Conversa first and the participants
@@ -41,6 +51,7 @@ export function TableColumn({
 	const tab = useAppSelector((state) => state.composer.tabByTable[tableId] ?? "conversation");
 	const onlineCount = useAppSelector(({ table }) => countOnline(table.seats, table.online));
 	const unread = useConversationUnread(tableId);
+	const trigger = inSheet ? SHEET : COLUMN;
 
 	return (
 		<Tabs
@@ -58,12 +69,12 @@ export function TableColumn({
 				<TabsTrigger
 					value="conversation"
 					aria-label={strings.conversation.accessibleName(unread)}
-					className={FIRST}
+					className={trigger.first}
 				>
 					<ConversationName />
 					{unread && <UnreadPill label={unread} />}
 				</TabsTrigger>
-				<TabsTrigger value="participants" className={LAST}>
+				<TabsTrigger value="participants" className={trigger.last}>
 					{strings.participants.tab(onlineCount)}
 				</TabsTrigger>
 			</TabsList>

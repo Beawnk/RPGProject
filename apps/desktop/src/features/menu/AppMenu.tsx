@@ -37,7 +37,13 @@ export function AppMenu({
 		<TooltipProvider>
 			<DropdownMenu>
 				<Tooltip>
-					<TooltipTrigger asChild>
+					<TooltipTrigger
+						asChild
+						onFocus={(event) => {
+							// Only the keyboard shows it by focus: the menu gives the focus back after a click too.
+							if (!event.currentTarget.matches(":focus-visible")) event.preventDefault();
+						}}
+					>
 						<DropdownMenuTrigger asChild>
 							<Button
 								ref={triggerRef}

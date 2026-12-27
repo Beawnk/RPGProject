@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { Provider } from "react-redux";
@@ -60,6 +60,23 @@ describe("AppMenu (Phase 2.2 D-04, D-05)", () => {
 		await user.click(trigger());
 		expect(menuLines(await screen.findByRole("menu"))).toEqual(["Enfeites"]);
 		expect(ornamentsItem()).toHaveAttribute("aria-checked", "true");
+	});
+
+	it("leaves no tip behind when a click outside closes the menu", async () => {
+		const { user } = renderMenu();
+		// jsdom matches :focus-visible on any focus; a browser does not after a click.
+		const target = trigger();
+		const matches = target.matches.bind(target);
+		target.matches = ((selector: string) =>
+			selector !== ":focus-visible" && matches(selector)) as typeof target.matches;
+		await user.click(target);
+		await screen.findByRole("menu");
+		await user.pointer({ keys: "[MouseLeft]", target: document.documentElement });
+		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+		expect(target).toHaveFocus();
+		// The tip opens on a timer of 0 ms and is drawn a moment later.
+		await act(() => new Promise((done) => setTimeout(done, 50)));
+		expect(screen.queryByRole("tooltip")).toBeNull();
 	});
 
 	it("puts 'Enfeites' after the items of the screen", async () => {

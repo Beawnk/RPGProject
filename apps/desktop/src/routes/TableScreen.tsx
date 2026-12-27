@@ -96,6 +96,11 @@ function HeaderButton({
 	);
 }
 
+/** The box of FeedList's scroller, for what takes its place: nothing moves when the messages come. */
+function StoryArea({ children }: { children: ReactNode }) {
+	return <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">{children}</div>;
+}
+
 /** UI-SPEC "Abrindo a mesa": one wide 96px block and two 56px rows with an avatar circle. */
 function FeedSkeleton() {
 	return (
@@ -176,8 +181,20 @@ export function TableScreen() {
 
 	/** What fills the story's column, in each of the GM's tabs or alone for a player. */
 	function storyColumn(feedView: FeedViewProps) {
-		if (failedChapter !== null) return <StoryError onRetry={() => goToChapter(failedChapter)} />;
-		if (feedLoading) return <FeedSkeleton />;
+		if (failedChapter !== null) {
+			return (
+				<StoryArea>
+					<StoryError onRetry={() => goToChapter(failedChapter)} />
+				</StoryArea>
+			);
+		}
+		if (feedLoading) {
+			return (
+				<StoryArea>
+					<FeedSkeleton />
+				</StoryArea>
+			);
+		}
 		return (
 			<FeedList
 				key={`${tableId}-${feed.viewedChapter ?? "none"}-${feedView.view ?? "all"}`}
