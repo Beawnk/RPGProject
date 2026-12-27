@@ -12,7 +12,8 @@
 //                             or when a label does not fit its place with a full table
 //                             (--out: also saves a picture of each label)
 //   themes                    exits 1 when a screen changes with the light or dark theme of the
-//                             system, or when the keyboard focus draws no outline
+//                             system, when the keyboard focus draws no outline, or when Shift
+//                             after a click draws one
 //   motion                    exits 1 when an ornament moves under reduced motion, does not move
 //                             without it, or does not stop while the page is hidden
 //   perf [--out <file>]       what the ornaments cost, at rest and while a full feed scrolls with a
@@ -801,21 +802,40 @@ async function withApp(work) {
 		return Buffer.from(data, "base64");
 	}
 
-	/** A real Tab key, so the browser counts the focus as coming from the keyboard. */
-	async function focusNext() {
+	/** A real key, so the browser treats it as the person's. Answers with the outline drawn. */
+	async function press(key, code, windowsVirtualKeyCode, modifiers = 0) {
 		for (const type of ["keyDown", "keyUp"]) {
 			await browser.tab("Input.dispatchKeyEvent", {
 				type,
-				key: "Tab",
-				code: "Tab",
-				windowsVirtualKeyCode: 9,
+				key,
+				code,
+				windowsVirtualKeyCode,
+				modifiers: type === "keyDown" ? modifiers : 0,
 			});
 		}
 		return browser.evaluate(FOCUSED_OUTLINE);
 	}
 
+	const focusNext = () => press("Tab", "Tab", 9);
+
+	/** A real click in the middle of the first element of the selector. */
+	async function click(selector) {
+		const point = await browser.evaluate(`(() => {
+			const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+			return { x: x + width / 2, y: y + height / 2 };
+		})()`);
+		for (const type of ["mousePressed", "mouseReleased"]) {
+			await browser.tab("Input.dispatchMouseEvent", {
+				type,
+				...point,
+				button: "left",
+				clickCount: 1,
+			});
+		}
+	}
+
 	try {
-		const code = await work({ open, photo, focusNext, browser });
+		const code = await work({ open, photo, focusNext, press, click, browser });
 		if (api.missing.size > 0) {
 			return fail(`o app pediu endereços sem resposta aqui: ${[...api.missing].join(", ")}`);
 		}
@@ -1071,7 +1091,7 @@ async function runOrnaments({ only }) {
 }
 
 async function runThemes() {
-	return withApp(async ({ open, photo, focusNext }) => {
+	return withApp(async ({ open, photo, focusNext, press, click }) => {
 		const changed = [];
 		for (const { name, size, id } of cases()) {
 			// The browser does not always draw a rounded corner the same way twice (a few pixels, one
@@ -1103,6 +1123,21 @@ async function runThemes() {
 			return fail(`o foco do teclado não aparece (${drawn})`);
 		}
 		ok(`foco do teclado visível (${drawn})`);
+
+		// G-02.2-8b: the Shift of a screenshot turned the outline of the last tab clicked on.
+		await open("table-gm", SIZES[2], { reduced: true });
+		await click("[role=tab][aria-selected=false]");
+		const clicked = await press("Shift", "ShiftLeft", 16, 8);
+		const next = await press("ArrowLeft", "ArrowLeft", 37);
+		if (!clicked.name.startsWith("button:") || clicked.style !== "none") {
+			return fail(`Shift depois de um clique desenha o foco (${clicked.name}: ${clicked.style})`);
+		}
+		if (next.style !== "solid") {
+			return fail(`a seta depois de um clique não mostra o foco (${next.name}: ${next.style})`);
+		}
+		ok(
+			`Shift depois de um clique não desenha o foco (${clicked.name}), e a seta desenha (${next.name})`,
+		);
 		return code;
 	});
 }

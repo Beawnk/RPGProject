@@ -3,6 +3,12 @@
 @import "./features/ornaments/ornaments.css";
 
 /*
+ * The keyboard focus, in place of Tailwind's own variant: a control that was clicked does not count
+ * as focused by the keyboard when some other key goes down (lib/focusSource.ts). Text fields always do.
+ */
+@custom-variant focus-visible (&:focus-visible:where(:root:not([data-focus="pointer"]) *, input, textarea));
+
+/*
  * Quicksand (D-01, D-11): the variable font exactly as google/fonts publishes it, with its license
  * beside it (fonts/OFL.txt). The name "Quicksand" is reserved, so the file is never cut, converted
  * or renamed. The preload of index.html points to the same file.
@@ -300,6 +306,10 @@
 	:focus-visible {
 		outline: 2px solid var(--ring);
 		outline-offset: 2px;
+	}
+	/* The same condition as the focus-visible variant above; "none" also keeps the browser's own away. */
+	:root[data-focus="pointer"] :focus-visible:not(input, textarea) {
+		outline-style: none;
 	}
 }
 

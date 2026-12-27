@@ -5,6 +5,7 @@ import { RouterProvider } from "react-router/dom";
 import "./index.css";
 import { ignoreAnimationTurns } from "./features/ornaments/animationTurns";
 import { installMotionPause } from "./features/ornaments/pauseMotion";
+import { installFocusSource } from "./lib/focusSource";
 import { platform } from "./platform";
 import { router } from "./routes/router";
 import { installUnauthorizedHandler, store } from "./store/store";
@@ -14,6 +15,8 @@ installUnauthorizedHandler(store, router);
 
 // Phase 2.2 UI-SPEC "Estados": nobody pays for ornaments moving in a hidden or minimized window.
 installMotionPause(platform);
+
+installFocusSource();
 
 const root = document.getElementById("root")!;
 // Before React starts to listen: at rest, the ornaments cost the main thread nothing (criterion 5).
