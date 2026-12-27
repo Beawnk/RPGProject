@@ -8,7 +8,7 @@ O público principal são grupos em que a maioria nunca jogou RPG: toda a interf
 
 ## Status
 
-**Fase 2 de 8: feed completo e segredos por assento.** Pronta e testada com um amigo, em dois computadores. O visual novo (Fase 2.2, Estrelas + Vela) também passou por esse teste. A próxima é a Fase 2.1: ação e fala na mesma mensagem, e responder a uma mensagem.
+**Três de dez fases prontas:** a mesa ao vivo, o feed completo com segredos por assento e o visual Estrelas + Vela, testados com um amigo em dois computadores. A próxima junta ação e fala na mesma mensagem e permite responder a uma mensagem.
 
 O que o app já faz:
 
@@ -25,14 +25,17 @@ Nas próximas fases entram: dados rolados pelo servidor (que ninguém consegue f
 
 ## Prints
 
-> Os prints entram aqui assim que forem capturados (pasta `docs/prints/`):
->
-> - `docs/prints/inicio.png`: primeira abertura, escolhendo o nome
-> - `docs/prints/convite.png`: o mestre gerando o código de convite
-> - `docs/prints/mesa.png`: a mesa com narração, ação e fala
-> - `docs/prints/participantes.png`: a lista de quem está online
-> - `docs/prints/sussurro.png`: um sussurro na história, como o mestre e quem recebeu veem
-> - `docs/prints/sessoes.png`: a lista de sessões e uma sessão encerrada
+![A mesa do mestre: narração, ação, fala e um sussurro na história, com a Conversa ao lado](docs/prints/mesa.png)
+
+| Primeira abertura | Um sussurro, como quem recebeu vê |
+| --- | --- |
+| ![Tela de início com "Entrar com código" e "Criar uma mesa"](docs/prints/inicio.png) | ![Mesa de uma jogadora com um sussurro do mestre só para ela](docs/prints/sussurro.png) |
+| **Convite por código ou link** | **Sessões da campanha** |
+| ![Janela de convite com o código, o link e a validade](docs/prints/convite.png) | ![Lista de sessões aberta ao lado da história](docs/prints/sessoes.png) |
+| **Quem está online** | **No celular** |
+| ![Lista de participantes, com quem está online e offline](docs/prints/participantes.png) | <img src="docs/prints/celular.png" alt="A mesa numa tela de celular" width="280"> |
+
+A cena é inventada. As imagens saem de `node scripts/ui-measure.mjs prints`, que abre o app num navegador com dados de mentira.
 
 ## Stack
 
@@ -53,7 +56,7 @@ A letra do app é a [Quicksand](https://github.com/google/fonts/tree/main/ofl/qu
 packages/core   regras e protocolo puros (sem framework), usados pelo app e pelo servidor
 apps/server     o Worker: rotas HTTP, a mesa (Durable Object) e o diretório de aparelhos e convites
 apps/desktop    o app React (SPA), também empacotado pelo Tauri em src-tauri/
-scripts/        verificação de versões, teste de fumaça e o executor do servidor local
+scripts/        verificação de versões, teste de fumaça, medidas e fotos das telas, servidor local
 ```
 
 ## Como rodar localmente

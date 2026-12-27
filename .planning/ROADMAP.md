@@ -272,6 +272,8 @@ Plans:
 
   - Botão "Ir para o fim" na história e na Conversa (autora, 2026-12-27, pedido do amigo no teste): ver "Botão flutuante da lista" em 02.1-UI-SPEC.md.
 
+**Ao fechar esta fase** (pedido da autora, 2026-12-27): refazer os prints do README com `node scripts/ui-measure.mjs prints` e conferir cada um. Antes, pôr na cena do script (`SCENE`) uma mensagem com ação e fala juntas e uma resposta, para os prints mostrarem o que a fase trouxe. A nota do portfólio usa as mesmas imagens, pelo GitHub.
+
 **Foundations**: a mensagem é uma lista ordenada de blocos num evento só, pronta para a rolagem entrar como mais um tipo de bloco na Phase 3; a resposta guarda só a referência da original, nunca uma cópia do texto.
 
 ### Phase 3: Dados e a primeira mesa com amigos

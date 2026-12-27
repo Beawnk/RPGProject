@@ -16,6 +16,8 @@
 //                             after a click draws one
 //   motion                    exits 1 when an ornament moves under reduced motion, does not move
 //                             without it, or does not stop while the page is hidden
+//   prints [--out <dir>]      the pictures of the README and of the portfolio (docs/prints), with a
+//                             made-up scene; run it again when the look changes
 //   perf [--out <file>]       what the ornaments cost, at rest and while a full feed scrolls with a
 //                             slower processor; exits 1 outside the pass line. Needs a quiet
 //                             machine, for about three minutes
@@ -146,6 +148,7 @@ const MODES = {
 	text: { run: runText, options: { out: { type: "string" } } },
 	themes: { run: runThemes, options: {} },
 	motion: { run: runMotion, options: {} },
+	prints: { run: runPrints, options: { out: { type: "string" } } },
 	perf: { run: runPerf, options: { out: { type: "string" } } },
 };
 
@@ -163,7 +166,7 @@ function fail(message) {
 
 function usage(problem) {
 	console.error(
-		`${problem}\nuso: node scripts/ui-measure.mjs <layout|diff|shots|ornaments|text|themes|motion|perf>`,
+		`${problem}\nuso: node scripts/ui-measure.mjs <layout|diff|shots|ornaments|text|themes|motion|prints|perf>`,
 	);
 	console.error("  layout --out <arquivo>");
 	console.error("  diff <referencia.json>");
@@ -172,6 +175,7 @@ function usage(problem) {
 	console.error("  text [--out <pasta>]");
 	console.error("  themes");
 	console.error("  motion");
+	console.error("  prints [--out <pasta>]");
 	console.error("  perf [--out <arquivo>]");
 	console.error(`telas: ${Object.keys(SCREENS).join(", ")}`);
 	process.exit(2);
@@ -338,6 +342,61 @@ const CROWDED_FEED = {
 	unread: 10,
 };
 
+/** The scene of `prints`: invented for the pictures, nobody's real table. */
+const whisperTo = (to, said) => ({ ...said, audience: { kind: "whisper", to } });
+const SCENE = {
+	tableName: "O Farol de Santa Luzia",
+	online: ["gm", "p1", "p2"],
+	story: [
+		event(
+			3,
+			"narration",
+			"gm",
+			"A chuva aperta quando vocês chegam ao farol. A porta está entreaberta, e lá dentro alguém cantarola.",
+			2,
+		),
+		event(4, "action", "p1", "Empurro a porta devagar, com a lanterna apontada para o chão.", 2),
+		event(5, "speech", "p2", "Se for o faroleiro, eu falo com ele. Se não for, a gente corre.", 2),
+		event(
+			6,
+			"narration",
+			"gm",
+			"A cantoria para. No alto da escada, uma lâmpada se acende sozinha.",
+			2,
+		),
+		whisperTo(
+			["p1"],
+			event(
+				7,
+				"narration",
+				"gm",
+				"Só você percebe: a voz não vinha da escada. Vinha de baixo do assoalho.",
+				2,
+			),
+		),
+		event(8, "speech", "p1", "Ninguém pisa nesse tapete.", 2),
+	],
+	talk: [
+		event(40, "ooc", "p2", "Chego em 5 minutos, fui buscar um café.", null),
+		event(41, "ooc", "gm", "Sem pressa. Hoje a gente vai até as 22h.", null),
+		event(42, "ooc", "p1", "Já estou com medo desse farol.", null),
+	],
+	headSeq: 60,
+	chapters: {
+		revision: 1,
+		items: [
+			{
+				number: 1,
+				title: "A carta sem remetente",
+				openedAt: T0 - 7 * 86_400_000,
+				closedAt: T0 - 7 * 86_400_000 + 9_000_000,
+			},
+			{ number: 2, title: "Luz na tempestade", openedAt: T0, closedAt: null },
+		],
+	},
+	invite: { code: "K7M3QX", createdAt: T0, expiresAt: Date.now() + 7 * 86_400_000 },
+};
+
 const myTables = [1, 2, 3].map((n) => ({
 	tableId: n === 1 ? TABLE_ID : TABLE_ID.replace(/^6/, String(n)),
 	tableName: `A Sala Escura ${n}`,
@@ -348,21 +407,23 @@ const myTables = [1, 2, 3].map((n) => ({
 /** The answer of one address: a body, null for "device unknown" (401), undefined when missing. */
 function answer(url, { named = true, seatId = "gm", feed = FEED }) {
 	const { story, headSeq, people = seats, talk = conversation } = feed;
+	const { tableName = "A Sala Escura", chapters: list = chapters, invite = null } = feed;
 	const { readSeq = headSeq, unread = 0 } = feed;
 	const cursors = { conversationCursor: readSeq, conversationUnread: unread };
-	const room = { mySeatId: seatId, seats: people, chapters, headSeq, ...cursors };
+	const room = { mySeatId: seatId, seats: people, chapters: list, headSeq, ...cursors };
 	if (url === "/api/devices/me") return named ? { deviceId: "d", displayName: "Bea" } : null;
 	if (url === "/api/me/tables") return { tables: myTables, moved: [] };
 	if (url.endsWith("/snapshot")) {
 		return {
 			...room,
-			table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
-			story: { chapterNumber: 1, page: page(story) },
+			table: { id: TABLE_ID, name: tableName, createdAt: 1 },
+			story: { chapterNumber: list.items.at(-1).number, page: page(story) },
 			conversation: page(talk),
 		};
 	}
 	if (url.includes("/events?after=")) return { ...room, events: [], scannedThrough: headSeq };
 	if (url.endsWith("/ws-ticket")) return { ticket: "x" };
+	if (url.endsWith("/invite")) return { invite, lastExpiredAt: null, playerCount: 3 };
 	if (url.endsWith("/read-cursor")) return { seq: headSeq };
 	return undefined;
 }
@@ -1080,6 +1141,50 @@ async function runShots({ out, only, off = false, reduced = false, size }) {
 			const file = join(dir, `${name}-${window.join("x")}${suffix}.png`);
 			writeFileSync(file, await photo());
 			console.log(file);
+		}
+		return 0;
+	});
+}
+
+/** Each picture: the file, the screen, the window, and what is clicked before it is taken. */
+const PRINTS = [
+	["inicio", "welcome", [1200, 800]],
+	["mesa", "table-gm", [1200, 900]],
+	["sussurro", "table-player", [1200, 900]],
+	["participantes", "table-gm", [1200, 900], ["[role=tab][id*=participants]"]],
+	["sessoes", "table-gm", [1200, 900], ["button:has(.lucide-book-open)"]],
+	["convite", "table-gm", [1200, 900], ["button[aria-label='Mais opções']", "[role=menuitem]"]],
+	["celular", "table-player", [390, 844]],
+];
+
+/** The address people see; the only place of the script that names it. */
+const PUBLIC_URL = "https://rpgmesa.bsineleck.workers.dev";
+
+async function runPrints({ out = join(repoDir, "docs/prints") }) {
+	mkdirSync(out, { recursive: true });
+	return withApp(async ({ open, click, browser }) => {
+		for (const [file, name, [width, height], clicks = []] of PRINTS) {
+			await open(name, [width, height], { reduced: true, feed: SCENE });
+			for (const selector of clicks) {
+				await click(selector);
+				await sleep(600);
+			}
+			// Out of the way, so nothing is drawn as if the mouse were over it.
+			if (file !== "sessoes") {
+				await browser.tab("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+			}
+			// The link carries the address of this script's server; the first button starts focused.
+			await browser.evaluate(`(() => {
+				document.activeElement?.blur();
+				for (const box of document.querySelectorAll("input[readonly]")) {
+					box.value = box.value.replace(location.origin, ${JSON.stringify(PUBLIC_URL)});
+				}
+			})()`);
+			await sleep(300);
+			const clip = { x: 0, y: 0, width, height, scale: 1.5 };
+			const { data } = await browser.tab("Page.captureScreenshot", { format: "png", clip });
+			writeFileSync(join(out, `${file}.png`), Buffer.from(data, "base64"));
+			ok(join(out, `${file}.png`));
 		}
 		return 0;
 	});
