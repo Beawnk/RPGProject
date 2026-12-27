@@ -101,7 +101,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **PLAT-04**: O link de convite abre o app direto na mesa, com o código digitado como alternativa
 - [ ] **PLAT-05**: Visual acolhedor, com cara de jogo e tema por campanha, sem esconder controles necessários
 - [x] **PLAT-06**: Todo texto visível ao usuário está em pt-BR
-- [ ] **PLAT-09**: Visual padrão Estrelas + Vela no app inteiro, com enfeites animados ligados por padrão que cada pessoa pode desligar
+- [x] **PLAT-09**: Visual padrão Estrelas + Vela no app inteiro, com enfeites animados ligados por padrão que cada pessoa pode desligar
 
 ## v2 Requirements
 
@@ -231,7 +231,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PLAT-04 | Phase 3 | Pending |
 | PLAT-05 | Phase 5 | Pending |
 | PLAT-06 | Phase 1 | Complete |
-| PLAT-09 | Phase 2.2 | Pending |
+| PLAT-09 | Phase 2.2 | Complete |
 
 **Coverage:**
 
