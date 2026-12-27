@@ -12,10 +12,15 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 
 /**
- * The pill leaves 10px above, 8px at the sides and 4px below (the trigger's 1px border is
- * discounted). The tighter letters keep both labels inside 320px.
+ * The pill has 4px of room on every side (G-02.2-8c): from the frame, which takes the first 6px of
+ * the column, from the end of the bar and from the limit between the two tabs. The trigger's 1px
+ * border is discounted. The text is centered in the pill, and the tighter letters keep both labels
+ * inside 320px.
  */
-const TRIGGER = `${TAB_TRIGGER} tracking-(--tracking-tab) group-data-[orientation=horizontal]/tabs:after:inset-x-[7px] group-data-[orientation=horizontal]/tabs:after:top-[9px] group-data-[orientation=horizontal]/tabs:after:bottom-[3px] group-data-[orientation=horizontal]/tabs:after:h-auto`;
+const TRIGGER = `${TAB_TRIGGER} pt-2.5 pb-1 tracking-(--tracking-tab) group-data-[orientation=horizontal]/tabs:after:top-[9px] group-data-[orientation=horizontal]/tabs:after:bottom-[3px] group-data-[orientation=horizontal]/tabs:after:h-auto`;
+
+const FIRST = `${TRIGGER} pr-1 pl-2.5 group-data-[orientation=horizontal]/tabs:after:right-[3px] group-data-[orientation=horizontal]/tabs:after:left-[9px]`;
+const LAST = `${TRIGGER} pr-2.5 pl-1 group-data-[orientation=horizontal]/tabs:after:right-[9px] group-data-[orientation=horizontal]/tabs:after:left-[3px]`;
 
 /**
  * Phase 2 D-06: the column beside the story, with the Conversa first and the participants
@@ -53,12 +58,12 @@ export function TableColumn({
 				<TabsTrigger
 					value="conversation"
 					aria-label={strings.conversation.accessibleName(unread)}
-					className={TRIGGER}
+					className={FIRST}
 				>
 					<ConversationName />
 					{unread && <UnreadPill label={unread} />}
 				</TabsTrigger>
-				<TabsTrigger value="participants" className={TRIGGER}>
+				<TabsTrigger value="participants" className={LAST}>
 					{strings.participants.tab(onlineCount)}
 				</TabsTrigger>
 			</TabsList>
