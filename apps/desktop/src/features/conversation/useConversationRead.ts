@@ -1,16 +1,20 @@
 import { READ_CURSOR_DELAY_MS } from "@rpg/core";
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
-import { markConversationRead } from "@/services/api";
+import { ApiError, isFinalRefusal, markConversationRead } from "@/services/api";
 import { conversationEndShown } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { conversationRead, conversationToRead, conversationUnreadLabel } from "@/store/tableSlice";
+
+/** How long a cursor the server did not take waits to go again. */
+const READ_CURSOR_RETRY_MS = 30_000;
 
 /**
  * FEED-03, Phase 2 D-29: the Conversa becomes read when the person is really looking at its end:
  * the list is `shown` (its tab active and, in a narrow window, the Sheet open; a Sheet that is
  * closing is still mounted, so being mounted proves nothing), within 80px of the end, in a window
  * that is visible and focused. The pill goes away at once; the server hears about it once for
- * several messages, READ_CURSOR_DELAY_MS after the last one, or when the list leaves the screen.
+ * several messages, READ_CURSOR_DELAY_MS after the last one, or when the list leaves the screen or
+ * the window is hidden or closed.
  */
 export function useConversationRead({
 	tableId,
@@ -42,7 +46,19 @@ export function useConversationRead({
 		sender.add(seq);
 	}, [dispatch, tableId, endShown, focused, seq, sender]);
 
-	useEffect(() => sender.flush, [sender]);
+	useEffect(() => {
+		const onHidden = () => {
+			if (document.visibilityState === "hidden") sender.flush();
+		};
+		sender.enter();
+		document.addEventListener("visibilitychange", onHidden);
+		window.addEventListener("pagehide", sender.flush);
+		return () => {
+			document.removeEventListener("visibilitychange", onHidden);
+			window.removeEventListener("pagehide", sender.flush);
+			sender.leave();
+		};
+	}, [sender]);
 }
 
 /**
@@ -55,22 +71,40 @@ export function useConversationUnread(tableId: string): string | null {
 	return endShown ? null : label;
 }
 
-/** Sends the last of several cursors. A failure is not repeated: the next cursor says more. */
+/**
+ * Sends the last of several cursors. One that failed goes again while the list is mounted, unless a
+ * newer one took its place: with nobody writing there would be no next one, and what was read would
+ * come back as new when the app opens again.
+ */
 function cursorSender(tableId: string) {
 	let waiting: number | null = null;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let mounted = false;
 	function flush() {
 		clearTimeout(timer);
 		if (waiting === null) return;
-		markConversationRead(tableId, waiting).catch(() => {});
+		const seq = waiting;
 		waiting = null;
+		markConversationRead(tableId, seq).catch((error: unknown) => {
+			const refused = error instanceof ApiError && isFinalRefusal(error.code);
+			if (!mounted || waiting !== null || refused) return;
+			waiting = seq;
+			timer = setTimeout(flush, READ_CURSOR_RETRY_MS);
+		});
+	}
+	function enter() {
+		mounted = true;
+	}
+	function leave() {
+		mounted = false;
+		flush();
 	}
 	function add(seq: number) {
 		waiting = seq;
 		clearTimeout(timer);
 		timer = setTimeout(flush, READ_CURSOR_DELAY_MS);
 	}
-	return { add, flush };
+	return { add, flush, enter, leave };
 }
 
 function isWindowFocused(): boolean {

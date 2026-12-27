@@ -490,6 +490,44 @@ describe("when the Conversa counts as read (FEED-03, UI-SPEC Não lidas)", () =>
 		expect(markReadMock).toHaveBeenLastCalledWith(TABLE_ID, 12);
 	});
 
+	it("a failed request goes again 30 s later, until the server has it", async () => {
+		const { arrive } = open();
+		markReadMock.mockRejectedValue(new ApiError("network"));
+		arrive(11);
+		await wait(2000);
+		await wait(30_000);
+		expect(markReadMock).toHaveBeenCalledTimes(2);
+		markReadMock.mockImplementation(async (_, seq) => ({ seq }));
+		await wait(30_000);
+		expect(markReadMock).toHaveBeenCalledTimes(3);
+		expect(markReadMock).toHaveBeenLastCalledWith(TABLE_ID, 11);
+		await wait(120_000);
+		expect(markReadMock).toHaveBeenCalledTimes(3);
+	});
+
+	it("a table that refuses this device for good is not asked again", async () => {
+		const { arrive } = open();
+		markReadMock.mockRejectedValue(new ApiError("seat_moved"));
+		arrive(11);
+		await wait(2000);
+		await wait(120_000);
+		expect(markReadMock).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(["visibilitychange", "pagehide"])(
+		"closing or hiding the app sends it at once (%s)",
+		async (type) => {
+			const { arrive } = open();
+			arrive(11);
+			await wait(500);
+			if (type === "pagehide") act(() => void window.dispatchEvent(new Event(type)));
+			else focus(false, "hidden");
+			expect(markReadMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 11);
+			await wait(10_000);
+			expect(markReadMock).toHaveBeenCalledTimes(1);
+		},
+	);
+
 	it("my own message asks for nothing", async () => {
 		const { store } = open();
 		act(() => {

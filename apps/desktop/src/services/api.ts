@@ -92,6 +92,8 @@ export async function apiFetch<T>(
 	path: string,
 	schema: Schema<T>,
 	body?: unknown,
+	/** Lets the request go on when the page closes right after it. */
+	{ keepalive = false }: { keepalive?: boolean } = {},
 ): Promise<T> {
 	const headers: Record<string, string> = {};
 	const token = await platform.tokenStore.get();
@@ -111,6 +113,7 @@ export async function apiFetch<T>(
 				headers,
 				body: body === undefined ? undefined : JSON.stringify(body),
 				signal: controller.signal,
+				...(keepalive && { keepalive }),
 			});
 		} catch {
 			throw new ApiError("network");
@@ -315,6 +318,7 @@ export function markConversationRead(tableId: string, seq: number): Promise<Read
 		`/api/tables/${encodeURIComponent(tableId)}/read-cursor`,
 		readCursorResultSchema,
 		{ channel: "conversation", seq },
+		{ keepalive: true },
 	);
 }
 
