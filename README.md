@@ -8,7 +8,7 @@ O público principal são grupos em que a maioria nunca jogou RPG: toda a interf
 
 ## Status
 
-**Fase 2 de 8: feed completo e segredos por assento.** O código está pronto. Para fechar a fase falta o teste com amigos, em dois computadores. O visual novo (Fase 2.2, Estrelas + Vela) também está pronto no código e ainda falta testá-lo com um amigo.
+**Fase 2 de 8: feed completo e segredos por assento.** Pronta e testada com um amigo, em dois computadores. O visual novo (Fase 2.2, Estrelas + Vela) também passou por esse teste. A próxima é a Fase 2.1: ação e fala na mesma mensagem, e responder a uma mensagem.
 
 O que o app já faz:
 
