@@ -19,3 +19,5 @@ Fase sugerida: 3.1, com as contas. Vira requisito novo quando a autora confirmar
 
 - Remover: o assento fica inativo e as mensagens antigas continuam com o nome; o servidor fecha o socket na hora e recusa as leituras seguintes. Decidir se a pessoa pode voltar com um convite e o que ela vê. O caminho do assento que mudou de aparelho (`seat_moved`) já faz quase tudo isso.
 - Renomear: comando só do mestre, com atualização ao vivo do cabeçalho e de "Minhas mesas" de todos.
+
+Ligado a isso, da auditoria de segurança (T-02-N-05, média, 02-SECURITY.md): o token do aparelho nunca expira nem pode ser cancelado, e um aparelho que perdeu o lugar pode entrar de novo na mesma mesa pelo convite do grupo, como jogador novo. Resolver com as contas da 3.1. Até lá, depois de uma recuperação suspeita, o mestre pode revogar o convite.
