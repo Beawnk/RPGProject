@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { cloneElement } from "react";
 import userEvent from "@testing-library/user-event";
 import { extractInviteCode, type ActiveInvite } from "@rpg/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,7 +37,7 @@ const VALIDITY = `Vale até ${formatDayMonth(EXPIRES)} às ${formatTime(EXPIRES)
 const MESSAGE = `Ana, abre o app (ou ${inviteLink("K7M3QX")}) e usa o código K7M-3QX em "Entrar com código". Ele devolve seu lugar na mesa "A Sala Escura" e vale até ${formatDayMonth(EXPIRES)} às ${formatTime(EXPIRES)}.`;
 
 function renderDialog() {
-	render(
+	const dialog = (
 		<RecoveryDialog
 			tableId={TABLE_ID}
 			tableName="A Sala Escura"
@@ -45,9 +46,15 @@ function renderDialog() {
 			open
 			onOpenChange={() => {}}
 			onClosed={() => {}}
-		/>,
+		/>
 	);
-	return { user: userEvent.setup(), dialog: screen.getByRole("dialog") };
+	const { rerender } = render(dialog);
+	return {
+		user: userEvent.setup(),
+		dialog: screen.getByRole("dialog"),
+		// A new element, so React draws it again although nothing changed.
+		rerender: () => rerender(cloneElement(dialog)),
+	};
 }
 
 const button = (name: string) => screen.getByRole("button", { name });
@@ -178,6 +185,16 @@ describe("D3 copies", () => {
 		await user.click(button("Copiar código"));
 		expect(await screen.findByText(COPY_FALLBACK)).toBeInTheDocument();
 		expect(window.getSelection()?.toString()).toBe("K7M-3QX");
+	});
+
+	it("the box of the message takes the focus once, not each time the table changes", async () => {
+		copyTextMock.mockResolvedValue(false);
+		const { user, rerender } = await openWithCode();
+		await user.click(button("Copiar mensagem para Ana"));
+		expect(await screen.findByRole("textbox")).toHaveFocus();
+		button("Cancelar código").focus();
+		rerender();
+		expect(button("Cancelar código")).toHaveFocus();
 	});
 
 	it("shows the message selected with the Ctrl+C hint when the clipboard refuses it", async () => {

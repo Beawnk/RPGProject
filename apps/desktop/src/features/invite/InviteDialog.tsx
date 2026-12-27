@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { focusAndSelect } from "@/lib/focusAndSelect";
 import { formatDayMonth, formatTime } from "@/lib/format";
 import { createInvite, getInvite, revokeInvite } from "@/services/api";
 import { strings } from "@/strings";
@@ -318,10 +319,7 @@ function ActiveInviteView({ invite, tableName, playerCount }: ActiveInviteViewPr
 					readOnly
 					aria-label={s.copyMessage}
 					value={message}
-					ref={(element) => {
-						element?.focus();
-						element?.select();
-					}}
+					ref={focusAndSelect}
 				/>
 			)}
 

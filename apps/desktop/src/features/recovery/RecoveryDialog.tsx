@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmInviteAction } from "@/features/invite/ConfirmInviteAction";
 import { CopyButton } from "@/features/invite/CopyButton";
 import { inviteLink } from "@/features/invite/link";
+import { focusAndSelect } from "@/lib/focusAndSelect";
 import { formatDayMonth, formatTime } from "@/lib/format";
 import { createRecovery, getRecovery, revokeRecovery } from "@/services/api";
 import { strings } from "@/strings";
@@ -315,10 +316,7 @@ function ActiveCode({ recovery, name, tableName }: ActiveCodeProps) {
 					readOnly
 					aria-label={s.copyMessageName(name)}
 					value={message}
-					ref={(element) => {
-						element?.focus();
-						element?.select();
-					}}
+					ref={focusAndSelect}
 				/>
 			)}
 
