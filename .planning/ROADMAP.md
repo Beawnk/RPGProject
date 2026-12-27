@@ -271,6 +271,7 @@ Plans:
   Responder (FEED-11) é a terceira opção, então o menu entra nesta fase.
 
   - Botão "Ir para o fim" na história e na Conversa (autora, 2026-12-27, pedido do amigo no teste): ver "Botão flutuante da lista" em 02.1-UI-SPEC.md.
+  - **Só no celular**, a barra lateral de sessões some e a lista abre por cima do chat com um botão (autora, 2026-12-27): D-13 em 02.1-CONTEXT.md. **Falta a pesquisa de UI**: rodar `/gsd-ui-phase 2.1` antes do `/gsd-plan-phase 2.1`.
 
 **Ao fechar esta fase** (pedido da autora, 2026-12-27): refazer os prints do README com `node scripts/ui-measure.mjs prints` e conferir cada um. Antes, pôr na cena do script (`SCENE`) uma mensagem com ação e fala juntas e uma resposta, para os prints mostrarem o que a fase trouxe. A nota do portfólio usa as mesmas imagens, pelo GitHub.
 

@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 current_phase: 2.1
 current_phase_name: Mensagens em blocos e respostas
 status: planning
-stopped_at: 'Phases 2 and 02.2 complete and published. Next: /gsd-plan-phase 2.1 (UI-SPEC approved, with "Ir para o fim")'
+stopped_at: 'Phases 2 and 02.2 complete and published. Next: /gsd-ui-phase 2.1 (Update: the list of sessions on the phone, D-13), then /gsd-plan-phase 2.1'
 last_updated: "2026-12-27T09:09:09.482Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 02.2 complete, transitioned to Phase 2.1
@@ -276,5 +276,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-27T07:53:41.663Z
-Stopped at: Phases 2 and 02.2 complete and published. Next: /gsd-plan-phase 2.1 (UI-SPEC approved, with "Ir para o fim")
+Stopped at: Phases 2 and 02.2 complete and published. Next: /gsd-ui-phase 2.1 (Update: the list of sessions on the phone, D-13), then /gsd-plan-phase 2.1
 Resume file: .planning/phases/02.1-mensagens-em-blocos-e-respostas/02.1-UI-SPEC.md
