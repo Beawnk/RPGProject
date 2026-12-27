@@ -3,11 +3,11 @@ gsd_state_version: 1.0
 current_phase: 2.1
 current_phase_name: Mensagens em blocos e respostas
 status: planning
-stopped_at: "Phase 2.1 UI-SPEC approved, with the sessions on the phone (D-13). Next: /gsd-plan-phase 2.1"
-last_updated: "2026-12-27T09:55:30.823Z"
+stopped_at: "gsd-ui-phase 2.1 (Update) in progress: UI-SPEC revised with the author's L and M (D-14 stars, D-15 error text), gsd-ui-checker running on it. Left: (1) apply the checker's result; (2) step 9.5 of ui-phase.md, asking the author (kinds and states of the title, the list of sessions, the composer, 'Ir para o fim' and the stars; do not skip it); (3) ask her: the dot at 95% 13% behind the small moon in Minhas mesas (520 to 1151px), the text 'Não dá mais para responder a essa mensagem', and the three details she has not confirmed (word 'encerrada' leaves under 384px, table's full name in the list, GM's lantern above the footer); (4) point 02.2-UI-SPEC.md lines 22, 55, 388, 392, 399, 419, 449, 463 and 559 to 02.1 autora L. Then /gsd-plan-phase 2.1"
+last_updated: "2026-12-27T10:17:12.931Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 02.2 complete, transitioned to Phase 2.1
-state_head: fb6ce08265f313011eb3ea0b9c22ee793f7aecf3
+state_head: 3ba562623c203182a96b7f2b8e69f08775443f42
 progress:
   total_phases: 10
   completed_phases: 3
@@ -275,6 +275,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-27T09:55:29.996Z
-Stopped at: Phase 2.1 UI-SPEC approved, with the sessions on the phone (D-13). Next: /gsd-plan-phase 2.1
+Last session: 2026-12-27T10:17:12.002Z
+Stopped at: gsd-ui-phase 2.1 (Update) in progress: UI-SPEC revised with the author's L and M (D-14 stars, D-15 error text), gsd-ui-checker running on it. Left: (1) apply the checker's result; (2) step 9.5 of ui-phase.md, asking the author (kinds and states of the title, the list of sessions, the composer, 'Ir para o fim' and the stars; do not skip it); (3) ask her: the dot at 95% 13% behind the small moon in Minhas mesas (520 to 1151px), the text 'Não dá mais para responder a essa mensagem', and the three details she has not confirmed (word 'encerrada' leaves under 384px, table's full name in the list, GM's lantern above the footer); (4) point 02.2-UI-SPEC.md lines 22, 55, 388, 392, 399, 419, 449, 463 and 559 to 02.1 autora L. Then /gsd-plan-phase 2.1
 Resume file: .planning/phases/02.1-mensagens-em-blocos-e-respostas/02.1-UI-SPEC.md
