@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 current_phase: 02.2
 current_phase_name: visual-padrao-estrelas
 status: executing
-stopped_at: 'UI decisions of the GM tabs (02.2-UI-SPEC.md, "Abas do mestre") and of "Ir para o fim" (02.1-UI-SPEC.md) written on 2026-12-27. Next: build the GM tabs (gaps 8d and 8e of 02.2-UAT.md)'
+stopped_at: "All five gaps of 02.2-UAT.md fixed (2026-12-27), not pushed nor deployed. Next: publish with the author's approval, her look at the result, then the end-of-phase steps of 2.2 and 2"
 last_updated: "2026-12-27T07:53:41.663Z"
 last_activity: 2026-12-27
 last_activity_desc: Two-computer test answered; Phase 2.2 has five visual gaps
@@ -225,7 +225,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
   - Progress: wave 1 (01) closed on 2026-12-25, tracer approved by the author; wave 2 (02) closed on 2026-12-25; wave 3 (03, 04, 05) closed on 2026-12-25; wave 4 (06, 07) closed on 2026-12-25; wave 5 (08) closed on 2026-12-26; wave 6 (09, 10) closed on 2026-12-26; wave 7 (11) closed on 2026-12-26; next is wave 8: (12) Sonnet.
   - Wave 1 (01) Opus; wave 2 (02) Sonnet; wave 3 (03, 04, 05) Sonnet; wave 4 (06) Opus and (07) Sonnet; wave 5 (08) Sonnet; wave 6 (09) Opus and (10) Sonnet; wave 7 (11) Sonnet; wave 8 (12) Sonnet.
 - [Phase 2]: all 16 plans done; the two-computer test passed on 2026-12-27 (02-16-SUMMARY.md). Left to close the phase: the end-of-phase steps of execute-phase (code review of plans 02-10 to 02-16, regression gate, gsd-verifier, security gate).
-- [Phase 2.2]: all 12 plans done; look approved. Gaps 8a, 8b and 8c of 02.2-UAT.md were fixed on 2026-12-27 (not pushed nor deployed; the author has not seen them yet). Two gaps keep PLAT-09 open, 8d and 8e (GM tabs): the author chose the look on 2026-12-27 and they are ready to build. Then the end-of-phase steps.
+- [Phase 2.2]: all 12 plans done; look approved. The five gaps of 02.2-UAT.md were fixed on 2026-12-27, not pushed nor deployed. PLAT-09 stays open until the author sees them in the app. Then the end-of-phase steps.
 - [Tests with the friend]: he only wants to play for real after v1 (accounts and sheets are required for him), and is glad to keep testing. He sees no point in testing what is about to be replaced, such as seat recovery. He is not a beginner: the beginner check of the next phases needs somebody else.
 - [Phase 2.1]: UI-SPEC approved; its colors, font and preview were updated in 02.2-10, and the author approved the preview on 2026-12-26 (02.1-UI-PREVIEW.html). Phase 3 context is gathered (03-CONTEXT.md).
 - [Phase 2.2]: plan-checker warnings, plans left as they are (author's rule: replan only for blockers); pass them to the executors:
@@ -254,6 +254,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
 | 10 | No toque, segurar a mensagem mostra as opções dela (lápis e futuras); dica Editar não fica presa depois de editar | 2026-12-24 | d34c7e9 | — |
 | 11 | Copiar texto da mensagem no toque, ao lado do lápis | 2026-12-24 | 2a9f95f | — |
 | 12 | Ajustes do teste da Fase 2.2: contorno de foco só ao navegar pelo teclado, folga do botão do trilho e da pílula das abas | 2026-12-27 | ed58b14, 81c8f06, db484d9 | — |
+| 13 | Abas do mestre viram dois botões no estilo do Enviar, alinhados com as mensagens | 2026-12-27 | 8259390 | — |
 
 ### Roadmap Evolution
 
@@ -272,5 +273,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-27T07:53:41.663Z
-Stopped at: UI decisions of the GM tabs (02.2-UI-SPEC.md, "Abas do mestre") and of "Ir para o fim" (02.1-UI-SPEC.md) written on 2026-12-27. Next: build the GM tabs (gaps 8d and 8e of 02.2-UAT.md)
+Stopped at: All five gaps of 02.2-UAT.md fixed (2026-12-27), not pushed nor deployed. Next: publish with the author's approval, her look at the result, then the end-of-phase steps of 2.2 and 2
 Resume file: .planning/phases/02.2-visual-padrao-estrelas/02.2-UAT.md
