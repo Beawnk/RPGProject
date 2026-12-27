@@ -308,6 +308,20 @@ describe("retrying a save (UI-SPEC Edição no lugar)", () => {
 	});
 });
 
+describe("giving up on an edit whose answer was lost", () => {
+	it("the original text can be saved over the edit that arrived", async () => {
+		const { receive, user } = setup();
+		await user.click(pencils()[0]!);
+		const original = (box() as HTMLTextAreaElement).value;
+		fill("Abro a janela.");
+		await user.click(save());
+		receive(makeEdit(5, mine, "Abro a janela."));
+		await act(async () => saves[0]!.reject(new ApiError("network")));
+		fill(original);
+		expect(save()).toBeEnabled();
+	});
+});
+
 describe("one edit at a time (UI-SPEC Edição no lugar)", () => {
 	const second = said(5, "Entro devagar.");
 	const talk = makeEvent({

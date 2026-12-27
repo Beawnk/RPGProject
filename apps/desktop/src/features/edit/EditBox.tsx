@@ -72,10 +72,13 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 		!sending &&
 		((refused && refusedRevision === chaptersRevision) ||
 			editRefusal({ original: event, seatId: event.seatId, chapters }) === "chapter_closed");
-	const nothingToCopy =
-		counter.count === 0 || !isChanged(editing) || normalizeText(text) === event.body;
+	const sameAsNow = normalizeText(text) === event.body;
+	const nothingToCopy = counter.count === 0 || !isChanged(editing) || sameAsNow;
 	const empty = counter.count === 0 && !closed;
-	const canSave = online && counter.sendable && isChanged(editing) && !sending && !closed;
+	// Also against what the message says now: a save whose answer was lost may have changed it, and
+	// then the text of the beginning is a change too.
+	const changes = isChanged(editing) || !sameAsNow;
+	const canSave = online && counter.sendable && changes && !sending && !closed;
 
 	// Only from its own pencil: a box drawn again (another tab, the Sheet) takes no focus.
 	useEffect(() => {
