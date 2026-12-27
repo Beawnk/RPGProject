@@ -18,10 +18,12 @@ const s = strings.chapterList;
 
 /**
  * The button keeps its 44px, which reach the frame of the rail, and the background is drawn
- * smaller, 4px away from the frame (G-02.2-8a): both have the frame color and would join.
+ * smaller, 4px away from the frame (G-02.2-8a): both have the frame color and would join. The half
+ * pixel is because the rail is 43px wide inside the frame and the button is centered in it: without
+ * it the browser rounds the background to one side.
  */
 const BACKGROUND =
-	"relative isolate before:absolute before:inset-x-1 before:inset-y-0.5 before:-z-10 before:rounded-(--radius-control) group-hover/rail:before:bg-frame hover:bg-transparent hover:before:bg-frame";
+	"relative isolate before:absolute before:inset-x-[4.5px] before:inset-y-0.5 before:-z-10 before:rounded-(--radius-control) group-hover/rail:before:bg-frame hover:bg-transparent hover:before:bg-frame";
 
 /** Focuses the row of the session on screen; false when the list has none. */
 function focusRow(list: HTMLElement | null): boolean {
