@@ -3,10 +3,10 @@ gsd_state_version: 1.0
 current_phase: 02.2
 current_phase_name: visual-padrao-estrelas
 status: executing
-stopped_at: "02.2-12: tasks 1 and 2 done (pushed, deployed, CI green on 2026-12-26); task 3 waits for the author (two-computer test, items 1 to 8). The Phase 2 test (02-16 task 3, blocks 4, 5, 7 and 8) is also still open"
-last_updated: "2026-12-26T06:28:14.698Z"
-last_activity: 2026-12-26
-last_activity_desc: Phase 02.2 execution started
+stopped_at: "02.2-12 and 02-16 closed with the answers of the two-computer test (2026-12-27). Next: fix gaps 8a, 8b and 8c of 02.2-UAT.md"
+last_updated: "2026-12-27T07:53:41.663Z"
+last_activity: 2026-12-27
+last_activity_desc: Two-computer test answered; Phase 2.2 has five visual gaps
 state_head: 1ac35229925592c313602d6d928fbd9cd623f351
 progress:
   total_phases: 10
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 
 Phase: 02.2 (visual-padrao-estrelas) — EXECUTING
 Plan: 12 of 12
-Status: Executing Phase 02.2
-Last activity: 2026-12-26 — Phase 02.2 execution started
+Status: Plans done, gaps to fix (02.2-UAT.md)
+Last activity: 2026-12-27 — Two-computer test answered; Phase 2.2 has five visual gaps
 
 Progress: [█░░░░░░░░░] 10% (1 of 7 phases; 11/11 plans of the planned phases)
 
@@ -211,16 +211,22 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None yet.
+From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`); the phases are suggestions, not confirmed by the author:
+
+- Botão para voltar à última mensagem: Phase 2.1, together with the UI research of the GM tabs.
+- Nomes iguais na mesa e trocar o nome dentro dela: Phase 3.1; the author still has to choose.
+- Mestre remove jogador e renomeia a mesa: Phase 3.1; in no phase nor requirement before.
+- Busca de mensagens: after v1 (SEED-006).
 
 ### Blockers/Concerns
 
 - [Phase 2]: REVIEW IN-03 (inbound frames) is closed by 02-05; revisit any other open IN-* finding that touches the feed before the phase ends.
-- [Phase 2]: Reconnect tuning (2 missed pongs + 3 s grace) is unobserved on a flaky network with a second player; check it in the next two-person test.
 - [Phase 2.2]: execution runs ONE WAVE PER SESSION (author, 2026-12-25): run `/gsd-execute-phase 2.2 --wave N`, then stop so she can /clear and switch /model before the next wave. Executors inherit the session's model. Model per wave (from each PLAN.md, "Model recommendation"):
   - Progress: wave 1 (01) closed on 2026-12-25, tracer approved by the author; wave 2 (02) closed on 2026-12-25; wave 3 (03, 04, 05) closed on 2026-12-25; wave 4 (06, 07) closed on 2026-12-25; wave 5 (08) closed on 2026-12-26; wave 6 (09, 10) closed on 2026-12-26; wave 7 (11) closed on 2026-12-26; next is wave 8: (12) Sonnet.
   - Wave 1 (01) Opus; wave 2 (02) Sonnet; wave 3 (03, 04, 05) Sonnet; wave 4 (06) Opus and (07) Sonnet; wave 5 (08) Sonnet; wave 6 (09) Opus and (10) Sonnet; wave 7 (11) Sonnet; wave 8 (12) Sonnet.
-- [Phase 2]: 02-16 task 3 still waits for the author (two-computer test, blocks 4, 5, 7 and 8 of the script, see 02-feed-completo-e-segredos-por-assento/.continue-here.md). Kept here because state.record-session overwrites "Stopped at".
+- [Phase 2]: all 16 plans done; the two-computer test passed on 2026-12-27 (02-16-SUMMARY.md). Left to close the phase: the end-of-phase steps of execute-phase (code review of plans 02-10 to 02-16, regression gate, gsd-verifier, security gate).
+- [Phase 2.2]: all 12 plans done; look approved. Five gaps in 02.2-UAT.md keep PLAT-09 open: 8a (rail button), 8b (focus ring on Shift) and 8c (pill of the column tabs) are small fixes; 8d and 8e (GM tabs) wait for the UI research the author asked for, to be done with the revision of the 2.1 UI-SPEC. Then the end-of-phase steps.
+- [Tests with the friend]: he only wants to play for real after v1 (accounts and sheets are required for him), and is glad to keep testing. He sees no point in testing what is about to be replaced, such as seat recovery. He is not a beginner: the beginner check of the next phases needs somebody else.
 - [Phase 2.1]: UI-SPEC approved; its colors, font and preview were updated in 02.2-10, and the author approved the preview on 2026-12-26 (02.1-UI-PREVIEW.html). Phase 3 context is gathered (03-CONTEXT.md).
 - [Phase 2.2]: plan-checker warnings, plans left as they are (author's rule: replan only for blockers); pass them to the executors:
   - 02.2-06 Task 1 leaves apps/desktop/src/routes/TableScreen.test.tsx failing until Task 2 (menu label, ⋯ shown to everybody): update that file in Task 1 and run it in its verify.
@@ -264,6 +270,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-26T06:28:14.408Z
-Stopped at: 02.2-12: tasks 1 and 2 done (pushed, deployed, CI green on 2026-12-26); task 3 waits for the author (two-computer test, items 1 to 8). The Phase 2 test (02-16 task 3, blocks 4, 5, 7 and 8) is also still open
-Resume file: .planning/phases/02.2-visual-padrao-estrelas/.continue-here.md
+Last session: 2026-12-27T07:53:41.663Z
+Stopped at: 02.2-12 and 02-16 closed with the answers of the two-computer test (2026-12-27). Next: fix gaps 8a, 8b and 8c of 02.2-UAT.md
+Resume file: .planning/phases/02.2-visual-padrao-estrelas/02.2-UAT.md

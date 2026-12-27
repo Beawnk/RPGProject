@@ -116,7 +116,7 @@ Plans:
   4. Depois de derrubar a rede, suspender o notebook ou reiniciar o servidor no meio da conversa, o app recupera tudo o que perdeu, sem mensagem duplicada nem pulada.
   5. Teste em dois computadores: um participante iniciante recupera, sem ajuda, o próprio assento no segundo computador com o convite de recuperação gerado pelo mestre.
 
-**Plans**: 15/16 plans executed
+**Plans**: 16/16 plans executed
 
 Plans:
 **Wave 1**
@@ -181,7 +181,7 @@ Plans:
 
 **Wave 16** *(blocked on Wave 15 completion)*
 
-- [ ] 02-16-PLAN.md — Smoke completo, aprovação da autora para publicar e teste em dois computadores com um iniciante
+- [x] 02-16-PLAN.md — Smoke completo, aprovação da autora para publicar e teste em dois computadores com um iniciante
 
 **UI hint**: yes
 **Foundations**: single `visibleTo(record, seat)` chokepoint on every outbound path (fan-out, catch-up, reads), automated player-payload leak test in CI, catch-up by `headSeq` (never by seq gaps), server-side read cursor per seat.
@@ -201,7 +201,7 @@ Plans:
   5. Todo texto tem contraste mínimo de 4,5:1, inclusive por cima da serra com o feed cheio, e rolar o feed continua fluido num computador fraco com os enfeites ligados.
   6. Teste em dois computadores: um amigo encontra a opção e desliga os enfeites sem ajuda.
 
-**Plans:** 11/12 plans executed
+**Plans:** 12/12 plans executed
 
 Plans:
 
@@ -239,7 +239,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 02.2-12-PLAN.md — Conferência geral, publicação com aprovação e teste em dois computadores
+- [x] 02.2-12-PLAN.md — Conferência geral, publicação com aprovação e teste em dois computadores
 
 **UI hint**: yes
 **Referência**: `.planning/sketches/001-paleta-e-formato/index.html` (abre em Estrelas + Vela; "Estrelas sem enfeites" é o tema com a opção desligada). Decisões em `SEED-004`.
@@ -394,8 +394,8 @@ Phases execute in this order (2.2 comes before 2.1 by the author's decision, 202
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
-| 2. Feed completo e segredos por assento | 15/16 | In Progress|  |
-| 2.2. Visual padrão Estrelas | 11/12 | In Progress|  |
+| 2. Feed completo e segredos por assento | 16/16 | In Progress|  |
+| 2.2. Visual padrão Estrelas | 12/12 | In Progress|  |
 | 2.1. Mensagens em blocos e respostas | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |

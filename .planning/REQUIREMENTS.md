@@ -13,8 +13,8 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **ACCS-02**: Mestre convida amigos por link ou código; o convite expira e pode ser revogado
 - [x] **ACCS-03**: Amigo entra na mesa só com um nome de exibição, sem cadastro de e-mail e senha *(substituído pelo ACCS-08 na Phase 3.1, decisão da autora em 2026-12-17: conta obrigatória; vale até a Phase 3.1 entrar)*
 - [x] **ACCS-04**: Participante continua com a mesma identidade depois de fechar e reabrir o app (token do aparelho guardado no cofre do sistema)
-- [ ] **ACCS-05**: Participante recupera o próprio assento em outro aparelho com um convite de recuperação gerado pelo mestre
-- [ ] **ACCS-06**: Cada participante ocupa um assento com papel (mestre ou jogador), e o servidor só envia a cada assento o que ele pode ver
+- [x] **ACCS-05**: Participante recupera o próprio assento em outro aparelho com um convite de recuperação gerado pelo mestre
+- [x] **ACCS-06**: Cada participante ocupa um assento com papel (mestre ou jogador), e o servidor só envia a cada assento o que ele pode ver
 - [x] **ACCS-07**: Participantes veem quem está online na mesa
 - [ ] **ACCS-08**: Para entrar no app a pessoa cria uma conta com e-mail e senha (cadastro, entrar, sair, esqueci a senha)
 - [ ] **ACCS-09**: A pessoa também pode entrar com Discord ou com Google, ligados à mesma conta
@@ -26,7 +26,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **FEED-01**: Mestre publica narração no feed da sessão
 - [x] **FEED-02**: Jogador publica ação ou fala da personagem
 - [x] **FEED-03**: Qualquer participante escreve fora da personagem (OOC), com visual mais discreto e fora do diário
-- [ ] **FEED-04**: Qualquer participante sussurra para um ou mais participantes; só eles e o mestre veem a mensagem (ampliado pela autora na discussão da Fase 2, 2026-12-17; antes: só mestre para um jogador)
+- [x] **FEED-04**: Qualquer participante sussurra para um ou mais participantes; só eles e o mestre veem a mensagem (ampliado pela autora na discussão da Fase 2, 2026-12-17; antes: só mestre para um jogador)
 - [x] **FEED-05**: Autor edita a própria mensagem de texto, que fica marcada como editada; rolagens não podem ser editadas nem apagadas
 - [x] **FEED-06**: Mestre abre e encerra sessões (capítulos), que podem durar vários dias
 - [x] **FEED-07**: Mensagens novas aparecem para todos os conectados sem recarregar
@@ -167,8 +167,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACCS-02 | Phase 1 | Complete |
 | ACCS-03 | Phase 1 | Complete |
 | ACCS-04 | Phase 1 | Complete |
-| ACCS-05 | Phase 2 | Pending |
-| ACCS-06 | Phase 2 | Pending |
+| ACCS-05 | Phase 2 | Complete |
+| ACCS-06 | Phase 2 | Complete |
 | ACCS-07 | Phase 1 | Complete |
 | ACCS-08 | Phase 3.1 | Pending |
 | ACCS-09 | Phase 3.1 | Pending |
@@ -177,7 +177,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FEED-01 | Phase 1 | Complete |
 | FEED-02 | Phase 1 | Complete |
 | FEED-03 | Phase 2 | Complete |
-| FEED-04 | Phase 2 | Pending |
+| FEED-04 | Phase 2 | Complete |
 | FEED-05 | Phase 2 | Complete |
 | FEED-06 | Phase 2 | Complete |
 | FEED-07 | Phase 1 | Complete |
