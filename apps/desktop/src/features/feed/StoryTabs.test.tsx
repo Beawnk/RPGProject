@@ -7,7 +7,13 @@ import { platform } from "@/platform";
 import { getChapterPage } from "@/services/api";
 import { markWhispersSeen } from "@/services/prefs";
 import { makeStore } from "@/store/store";
-import { chaptersUpdated, eventsReceived, showChapter, snapshotLoaded } from "@/store/tableSlice";
+import {
+	chaptersUpdated,
+	eventsReceived,
+	presenceChanged,
+	showChapter,
+	snapshotLoaded,
+} from "@/store/tableSlice";
 import { FeedList } from "./FeedList";
 import { StoryTabs } from "./StoryTabs";
 import {
@@ -24,6 +30,18 @@ import { fakeListLayout, ROW } from "@/test/listLayout";
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
 	return { ...actual, getChapterPage: vi.fn() };
+});
+
+/** How many times a compact line was drawn (the line itself is the real one). */
+const lines = vi.hoisted(() => ({ drawn: 0 }));
+vi.mock("./WhisperLine", async (importOriginal) => {
+	const { WhisperLine } = await importOriginal<typeof import("./WhisperLine")>();
+	return {
+		WhisperLine: (props: Parameters<typeof WhisperLine>[0]) => {
+			lines.drawn += 1;
+			return <WhisperLine {...props} />;
+		},
+	};
 });
 
 const getChapterPageMock = vi.mocked(getChapterPage);
@@ -142,6 +160,13 @@ describe("StoryTabs, the GM's 'História' (UI-SPEC Abas História | Sussurros)",
 	it("says no count for a single whisper", () => {
 		setup([whisper(1, "lucas", ["marina"])]);
 		expect(line()).toHaveTextContent("Lucas e Marina estão sussurrando ·Ver");
+	});
+
+	it("is not drawn again when nothing in it changed", () => {
+		const store = setup();
+		lines.drawn = 0;
+		act(() => void store.dispatch(presenceChanged({ tableId: TABLE_ID, online: ["lucas"] })));
+		expect(lines.drawn).toBe(0);
 	});
 
 	it("a whisper that joins the line counts, is news to whoever scrolled up, and keeps the focus on 'Ver'", () => {

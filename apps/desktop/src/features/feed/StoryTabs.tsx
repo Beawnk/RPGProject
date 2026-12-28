@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { storyTabChosen, type StoryTab } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -39,9 +39,19 @@ export function StoryTabs({
 	const [jumpTo, setJumpTo] = useState<number | null>(null);
 	const { unseen, markSeen } = useSeenWhispers();
 
-	if (!isGm) return children({ view: "all" });
+	const choose = useCallback(
+		(chosen: StoryTab) => dispatch(storyTabChosen({ tableId, tab: chosen })),
+		[dispatch, tableId],
+	);
+	const viewWhisper = useCallback(
+		(seq: number) => {
+			setJumpTo(seq);
+			choose("whispers");
+		},
+		[choose],
+	);
 
-	const choose = (chosen: StoryTab) => dispatch(storyTabChosen({ tableId, tab: chosen }));
+	if (!isGm) return children({ view: "all" });
 
 	return (
 		<Tabs
@@ -80,13 +90,7 @@ export function StoryTabs({
 				<div aria-hidden="true" className="invisible h-0 shrink-0 overflow-y-scroll" />
 			</div>
 			<TabsContent value="story" className="flex min-h-0 flex-col">
-				{children({
-					view: "story",
-					onViewWhisper: (seq) => {
-						setJumpTo(seq);
-						choose("whispers");
-					},
-				})}
+				{children({ view: "story", onViewWhisper: viewWhisper })}
 			</TabsContent>
 			<TabsContent value="whispers" className="flex min-h-0 flex-col">
 				{children({

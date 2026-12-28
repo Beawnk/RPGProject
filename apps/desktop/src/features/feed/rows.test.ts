@@ -6,6 +6,7 @@ import {
 	hasConversationMessages,
 	hasStoryMessages,
 	rowAuthor,
+	sameMessage,
 	type FeedRow,
 } from "./rows";
 import { isNearBottom } from "./scroll";
@@ -355,5 +356,36 @@ describe("isNearBottom (80px threshold)", () => {
 
 	it("is true when the content is shorter than the column", () => {
 		expect(isNearBottom(0, 400, 300)).toBe(true);
+	});
+});
+
+describe("sameMessage (what is drawn again)", () => {
+	const said = event(3, "narration", "gm", at(2026, 12, 28));
+	const other = event(4, "narration", "gm", at(2026, 12, 28));
+	/** Message 3 as buildFeedRows reads it out of these events, always a new object. */
+	const read = (...events: TableEvent[]) => {
+		const rows = buildFeedRows(makePage(events), null, seats, at(2026, 12, 28));
+		const row = rows.find((one) => one.kind === "event" && one.event.seq === 3);
+		if (row?.kind !== "event") throw new Error("no message 3");
+		return row;
+	};
+
+	it("the same message read again, edited or not, is the same", () => {
+		expect(read(said).event).not.toBe(read(said, other).event);
+		expect(sameMessage(read(said), read(said, other))).toBe(true);
+		const edit = makeEdit(5, said, "A porta bate.");
+		expect(sameMessage(read(said, edit), read(said, other, edit))).toBe(true);
+	});
+
+	it("an edit, a newer edit or another name of the author is not", () => {
+		const edit = makeEdit(5, said, "A porta bate.");
+		const newer = makeEdit(6, said, "A porta bate de novo.");
+		expect(sameMessage(read(said), read(said, edit))).toBe(false);
+		expect(sameMessage(read(said, edit), read(said, newer))).toBe(false);
+		expect(sameMessage(read(said), { ...read(said), authorName: "Bianca" })).toBe(false);
+	});
+
+	it("a copy read again from the server is drawn: its quote may say something else", () => {
+		expect(sameMessage(read(said), read(structuredClone(said)))).toBe(false);
 	});
 });

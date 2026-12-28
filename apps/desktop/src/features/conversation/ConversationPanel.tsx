@@ -1,17 +1,17 @@
+import { useMemo } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsEditingIn } from "@/features/edit/editing";
-import { DayDivider } from "@/features/feed/DayDivider";
 import { FloatingButton } from "@/features/feed/FloatingButton";
 import { PageEdge } from "@/features/feed/PageEdge";
 import { buildFeedRows, hasConversationMessages, rowAuthor } from "@/features/feed/rows";
-import { ROW_ATTRIBUTE, useFeedPaging } from "@/features/feed/useFeedPaging";
+import { useFeedPaging } from "@/features/feed/useFeedPaging";
 import { useFeedScroll } from "@/features/feed/useFeedScroll";
 import { useNow } from "@/features/feed/useNow";
 import { useAppSelector } from "@/store/hooks";
 import { listOpening } from "@/store/tableSlice";
 import { strings } from "@/strings";
 import { ConversationComposer } from "./ConversationComposer";
-import { ConversationItem } from "./ConversationItem";
+import { ConversationRows } from "./ConversationRows";
 import { useConversationRead } from "./useConversationRead";
 
 const s = strings.conversation;
@@ -26,7 +26,10 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 	const opening = useAppSelector((state) => listOpening(state.table, "conversation"));
 	const { conversation } = feed;
 	const now = useNow();
-	const rows = conversation ? buildFeedRows(conversation, null, seats, now) : [];
+	const rows = useMemo(
+		() => (conversation ? buildFeedRows(conversation, null, seats, now) : []),
+		[conversation, seats, now],
+	);
 	const last = rows.at(-1);
 	const scroll = useFeedScroll({
 		lastRowKey: last?.key ?? null,
@@ -58,15 +61,7 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 					<div className="flex flex-col gap-2 p-4">
 						{conversation === null && <ConversationSkeleton />}
 						<PageEdge direction="older" status={paging.older} onRetry={paging.retryOlder} />
-						{rows.map((row) =>
-							row.kind === "day" ? (
-								<DayDivider key={row.key} label={row.label} />
-							) : row.kind === "event" ? (
-								<div key={row.key} {...{ [ROW_ATTRIBUTE]: row.key }}>
-									<ConversationItem event={row.event} authorName={row.authorName} />
-								</div>
-							) : null,
-						)}
+						<ConversationRows rows={rows} />
 						{conversation && !hasConversationMessages(conversation) && (
 							<section className="flex flex-col items-center gap-4 py-12 text-center">
 								<h2 className="text-xl font-semibold">{s.emptyTitle}</h2>

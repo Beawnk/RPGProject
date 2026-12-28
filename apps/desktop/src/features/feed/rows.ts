@@ -109,6 +109,21 @@ export function buildFeedRows(
 	return rows;
 }
 
+/** What a row shows of a message. */
+type DrawnMessage = { event: CurrentEvent; authorName: string };
+
+/**
+ * Whether two readings of a message draw the same: buildFeedRows makes its events anew every time.
+ * What was written never changes, so an edited message says something else only with another edit.
+ */
+export function sameMessage(a: DrawnMessage, b: DrawnMessage): boolean {
+	if (a.authorName !== b.authorName) return false;
+	const keys = Object.keys(a.event) as (keyof CurrentEvent)[];
+	return keys.every(
+		(key) => a.event[key] === b.event[key] || (key === "blocks" && a.event.latestEditSeq !== null),
+	);
+}
+
 /**
  * UI-SPEC "Contador na aba": the whispers between players, among the loaded messages, that are
  * neither up to `through` nor one of the `seqs` already seen. The edit of a whisper is not

@@ -40,6 +40,18 @@ vi.mock("@/services/api", async (importOriginal) => {
 	};
 });
 
+/** The seq of each row drawn, every time it is drawn (the rows themselves are the real ones). */
+const drawn = vi.hoisted(() => [] as number[]);
+vi.mock("./ConversationItem", async (importOriginal) => {
+	const { ConversationItem } = await importOriginal<typeof import("./ConversationItem")>();
+	return {
+		ConversationItem: (props: Parameters<typeof ConversationItem>[0]) => {
+			drawn.push(props.event.seq);
+			return <ConversationItem {...props} />;
+		},
+	};
+});
+
 const getConversationPageMock = vi.mocked(getConversationPage);
 const markReadMock = vi.mocked(markConversationRead);
 /** Page requests the test answers by hand, in the order they were made. */
@@ -300,6 +312,21 @@ describe("'Ir para o fim' in the Conversa (UI-SPEC Botão flutuante da lista)", 
 		expect(conversation()).toHaveFocus();
 		// Its end is always loaded: nothing is asked of the server.
 		expect(getConversationPageMock).not.toHaveBeenCalled();
+	});
+
+	it("the scroll draws no message again, and a new one draws only itself", async () => {
+		const store = setup(talk);
+		drawn.length = 0;
+		scrollTo(END_OF_LIST - 81);
+		scrollTo(0);
+		await userEvent.setup().click(button("Ir para o fim")!);
+		scrollTo(END_OF_LIST);
+		expect(drawn).toEqual([]);
+		act(() => {
+			const events = [outside(30, "ooc", "p1", "Alguém aí?")];
+			store.dispatch(eventsReceived({ tableId: TABLE_ID, events }));
+		});
+		expect(new Set(drawn)).toEqual(new Set([30]));
 	});
 
 	it("a message of somebody else turns it into 'Novas mensagens'", async () => {

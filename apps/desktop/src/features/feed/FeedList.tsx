@@ -1,30 +1,25 @@
 import { can } from "@rpg/core";
-import { cn } from "cn";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { listOpening, loadStoryEnd, storyEndCancelled } from "@/store/tableSlice";
 import { strings } from "@/strings";
-import { DayDivider } from "./DayDivider";
 import { EmptyFeed } from "./EmptyFeed";
-import { FeedItem } from "./FeedItem";
+import { FeedRows } from "./FeedRows";
 import { FloatingButton } from "./FloatingButton";
 import { PageEdge } from "./PageEdge";
 import { buildFeedRows, hasStoryMessages, rowAuthor } from "./rows";
-import { SystemLine } from "./SystemLine";
-import { formatDayMonthTime } from "@/lib/format";
 import { useIsEditingIn } from "@/features/edit/editing";
 import type { SeenAddition } from "@/services/prefs";
-import { ROW_ATTRIBUTE, useFeedPaging } from "./useFeedPaging";
+import { useFeedPaging } from "./useFeedPaging";
 import { useFeedScroll } from "./useFeedScroll";
 import { useJumpToMessage } from "./useJumpToMessage";
 import { useNow } from "./useNow";
 import { useMarkSeenAtEnd } from "./useSeenWhispers";
-import { WhisperLine } from "./WhisperLine";
 
 /** How one of the GM's tabs draws the feed (StoryTabs); nothing of it for a player. */
 export interface FeedViewProps {
 	view?: "all" | "story" | "whispers";
-	/** "story": "Ver" of a compact line, with its first whisper. */
+	/** "story": "Ver" of a compact line, with its first whisper. Always the same function (FeedRows). */
 	onViewWhisper?: (seq: number) => void;
 	/** "whispers": the whisper to open on, read when the list mounts. */
 	jumpTo?: number | null;
@@ -60,18 +55,22 @@ export function FeedList({
 	const now = useNow();
 	const mySeat = seats.find((seat) => seat.id === mySeatId);
 
-	const rows =
-		story && chapter
-			? buildFeedRows(
-					story,
-					chapter,
-					seats,
-					now,
-					view === "story" && mySeat
-						? { view, viewer: mySeat }
-						: { view: view === "whispers" ? view : "all" },
-				)
-			: [];
+	// The scroll and everything else that draws this list again leave the rows as they are.
+	const rows = useMemo(
+		() =>
+			story && chapter
+				? buildFeedRows(
+						story,
+						chapter,
+						seats,
+						now,
+						view === "story" && mySeat
+							? { view, viewer: mySeat }
+							: { view: view === "whispers" ? view : "all" },
+					)
+				: [],
+		[story, chapter, seats, now, view, mySeat],
+	);
 	/** UI-SPEC: said only once nothing before nor after could still hold a whisper. */
 	const noWhispers =
 		view === "whispers" &&
@@ -141,41 +140,7 @@ export function FeedList({
 			>
 				<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">
 					<PageEdge direction="older" status={paging.older} onRetry={paging.retryOlder} />
-					{rows.map((row) =>
-						row.kind === "day" ? (
-							<DayDivider key={row.key} label={row.label} />
-						) : row.kind === "chapterStart" ? (
-							<SystemLine
-								key={row.key}
-								kind="chapterStart"
-								text={strings.feed.chapterStarted(row.number, formatDayMonthTime(row.openedAt))}
-							/>
-						) : row.kind === "whisperGroup" ? (
-							// The React key follows the first whisper (a live one keeps the focus on "Ver");
-							// the reading position follows the newest (see rows.ts).
-							<div key={`whispers-from-${row.seqs[0]}`} {...{ [ROW_ATTRIBUTE]: row.key }}>
-								<WhisperLine
-									names={row.names}
-									count={row.count}
-									onView={() => onViewWhisper?.(row.seqs[0]!)}
-								/>
-							</div>
-						) : (
-							<div
-								key={row.key}
-								{...{ [ROW_ATTRIBUTE]: row.key }}
-								{...(row.event.seq === jump.target && {
-									tabIndex: -1,
-									className: cn(
-										"rounded-lg [&>article]:motion-safe:transition-colors [&>article]:motion-safe:duration-150",
-										jump.lit && "[&>article]:bg-accent",
-									),
-								})}
-							>
-								<FeedItem event={row.event} authorName={row.authorName} />
-							</div>
-						),
-					)}
+					<FeedRows rows={rows} target={jump.target} lit={jump.lit} onViewWhisper={onViewWhisper} />
 					{noWhispers && (
 						<p className="py-12 text-center text-sm text-muted-foreground">
 							{strings.whisper.noneInChapter}

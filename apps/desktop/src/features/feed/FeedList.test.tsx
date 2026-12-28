@@ -9,6 +9,7 @@ import {
 	chaptersUpdated,
 	eventsReceived,
 	feedReloadStarted,
+	presenceChanged,
 	showChapter,
 	snapshotLoaded,
 } from "@/store/tableSlice";
@@ -29,6 +30,18 @@ import { fakeListLayout, ROW, SKELETON, VIEWPORT } from "@/test/listLayout";
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
 	return { ...actual, getInvite: vi.fn(), getChapterPage: vi.fn() };
+});
+
+/** The seq of each message drawn, every time it is drawn (the messages themselves are the real ones). */
+const drawn = vi.hoisted(() => [] as number[]);
+vi.mock("./FeedItem", async (importOriginal) => {
+	const { FeedItem } = await importOriginal<typeof import("./FeedItem")>();
+	return {
+		FeedItem: (props: Parameters<typeof FeedItem>[0]) => {
+			drawn.push(props.event.seq);
+			return <FeedItem {...props} />;
+		},
+	};
 });
 
 const getInviteMock = vi.mocked(getInvite);
@@ -690,6 +703,57 @@ describe("FeedList 'Ir para o fim' (UI-SPEC Botão flutuante da lista)", () => {
 		log().scrollTop = END_OF_LIST - VIEWPORT;
 		receive(store, makeEdit(40, long.at(-1)!, "Uma narração bem mais longa."));
 		expect(button(GO_TO_END)).toBeInTheDocument();
+	});
+});
+
+describe("FeedList draws a message only when it changes (deferred item 02.2-09)", () => {
+	const ROWS = 21;
+	const END_OF_LIST = ROWS * ROW - VIEWPORT;
+	const long = Array.from({ length: ROWS - 2 }, (_, i) => event(i + 3, "narration", "p1"));
+	let layout: ReturnType<typeof fakeListLayout>;
+	beforeEach(() => {
+		layout = fakeListLayout();
+	});
+	afterEach(() => layout.restore());
+
+	/** 19 messages, one of them edited, open at the end; nothing counted yet. */
+	function setupList() {
+		drawn.length = 0;
+		const store = setup("gm", [...long, makeEdit(25, long[4]!, "Outro texto.")]);
+		expect(new Set(drawn).size).toBe(long.length);
+		drawn.length = 0;
+		return store;
+	}
+
+	it("leaving the end, with the button coming, and going back to it draw none", async () => {
+		setupList();
+		scrollReaderTo(END_OF_LIST - 80);
+		scrollReaderTo(END_OF_LIST - 81);
+		scrollReaderTo(0);
+		await userEvent.setup().click(screen.getByRole("button", { name: GO_TO_END }));
+		scrollReaderTo(END_OF_LIST);
+		expect(drawn).toEqual([]);
+	});
+
+	it("a new message draws only itself, at the end or away from it", () => {
+		const store = setupList();
+		receive(store, event(30, "speech", "p1"));
+		expect(new Set(drawn)).toEqual(new Set([30]));
+		scrollReaderTo(0);
+		drawn.length = 0;
+		receive(store, event(31, "speech", "p1"));
+		expect(screen.getByRole("button", { name: NEW_MESSAGES })).toBeInTheDocument();
+		expect(new Set(drawn)).toEqual(new Set([31]));
+	});
+
+	it("an edit draws only its message, and somebody coming online draws none", () => {
+		const store = setupList();
+		receive(store, makeEdit(30, long[4]!, "Mais um texto."));
+		expect(screen.getByText("Mais um texto.")).toBeInTheDocument();
+		expect(new Set(drawn)).toEqual(new Set([long[4]!.seq]));
+		drawn.length = 0;
+		act(() => void store.dispatch(presenceChanged({ tableId: TABLE_ID, online: ["p1"] })));
+		expect(drawn).toEqual([]);
 	});
 });
 
