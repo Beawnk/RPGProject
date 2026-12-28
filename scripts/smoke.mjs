@@ -339,7 +339,7 @@ const together = [
 	...blocksOf("action", uniqueText("Ação junta")),
 	...blocksOf("speech", uniqueText("Fala junta")),
 ];
-await expectStatus(
+const { event: joined } = await expectStatus(
 	"o jogador 1 agir e falar de uma vez",
 	201,
 	"POST",
@@ -448,7 +448,7 @@ ok("nas mesmas quatro leituras, o jogador 2 encontra os avisos públicos e nada 
 
 // 9. Player 1 edits the action; everybody gets the new text and may read both (FEED-05).
 const editedText = uniqueText("Ação corrigida");
-const { event: edit } = await expectStatus(
+await expectStatus(
 	"o jogador 1 editar a ação",
 	201,
 	"POST",
@@ -473,9 +473,51 @@ if (!sameJson(contents, [blocksOf("action", actionText), blocksOf("action", edit
 }
 ok("as versões da mensagem mostram os dois textos, o original e o editado");
 
+// The message of two blocks: an edit sends one text for each, and a version is the whole message
+// (Phase 2.1 D-05).
+const corrected = [
+	...blocksOf("action", uniqueText("Ação junta corrigida")),
+	...blocksOf("speech", uniqueText("Fala junta corrigida")),
+];
+const { event: joinedEdit } = await expectStatus(
+	"o jogador 1 editar a ação com fala",
+	201,
+	"POST",
+	`/api/tables/${tableId}/messages/${joined.seq}/edits`,
+	{
+		token: player1.token,
+		body: { texts: corrected.map((block) => block.text), clientCmdId: newCmdId() },
+	},
+);
+for (const [who, socket] of everybody) {
+	await socket.waitFor(
+		`a edição dos dois blocos chegar para ${who}`,
+		(m) =>
+			m?.type === "events" &&
+			m.events.some(
+				(e) =>
+					e.type === "message.edited" &&
+					e.targetSeq === joined.seq &&
+					sameJson(e.blocks, corrected),
+			),
+	);
+}
+const joinedVersions = await expectStatus(
+	"o jogador 2 abrir as versões da ação com fala",
+	200,
+	"GET",
+	`/api/tables/${tableId}/messages/${joined.seq}/versions`,
+	{ token: player2.token },
+);
+const wholeMessages = joinedVersions.versions?.map((version) => version.blocks);
+if (!sameJson(wholeMessages, [together, corrected])) {
+	fail(`as versões deveriam ser as duas mensagens inteiras: ${JSON.stringify(joinedVersions)}`);
+}
+ok("a edição dos dois blocos chegou a todos e as versões mostram duas mensagens inteiras");
+
 // 10. Player 1 drops; the GM sees the list without them. Only presence sent after the close
 // counts: the GM's first presence (before the players connected) also lacks player 1.
-const cursor = edit.seq;
+const cursor = joinedEdit.seq;
 const left = gmSocket.waitFor(
 	"o jogador 1 sair da lista",
 	(m) => m?.type === "presence" && m.online.includes(gmSeat) && !m.online.includes(seat1),

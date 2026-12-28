@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { CurrentEvent } from "@rpg/core";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { formatFullDateTime, formatTime } from "@/lib/format";
 import { makeStore } from "@/store/store";
 import { chaptersUpdated, seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
@@ -336,6 +337,30 @@ describe("MessageItem with several blocks (FEED-10, Phase 2.1 D-04)", () => {
 		expect(container.querySelectorAll("p.border-dotted")).toHaveLength(2);
 		expect(screen.getAllByText("ação")).toHaveLength(1);
 		expect(screen.queryByText("fala")).toBeNull();
+	});
+
+	it("has the pencil like a message of one block, since each text gets its box", () => {
+		const store = makeStore();
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({
+					mySeatId: "s1",
+					seats: makeSeatList([makeSeat({ id: "s1", role: "player", displayName: "Ana" })]),
+					events: [],
+				}),
+			),
+		);
+		render(
+			<Provider store={store}>
+				<TooltipProvider>
+					<MessageItem
+						event={makeCurrentEvent({ seatId: "s1", blocks: BLOCKS })}
+						authorName="Ana"
+					/>
+				</TooltipProvider>
+			</Provider>,
+		);
+		expect(screen.getByRole("button", { name: "Editar mensagem" })).toBeInTheDocument();
 	});
 
 	it("one block has no hidden name", () => {

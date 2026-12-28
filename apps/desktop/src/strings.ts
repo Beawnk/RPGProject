@@ -470,6 +470,10 @@ export const strings = {
 		button: "Editar mensagem",
 		buttonTooltip: "Editar",
 		boxLabel: "Texto da mensagem",
+		/** A message of two or more blocks has one box for each, and these name them. */
+		groupLabel: "Editar mensagem",
+		actionBoxLabel: (n: number, total: number) => `Texto da ação, bloco ${n} de ${total}`,
+		speechBoxLabel: (n: number, total: number) => `Texto da fala, bloco ${n} de ${total}`,
 		keyHint: "Enter salva · Esc descarta",
 		/** Below the box, instead of a dead button with no reason. */
 		empty: "A mensagem não pode ficar vazia. Para desistir, use Descartar edição.",
@@ -478,7 +482,7 @@ export const strings = {
 		close: "Fechar edição",
 		save: "Salvar edição",
 		saving: "Salvando…",
-		saveError: "Não foi possível salvar a edição. Seu texto continua aqui.",
+		saveError: "Não foi possível salvar a edição.",
 		/** After the time of a message whose text changed, for everybody who received it. */
 		mark: "editada",
 		markLabel: "Mensagem editada. Ver versões",

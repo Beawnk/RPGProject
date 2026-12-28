@@ -181,6 +181,46 @@ describe("VersionsDialog (D6, FEED-05, Phase 2 D-10)", () => {
 		expect(paragraph).toHaveClass("whitespace-pre-wrap", "wrap-anywhere", "text-base");
 	});
 
+	it("each version of two blocks draws them as the feed does, and nothing as HTML", async () => {
+		const together = makeEvent({
+			seq: 3,
+			seatId: "ana",
+			createdAt: at(1),
+			blocks: [
+				{ type: "action", text: "Encosto a mão na <b>porta</b>." },
+				{ type: "speech", text: "Tem alguém aí?" },
+			],
+		});
+		const edit = makeEvent({
+			...together,
+			seq: 5,
+			type: "message.edited",
+			blocks: [together.blocks[0]!, { type: "speech", text: "Quem está aí?" }],
+			createdAt: at(2),
+			targetSeq: 3,
+		});
+		const { user } = setup([together, edit]);
+		await user.click(mark());
+		await answerRead(0, answer(together, edit));
+		const articles = within(dialog()).getAllByRole("article");
+		expect(
+			articles.map((article) => [...article.querySelectorAll("p")].map((p) => p.textContent)),
+		).toEqual([
+			["Encosto a mão na <b>porta</b>.", "Quem está aí?"],
+			["Encosto a mão na <b>porta</b>.", "Tem alguém aí?"],
+		]);
+		for (const article of articles) {
+			const [action, speech] = article.querySelectorAll("p");
+			expect(action).toHaveClass("border-l-2", "border-dotted", "border-feed-action", "italic");
+			expect(speech).toHaveClass("bg-bubble", "rounded-(--radius-bubble)");
+			expect(action!.closest("div.flex-col")).toHaveClass("gap-2");
+			expect(article.querySelector("b")).toBeNull();
+			// No avatar and no label of type above the blocks.
+			expect(within(article).queryByText("ação")).toBeNull();
+			expect(article.querySelector('[data-slot="avatar"]')).toBeNull();
+		}
+	});
+
 	it("a message of the Conversa shows its versions in its own size", async () => {
 		const ooc = makeEvent({ ...mine, type: "ooc", chapterNumber: null });
 		const edit = makeEdit(5, ooc, "Dois.", at(2));

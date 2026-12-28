@@ -34,8 +34,7 @@ export function EditButton({ event }: { event: CurrentEvent }) {
 		}
 		// The box takes the focus from here (EditBox); not every browser focuses a clicked button.
 		button.focus();
-		const text = textsOf(event.blocks).join("\n\n");
-		dispatch(editStarted({ tableId: tableId!, seq: event.seq, text }));
+		dispatch(editStarted({ tableId: tableId!, seq: event.seq, texts: textsOf(event.blocks) }));
 	}
 
 	return (

@@ -179,36 +179,47 @@ describe("composerSlice recipients (FEED-04, D-07)", () => {
 });
 
 describe("composerSlice editing (FEED-05)", () => {
-	const started = editStarted({ tableId: TABLE, seq: 7, text: "Abro a prota." });
+	const started = editStarted({ tableId: TABLE, seq: 7, texts: ["Abro a prota."] });
 
 	it("starts with the text of the message, and one edit takes the place of another", () => {
 		expect(run(started).editing).toEqual({
 			tableId: TABLE,
 			seq: 7,
-			original: "Abro a prota.",
-			text: "Abro a prota.",
+			original: ["Abro a prota."],
+			texts: ["Abro a prota."],
 			pending: null,
 			sendState: "idle",
 		});
-		const { editing } = run(started, editStarted({ tableId: TABLE, seq: 8, text: "Oi" }));
-		expect(editing).toMatchObject({ seq: 8, original: "Oi", text: "Oi" });
+		const { editing } = run(started, editStarted({ tableId: TABLE, seq: 8, texts: ["Oi"] }));
+		expect(editing).toMatchObject({ seq: 8, original: ["Oi"], texts: ["Oi"] });
+	});
+
+	it("changes one text of several, and keeps what the others and the original say", () => {
+		const { editing } = run(
+			editStarted({ tableId: TABLE, seq: 7, texts: ["Encosto.", "Quem é?", "Empurro."] }),
+			editChanged({ index: 1, text: "Quem está aí?" }),
+		);
+		expect(editing).toMatchObject({
+			original: ["Encosto.", "Quem é?", "Empurro."],
+			texts: ["Encosto.", "Quem está aí?", "Empurro."],
+		});
 	});
 
 	it("keeps text and id after a failure; changing the text clears the failure only", () => {
 		const failed = run(
 			started,
-			editChanged({ text: "Abro a porta." }),
+			editChanged({ index: 0, text: "Abro a porta." }),
 			editSending({ cmdId: "a", signature: "s" }),
 			editFailed({ cmdId: "a", code: "chapter_closed" }),
 		);
 		expect(failed.editing).toMatchObject({
-			original: "Abro a prota.",
-			text: "Abro a porta.",
+			original: ["Abro a prota."],
+			texts: ["Abro a porta."],
 			pending: { cmdId: "a", signature: "s" },
 			sendState: "failed",
 			failedWith: "chapter_closed",
 		});
-		const { editing } = composerReducer(failed, editChanged({ text: "Abro." }));
+		const { editing } = composerReducer(failed, editChanged({ index: 0, text: "Abro." }));
 		expect(editing).toMatchObject({ sendState: "idle", pending: { cmdId: "a" } });
 		expect(editing).not.toHaveProperty("failedWith");
 	});
@@ -224,7 +235,7 @@ describe("composerSlice editing (FEED-05)", () => {
 		expect(run(started, editClosed()).editing).toBeNull();
 		const idle = run();
 		for (const action of [
-			editChanged({ text: "x" }),
+			editChanged({ index: 0, text: "x" }),
 			editSending({ cmdId: "a", signature: "s" }),
 			editFailed({ cmdId: "a", code: "network" }),
 			editClosed(),
@@ -236,7 +247,7 @@ describe("composerSlice editing (FEED-05)", () => {
 
 describe("composerSlice when the table refuses this device (Phase 2 D-22, T-02-15-02)", () => {
 	const SECRET = "Não conta para ninguém.";
-	const secretEdit = editStarted({ tableId: TABLE, seq: 5, text: SECRET });
+	const secretEdit = editStarted({ tableId: TABLE, seq: 5, texts: [SECRET] });
 	const written = [
 		typed(story, SECRET),
 		recipientsChosen({ ...story, to: ["ana"] }),
@@ -282,7 +293,7 @@ describe("composerSlice when the table refuses this device (Phase 2 D-22, T-02-1
 
 	it("keeps an open edit of another table", () => {
 		const state = run(
-			editStarted({ tableId: "t2", seq: 5, text: "oi" }),
+			editStarted({ tableId: "t2", seq: 5, texts: ["oi"] }),
 			tableRefused({ tableId: TABLE, code: "seat_moved" }),
 		);
 		expect(state.editing).toMatchObject({ tableId: "t2", seq: 5 });

@@ -39,7 +39,7 @@ beforeEach(() => {
 	);
 });
 
-const SAVE_ERROR = "Não foi possível salvar a edição. Seu texto continua aqui.";
+const SAVE_ERROR = "Não foi possível salvar a edição.";
 const seats: Seat[] = [
 	makeSeat(),
 	makeSeat({ id: "ana", role: "player", displayName: "Ana", joinedAt: 2 }),
@@ -131,7 +131,7 @@ describe("editing a message in its place (FEED-05, UI-SPEC Edição no lugar)", 
 		await user.type(box(), "!");
 		await user.click(button("Salvar edição"));
 		await act(async () => saves[0]!.reject(new ApiError("network")));
-		expect(screen.getByRole("alert")).toHaveTextContent(SAVE_ERROR);
+		expect(screen.getByRole("alert").textContent).toBe(SAVE_ERROR);
 		expect(box()).toHaveValue("Abro a prota.!");
 
 		await user.click(button("Tentar novamente"));
@@ -629,5 +629,102 @@ describe("the session closes with an edit open (UI-SPEC Sessão encerrada não a
 		pushSession(2, NOW);
 		expect(box()).not.toHaveAttribute("readonly");
 		expect(save()).toBeEnabled();
+	});
+});
+
+/** An action, a speech and an action of Ana, sent as one message (FEED-10). */
+const THREE: TableEvent["blocks"] = [
+	{ type: "action", text: "Encosto a mão na porta." },
+	{ type: "speech", text: "Tem alguém aí?" },
+	{ type: "action", text: "Sem resposta, empurro." },
+];
+const several = makeEvent({ seq: 3, seatId: "ana", blocks: THREE, createdAt: NOW });
+const NAMES = [
+	"Texto da ação, bloco 1 de 3",
+	"Texto da fala, bloco 2 de 3",
+	"Texto da ação, bloco 3 de 3",
+];
+const boxAt = (n: number) =>
+	screen.getByRole<HTMLTextAreaElement>("textbox", { name: NAMES[n - 1] });
+const group = () => screen.getByRole("group", { name: "Editar mensagem" });
+const typeInto = (n: number, text: string) =>
+	fireEvent.change(boxAt(n), { target: { value: text } });
+/** The message as the room stores it after an edit of its three texts. */
+const editOfSeveral = (seq: number, texts: string[]) =>
+	makeEvent({
+		...several,
+		seq,
+		type: "message.edited",
+		blocks: several.blocks.map((block, i) => ({ ...block, text: texts[i]! })),
+		targetSeq: several.seq,
+	});
+
+async function openSeveral() {
+	const screenOfAna = setup([several, other]);
+	await screenOfAna.user.click(pencils()[0]!);
+	return screenOfAna;
+}
+
+describe("editing a message of several blocks (FEED-10, Phase 2.1 D-05)", () => {
+	it("opens one box per block, in order, the focus at the end of the first", async () => {
+		await openSeveral();
+		expect(within(group()).getAllByRole("textbox")).toEqual([boxAt(1), boxAt(2), boxAt(3)]);
+		expect([1, 2, 3].map((n) => boxAt(n).value)).toEqual(THREE.map((block) => block.text));
+		expect(boxAt(1)).toHaveFocus();
+		expect(boxAt(1).selectionStart).toBe(THREE[0]!.text.length);
+	});
+
+	it("says the type above each box, as text, and offers nothing that changes the blocks", async () => {
+		await openSeveral();
+		const words = within(group()).getAllByText(/^(ação|fala)$/);
+		expect(words.map((word) => word.textContent)).toEqual(["ação", "fala", "ação"]);
+		expect(words[0]).toHaveClass("text-sm", "font-medium", "text-feed-action");
+		expect(words[1]).toHaveClass("text-feed-speech");
+		expect(within(group()).queryAllByRole("button")).toEqual([]);
+		// One counter, one hint and one pair of buttons for the whole message, at 36px.
+		expect(screen.getAllByText("Enter salva · Esc descarta")).toHaveLength(1);
+		for (const name of ["Descartar edição", "Salvar edição"]) {
+			expect(button(name)).toHaveClass("h-9");
+			expect(button(name)).not.toHaveClass("h-11");
+		}
+	});
+
+	it("the boxes grow without a scroll of their own", async () => {
+		await openSeveral();
+		for (const n of [1, 2, 3]) {
+			expect(boxAt(n)).not.toHaveClass("overflow-y-auto");
+			expect(boxAt(n).className).not.toContain("max-h-");
+		}
+	});
+
+	it("changing the second and pressing Enter saves the three texts, the others as they were", async () => {
+		const { user, tableId } = await openSeveral();
+		expect(save()).toBeDisabled();
+		await user.clear(boxAt(2));
+		await user.type(boxAt(2), "Quem está aí?");
+		expect(save()).toBeEnabled();
+		await user.keyboard("{Enter}");
+		const texts = [THREE[0]!.text, "Quem está aí?", THREE[2]!.text];
+		expect(editMessageMock).toHaveBeenCalledExactlyOnceWith(tableId, 3, {
+			texts,
+			clientCmdId: expect.any(String) as string,
+		});
+		for (const n of [1, 2, 3]) expect(boxAt(n)).toHaveAttribute("readonly");
+		expect(button("Salvando…")).toBeDisabled();
+
+		await act(async () => saves[0]!.resolve({ event: editOfSeveral(5, texts) }));
+		expect(screen.queryByRole("group", { name: "Editar mensagem" })).toBeNull();
+		const article = screen.getByText("Quem está aí?").closest("article")!;
+		expect([...article.querySelectorAll("p")].map((block) => block.textContent)).toEqual(texts);
+		expect(
+			within(article).getByRole("button", { name: "Mensagem editada. Ver versões" }),
+		).toBeInTheDocument();
+		expect(pencils()[0]).toHaveFocus();
+	});
+
+	it("counts the whole message, not each box", async () => {
+		await openSeveral();
+		for (const n of [1, 2, 3]) typeInto(n, "a".repeat(2200));
+		expect(screen.getByText("6.600 / 8.000")).toBeInTheDocument();
 	});
 });

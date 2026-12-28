@@ -45,13 +45,13 @@ export interface Draft {
 	refusedRevision?: number | null;
 }
 
-/** FEED-05: the one message being edited, with its new text. */
+/** FEED-05: the one message being edited, with its new texts. */
 export interface Editing {
 	tableId: string;
 	seq: number;
-	/** The text of the message when the edit started. */
-	original: string;
-	text: string;
+	/** The texts of the message when the edit started, one per text block, in order. */
+	original: string[];
+	texts: string[];
 	/** The last save with no answer yet or failed, with the same rule as Draft.pending. */
 	pending: { cmdId: string; signature: string } | null;
 	sendState: SendState;
@@ -175,13 +175,24 @@ const composerSlice = createSlice({
 			state.askedNext[tableId] = { number, closedAt };
 		},
 		/** Takes the place of any other edit; EditButton decides whether that one may go. */
-		editStarted: (state, action: PayloadAction<{ tableId: string; seq: number; text: string }>) => {
-			const { tableId, seq, text } = action.payload;
-			state.editing = { tableId, seq, original: text, text, pending: null, sendState: "idle" };
+		editStarted: (
+			state,
+			action: PayloadAction<{ tableId: string; seq: number; texts: string[] }>,
+		) => {
+			const { tableId, seq, texts } = action.payload;
+			state.editing = {
+				tableId,
+				seq,
+				original: texts,
+				texts,
+				pending: null,
+				sendState: "idle",
+			};
 		},
-		editChanged: ({ editing }, action: PayloadAction<{ text: string }>) => {
+		/** One box changed: `index` counts the text blocks. */
+		editChanged: ({ editing }, action: PayloadAction<{ index: number; text: string }>) => {
 			if (!editing) return;
-			editing.text = action.payload.text;
+			editing.texts[action.payload.index] = action.payload.text;
 			if (editing.sendState === "failed") editing.sendState = "idle";
 			delete editing.failedWith;
 			delete editing.refusedRevision;
