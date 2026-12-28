@@ -493,6 +493,37 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	});
 
+	it("narrow window: Esc in the second box of an edit leaves the Sheet open too (FEED-10)", async () => {
+		stubNarrowWindow();
+		// The server takes one block in the Conversa today. The Sheet holds no other list, so this is
+		// how a second box is put inside it.
+		const talk = makeEvent({
+			seq: 4,
+			type: "message",
+			chapterNumber: null,
+			blocks: [
+				{ type: "ooc", text: "Já vlto." },
+				{ type: "ooc", text: "Dois minutos." },
+			],
+		});
+		answerSnapshot({
+			status: 200,
+			body: { ...snapshot, conversation: makePage([talk]), headSeq: 4 },
+		});
+		renderTable();
+		await userEvent.click(await screen.findByRole("button", { name: "Conversa (OOC)" }));
+		const sheet = await screen.findByRole("dialog", { name: "Conversa (OOC)" });
+		await userEvent.click(within(sheet).getByRole("button", { name: strings.edit.button }));
+		const boxes = () => within(sheet).queryAllByRole("textbox", { name: strings.edit.boxLabel });
+		expect(boxes()).toHaveLength(2);
+		await userEvent.type(boxes()[1]!, " Não.{Escape}");
+		expect(boxes()).toHaveLength(0);
+		expect(screen.getByRole("dialog", { name: "Conversa (OOC)" })).toBeInTheDocument();
+		expect(within(sheet).getByText("Dois minutos.")).toBeInTheDocument();
+		await userEvent.keyboard("{Escape}{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	});
+
 	it("narrow window: Esc closes the versions of a message and leaves the Sheet open (FEED-05)", async () => {
 		stubNarrowWindow();
 		const talk = makeEvent({ seq: 4, type: "ooc", body: "Já vlto.", chapterNumber: null });

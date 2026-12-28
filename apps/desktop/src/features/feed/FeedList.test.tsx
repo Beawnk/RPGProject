@@ -231,6 +231,30 @@ describe("FeedList when somebody edits a message (UI-SPEC Edição chegando ao v
 		expect(log().scrollTop).toBe(250);
 		expect(screen.queryByRole("button", { name: NEW_MESSAGES })).toBeNull();
 	});
+
+	it("does not move while the third box of an edit is being typed in (FEED-10)", async () => {
+		const together = makeEvent({
+			seq: 4,
+			seatId: "p1",
+			createdAt: T0 + 4000,
+			blocks: [
+				{ type: "action", text: "Encosto na porta." },
+				{ type: "speech", text: "Tem alguém aí?" },
+				{ type: "action", text: "Empurro." },
+			],
+		});
+		const store = setup("p1", [...story.slice(0, 3), together]);
+		const user = userEvent.setup();
+		await user.click(screen.getByRole("button", { name: "Editar mensagem" }));
+		const third = screen.getByRole("textbox", { name: "Texto da ação, bloco 3 de 3" });
+		await user.type(third, " Devagar.");
+		scrollReaderTo(250);
+		receive(store, event(5, "narration", "gm"));
+		expect(log().scrollTop).toBe(250);
+		expect(third).toHaveValue("Empurro. Devagar.");
+		expect(third).toHaveFocus();
+		expect(screen.getByRole("button", { name: NEW_MESSAGES })).toBeInTheDocument();
+	});
 });
 
 describe("FeedList after a reload (Phase 2 D-33)", () => {

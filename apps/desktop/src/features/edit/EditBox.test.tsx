@@ -136,6 +136,7 @@ describe("editing a message in its place (FEED-05, UI-SPEC Edição no lugar)", 
 
 		await user.click(button("Tentar novamente"));
 		expect(screen.queryByRole("alert")).toBeNull();
+		expect(box()).toHaveFocus();
 		expect(sentIds()).toHaveLength(2);
 		expect(new Set(sentIds()).size).toBe(1);
 		await act(async () => saves[1]!.resolve({ event: makeEdit(5, mine, "Abro a prota.!") }));
@@ -726,5 +727,123 @@ describe("editing a message of several blocks (FEED-10, Phase 2.1 D-05)", () => 
 		await openSeveral();
 		for (const n of [1, 2, 3]) typeInto(n, "a".repeat(2200));
 		expect(screen.getByText("6.600 / 8.000")).toBeInTheDocument();
+	});
+});
+
+const EMPTY_BLOCK = "Nenhum bloco pode ficar vazio. Para desistir, use Descartar edição.";
+const textsSent = () => editMessageMock.mock.calls.map(([, , body]) => body.texts);
+const allBoxes = () => [boxAt(1), boxAt(2), boxAt(3)];
+
+describe("an edit of several blocks in its corner cases (Phase 2.1 UI-SPEC Edição)", () => {
+	it("an empty block is invalid, turns 'Salvar edição' off and says why", async () => {
+		await openSeveral();
+		typeInto(1, "Outra coisa.");
+		for (const nothing of ["", "  ", "\u200B"]) {
+			typeInto(2, nothing);
+			expect(save()).toBeDisabled();
+			expect(screen.getByText(EMPTY_BLOCK)).toHaveClass("text-destructive");
+			expect(boxAt(2)).toBeInvalid();
+			expect(boxAt(2)).toHaveAccessibleDescription(EMPTY_BLOCK);
+			expect(boxAt(1)).not.toBeInvalid();
+			expect(boxAt(3)).not.toBeInvalid();
+			expect(screen.queryByText(EMPTY)).toBeNull();
+			fireEvent.keyDown(boxAt(1), { key: "Enter" });
+		}
+		expect(editMessageMock).not.toHaveBeenCalled();
+		typeInto(2, "Oi");
+		expect(screen.queryByText(EMPTY_BLOCK)).toBeNull();
+		expect(boxAt(2)).not.toBeInvalid();
+		expect(save()).toBeEnabled();
+	});
+
+	it("'Salvar edição' needs one block that says something else; spaces around do not count", async () => {
+		await openSeveral();
+		typeInto(3, `  ${THREE[2]!.text}\n`);
+		expect(save()).toBeDisabled();
+		typeInto(3, "Empurro com força.");
+		expect(save()).toBeEnabled();
+	});
+
+	it("a sum above 8,000 marks every box and turns 'Salvar edição' off", async () => {
+		await openSeveral();
+		for (const n of [1, 2, 3]) typeInto(n, "a".repeat(2700));
+		expect(screen.getByText("8.100 / 8.000 · 100 acima do limite")).toBeInTheDocument();
+		for (const box of allBoxes()) expect(box).toBeInvalid();
+		expect(save()).toBeDisabled();
+		typeInto(3, "a".repeat(2600));
+		for (const box of allBoxes()) expect(box).not.toBeInvalid();
+		expect(save()).toBeEnabled();
+	});
+
+	it.each([1, 2, 3])(
+		"box %i: Shift+Enter breaks the line and Enter saves the whole message",
+		async (n) => {
+			const { user } = await openSeveral();
+			await user.type(boxAt(n), "{Shift>}{Enter}{/Shift}Devagar.");
+			expect(editMessageMock).not.toHaveBeenCalled();
+			await user.keyboard("{Enter}");
+			const texts = THREE.map((block, i) => (i === n - 1 ? `${block.text}\nDevagar.` : block.text));
+			expect(textsSent()).toEqual([texts]);
+		},
+	);
+
+	it.each([1, 2, 3])("box %i: Esc discards everything without asking", async (n) => {
+		const { user } = await openSeveral();
+		typeInto(1, "Outra coisa.");
+		await user.type(boxAt(n), " Não.{Escape}");
+		expect(screen.queryByRole("group", { name: "Editar mensagem" })).toBeNull();
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(screen.getByText(THREE[0]!.text)).toBeInTheDocument();
+		expect(editMessageMock).not.toHaveBeenCalled();
+	});
+
+	it("Enter and Esc of an IME composition in a later box neither save nor discard", async () => {
+		await openSeveral();
+		typeInto(2, "かな");
+		fireEvent.keyDown(boxAt(2), { key: "Enter", isComposing: true });
+		fireEvent.keyDown(boxAt(2), { key: "Escape", isComposing: true });
+		expect(boxAt(2)).toHaveValue("かな");
+		expect(editMessageMock).not.toHaveBeenCalled();
+	});
+
+	it("the session closes with a changed edit: every box is only there to copy", async () => {
+		const { pushSession, user } = await openSeveral();
+		await user.type(boxAt(3), " Devagar.");
+		pushSession(2, NOW);
+		for (const box of allBoxes()) {
+			expect(box).toHaveAttribute("readonly");
+			expect(box).toHaveAccessibleDescription(CLOSED);
+			expect(box).not.toBeInvalid();
+		}
+		expect(boxAt(3)).toHaveValue(`${THREE[2]!.text} Devagar.`);
+		expect(screen.getByRole("alert")).toHaveTextContent(CLOSED);
+		expect(screen.queryByRole("button", { name: "Salvar edição" })).toBeNull();
+		expect(button("Fechar edição")).toHaveClass("h-9");
+		await user.click(button("Fechar edição"));
+		expect(screen.queryByRole("group", { name: "Editar mensagem" })).toBeNull();
+	});
+
+	it("the session closes with nothing changed: the edit closes by itself", async () => {
+		const { pushSession, store } = await openSeveral();
+		pushSession(2, NOW);
+		expect(screen.queryByRole("group", { name: "Editar mensagem" })).toBeNull();
+		expect(screen.queryByText(CLOSED)).toBeNull();
+		expect(store.getState().composer.editing).toBeNull();
+	});
+
+	it("a failed save keeps the texts; trying again sends the same id, from the last box", async () => {
+		const { user } = await openSeveral();
+		typeInto(2, "Quem está aí?");
+		await user.click(save());
+		await act(async () => saves[0]!.reject(new ApiError("network")));
+		expect(screen.getByRole("alert").textContent).toBe(SAVE_ERROR);
+		expect(boxAt(2)).toHaveValue("Quem está aí?");
+
+		await user.click(button("Tentar novamente"));
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(boxAt(3)).toHaveFocus();
+		expect(sentIds()).toHaveLength(2);
+		expect(sentIds()[1]).toBe(sentIds()[0]);
+		expect(textsSent()[1]).toEqual(textsSent()[0]);
 	});
 });
