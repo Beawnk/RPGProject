@@ -6,28 +6,23 @@ import {
 	type PostMessageInput,
 	type TextBlockType,
 } from "@rpg/core";
-import { useRef, type KeyboardEvent, type RefObject } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 import { useConnectionView } from "@/features/connection/useConnectionView";
 import type { Destination } from "@/features/whisper/labels";
 import { useRecipients } from "@/features/whisper/useRecipients";
 import { ApiError, postMessage } from "@/services/api";
-import {
-	draftChanged,
-	emptyDraft,
-	sendFailed,
-	sendStarted,
-	sendSucceeded,
-	type SendState,
-} from "@/store/composerSlice";
+import { sendFailed, sendStarted, sendSucceeded, type SendState } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { eventsReceived, reportRefusal, showChapterEnd } from "@/store/tableSlice";
 import { errorText, strings } from "@/strings";
+import { blocksToSend, FIRST_BLOCK_ID } from "./draftBlocks";
+import { useDraftBlocks, type DraftBlocks } from "./useDraftBlocks";
 
 const fillRandom = (bytes: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(bytes);
 
 export interface MessageSender {
-	text: string;
-	setText: (text: string) => void;
+	/** The blocks being written, and the changes to them. */
+	draft: DraftBlocks;
 	/** FEED-04: the table, a whisper, or `blocked` (nothing can be sent). */
 	destination: Destination;
 	sendState: SendState;
@@ -41,19 +36,8 @@ export interface MessageSender {
 	connected: boolean;
 	/** The table is still opening: the box is disabled and says "Conectando…". */
 	opening: boolean;
-	boxRef: RefObject<HTMLTextAreaElement | null>;
 	/** Enter sends, Shift+Enter breaks the line, Enter of an IME composition does neither. */
 	onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
-}
-
-/**
- * Back to the box after a send, unless the person already moved to something else (with two
- * composers on screen, a slow answer must not pull the focus out of the other one).
- */
-function refocus(box: HTMLTextAreaElement | null) {
-	const active = document.activeElement;
-	const free = active === null || active === document.body;
-	if (box && (free || box.form?.contains(active))) box.focus();
 }
 
 /**
@@ -67,11 +51,14 @@ export function useMessageSender({
 	tableId,
 	channel,
 	type,
+	formRef,
 }: {
 	tableId: string;
 	channel: Channel;
-	/** The type of the one block of this composer. */
+	/** The type of the one block of an untouched draft. */
 	type: TextBlockType;
+	/** The form of the composer, so the focus finds its boxes. */
+	formRef: RefObject<HTMLFormElement | null>;
 }): MessageSender {
 	const dispatch = useAppDispatch();
 	// During RECONNECT_GRACE_MS of a drop the composer still counts as connected: sending is an
@@ -81,16 +68,17 @@ export function useMessageSender({
 	const seated = useAppSelector(({ table }) =>
 		table.seats.some((seat) => seat.id === table.mySeatId),
 	);
-	const draft = useAppSelector((state) => state.composer.drafts[tableId]?.[channel]) ?? emptyDraft;
+	const box = useDraftBlocks({ tableId, channel, type, formRef });
 	const chaptersRevision = useAppSelector((state) => state.table.feed.chaptersRevision);
-	const boxRef = useRef<HTMLTextAreaElement>(null);
 
 	const { destination } = useRecipients(tableId, channel);
 	// Sorted: the same people chosen in another order are the same message.
 	const to = destination.kind === "whisper" ? [...destination.to].sort() : [];
 
-	const { text, pending } = draft;
-	const content = { channel, blocks: [{ type, text }], to };
+	const { draft, blocks } = box;
+	const { pending } = draft;
+	const sent = blocksToSend(blocks);
+	const content = { channel, blocks: sent, to };
 	const signature = JSON.stringify(content);
 	const refused = draft.refusedRevision !== undefined;
 	// A failure belongs to the content that failed: another mode or text starts clean. A refusal for
@@ -101,7 +89,7 @@ export function useMessageSender({
 	// UI-SPEC "Abrindo a mesa": until the socket first opens (or the seat is known) the box is
 	// disabled. A drop later never disables it.
 	const opening = status === "connecting" || !seated;
-	const counter = messageCounter([text]);
+	const counter = messageCounter(blocks.map((block) => block.text));
 	// A blocked whisper is refused here: `to` is empty then, and [] would mean the whole table.
 	const canSend =
 		destination.kind !== "blocked" &&
@@ -122,10 +110,11 @@ export function useMessageSender({
 			} as PostMessageInput);
 			// CR-51: dropped by the slice if the person already left this table.
 			dispatch(eventsReceived({ tableId, events: [event] }));
-			dispatch(sendSucceeded(key));
+			// The empty draft draws one block again: its box takes the focus once it is on screen.
+			if (box.mayRefocus()) box.requestFocus({ id: FIRST_BLOCK_ID, part: "box" });
+			dispatch(sendSucceeded({ ...key, firstType: sent[0]?.type }));
 			const number = event.chapterNumber;
 			if (number !== null) void dispatch(showChapterEnd({ tableId, number }));
-			refocus(boxRef.current);
 		} catch (error) {
 			// Phase 2 D-15: the session closed before the message arrived. Its text and id stay too.
 			const noSession = error instanceof ApiError && error.code === "no_open_chapter";
@@ -137,13 +126,14 @@ export function useMessageSender({
 	function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
 		if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
 		event.preventDefault();
+		// A key still down from somewhere else (the Enter that chose an item of the "+") never sends.
+		if (event.repeat) return;
 		void send();
 	}
 
 	return {
-		text,
+		draft: box,
 		destination,
-		setText: (value) => dispatch(draftChanged({ tableId, channel, text: value })),
 		sendState,
 		error:
 			sendState !== "failed"
@@ -156,7 +146,6 @@ export function useMessageSender({
 		counter,
 		connected,
 		opening,
-		boxRef,
 		onKeyDown,
 	};
 }

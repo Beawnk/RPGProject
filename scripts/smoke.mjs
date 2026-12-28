@@ -334,6 +334,28 @@ const action = await post("o jogador 1 agir", player1.token, {
 await gmSocket.waitFor("a ação chegar ao mestre", hasEvent("action", actionText));
 ok("a ação do jogador 1 chegou ao mestre ao vivo");
 
+// An action and a speech sent together are one event, in the order written (FEED-10).
+const together = [
+	...blocksOf("action", uniqueText("Ação junta")),
+	...blocksOf("speech", uniqueText("Fala junta")),
+];
+await expectStatus(
+	"o jogador 1 agir e falar de uma vez",
+	201,
+	"POST",
+	`/api/tables/${tableId}/messages`,
+	{
+		token: player1.token,
+		body: { channel: "story", blocks: together, to: [], clientCmdId: newCmdId() },
+	},
+);
+const bothBlocks = (m) =>
+	m?.type === "events" &&
+	m.events.some((e) => e.type === "message" && sameJson(e.blocks, together));
+await gmSocket.waitFor("a ação com fala chegar ao mestre", bothBlocks);
+await socket2.waitFor("a ação com fala chegar ao jogador 2", bothBlocks);
+ok("uma ação com uma fala chegou ao mestre e ao jogador 2 como uma mensagem só, em ordem");
+
 // 7. The Conversa, outside the story (FEED-03).
 const chat = uniqueText("Conversa de fumaça");
 await post("o jogador 2 escrever na Conversa", player2.token, {

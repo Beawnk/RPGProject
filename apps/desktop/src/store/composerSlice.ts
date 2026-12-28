@@ -1,10 +1,10 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { Channel, ErrorCode } from "@rpg/core";
+import type { Channel, ErrorCode, TextBlockType } from "@rpg/core";
 import { sameTableId } from "@/lib/sameTableId";
 import { tableRefused } from "./tableSlice";
 
-/** D-08: the two kinds of message a player chooses between. */
-export type PlayerMode = "action" | "speech";
+/** D-08: the two kinds of block a player writes in the story. */
+export type PlayerBlockType = "action" | "speech";
 
 /** Phase 2 D-06: the two tabs of the column beside the story. */
 export type TableTab = "conversation" | "participants";
@@ -14,9 +14,24 @@ export type StoryTab = "story" | "whispers";
 
 export type SendState = "idle" | "sending" | "failed";
 
+/** One block being written. `id` tells the boxes apart on screen and is never sent. */
+export interface DraftBlock {
+	id: string;
+	type: TextBlockType;
+	text: string;
+}
+
+/** A block with text that "Desfazer" can still put back, and the place it had. */
+export interface RemovedBlock {
+	block: DraftBlock;
+	index: number;
+}
+
 /** What a person is writing in one composer of one table. */
 export interface Draft {
-	text: string;
+	/** FEED-10: in order. Empty while untouched: the composer then draws one empty block. */
+	blocks: DraftBlock[];
+	removed: RemovedBlock | null;
 	/**
 	 * The last send that has no answer yet or failed. `signature` is the JSON of everything that
 	 * was sent except the id, so the same content reuses the id and any change gets a new one.
@@ -54,8 +69,8 @@ export type ChapterClosing = { number: number; closedAt: number };
 
 /** Kept only while the app is open (UI-SPEC, not persisted). */
 export interface ComposerState {
-	/** Last choice per table. */
-	modeByTable: Record<string, PlayerMode>;
+	/** Per table, the type of the first block of the last message this player sent: the next one. */
+	firstTypeByTable: Record<string, PlayerBlockType>;
 	/** The text lives here, not in the box, so closing a tab or the Sheet never loses it. */
 	drafts: Record<string, Partial<Record<Channel, Draft>>>;
 	/**
@@ -76,7 +91,7 @@ export interface ComposerState {
 }
 
 const initialState: ComposerState = {
-	modeByTable: {},
+	firstTypeByTable: {},
 	drafts: {},
 	recipients: {},
 	tabByTable: {},
@@ -86,7 +101,7 @@ const initialState: ComposerState = {
 	editing: null,
 };
 
-export const emptyDraft: Draft = { text: "", pending: null, sendState: "idle" };
+export const emptyDraft: Draft = { blocks: [], removed: null, pending: null, sendState: "idle" };
 
 type DraftKey = { tableId: string; channel: Channel };
 
@@ -99,9 +114,6 @@ const composerSlice = createSlice({
 	name: "composer",
 	initialState,
 	reducers: {
-		modeChosen: (state, action: PayloadAction<{ tableId: string; mode: PlayerMode }>) => {
-			state.modeByTable[action.payload.tableId] = action.payload.mode;
-		},
 		recipientsChosen: (state, action: PayloadAction<DraftKey & { to: string[] }>) => {
 			const { tableId, channel, to } = action.payload;
 			(state.recipients[tableId] ??= {})[channel] = to;
@@ -115,9 +127,11 @@ const composerSlice = createSlice({
 		storyTabChosen: (state, action: PayloadAction<{ tableId: string; tab: StoryTab }>) => {
 			state.storyTabByTable[action.payload.tableId] = action.payload.tab;
 		},
-		draftChanged: (state, action: PayloadAction<DraftKey & { text: string }>) => {
+		/** Every change of what is written, whatever it is: a change clears the failure. */
+		draftChanged: (state, action: PayloadAction<DraftKey & Pick<Draft, "blocks" | "removed">>) => {
 			const draft = draftOf(state, action.payload);
-			draft.text = action.payload.text;
+			draft.blocks = action.payload.blocks;
+			draft.removed = action.payload.removed;
 			if (draft.sendState === "failed") draft.sendState = "idle";
 			delete draft.refusedRevision;
 		},
@@ -131,10 +145,17 @@ const composerSlice = createSlice({
 			delete draft.refusedRevision;
 		},
 		/** The answers below count only for the send still pending. */
-		sendSucceeded: (state, action: PayloadAction<DraftKey & { cmdId: string }>) => {
-			const { tableId, channel, cmdId } = action.payload;
+		sendSucceeded: (
+			state,
+			action: PayloadAction<DraftKey & { cmdId: string; firstType?: TextBlockType }>,
+		) => {
+			const { tableId, channel, cmdId, firstType } = action.payload;
 			if (draftOf(state, action.payload).pending?.cmdId !== cmdId) return;
 			state.drafts[tableId]![channel] = { ...emptyDraft };
+			// Only a player's two types are a choice to come back to.
+			if (firstType === "action" || firstType === "speech") {
+				state.firstTypeByTable[tableId] = firstType;
+			}
 		},
 		/** Text and id stay, for "Tentar de novo". */
 		sendFailed: (
@@ -213,7 +234,6 @@ const composerSlice = createSlice({
 });
 
 export const {
-	modeChosen,
 	recipientsChosen,
 	tabChosen,
 	conversationEndShown,

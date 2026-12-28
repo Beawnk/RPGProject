@@ -1,3 +1,4 @@
+import type { TextBlockType } from "@rpg/core";
 import { describe, expect, it } from "vitest";
 import {
 	composerReducer,
@@ -21,6 +22,16 @@ const TABLE = "t1";
 const conversation = { tableId: TABLE, channel: "conversation" as const };
 const story = { tableId: TABLE, channel: "story" as const };
 
+const block = (text: string, type: TextBlockType = "action", id = "first") => ({ id, type, text });
+/** The draft holding one block with this text: what typing in the box does. */
+const typed = (
+	key: { tableId: string; channel: "story" | "conversation" },
+	text: string,
+): ReturnType<typeof draftChanged> =>
+	draftChanged({ ...key, blocks: [block(text)], removed: null });
+const textIn = (draft: ComposerState["drafts"][string]["story"]) =>
+	draft?.blocks.map((item) => item.text).join();
+
 type Action = Parameters<typeof composerReducer>[1];
 const run = (...actions: Action[]): ComposerState =>
 	actions.reduce(composerReducer, composerReducer(undefined, { type: "init" }));
@@ -28,45 +39,47 @@ const run = (...actions: Action[]): ComposerState =>
 describe("composerSlice drafts", () => {
 	it("keeps one draft per table and per channel", () => {
 		const { drafts } = run(
-			draftChanged({ ...conversation, text: "fora" }),
-			draftChanged({ ...story, text: "dentro" }),
-			draftChanged({ tableId: "t2", channel: "story", text: "outra mesa" }),
+			typed(conversation, "fora"),
+			typed(story, "dentro"),
+			typed({ tableId: "t2", channel: "story" }, "outra mesa"),
 		);
-		expect(drafts[TABLE]?.conversation?.text).toBe("fora");
-		expect(drafts[TABLE]?.story?.text).toBe("dentro");
-		expect(drafts["t2"]?.story?.text).toBe("outra mesa");
+		expect(textIn(drafts[TABLE]?.conversation)).toBe("fora");
+		expect(textIn(drafts[TABLE]?.story)).toBe("dentro");
+		expect(textIn(drafts["t2"]?.story)).toBe("outra mesa");
 		expect(drafts["t2"]?.conversation).toBeUndefined();
 	});
 
 	it("keeps text and pending id after a failure, and clears the failure when the text changes", () => {
 		const failed = run(
-			draftChanged({ ...conversation, text: "oi" }),
+			typed(conversation, "oi"),
 			sendStarted({ ...conversation, cmdId: "a", signature: "s" }),
 			sendFailed({ ...conversation, cmdId: "a" }),
 		);
 		expect(failed.drafts[TABLE]?.conversation).toEqual({
-			text: "oi",
+			blocks: [block("oi")],
+			removed: null,
 			pending: { cmdId: "a", signature: "s" },
 			sendState: "failed",
 		});
-		const edited = composerReducer(failed, draftChanged({ ...conversation, text: "oi!" }));
+		const edited = composerReducer(failed, typed(conversation, "oi!"));
 		expect(edited.drafts[TABLE]?.conversation?.sendState).toBe("idle");
 	});
 
 	it("remembers the list a refused send was based on until the text or the send changes (D-15)", () => {
 		const refused = run(
-			draftChanged({ ...story, text: "oi" }),
+			typed(story, "oi"),
 			sendStarted({ ...story, cmdId: "a", signature: "s" }),
 			sendFailed({ ...story, cmdId: "a", refusedRevision: 1 }),
 		);
 		expect(refused.drafts[TABLE]?.story).toEqual({
-			text: "oi",
+			blocks: [block("oi")],
+			removed: null,
 			pending: { cmdId: "a", signature: "s" },
 			sendState: "failed",
 			refusedRevision: 1,
 		});
 		for (const action of [
-			draftChanged({ ...story, text: "oi!" }),
+			typed(story, "oi!"),
 			sendStarted({ ...story, cmdId: "a", signature: "s" }),
 		]) {
 			expect(
@@ -77,18 +90,37 @@ describe("composerSlice drafts", () => {
 
 	it("empties only the draft that was sent", () => {
 		const { drafts } = run(
-			draftChanged({ ...story, text: "dentro" }),
-			draftChanged({ ...conversation, text: "oi" }),
+			typed(story, "dentro"),
+			typed(conversation, "oi"),
 			sendStarted({ ...conversation, cmdId: "a", signature: "s" }),
 			sendSucceeded({ ...conversation, cmdId: "a" }),
 		);
-		expect(drafts[TABLE]?.conversation).toEqual({ text: "", pending: null, sendState: "idle" });
-		expect(drafts[TABLE]?.story?.text).toBe("dentro");
+		expect(drafts[TABLE]?.conversation).toEqual({
+			blocks: [],
+			removed: null,
+			pending: null,
+			sendState: "idle",
+		});
+		expect(textIn(drafts[TABLE]?.story)).toBe("dentro");
+	});
+
+	it("keeps the first type of a player's message, per table, and no other", () => {
+		const sentAs = (tableId: string, cmdId: string, firstType: TextBlockType) => [
+			sendStarted({ tableId, channel: "story", cmdId, signature: "s" }),
+			sendSucceeded({ tableId, channel: "story", cmdId, firstType }),
+		];
+		const { firstTypeByTable } = run(
+			...sentAs(TABLE, "a", "speech"),
+			...sentAs("t2", "b", "action"),
+			...sentAs(TABLE, "c", "narration"),
+			...sentAs(TABLE, "d", "ooc"),
+		);
+		expect(firstTypeByTable).toEqual({ [TABLE]: "speech", t2: "action" });
 	});
 
 	it("ignores the answer of a send that is no longer the pending one", () => {
 		const started = run(
-			draftChanged({ ...conversation, text: "novo" }),
+			typed(conversation, "novo"),
 			sendStarted({ ...conversation, cmdId: "b", signature: "s2" }),
 		);
 		expect(composerReducer(started, sendSucceeded({ ...conversation, cmdId: "a" }))).toEqual(
@@ -135,7 +167,7 @@ describe("composerSlice recipients (FEED-04, D-07)", () => {
 	it("keeps the destination through a send, and only a choice changes it", () => {
 		const sent = run(
 			recipientsChosen({ ...story, to: ["ana"] }),
-			draftChanged({ ...story, text: "psiu" }),
+			typed(story, "psiu"),
 			sendStarted({ ...story, cmdId: "a", signature: "s" }),
 			sendSucceeded({ ...story, cmdId: "a" }),
 		);
@@ -206,11 +238,11 @@ describe("composerSlice when the table refuses this device (Phase 2 D-22, T-02-1
 	const SECRET = "Não conta para ninguém.";
 	const secretEdit = editStarted({ tableId: TABLE, seq: 5, text: SECRET });
 	const written = [
-		draftChanged({ ...story, text: SECRET }),
+		typed(story, SECRET),
 		recipientsChosen({ ...story, to: ["ana"] }),
-		draftChanged({ ...conversation, text: "fora" }),
+		typed(conversation, "fora"),
 		nextSessionAsked({ tableId: TABLE, number: 1, closedAt: 5 }),
-		draftChanged({ tableId: "t2", channel: "story", text: "outra mesa" }),
+		typed({ tableId: "t2", channel: "story" }, "outra mesa"),
 		recipientsChosen({ tableId: "t2", channel: "story", to: ["bia"] }),
 		nextSessionAsked({ tableId: "t2", number: 2, closedAt: 9 }),
 	];
@@ -225,7 +257,7 @@ describe("composerSlice when the table refuses this device (Phase 2 D-22, T-02-1
 			);
 			expect(JSON.stringify(state)).not.toContain(SECRET);
 			expect(Object.keys(state.drafts)).toEqual(["t2"]);
-			expect(state.drafts["t2"]?.story?.text).toBe("outra mesa");
+			expect(textIn(state.drafts["t2"]?.story)).toBe("outra mesa");
 			expect(state.recipients).toEqual({ t2: { story: ["bia"] } });
 			expect(state.askedNext).toEqual({ t2: { number: 2, closedAt: 9 } });
 			expect(state.editing).toBeNull();

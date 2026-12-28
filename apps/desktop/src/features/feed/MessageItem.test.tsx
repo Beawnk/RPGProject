@@ -298,3 +298,48 @@ describe("MessageItem edits (FEED-05, UI-SPEC Edição)", () => {
 		expect(pencil()).not.toBeNull();
 	});
 });
+
+describe("MessageItem with several blocks (FEED-10, Phase 2.1 D-04)", () => {
+	const BLOCKS: CurrentEvent["blocks"] = [
+		{ type: "action", text: "Encosto a mão na porta." },
+		{ type: "speech", text: "Tem alguém aí?" },
+		{ type: "action", text: "Sem resposta, empurro." },
+	];
+
+	function renderBlocks(blocks = BLOCKS) {
+		return render(
+			<Provider store={makeStore()}>
+				<MessageItem event={makeCurrentEvent({ seatId: "s1", blocks })} authorName="Ana" />
+			</Provider>,
+		);
+	}
+
+	it("one article, one header that says each type once, and the blocks in order", () => {
+		const { container } = renderBlocks();
+		expect(container.querySelectorAll("article")).toHaveLength(1);
+		expect(screen.getAllByText("Ana")).toHaveLength(1);
+		expect(screen.getAllByText("ação")).toHaveLength(1);
+		expect(screen.getAllByText("fala")).toHaveLength(1);
+		const texts = [...container.querySelectorAll("p")].map((block) => block.textContent);
+		expect(texts).toEqual(["Encosto a mão na porta.", "Tem alguém aí?", "Sem resposta, empurro."]);
+	});
+
+	it("says each block by name to a screen reader, inside a column of its own", () => {
+		const { container } = renderBlocks();
+		const names = [...container.querySelectorAll("article div.flex-col > div > .sr-only")];
+		expect(names.map((el) => el.textContent)).toEqual(["Ação:", "Fala:", "Ação:"]);
+		expect(names[0]!.parentElement!.parentElement).toHaveClass("relative", "flex-col", "gap-2");
+	});
+
+	it("keeps two blocks of the same type apart, and the header says the type once", () => {
+		const { container } = renderBlocks([BLOCKS[0]!, BLOCKS[2]!]);
+		expect(container.querySelectorAll("p.border-dotted")).toHaveLength(2);
+		expect(screen.getAllByText("ação")).toHaveLength(1);
+		expect(screen.queryByText("fala")).toBeNull();
+	});
+
+	it("one block has no hidden name", () => {
+		renderBlocks([BLOCKS[0]!]);
+		expect(screen.queryByText("Ação:")).toBeNull();
+	});
+});

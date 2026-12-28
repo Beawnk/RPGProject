@@ -1,6 +1,6 @@
-import type { CurrentEvent, TextBlockType } from "@rpg/core";
+import { isTextBlock, type CurrentEvent, type TextBlockType } from "@rpg/core";
 import { Footprints, MessageCircle, ScrollText, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { SeatAvatar } from "@/components/SeatAvatar";
 import { EditedMark } from "@/features/edit/EditedMark";
 import { MessageText } from "@/features/edit/MessageText";
@@ -99,7 +99,8 @@ const PLAYER_LABEL: Partial<Record<TextBlockType, Parameters<typeof TypeLabel>[0
  * row × balloon), icon and written label; the type color only paints the 16px icon, the 14px label
  * and the action's 2px dotted rule. BlockList draws the text of each block. The author is the
  * seat's current display name (D-07). A whisper keeps all of it, inside WhisperFrame (Phase 2
- * D-03), also while its author edits it (FEED-05).
+ * D-03), also while its author edits it (FEED-05). A message of several blocks has one header,
+ * which lists the types it has, once each, in the order they appear (Phase 2.1 UI-SPEC).
  */
 export function MessageItem({ event, authorName }: { event: CurrentEvent; authorName: string }) {
 	const type = event.blocks[0]?.type;
@@ -121,18 +122,23 @@ export function MessageItem({ event, authorName }: { event: CurrentEvent; author
 			</NarrationBlock>
 		);
 	}
-	const label = type && PLAYER_LABEL[type];
+	const types = [...new Set(event.blocks.filter(isTextBlock).map((block) => block.type))];
 	return (
 		<PlayerRow event={event} authorName={authorName}>
 			<MessageHeader>
 				<AuthorName name={authorName} />
 				<HeaderDot />
-				{label && (
-					<>
-						<TypeLabel {...label} />
-						<HeaderDot />
-					</>
-				)}
+				{types.map((kind) => {
+					const label = PLAYER_LABEL[kind];
+					return (
+						label && (
+							<Fragment key={kind}>
+								<TypeLabel {...label} />
+								<HeaderDot />
+							</Fragment>
+						)
+					);
+				})}
 				<HeaderEnd event={event} />
 			</MessageHeader>
 			<MessageText event={event} />

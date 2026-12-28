@@ -68,6 +68,16 @@ function eventFor(type: TextBlockType, body: string, seq = 10): TableEvent {
 }
 
 const sendButton = () => screen.getByRole("button", { name: "Enviar mensagem" });
+const addButton = () => screen.getByRole("button", { name: "Adicionar ação ou fala" });
+const queryAddButton = () => screen.queryByRole("button", { name: "Adicionar ação ou fala" });
+const HELPER = "Use + para adicionar outra ação ou fala.";
+const SPEECH_HELPER = "Escreva sem aspas. Use + para adicionar outra ação ou fala.";
+
+/** "+" and then the item: the new block (or the empty one) takes that type and the focus. */
+async function add(user: ReturnType<typeof userEvent.setup>, name: "Ação" | "Fala") {
+	await user.click(addButton());
+	await user.click(await screen.findByRole("menuitem", { name }));
+}
 /** Sets a long value at once (typing 8,000 characters one by one would be slow). */
 const fill = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } });
 
@@ -120,25 +130,31 @@ describe("a session reread from its beginning and then reopened (IN-02)", () => 
 });
 
 describe("Composer for a player (D-08)", () => {
-	it("defaults to 'Ação' with its helper and placeholder", () => {
+	it("opens with one empty action block, its helper, placeholder and the '+'", () => {
 		setup("player");
-		const group = screen.getByRole("radiogroup", { name: "Tipo de mensagem" });
-		expect(group).toBeInTheDocument();
-		expect(screen.getByRole("radio", { name: "Ação" })).toHaveAttribute("aria-checked", "true");
-		expect(screen.getByText("Descreva o que sua personagem faz.")).toBeInTheDocument();
+		expect(screen.queryByRole("radiogroup")).toBeNull();
+		expect(screen.getByText("Ação")).toHaveClass("text-feed-action");
+		expect(screen.getByText(HELPER)).toBeInTheDocument();
 		expect(screen.getByPlaceholderText(ACTION_PLACEHOLDER)).toHaveAccessibleName(
 			ACTION_PLACEHOLDER,
 		);
+		expect(screen.getAllByRole("textbox")).toHaveLength(1);
+		expect(addButton()).toHaveClass("[&>svg:first-of-type]:text-feed-action");
+		expect(addButton()).not.toHaveClass("[&>svg:first-of-type]:text-outline-icon");
+		expect(sendButton()).toBeDisabled();
 	});
 
-	it("switches to 'Fala' with its helper and placeholder, and posts speech", async () => {
+	it("'+' and 'Fala' on the empty block change its type, with the focus in it, and post speech", async () => {
 		const { user } = setup("player");
 		postMessageMock.mockResolvedValue({ event: eventFor("speech", "Quem está aí?") });
+		const first = screen.getByRole("textbox");
 
-		await user.click(screen.getByRole("radio", { name: "Fala" }));
-		expect(screen.getByText("Escreva o que sua personagem diz, sem aspas.")).toBeInTheDocument();
-		const box = screen.getByPlaceholderText(SPEECH_PLACEHOLDER);
-		await user.type(box, "Quem está aí?{Enter}");
+		await add(user, "Fala");
+		expect(screen.getByRole("textbox")).toBe(first);
+		expect(first).toHaveFocus();
+		expect(screen.getByPlaceholderText(SPEECH_PLACEHOLDER)).toBe(first);
+		expect(screen.getByText(SPEECH_HELPER)).toBeInTheDocument();
+		await user.type(first, "Quem está aí?{Enter}");
 
 		expect(postMessageMock).toHaveBeenCalledWith(
 			TABLE_ID,
@@ -146,31 +162,72 @@ describe("Composer for a player (D-08)", () => {
 		);
 	});
 
-	it("remembers the choice per table while the app is open", async () => {
+	it("an action and a speech are written together and go as one message, without ids", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockResolvedValue({ event: eventFor("action", "Encosto a mão na porta.") });
+		await user.type(screen.getByRole("textbox"), "Encosto a mão na porta.");
+		await add(user, "Fala");
+		const speech = screen.getByPlaceholderText(SPEECH_PLACEHOLDER);
+		expect(speech).toHaveFocus();
+		await user.type(speech, "Tem alguém aí?{Enter}");
+
+		expect(postMessageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, {
+			channel: "story",
+			blocks: [
+				{ type: "action", text: "Encosto a mão na porta." },
+				{ type: "speech", text: "Tem alguém aí?" },
+			],
+			to: [],
+			clientCmdId: expect.any(String),
+		});
+	});
+
+	it("leaves an empty block among written ones out of the send", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockResolvedValue({ event: eventFor("action", "Corro.") });
+		await user.type(screen.getByRole("textbox"), "Corro.");
+		await add(user, "Fala");
+		await user.click(sendButton());
+		expect(postMessageMock.mock.calls[0]![1].blocks).toEqual([{ type: "action", text: "Corro." }]);
+	});
+
+	it("keeps the box in use, its focus and cursor, from one block to two", async () => {
+		const { user } = setup("player");
+		const box = screen.getByRole<HTMLTextAreaElement>("textbox");
+		await user.type(box, "Abro a porta.");
+		box.setSelectionRange(4, 4);
+		fireEvent.pointerDown(addButton(), { button: 0, ctrlKey: false });
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Fala" }));
+		const boxes = screen.getAllByRole("textbox");
+		expect(boxes).toHaveLength(2);
+		expect(boxes[0]).toBe(box);
+		expect(box.selectionStart).toBe(4);
+		expect(boxes[1]).toHaveFocus();
+		expect(boxes[1]).toHaveAttribute("id", "story-composer");
+		expect(box).not.toHaveAttribute("id");
+	});
+
+	it("goes back to one empty block of the first type sent, and remembers it per table", async () => {
 		const { store, user } = setup("player");
-		await user.click(screen.getByRole("radio", { name: "Fala" }));
-		expect(store.getState().composer.modeByTable[TABLE_ID]).toBe("speech");
-		// Leaving and reopening the table (same store) keeps 'Fala'.
-		const { unmount } = render(
-			<Provider store={store}>
-				<TooltipProvider>
-					<Composer tableId={TABLE_ID} />
-				</TooltipProvider>
-			</Provider>,
-		);
-		expect(screen.getAllByRole("radio", { name: "Fala" }).at(-1)).toHaveAttribute(
-			"aria-checked",
-			"true",
-		);
-		unmount();
-		expect(store.getState().composer.modeByTable[OTHER_TABLE_ID]).toBeUndefined();
+		postMessageMock.mockResolvedValue({ event: eventFor("speech", "Quem está aí?") });
+		await add(user, "Fala");
+		await user.type(screen.getByRole("textbox"), "Quem está aí?");
+		await add(user, "Ação");
+		await user.type(screen.getByPlaceholderText(ACTION_PLACEHOLDER), "Espero.{Enter}");
+
+		const box = screen.getByRole("textbox");
+		expect(box).toHaveValue("");
+		expect(box).toHaveAttribute("placeholder", SPEECH_PLACEHOLDER);
+		expect(box).toHaveFocus();
+		expect(store.getState().composer.firstTypeByTable).toEqual({ [TABLE_ID]: "speech" });
+		expect(store.getState().composer.firstTypeByTable[OTHER_TABLE_ID]).toBeUndefined();
 	});
 });
 
 describe("Composer for the GM (D-09)", () => {
-	it("has no selector, a fixed 'Narração' label and the GM helper", () => {
+	it("has no '+', a fixed 'Narração' label and the GM helper", () => {
 		setup("gm");
-		expect(screen.queryByRole("radiogroup", { name: "Tipo de mensagem" })).toBeNull();
+		expect(queryAddButton()).toBeNull();
 		expect(screen.getByText("Narração")).toBeInTheDocument();
 		expect(screen.getByText("Narre a cena. Fala de NPC vai dentro do texto.")).toBeInTheDocument();
 		expect(screen.getByPlaceholderText(GM_PLACEHOLDER)).toBeInTheDocument();
@@ -231,12 +288,13 @@ describe("Composer whispering (FEED-04, D-01, D-03)", () => {
 	it("player: a whisper to the GM says that only the GM sees it, and keeps 'Fala'", async () => {
 		const { user } = setup("player");
 		postMessageMock.mockResolvedValue({ event: eventFor("speech", "Psiu") });
-		await user.click(screen.getByRole("radio", { name: "Fala" }));
+		await add(user, "Fala");
 		await user.click(recipients());
 		await user.click(screen.getByRole("checkbox", { name: "Bea Mestre" }));
 		await user.keyboard("{Escape}");
 		const box = screen.getByPlaceholderText(SPEECH_PLACEHOLDER);
 		expect(box).toHaveAccessibleDescription("Sussurro: só o mestre vê.");
+		expect(box).toHaveClass("border-dashed", "border-whisper-border");
 		await user.type(box, "Psiu{Enter}");
 		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({
 			blocks: [{ type: "speech" }],
@@ -404,6 +462,14 @@ describe("Composer keys", () => {
 		expect(postMessageMock.mock.calls[0]![1].blocks).toEqual([{ type: "narration", text: "a\nb" }]);
 	});
 
+	it("a repeated Enter (the one that chose an item, held) neither sends nor breaks the line", () => {
+		setup("gm");
+		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
+		fill(box, "texto");
+		expect(fireEvent.keyDown(box, { key: "Enter", repeat: true })).toBe(false);
+		expect(postMessageMock).not.toHaveBeenCalled();
+	});
+
 	it("does not send on Enter during IME composition", () => {
 		setup("gm");
 		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
@@ -495,18 +561,19 @@ describe("Composer sending (D-12, T-06-07)", () => {
 		expect(screen.queryByText(SEND_ERROR)).toBeNull();
 	});
 
-	it("a failed action sent as speech is another message: no error left and a new clientCmdId", async () => {
+	it("a failed action sent with a speech is another message: no error left and a new clientCmdId", async () => {
 		const { user } = setup("player");
 		postMessageMock.mockRejectedValueOnce(new ApiError("network"));
 		await user.type(screen.getByPlaceholderText(ACTION_PLACEHOLDER), "Corro!{Enter}");
 		expect(await screen.findByText(SEND_ERROR)).toBeInTheDocument();
 
-		await user.click(screen.getByRole("radio", { name: "Fala" }));
+		await add(user, "Fala");
+		await user.type(screen.getByPlaceholderText(SPEECH_PLACEHOLDER), "Socorro!");
 		expect(screen.queryByText(SEND_ERROR)).toBeNull();
-		postMessageMock.mockResolvedValueOnce({ event: eventFor("speech", "Corro!") });
+		postMessageMock.mockResolvedValueOnce({ event: eventFor("speech", "Socorro!") });
 		await user.click(sendButton());
 		const [first, second] = postMessageMock.mock.calls;
-		expect(second![1]).toMatchObject({ blocks: [{ type: "speech", text: "Corro!" }] });
+		expect(second![1].blocks).toHaveLength(2);
 		expect(second![1].clientCmdId).not.toBe(first![1].clientCmdId);
 	});
 

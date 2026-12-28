@@ -1,12 +1,13 @@
 import { cn } from "cn";
 import { Loader2, Send } from "lucide-react";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { COMPOSER_IDS } from "@/features/composer/ids";
 import { MessageCounter } from "@/features/composer/MessageCounter";
 import { SendError } from "@/features/composer/SendError";
+import { focusMark } from "@/features/composer/useDraftBlocks";
 import { useMessageSender } from "@/features/composer/useMessageSender";
 import { RecipientPicker } from "@/features/whisper/RecipientPicker";
 import { WhisperBlocked } from "@/features/whisper/WhisperBlocked";
@@ -22,9 +23,12 @@ const s = strings.conversation;
  * as the story, and it works with or without an open session (D-08).
  */
 export function ConversationComposer({ tableId }: { tableId: string }) {
-	const sender = useMessageSender({ tableId, channel: "conversation", type: "ooc" });
-	const { text, setText, sendState, error, canSend, send, counter, connected, opening } = sender;
-	const { boxRef, onKeyDown, destination } = sender;
+	const formRef = useRef<HTMLFormElement>(null);
+	const sender = useMessageSender({ tableId, channel: "conversation", type: "ooc", formRef });
+	const { draft, sendState, error, canSend, send, counter, connected, opening } = sender;
+	const { onKeyDown, destination } = sender;
+	// The Conversa is one `ooc` block: it has no "+" (Phase 2.1 UI-SPEC "Mestre e Conversa").
+	const block = draft.blocks[0]!;
 	const whispering = destination.kind !== "table";
 	const seated = useAppSelector(({ table }) =>
 		table.seats.some((seat) => seat.id === table.mySeatId),
@@ -35,6 +39,7 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 
 	return (
 		<form
+			ref={formRef}
 			className="flex flex-col gap-2"
 			onSubmit={(event) => {
 				event.preventDefault();
@@ -45,11 +50,11 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 			<WhisperHint id={destinationId} destination={destination} />
 			<div className="flex items-end gap-2">
 				<Textarea
-					ref={boxRef}
 					id={COMPOSER_IDS.conversation}
+					data-focus={focusMark({ id: block.id, part: "box" })}
 					rows={1}
-					value={text}
-					onChange={(event) => setText(event.target.value)}
+					value={block.text}
+					onChange={(event) => draft.setText(block.id, event.target.value)}
 					onKeyDown={onKeyDown}
 					placeholder={opening ? strings.composer.connecting : s.placeholder}
 					aria-label={s.boxLabel}

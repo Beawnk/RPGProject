@@ -241,7 +241,9 @@ describe("Composer without a connection", () => {
 		renderComposer("connecting", false);
 		expect(box()).toBeDisabled();
 		expect(box()).toHaveAttribute("placeholder", "Conectando…");
-		expect(screen.queryByRole("group", { name: "Tipo de mensagem" })).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Adicionar ação ou fala" }),
+		).not.toBeInTheDocument();
 		expect(screen.queryByText("Narração")).not.toBeInTheDocument();
 	});
 });

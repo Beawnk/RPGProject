@@ -298,6 +298,9 @@ export const strings = {
 		narration: "Narração",
 		action: "ação",
 		speech: "fala",
+		/** For screen readers, before each block of a message of two or more. */
+		actionPrefix: "Ação:",
+		speechPrefix: "Fala:",
 		/** Author of an event whose seat is no longer in the seat list. */
 		unknownAuthor: "Alguém",
 		/** Next to the pencil on touch, where holding a message does not select its text. */
@@ -415,11 +418,13 @@ export const strings = {
 		range: (from: string, to: string) => `${from} a ${to}`,
 	},
 	composer: {
-		typeLabel: "Tipo de mensagem",
 		action: "Ação",
 		speech: "Fala",
-		actionHelper: "Descreva o que sua personagem faz.",
-		speechHelper: "Escreva o que sua personagem diz, sem aspas.",
+		/** The "+" of the composer (Phase 2.1 UI-SPEC, 'O "+"'). */
+		addLabel: "Adicionar ação ou fala",
+		/** A player's helper while there is one block. */
+		addHelper: "Use + para adicionar outra ação ou fala.",
+		speechAddHelper: "Escreva sem aspas. Use + para adicionar outra ação ou fala.",
 		actionPlaceholder: "O que sua personagem faz?",
 		speechPlaceholder: "O que sua personagem diz?",
 		gmLabel: "Narração",
