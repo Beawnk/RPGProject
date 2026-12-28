@@ -23,7 +23,7 @@ import {
 	makeSnapshot,
 	type EventInput,
 } from "./fixtures";
-import { fakeListLayout, ROW, VIEWPORT } from "./listLayout";
+import { fakeListLayout, VIEWPORT } from "./listLayout";
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const BACK = "Voltar para a resposta";
@@ -229,14 +229,18 @@ export function describeMessageJumps({
 				expect(button("Ir para o fim")).toBeInTheDocument();
 			});
 
-			it("a page that enters above later keeps the original in its place", () => {
+			it("a new message, and a page that was already on its way, leave the original in its place", async () => {
 				const store = open(talk(101, 150, { 140: 120 }));
-				read(140);
-				click(quoteIn(140));
+				scrollTo(150);
+				expect(askedBefore()).toEqual([101]);
+				// No scroll event yet: only the jump itself says which line is being read now.
+				fireEvent.click(quoteIn(140));
+				await act(async () => pages.at(-1)!.resolve(middle(51, 100)));
+				expect(offsetOf(120)).toBe(0);
 				const events = [said(151)];
 				act(() => void store.dispatch(eventsReceived({ tableId: TABLE_ID, events })));
 				expect(offsetOf(120)).toBe(0);
-				expect(log().scrollTop).toBe(20 * ROW);
+				expect(button(BACK)).toBeInTheDocument();
 			});
 		});
 

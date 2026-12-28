@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsEditingIn } from "@/features/edit/editing";
 import { FloatingButton } from "@/features/feed/FloatingButton";
@@ -8,7 +8,7 @@ import { useFeedPaging } from "@/features/feed/useFeedPaging";
 import { useFeedScroll } from "@/features/feed/useFeedScroll";
 import { useMessageJump, useWhileOpen } from "@/features/feed/useMessageJump";
 import { useNow } from "@/features/feed/useNow";
-import { JumpContext } from "@/features/reply/jumpContext";
+import { createListJump, JumpContext } from "@/features/reply/jumpContext";
 import { useAppSelector } from "@/store/hooks";
 import { listOpening } from "@/store/tableSlice";
 import { strings } from "@/strings";
@@ -34,22 +34,31 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 	);
 	const last = rows.at(-1);
 	const [answer, leave] = useWhileOpen<number>("conversation");
+	const [list] = useState(createListJump);
 	const scroll = useFeedScroll({
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
 		opening,
 		editing: useIsEditingIn(rows),
 		canReturn: answer !== null,
+		onReaderScroll: list.stop,
 	});
 	const { scrollerRef, button, atBottom, placeAt, landAt, resumeGlide, scrollerProps } = scroll;
 	useConversationRead({ tableId, shown, atBottom });
 	const paging = useFeedPaging({ scrollerRef, channel: "conversation", placeAt, resumeGlide });
 	const jump = useMessageJump({
 		scrollerRef,
+		channel: "conversation",
+		list,
 		wayBack: { answer, leave },
 		landAt,
 		readAnchorAgain: paging.readAnchorAgain,
 	});
+
+	function goToEnd() {
+		list.stop();
+		scroll.jumpToEnd();
+	}
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
@@ -72,7 +81,7 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 					<div className="flex flex-col gap-2 p-4">
 						{conversation === null && <ConversationSkeleton />}
 						<PageEdge direction="older" status={paging.older} onRetry={paging.retryOlder} />
-						<JumpContext value={jump.list}>
+						<JumpContext value={list}>
 							<ConversationRows rows={rows} target={jump.target} lit={jump.lit} />
 						</JumpContext>
 						{conversation && !hasConversationMessages(conversation) && (
@@ -87,7 +96,7 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 					<FloatingButton
 						face={button}
 						listRef={scrollerRef}
-						onPress={button === "back" ? jump.goBack : scroll.jumpToEnd}
+						onPress={button === "back" ? jump.goBack : goToEnd}
 					/>
 				)}
 			</div>

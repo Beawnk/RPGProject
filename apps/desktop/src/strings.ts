@@ -503,6 +503,10 @@ export const strings = {
 		/** Where the quote is a button: one of the two above, and what a click does. */
 		citationJumpLabel: (label: string) => `${label}. Ir para a mensagem`,
 		citationTooltip: "Ir para a mensagem",
+		/** While the original is looked for: only for screen readers, who do not see the dots. */
+		searching: "Procurando a mensagem…",
+		/** Any reason has this one sentence: nobody learns whether the message exists. */
+		jumpFailed: "Não foi possível abrir a mensagem original.",
 		/** "Agora " + names (each in a bdi) + " vai receber o que você já escreveu." */
 		newReaders: "Agora ",
 		willReceive: (count: number) =>

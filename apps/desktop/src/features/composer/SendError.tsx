@@ -2,9 +2,9 @@ import { Button } from "@/components/ui/button";
 import { strings } from "@/strings";
 
 /**
- * A send that failed: one short sentence and "Tentar novamente" beside it, or below it when the two
- * do not fit. The text is still in sight, so nothing is said about it (D-22). Only the sentence is
- * announced.
+ * A send that failed, or a jump to a quoted message: one short sentence and "Tentar novamente" beside
+ * it, or below it when the two do not fit. The text is still in sight, so nothing is said about it
+ * (D-22). Only the sentence is announced.
  */
 export function SendError({
 	error,
@@ -12,7 +12,7 @@ export function SendError({
 	onRetry,
 }: {
 	error: string;
-	disabled: boolean;
+	disabled?: boolean;
 	onRetry: () => void;
 }) {
 	return (

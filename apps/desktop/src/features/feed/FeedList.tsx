@@ -1,5 +1,5 @@
 import { can } from "@rpg/core";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { listOpening, loadStoryEnd, storyEndCancelled } from "@/store/tableSlice";
 import { strings } from "@/strings";
@@ -9,7 +9,7 @@ import { FloatingButton } from "./FloatingButton";
 import { PageEdge } from "./PageEdge";
 import { buildFeedRows, hasStoryMessages, rowAuthor } from "./rows";
 import { useIsEditingIn } from "@/features/edit/editing";
-import { JumpContext } from "@/features/reply/jumpContext";
+import { createListJump, JumpContext } from "@/features/reply/jumpContext";
 import type { SeenAddition } from "@/services/prefs";
 import { useFeedPaging } from "./useFeedPaging";
 import { useFeedScroll } from "./useFeedScroll";
@@ -91,6 +91,7 @@ export function FeedList({
 	const cancelEnd = () => {
 		if (storyEnd.status === "loading") dispatch(storyEndCancelled());
 	};
+	const [list] = useState(createListJump);
 	const scroll = useFeedScroll({
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
@@ -99,17 +100,20 @@ export function FeedList({
 		reachesEnd,
 		editing: useIsEditingIn(rows),
 		canReturn: wayBack.answer !== null,
-		onReaderScroll: cancelEnd,
+		onReaderScroll: () => {
+			cancelEnd();
+			list.stop();
+		},
 	});
 	const { scrollerRef, button, placeAt, landAt, resumeGlide, scrollerProps } = scroll;
 	const paging = useFeedPaging({ scrollerRef, channel: "story", placeAt, resumeGlide });
 	const jump = useMessageJump({
 		scrollerRef,
+		channel: "story",
+		list,
 		jumpTo,
-		onReached: () => {
-			cancelEnd();
-			onJumped?.();
-		},
+		onReached: onJumped,
+		onSearch: cancelEnd,
 		wayBack,
 		landAt,
 		readAnchorAgain: paging.readAnchorAgain,
@@ -134,6 +138,7 @@ export function FeedList({
 
 	/** UI-SPEC "Fim não carregado": only the last page is asked for, and the list opens again there. */
 	function goToEnd() {
+		list.stop();
 		if (reachesEnd) scroll.jumpToEnd();
 		else if (tableId !== null && chapter) {
 			void dispatch(loadStoryEnd({ tableId, number: chapter.number }));
@@ -163,7 +168,7 @@ export function FeedList({
 			>
 				<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">
 					<PageEdge direction="older" status={paging.older} onRetry={paging.retryOlder} />
-					<JumpContext value={jump.list}>
+					<JumpContext value={list}>
 						<FeedRows
 							rows={rows}
 							target={jump.target}

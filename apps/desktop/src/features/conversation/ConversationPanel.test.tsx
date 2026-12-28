@@ -415,7 +415,7 @@ describe("a search in the Conversa beside one in the story (FEED-11)", () => {
 			...Array.from({ length: 12 }, (_, i) => outside(131 + i, "ooc", "p1", `m${i}`)),
 			makeEvent({ seq: 150, type: "ooc", body: "Pode.", createdAt: T0, answers: oldTalk }),
 		];
-		let answerStory = (_page: FeedPage) => {};
+		let answerStory: (page: FeedPage) => void = () => {};
 		vi.mocked(getChapterPage).mockReturnValue(new Promise((resolve) => (answerStory = resolve)));
 		const store = makeStore();
 		store.dispatch(
@@ -447,14 +447,14 @@ describe("a search in the Conversa beside one in the story (FEED-11)", () => {
 		const older = (event: TableEvent, before: number) =>
 			makePage([outside(before, "ooc", "p1", "antes"), event], { hasMoreAfter: true });
 		await act(async () => pages.at(-1)!.resolve(older(oldTalk, 49)));
-		expect(screen.getByText("conversa 50").closest("[data-feed-row]")).toHaveFocus();
+		expect(conversation().querySelector('[data-feed-row="event-50"]')).toHaveFocus();
 		expect(quote(feed)).toHaveAttribute("aria-busy", "true");
 		// The reader of the Conversa scrolls: the search of the story goes on.
 		conversation().scrollTop = 500;
 		fireEvent.scroll(conversation());
 		expect(quote(feed)).toHaveAttribute("aria-busy", "true");
 		await act(async () => answerStory(makePage([oldTold], { hasMoreAfter: true })));
-		expect(screen.getByText("história 60").closest("[data-feed-row]")).toHaveFocus();
+		expect(feed.querySelector('[data-feed-row="event-60"]')).toHaveFocus();
 		expect(conversation().scrollTop).toBe(500);
 	});
 });
