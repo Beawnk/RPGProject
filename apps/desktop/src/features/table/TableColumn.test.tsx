@@ -112,7 +112,7 @@ describe("TableColumn (Phase 2 D-06)", () => {
 		await userEvent.click(tab("Conversa (OOC)"));
 		expect(box()).toHaveValue("oi");
 		expect(screen.getByRole("alert")).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeEnabled();
+		expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeEnabled();
 	});
 
 	it("leaves room for the Sheet's close button only when asked", () => {
