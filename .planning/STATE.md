@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: "Completed 02.1-05-PLAN.md (next: 02.1-06). Phase 2.3 UI-SPEC: session A approved, B and C missing"
-last_updated: "2026-12-28T19:25:00.263Z"
+stopped_at: "Completed 02.1-06-PLAN.md (next: 02.1-07). Phase 2.3 UI-SPEC: session A approved, B and C missing"
+last_updated: "2026-12-28T20:59:37.283Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 02.1 execution started
-state_head: da86ac4785871b16533967691c65812f3673cb55
+state_head: 09ff81c6c053a31cf2a587a5b2c3233492a46350
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 51
-  completed_plans: 44
+  completed_plans: 45
   percent: 27
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.1 (Mensagens em blocos e respostas) — EXECUTING
-Plan: 6 of 12
+Plan: 7 of 12
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 02.1 execution started
 
@@ -102,6 +102,7 @@ Progress: [███░░░░░░░] 27% (3 of 10 phases)
 | Phase 02.1 P03 | 29min | 3 tasks | 25 files |
 | Phase 02.1 P04 | 14min | 2 tasks | 22 files |
 | Phase 02.1 P05 | 11min | 2 tasks | 14 files |
+| Phase 02.1 P06 | 26min | 3 tasks | 49 files |
 
 ## Accumulated Context
 
@@ -223,6 +224,9 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-03: removing a block with the X keeps the cursor of the box before; only Backspace sends it to the end. Focus after the '+' is done once the Radix menu has closed
 - [Phase 02.1]: The touch area of Button is a centred 44px after: (24px on link), so a border never shortens it and no drawn size changes
 - [Phase 02.1]: 02.1-05: a box that answers to Esc by itself carries data-owns-escape; the Sheet looks for it with closest, never for an id (plan 06 uses it on a composer with a reply)
+- [Phase 02.1]: 02.1-06: the room holds StoredEvent (replyTo) and sends TableEvent (reply); core wireEvent is the only way between them, once per reader, through visibleTo
+- [Phase 02.1]: 02.1-06: every reason an answer is refused gives the same 409 reply_unavailable; whispered originals are refused too until plan 07
+- [Phase 02.1]: 02.1-06: PROTOCOL_VERSION stays at 3 although the event gained reply, because version 3 was never published
 
 ### Pending Todos
 
@@ -290,6 +294,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-28T19:24:59.039Z
-Stopped at: Completed 02.1-05-PLAN.md (next: 02.1-06). Phase 2.3 UI-SPEC: session A approved, B and C missing
+Last session: 2026-12-28T20:59:36.458Z
+Stopped at: Completed 02.1-06-PLAN.md (next: 02.1-07). Phase 2.3 UI-SPEC: session A approved, B and C missing
 Resume file: None
