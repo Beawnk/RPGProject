@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: "Completed 02.1-06-PLAN.md (next: 02.1-07). Phase 2.3 UI-SPEC: session A approved, B and C missing"
-last_updated: "2026-12-28T20:59:37.283Z"
+stopped_at: "Completed 02.1-07-PLAN.md (next: 02.1-08). Phase 2.3 UI-SPEC: session A approved, B and C missing"
+last_updated: "2026-12-28T21:28:43.906Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 02.1 execution started
-state_head: 09ff81c6c053a31cf2a587a5b2c3233492a46350
+state_head: cb2b29b116575aa71014183346911c302c065edb
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 51
-  completed_plans: 45
+  completed_plans: 46
   percent: 27
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.1 (Mensagens em blocos e respostas) — EXECUTING
-Plan: 7 of 12
+Plan: 8 of 12
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 02.1 execution started
 
@@ -103,6 +103,7 @@ Progress: [███░░░░░░░] 27% (3 of 10 phases)
 | Phase 02.1 P04 | 14min | 2 tasks | 22 files |
 | Phase 02.1 P05 | 11min | 2 tasks | 14 files |
 | Phase 02.1 P06 | 26min | 3 tasks | 49 files |
+| Phase 02.1 P07 | 25min | 3 tasks | 36 files |
 
 ## Accumulated Context
 
@@ -227,6 +228,9 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-06: the room holds StoredEvent (replyTo) and sends TableEvent (reply); core wireEvent is the only way between them, once per reader, through visibleTo
 - [Phase 02.1]: 02.1-06: every reason an answer is refused gives the same 409 reply_unavailable; whispered originals are refused too until plan 07
 - [Phase 02.1]: 02.1-06: PROTOCOL_VERSION stays at 3 although the event gained reply, because version 3 was never published
+- [Phase 02.1]: 02.1-07: core replyParticipants is the one rule of who an answer to a whisper goes to; the room asks for exactly those people and the screen derives the locked 'Para:' from it on every render
+- [Phase 02.1]: 02.1-07: only replyDraft.ts (pure) changes 'Para:' because of an answer; Draft.warned outlives the answer, and Draft.boxEpoch draws the boxes anew so the browser's Ctrl+Z never brings an erased secret back in front of other people
+- [Phase 02.1]: 02.1-07: a new secret text of the leak test goes in secretsOf and a new read in READ_PATHS (helpers.ts); live copies are counted by event, since an answer also carries the edited text
 
 ### Pending Todos
 
@@ -294,6 +298,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-28T20:59:36.458Z
-Stopped at: Completed 02.1-06-PLAN.md (next: 02.1-07). Phase 2.3 UI-SPEC: session A approved, B and C missing
+Last session: 2026-12-28T21:28:42.989Z
+Stopped at: Completed 02.1-07-PLAN.md (next: 02.1-08). Phase 2.3 UI-SPEC: session A approved, B and C missing
 Resume file: None
