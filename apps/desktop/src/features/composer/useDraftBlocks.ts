@@ -1,8 +1,22 @@
 import type { Channel, TextBlockType } from "@rpg/core";
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { emptyDraft, draftChanged, type RemovedBlock } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { addBlock, openedBlocks, type BlockFocus, type DraftChange } from "./draftBlocks";
+import { strings } from "@/strings";
+import { PLAYER_TYPES } from "./blockTypes";
+import {
+	addBlock,
+	canAdd,
+	moveUp,
+	openedBlocks,
+	removeBlock,
+	restoreBlock,
+	swapType,
+	type BlockFocus,
+	type DraftChange,
+} from "./draftBlocks";
+
+const s = strings.composer;
 
 /** The mark a control of a block carries, so the focus can be sent to it. */
 export const focusMark = ({ id, part }: BlockFocus) => `${part}:${id}`;
@@ -29,6 +43,8 @@ export function useDraftBlocks({
 	const draft = useAppSelector((state) => state.composer.drafts[tableId]?.[channel]) ?? emptyDraft;
 	const blocks = openedBlocks(draft.blocks, type);
 	const focusRef = useRef<BlockFocus | null>(null);
+	/** What the focus does not tell a screen reader by itself. */
+	const [announcement, setAnnouncement] = useState("");
 
 	function applyFocus() {
 		const request = focusRef.current;
@@ -37,6 +53,9 @@ export function useDraftBlocks({
 		const target = form.querySelector<HTMLElement>(`[data-focus="${focusMark(request)}"]`);
 		if (!target) return;
 		target.focus();
+		if (request.caretAtEnd && target instanceof HTMLTextAreaElement) {
+			target.setSelectionRange(target.value.length, target.value.length);
+		}
 		// jsdom has no scrollIntoView.
 		target.scrollIntoView?.({ block: "nearest" });
 		if (document.activeElement === target) focusRef.current = null;
@@ -47,8 +66,9 @@ export function useDraftBlocks({
 		dispatch(draftChanged({ tableId, channel, ...next }));
 	}
 
-	function run({ focus, ...next }: DraftChange) {
+	function run({ focus, ...next }: DraftChange, said = "") {
 		focusRef.current = focus;
+		setAnnouncement(said);
 		change(next);
 	}
 
@@ -72,12 +92,32 @@ export function useDraftBlocks({
 		},
 		/** Does a request that could not be done yet: the menu of the "+" held the focus. */
 		applyFocus,
-		setText: (id: string, text: string) =>
+		removed: draft.removed,
+		// A sent message has nothing left to announce.
+		announcement: draft.blocks.length === 0 ? "" : announcement,
+		/** Whether the "+" may act (the limit of 10). */
+		canAdd: canAdd(blocks),
+		setText: (id: string, text: string) => {
+			setAnnouncement("");
 			change({
 				blocks: blocks.map((block) => (block.id === id ? { ...block, text } : block)),
 				removed: draft.removed,
-			}),
+			});
+		},
 		add: (added: TextBlockType) => run(addBlock(blocks, { id: crypto.randomUUID(), type: added })),
+		swap: (id: string) => run(swapType(blocks, id, draft.removed)),
+		moveUp: (id: string) => {
+			const place = blocks.findIndex((block) => block.id === id);
+			run(moveUp(blocks, id, draft.removed), s.moved(place, blocks.length));
+		},
+		remove: (id: string) => {
+			const next = removeBlock(blocks, id, draft.removed);
+			const type = next.removed?.block.type;
+			run(next, type === "action" || type === "speech" ? s.removed(PLAYER_TYPES[type].label) : "");
+		},
+		undo: () => {
+			if (draft.removed) run(restoreBlock(blocks, draft.removed));
+		},
 	};
 }
 

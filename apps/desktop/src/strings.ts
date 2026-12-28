@@ -425,6 +425,25 @@ export const strings = {
 		/** A player's helper while there is one block. */
 		addHelper: "Use + para adicionar outra ação ou fala.",
 		speechAddHelper: "Escreva sem aspas. Use + para adicionar outra ação ou fala.",
+		blockLimit: "Uma mensagem pode ter no máximo 10 blocos.",
+		/** "Ação, bloco 1 de 3": the name of a box, when there are two or more. */
+		blockName: (name: string, n: number, total: number) => `${name}, bloco ${n} de ${total}`,
+		/** "Ação. Trocar para fala" (with two or more, `name` is the block name). */
+		swapLabel: (name: string, other: string) => `${name}. Trocar para ${other.toLowerCase()}`,
+		swapTooltip: (other: string) => `Trocar para ${other}`,
+		/** "Mover ação para cima, bloco 2 de 3" */
+		moveUpLabel: (name: string, n: number, total: number) =>
+			`Mover ${name.toLowerCase()} para cima, bloco ${n} de ${total}`,
+		moveUpTooltip: "Mover para cima",
+		removeLabel: (name: string, n: number, total: number) =>
+			`Remover ${name.toLowerCase()}, bloco ${n} de ${total}`,
+		removeTooltip: "Remover",
+		/** "Fala removida." */
+		removed: (name: string) => `${name} removida.`,
+		undo: "Desfazer",
+		undoLabel: "Desfazer remoção",
+		/** For screen readers, after a block moved up. */
+		moved: (n: number, total: number) => `Bloco movido para a posição ${n} de ${total}.`,
 		actionPlaceholder: "O que sua personagem faz?",
 		speechPlaceholder: "O que sua personagem diz?",
 		gmLabel: "Narração",

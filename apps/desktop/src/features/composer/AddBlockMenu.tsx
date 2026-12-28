@@ -1,4 +1,5 @@
 import type { Channel, Role } from "@rpg/core";
+import { cn } from "cn";
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -23,12 +24,15 @@ export function AddBlockMenu({
 	role,
 	channel,
 	disabled,
+	full,
 	onAdd,
 	onClosedAfterAdd,
 }: {
 	role: Role | undefined;
 	channel: Channel;
 	disabled: boolean;
+	/** At the limit of blocks: still focusable, but its menu does not open. */
+	full: boolean;
 	onAdd: (type: PlayerBlockType) => void;
 	/**
 	 * The menu closed after an item was chosen: the new box can take the focus now. While it is
@@ -48,7 +52,7 @@ export function AddBlockMenu({
 			open={open}
 			onOpenChange={(next) => {
 				if (next) chosenRef.current = false;
-				setOpen(next);
+				setOpen(next && !full);
 			}}
 		>
 			<Tooltip disableHoverableContent>
@@ -65,8 +69,13 @@ export function AddBlockMenu({
 							variant="outline"
 							size="icon"
 							// The outline variant paints its icon; here it takes the color of the action.
-							className="[&>svg:first-of-type]:text-feed-action"
+							className={cn(
+								"[&>svg:first-of-type]:text-feed-action",
+								full && "cursor-not-allowed opacity-50",
+							)}
 							aria-label={s.addLabel}
+							// aria-disabled, not disabled: it stays focusable, and the line of hints says why.
+							aria-disabled={full || undefined}
 							disabled={disabled}
 						>
 							<Plus aria-hidden="true" />

@@ -10,8 +10,16 @@ export const PLAYER_TYPES: Record<
 	PlayerBlockType,
 	{ label: string; icon: LucideIcon; color: string }
 > = {
-	action: { label: s.action, icon: Footprints, color: "text-feed-action" },
-	speech: { label: s.speech, icon: MessageCircle, color: "text-feed-speech" },
+	action: {
+		label: s.action,
+		icon: Footprints,
+		color: "text-feed-action hover:text-feed-action",
+	},
+	speech: {
+		label: s.speech,
+		icon: MessageCircle,
+		color: "text-feed-speech hover:text-feed-speech",
+	},
 };
 
 /** What each box asks for, by the type of its block. */

@@ -7,8 +7,8 @@ import { WhisperHint } from "@/features/whisper/WhisperHint";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import { AddBlockMenu } from "./AddBlockMenu";
-import { BlockEditor, BlockTypeLabel } from "./BlockEditor";
-import { openingType } from "./blockTypes";
+import { BlockEditor, BlockTypeButton } from "./BlockEditor";
+import { openingType, PLAYER_TYPES } from "./blockTypes";
 import { isEmptyBlock } from "./draftBlocks";
 import { STORY_COMPOSER_ID } from "./ids";
 import { MessageCounter } from "./MessageCounter";
@@ -39,16 +39,20 @@ export function Composer({ tableId }: { tableId: string }) {
 	const { blocks } = draft;
 	const many = blocks.length > 1;
 	/** A player's only block: its type and helper share the line of the destination. */
-	const only = !many && blocks[0]?.type !== "narration" ? blocks[0]?.type : undefined;
+	const first = blocks[0]!;
+	const only = !many && (first.type === "action" || first.type === "speech") ? first.type : null;
 	const whispering = destination.kind !== "table";
 	// The hint above the box and the "left the table" sentence below it never show together.
 	const destinationId = useId();
 	const sending = sendState === "sending";
+	const { removed } = draft;
+	const removedType = removed?.block.type;
 
 	return (
 		<form
 			ref={formRef}
-			className="flex flex-col gap-2"
+			// `relative` keeps the sr-only line inside the composer.
+			className="relative flex flex-col gap-2"
 			onSubmit={(event) => {
 				event.preventDefault();
 				void send();
@@ -62,7 +66,13 @@ export function Composer({ tableId }: { tableId: string }) {
 							{s.gmLabel}
 						</p>
 					) : (
-						(only === "action" || only === "speech") && <BlockTypeLabel type={only} />
+						only && (
+							<BlockTypeButton
+								type={only}
+								disabled={opening || sending}
+								onSwap={() => draft.swap(first.id)}
+							/>
+						)
 					)}
 					<RecipientPicker tableId={tableId} channel="story" />
 					{(isGm || only) && (
@@ -80,7 +90,7 @@ export function Composer({ tableId }: { tableId: string }) {
 					<BlockEditor
 						key={block.id}
 						block={block}
-						many={many}
+						place={many ? { n: index + 1, total: blocks.length } : undefined}
 						id={index === blocks.length - 1 ? STORY_COMPOSER_ID : undefined}
 						opening={opening}
 						sending={sending}
@@ -90,20 +100,43 @@ export function Composer({ tableId }: { tableId: string }) {
 						describedBy={whispering ? destinationId : undefined}
 						onChange={(text) => draft.setText(block.id, text)}
 						onKeyDown={onKeyDown}
+						onSwap={() => draft.swap(block.id)}
+						onMoveUp={() => draft.moveUp(block.id)}
+						onRemove={() => draft.remove(block.id)}
 					/>
 				))}
 			</div>
+
+			{(removedType === "action" || removedType === "speech") && (
+				<div className="flex items-center gap-2 text-sm">
+					<p className="text-muted-foreground">{s.removed(PLAYER_TYPES[removedType].label)}</p>
+					<Button
+						type="button"
+						variant="link"
+						className="h-auto min-h-6 p-0"
+						aria-label={s.undoLabel}
+						disabled={sending}
+						onClick={draft.undo}
+					>
+						{s.undo}
+					</Button>
+				</div>
+			)}
+			<p className="sr-only" aria-live="polite">
+				{draft.announcement}
+			</p>
 
 			<div className="flex items-center gap-2">
 				<AddBlockMenu
 					role={myRole}
 					channel="story"
 					disabled={opening || sending}
+					full={!draft.canAdd}
 					onAdd={draft.add}
 					onClosedAfterAdd={draft.applyFocus}
 				/>
 				<p className="min-w-0 flex-1 text-sm text-muted-foreground">
-					{connected ? s.keyHint : s.offlineHint}
+					{!draft.canAdd ? s.blockLimit : connected ? s.keyHint : s.offlineHint}
 				</p>
 				<MessageCounter counter={counter} />
 				<Button
