@@ -91,16 +91,24 @@ export function describeMessageJumps({
 	const offsetOf = (seq: number) => row(seq).getBoundingClientRect().top;
 	const quoteIn = (seq: number) => within(row(seq)).getByRole("button", { name: /^Em resposta a/ });
 	const button = (name: string) => screen.queryByRole("button", { name });
+	/** UI-SPEC "Botão flutuante da lista": never two at once. */
+	const expectOneFloatingButton = () => {
+		const names = /^(Voltar para a resposta|Novas mensagens|Ir para o fim|Indo para o fim…)$/;
+		expect(screen.queryAllByRole("button", { name: names }).length).toBeLessThanOrEqual(1);
+	};
 	const scrollTo = (top: number) => {
 		log().scrollTop = top;
 		fireEvent.scroll(log());
+		expectOneFloatingButton();
 	};
 	/** Puts a message at the top of the list, as a reader who scrolls. */
 	const read = (seq: number) => scrollTo(log().scrollTop + offsetOf(seq));
 	/** Clicks; the scroll event of a list that code moved comes later, like in a browser. */
 	const click = (element: HTMLElement) => {
 		fireEvent.click(element);
+		expectOneFloatingButton();
 		fireEvent.scroll(log());
+		expectOneFloatingButton();
 	};
 	const SEARCHING = "Procurando a mensagem…";
 	const FAILED = "Não foi possível abrir a mensagem original.";
@@ -115,6 +123,7 @@ export function describeMessageJumps({
 	let pages: { resolve: (page: FeedPage) => void; reject: (error: unknown) => void }[] = [];
 	const answer = async (page: FeedPage) => {
 		await act(async () => pages.at(-1)!.resolve(page));
+		expectOneFloatingButton();
 		fireEvent.scroll(log());
 	};
 	const middle = (from: number, to: number) =>
@@ -214,6 +223,32 @@ export function describeMessageJumps({
 				expect(button(BACK)).toBeInTheDocument();
 				scrollTo(log().scrollTop + 1);
 				expect(button(BACK)).toBeNull();
+			});
+
+			it("a new message does not take its place; when it goes, 'Novas mensagens' shows (backstop)", () => {
+				const store = open(talk(101, 150, { 130: 110 }));
+				read(130);
+				expect(button("Ir para o fim")).toBeInTheDocument();
+				click(quoteIn(130));
+				const before = button(BACK);
+				const events = [said(151)];
+				act(() => void store.dispatch(eventsReceived({ tableId: TABLE_ID, events })));
+				expectOneFloatingButton();
+				expect(offsetOf(110)).toBe(0);
+				expect(button(BACK)).toBe(before);
+				click(button(BACK)!);
+				expectReached(130);
+				expect(button("Novas mensagens")).toHaveAttribute("data-variant", "default");
+			});
+
+			it("a new message does not move who jumped from the very end", () => {
+				const store = open(talk(101, 150, { 150: 120 }));
+				// No scroll event yet: the jump itself says that the reader left the end.
+				fireEvent.click(quoteIn(150));
+				const events = [said(151)];
+				act(() => void store.dispatch(eventsReceived({ tableId: TABLE_ID, events })));
+				expect(offsetOf(120)).toBe(0);
+				expect(button(BACK)).toBeInTheDocument();
 			});
 
 			it("stops a glide to the end that was on its way", () => {
