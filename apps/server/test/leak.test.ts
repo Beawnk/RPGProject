@@ -27,9 +27,9 @@ import {
 	tableWith,
 	ticketFor,
 	waitFor,
+	textOf,
 	type ReadPath,
 	type WhisperScenario,
-	textOf,
 } from "./helpers";
 
 /**

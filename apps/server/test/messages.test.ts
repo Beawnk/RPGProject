@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { MAX_PLAYERS, type TableEvent } from "@rpg/core";
+import { MAX_BLOCKS, MAX_PLAYERS, type TableEvent } from "@rpg/core";
 import type { TableRoom } from "../src/rooms/TableRoom";
 import {
 	authed,
@@ -14,11 +14,11 @@ import {
 	postStory as post,
 	seatIdOf,
 	snapshotOf as snapshot,
+	storyMessage,
 	tableWith,
+	textOf,
 	visibleEvents,
 	type CreatedDevice,
-	textOf,
-	storyMessage,
 } from "./helpers";
 
 /** GM plus the player "Ana", with Sessão 1 open (story messages need an open chapter). */
@@ -165,6 +165,105 @@ describe("POST /api/tables/:tableId/messages — rate limit (T-06-06)", () => {
 			429,
 			"rate_limited",
 		);
+	});
+});
+
+describe("a message of several blocks (FEED-10, Phase 2.1 D-01, D-03)", () => {
+	const action = (text: string) => ({ type: "action", text });
+	const speech = (text: string) => ({ type: "speech", text });
+	const narration = (text: string) => ({ type: "narration", text });
+	const three = [action("Aceno."), speech("Oi, tem alguém?"), action("Entro.")];
+
+	/** What was written in this table, as stored, oldest first. */
+	const messagesIn = (tableId: string) =>
+		runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) =>
+			state.storage.sql
+				.exec<{ seq: number; type: string; blocks: string }>(
+					"SELECT seq, type, blocks FROM events WHERE blocks IS NOT NULL ORDER BY seq",
+				)
+				.toArray()
+				.map((row) => ({ ...row, blocks: JSON.parse(row.blocks) as unknown })),
+		);
+	const eventOf = async (response: Response) => {
+		expect(response.status).toBe(201);
+		return (await response.json<{ event: TableEvent }>()).event;
+	};
+
+	it("is one row with one seq, answered and read in the order sent", async () => {
+		const { gm, player, tableId } = await tableWithPlayer();
+		const event = await eventOf(await post(player.token, tableId, { blocks: three }));
+		expect(event).toMatchObject({ type: "message", chapterNumber: 1 });
+		expect(event.blocks).toEqual(three);
+		expect(await messagesIn(tableId)).toEqual([{ seq: event.seq, type: "message", blocks: three }]);
+		const read = visibleEvents(await snapshot(gm.token, tableId));
+		expect(read.filter(({ type }) => type === "message")).toEqual([event]);
+	});
+
+	it("two players sending at the same time make two events, each one whole", async () => {
+		const { players, tableId } = await tableWith(["Ana", "Bia"], { chapter: true });
+		const [ana, bia] = players as [CreatedDevice, CreatedDevice];
+		const other = [speech("Cuidado!"), action("Puxo a Ana."), speech("Volta.")];
+		const [first, second] = await Promise.all([
+			post(ana.token, tableId, { blocks: three }).then(eventOf),
+			post(bia.token, tableId, { blocks: other }).then(eventOf),
+		]);
+		const stored = [
+			{ seq: first.seq, type: "message", blocks: three },
+			{ seq: second.seq, type: "message", blocks: other },
+		].sort((a, b) => a.seq - b.seq);
+		expect(await messagesIn(tableId)).toEqual(stored);
+		expect(stored[1]!.seq).toBe(stored[0]!.seq + 1);
+	});
+
+	it("takes 8,000 characters in all and ten blocks", async () => {
+		const { player, tableId } = await tableWithPlayer();
+		const ten = Array.from({ length: MAX_BLOCKS }, () => action("é".repeat(800)));
+		expect((await eventOf(await post(player.token, tableId, { blocks: ten }))).blocks).toEqual(ten);
+	});
+
+	it.each([
+		["an empty block", [action("Aceno."), speech("")]],
+		["a block of spaces", [action(" \n "), speech("Oi.")]],
+		["an eleventh block", Array.from({ length: MAX_BLOCKS + 1 }, () => action("a"))],
+		["no block", []],
+		["8,001 characters in all", [action("a".repeat(4000)), speech("a".repeat(4001))]],
+		["an unknown type", [action("Aceno."), { type: "roll", text: "1d20" }]],
+		["a block of the Conversa", [action("Aceno."), { type: "ooc", text: "Oi" }]],
+		["a narration beside another block", [action("Aceno."), narration("Chove.")]],
+	])("refuses %s with 400, and stores nothing", async (_what, blocks) => {
+		const { player, tableId } = await tableWithPlayer();
+		const response = await post(player.token, tableId, { blocks });
+		await expectError(response, 400, "invalid_input");
+		expect(await messagesIn(tableId)).toEqual([]);
+	});
+
+	it("refuses a player's narration and a GM's action with 403, and stores nothing", async () => {
+		const { gm, player, tableId } = await tableWithPlayer();
+		for (const [token, blocks] of [
+			[player.token, [narration("Chove.")]],
+			[gm.token, [action("Aceno.")]],
+			[gm.token, [action("Aceno."), speech("Oi.")]],
+		] as const) {
+			await expectError(await post(token, tableId, { blocks }), 403, "forbidden");
+		}
+		expect(await messagesIn(tableId)).toEqual([]);
+	});
+
+	it("a retry answers the same event; the same id with other blocks is refused (T-02.1-01-05)", async () => {
+		const { player, tableId } = await tableWithPlayer();
+		const clientCmdId = cmdId();
+		const send = (blocks: object[]) => post(player.token, tableId, { blocks, clientCmdId });
+		const first = await eventOf(await send(three));
+		expect(await eventOf(await send(three))).toEqual(first);
+		for (const other of [
+			[three[1]!, three[0]!, three[2]!],
+			[three[0]!, action("Oi, tem alguém?"), three[2]!],
+			three.slice(0, 2),
+			[...three, speech("Oi?")],
+		]) {
+			await expectError(await send(other), 400, "invalid_input");
+		}
+		expect(await messagesIn(tableId)).toEqual([{ seq: first.seq, type: "message", blocks: three }]);
 	});
 });
 

@@ -23,8 +23,8 @@ import {
 	snapshotOf,
 	tableWith,
 	waitFor,
-	type RawEvent,
 	textOf,
+	type RawEvent,
 } from "./helpers";
 
 /** GM Bea, Ana, Bia and Caio, with Sessão 1 open. */

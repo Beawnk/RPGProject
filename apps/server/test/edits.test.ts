@@ -30,8 +30,8 @@ import {
 	snapshotOf,
 	tableWith,
 	waitFor,
-	type CreatedDevice,
 	textOf,
+	type CreatedDevice,
 } from "./helpers";
 
 /** GM Bea, Ana, Bia and Caio, with Sessão 1 open. */
@@ -408,6 +408,77 @@ describe("edits in the pages (RESEARCH Pitfall 4)", () => {
 		const older = feedPageSchema.parse(await response.json());
 		expect(texts(older).at(-1)).toBe("Que horas 2");
 		expect(edits(older)).toHaveLength(1);
+	});
+});
+
+describe("the edit of a message of several blocks (FEED-10, Phase 2.1 D-05)", () => {
+	const blocks = [
+		{ type: "action" as const, text: "Aceno." },
+		{ type: "speech" as const, text: "Oi, tem algem?" },
+		{ type: "action" as const, text: "Entro." },
+	];
+	const texts = ["Aceno.", "Oi, tem alguém?", "Entro devagar."];
+	const edited = blocks.map(({ type }, i) => ({ type, text: texts[i]! }));
+
+	it("changes only the texts: the order, the types and the number stay", async () => {
+		const { gm, ana, tableId } = await setUp();
+		const original = await eventOf(postStory(ana.token, tableId, { blocks }));
+		const [before] = await rowsAbout(tableId, original.seq);
+		const edit = await eventOf(postEdit(ana.token, tableId, original.seq, { texts }));
+		expect(edit).toMatchObject({ type: "message.edited", targetSeq: original.seq });
+		expect(edit.blocks).toEqual(edited);
+
+		const stored = await rowsAbout(tableId, original.seq);
+		expect(stored).toHaveLength(2);
+		expect(stored[0]).toEqual(before);
+		// `reply_to_seq` is the original's alone, and `body` is of the messages of before.
+		expect(stored[1]).toMatchObject({ reply_to_seq: null, body: "" });
+
+		const [current] = applyEdits((await snapshotOf(gm.token, tableId)).story!.page.events);
+		expect(current).toMatchObject({ seq: original.seq, type: "message", blocks: edited });
+
+		const response = await getVersions(gm.token, tableId, original.seq);
+		const { versions } = versionsSchema.parse(await response.json());
+		expect(versions.map((version) => version.blocks)).toEqual([blocks, edited]);
+	});
+
+	it("refuses one text fewer, one more, and any word about the blocks, and stores nothing", async () => {
+		const { ana, tableId } = await setUp();
+		const { seq } = await eventOf(postStory(ana.token, tableId, { blocks }));
+		for (const body of [
+			{ texts: texts.slice(0, 2) },
+			{ texts: [...texts, "Mais uma."] },
+			{ texts: ["Aceno.", " ", "Entro."] },
+			{ texts: ["a".repeat(4000), "a".repeat(4000), "a"] },
+			{ texts: [] },
+			{ texts, blocks: edited },
+			{ texts, type: "speech" },
+			{ texts: undefined, blocks: edited },
+		]) {
+			await expectError(postEdit(ana.token, tableId, seq, body), 400, "invalid_input");
+		}
+		expect(await rowsAbout(tableId, seq)).toHaveLength(1);
+	});
+
+	it("a wrong number of texts says nothing to who may not edit it", async () => {
+		const { gm, ana, bia, caio, tableId } = await setUp();
+		const to = [await seatIdOf(bia.token, tableId)];
+		const { seq } = await eventOf(postStory(ana.token, tableId, { blocks, to }));
+		const body = { texts: ["X"] };
+		await expectError(postEdit(caio.token, tableId, seq, body), 404, "not_found");
+		await expectError(postEdit(gm.token, tableId, seq, body), 403, "not_author");
+		expect(await rowsAbout(tableId, seq)).toHaveLength(1);
+	});
+
+	it("a retry answers the same edit; the same id with the texts in another order is refused", async () => {
+		const { ana, tableId } = await setUp();
+		const { seq } = await eventOf(postStory(ana.token, tableId, { blocks }));
+		const clientCmdId = cmdId();
+		const first = await eventOf(postEdit(ana.token, tableId, seq, { texts, clientCmdId }));
+		expect(await eventOf(postEdit(ana.token, tableId, seq, { texts, clientCmdId }))).toEqual(first);
+		const reversed = { texts: [...texts].reverse(), clientCmdId };
+		await expectError(postEdit(ana.token, tableId, seq, reversed), 400, "invalid_input");
+		expect(await rowsAbout(tableId, seq)).toHaveLength(2);
 	});
 });
 

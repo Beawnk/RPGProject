@@ -44,8 +44,8 @@ import {
 	upgrade,
 	visibleEvents,
 	waitFor,
-	type CreatedDevice,
 	textOf,
+	type CreatedDevice,
 } from "./helpers";
 
 /** The table ids GET /api/me/tables lists for a device. */

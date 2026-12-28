@@ -8,8 +8,8 @@ import {
 	snapshotOf,
 	tableWith,
 	waitFor,
-	type Client,
 	storyMessage,
+	type Client,
 } from "./helpers";
 
 /** The close frame the room sends, once it arrives. */

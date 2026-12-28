@@ -15,15 +15,16 @@ import {
 	joinWith,
 	json,
 	openChapter,
+	postStory,
 	seatIdOf,
 	sleep,
+	storyMessage,
 	tableWith,
 	ticketFor,
 	upgrade,
 	waitFor,
 	type Client,
 	type CreatedDevice,
-	storyMessage,
 } from "./helpers";
 
 /** GM plus the player "Ana", with Sessão 1 open (story messages need an open chapter). */
@@ -68,6 +69,42 @@ describe("WebSocket fan-out (FEED-07)", () => {
 		expect(otherSocket.messages.filter((m) => m.type !== "presence")).toEqual([]);
 
 		for (const client of [gmSocket, playerSocket, otherSocket]) client.ws.close(1000, "done");
+	});
+
+	it("a message of three blocks is exactly one frame on each socket, whole and in order (FEED-10)", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia"], { chapter: true });
+		const [ana, bia] = players as [CreatedDevice, CreatedDevice];
+		const sockets = [
+			await connect(gm.token, tableId),
+			await connect(ana.token, tableId),
+			await connect(bia.token, tableId),
+		];
+		const fromAna = [
+			{ type: "action", text: "Aceno." },
+			{ type: "speech", text: "Oi, tem alguém?" },
+			{ type: "action", text: "Entro." },
+		];
+		const fromBia = [
+			{ type: "speech", text: "Cuidado!" },
+			{ type: "action", text: "Puxo a Ana." },
+		];
+		// At the same time: neither lands inside the other.
+		const answers = await Promise.all([
+			postStory(ana.token, tableId, { blocks: fromAna }),
+			postStory(bia.token, tableId, { blocks: fromBia }),
+		]);
+		expect(answers.map((answer) => answer.status)).toEqual([201, 201]);
+
+		for (const { messages } of sockets) {
+			const frames = () => messages.flatMap((m) => (m.type === "events" ? [m.events] : []));
+			await waitFor(() => frames().length >= 2);
+			await sleep(100);
+			expect(frames()).toHaveLength(2);
+			const received = frames().map((events) => events.map((event) => event.blocks));
+			expect(received).toContainEqual([fromAna]);
+			expect(received).toContainEqual([fromBia]);
+		}
+		for (const { ws } of sockets) ws.close(1000, "done");
 	});
 
 	it("tells the sockets already open when a player joins (member.joined + seats)", async () => {

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import type { OpenedChapter } from "@rpg/core";
+import {
+	applyEdits,
+	snapshotSchema,
+	versionsSchema,
+	type OpenedChapter,
+	type TableEvent,
+} from "@rpg/core";
 import type { Directory } from "../src/rooms/Directory";
 import {
 	DIRECTORY_MIGRATIONS,
@@ -10,16 +16,24 @@ import {
 } from "../src/rooms/migrations";
 import type { TableRoom } from "../src/rooms/TableRoom";
 import {
+	authed,
+	call,
 	createDevice,
+	getEvents,
+	getVersions,
 	openChapter,
+	postEdit,
 	postStory,
 	snapshotOf,
-	type CreatedDevice,
 	textOf,
+	type CreatedDevice,
 } from "./helpers";
 
 /** Times of the rows a Phase 1 table had (ms, increasing). */
 const T = { created: 1_000, joined: 2_000, narration: 3_000, action: 4_000, speech: 5_000 };
+
+/** A text with everything JSON has to escape, and what counts as more than one UTF-16 unit. */
+const HARD = "Ela disse: \"não\"\nC:\\porão\\n\t'fim' 👩‍💻";
 
 type V3Table = { tableId: string; gm: CreatedDevice; player: CreatedDevice; gmSeat: string };
 
@@ -76,6 +90,115 @@ async function v3Table(withStory: boolean): Promise<V3Table> {
 	return { tableId, gm, player, gmSeat };
 }
 
+type EventRow = Record<string, string | number | null>;
+
+/** Every row of the log, with every column the table has now. */
+const eventRows = (tableId: string): Promise<EventRow[]> =>
+	runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) =>
+		state.storage.sql.exec<EventRow>("SELECT * FROM events ORDER BY seq").toArray(),
+	);
+
+const without = (row: EventRow, ...columns: string[]): EventRow =>
+	Object.fromEntries(Object.entries(row).filter(([column]) => !columns.includes(column)));
+
+/** The rows of v4Table, by what they are. Each one is its seq in the log. */
+const V4 = {
+	created: 1,
+	opened: 2,
+	narration: 3,
+	action: 4,
+	speech: 5,
+	ooc: 6,
+	whisper: 7,
+	narrationEdit: 8,
+	actionEdit: 9,
+	speechEdit: 10,
+	oocEdit: 11,
+	whisperEdit: 12,
+	actionEditAgain: 13,
+};
+
+/**
+ * Phase 2.1 D-07: a room exactly as Phase 2 left it (schema v4), with Sessão 1 open and one row of
+ * each kind of message, one edit of each, a second edit of the action and a whisper from Ana to
+ * Bia. `before` is the log as it was; the next request migrates the evicted room.
+ */
+async function v4Table() {
+	const gm = await createDevice("Bea");
+	const ana = await createDevice("Ana");
+	const bia = await createDevice("Bia");
+	const caio = await createDevice("Caio");
+	const tableId = crypto.randomUUID();
+	const [gmSeat, anaSeat, biaSeat, caioSeat] = [1, 2, 3, 4].map(() => crypto.randomUUID()) as [
+		string,
+		string,
+		string,
+		string,
+	];
+	const stub = env.TABLE_ROOM.getByName(tableId);
+	await runInDurableObject(stub, (_room: TableRoom, state) => {
+		runMigrations(state.storage, TABLE_ROOM_MIGRATIONS.slice(0, 4));
+		const sql = state.storage.sql;
+		sql.exec(
+			"INSERT INTO table_meta (id, name, created_at, chapters_revision) VALUES (?, 'Mesa da Fase 2', 1, 1)",
+			tableId,
+		);
+		sql.exec("INSERT INTO chapters (number, opened_at) VALUES (1, 2)");
+		for (const [id, { deviceId, displayName }, role] of [
+			[gmSeat, gm, "gm"],
+			[anaSeat, ana, "player"],
+			[biaSeat, bia, "player"],
+			[caioSeat, caio, "player"],
+		] as const) {
+			sql.exec(
+				"INSERT INTO seats (id, device_id, role, display_name, joined_at) VALUES (?, ?, ?, ?, 1)",
+				id,
+				deviceId,
+				role,
+				displayName,
+			);
+		}
+		const insert = (
+			seq: number,
+			type: string,
+			seat: string,
+			body: string,
+			{ chapter = 1 as number | null, to = null as string | null, target = null as number | null },
+		) =>
+			sql.exec(
+				`INSERT INTO events (seq, type, seat_id, body, audience, client_cmd_id, created_at, chapter_number, recipients, target_seq)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				seq,
+				type,
+				seat,
+				body,
+				to === null ? "table" : "whisper",
+				`cmd_fase2_${seq.toString().padStart(8, "0")}`,
+				1000 + seq,
+				chapter,
+				to === null ? null : JSON.stringify([to]),
+				target,
+			);
+		insert(V4.created, "table.created", gmSeat, "", { chapter: null });
+		insert(V4.opened, "chapter.opened", gmSeat, "", {});
+		insert(V4.narration, "narration", gmSeat, "A prota range.", {});
+		insert(V4.action, "action", anaSeat, HARD, {});
+		insert(V4.speech, "speech", anaSeat, "Quem está aí?", {});
+		insert(V4.ooc, "ooc", anaSeat, "Qe horas?", { chapter: null });
+		insert(V4.whisper, "speech", anaSeat, "segredo um", { to: biaSeat });
+		const edit = "message.edited";
+		insert(V4.narrationEdit, edit, gmSeat, "A porta range.", { target: V4.narration });
+		insert(V4.actionEdit, edit, anaSeat, `${HARD}!`, { target: V4.action });
+		insert(V4.speechEdit, edit, anaSeat, "Quem é?", { target: V4.speech });
+		insert(V4.oocEdit, edit, anaSeat, "Que horas?", { chapter: null, target: V4.ooc });
+		insert(V4.whisperEdit, edit, anaSeat, "segredo dois", { to: biaSeat, target: V4.whisper });
+		insert(V4.actionEditAgain, edit, anaSeat, `${HARD}?`, { target: V4.action });
+	});
+	const before = await eventRows(tableId);
+	await evictDurableObject(stub);
+	return { tableId, gm, ana, bia, caio, biaSeat, before };
+}
+
 /** Raw state of the room after the migration ran (its constructor runs on this call). */
 function rawState(tableId: string) {
 	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) => {
@@ -90,9 +213,14 @@ function rawState(tableId: string) {
 				)
 				.toArray(),
 			events: sql
-				.exec<{ seq: number; type: string; chapter_number: number | null; seat_id: string }>(
-					"SELECT seq, type, chapter_number, seat_id FROM events ORDER BY seq",
-				)
+				.exec<{
+					seq: number;
+					type: string;
+					chapter_number: number | null;
+					seat_id: string;
+					body: string;
+					blocks: string | null;
+				}>("SELECT seq, type, chapter_number, seat_id, body, blocks FROM events ORDER BY seq")
 				.toArray(),
 			seats: sql
 				.exec<{ id: string; device_id: string; display_name: string; status: string }>(
@@ -108,7 +236,7 @@ function rawState(tableId: string) {
 	});
 }
 
-describe("TableRoom migration v3 → v4 (Phase 2 D-18, D-31)", () => {
+describe("TableRoom migration v3 → v5, in one wake (Phase 2 D-18, D-31)", () => {
 	it("puts the Phase 1 story in a closed Sessão 1, all in SQL", async () => {
 		const { tableId, gm, player, gmSeat } = await v3Table(true);
 		const state = await rawState(tableId);
@@ -124,6 +252,15 @@ describe("TableRoom migration v3 → v4 (Phase 2 D-18, D-31)", () => {
 			["message", 1],
 			["message", 1],
 			["chapter.closed", 1],
+		]);
+		// The same wake goes on to v5: the text is in the block, and `body` is as it was.
+		expect(state.events.map((e) => [e.body, JSON.parse(e.blocks ?? "null") as unknown])).toEqual([
+			["", null],
+			["", null],
+			["A porta range.", [{ type: "narration", text: "A porta range." }]],
+			["Abro a porta.", [{ type: "action", text: "Abro a porta." }]],
+			["Quem está aí?", [{ type: "speech", text: "Quem está aí?" }]],
+			["", null],
 		]);
 		// The end line is the newest row, written by the GM seat.
 		expect(state.events.at(-1)).toMatchObject({ type: "chapter.closed", seat_id: gmSeat });
@@ -199,6 +336,106 @@ describe("TableRoom migration v3 → v4 (Phase 2 D-18, D-31)", () => {
 		const second = await rawState(tableId);
 		expect(second.version).toBe("5");
 		expect(second).toEqual(first);
+	});
+});
+
+describe("TableRoom migration v4 → v5 (FEED-10, Phase 2.1 D-07)", () => {
+	it("every message becomes one block of its old type, and nothing else changes", async () => {
+		const { tableId, before } = await v4Table();
+		expect((await rawState(tableId)).version).toBe("5");
+		const after = await eventRows(tableId);
+
+		// Every column of before, the audience and the recipients of the whisper too.
+		expect(after.map((row) => without(row, "type", "blocks", "reply_to_seq"))).toEqual(
+			before.map((row) => without(row, "type")),
+		);
+		expect(after.map((row) => row.reply_to_seq)).toEqual(before.map(() => null));
+
+		const says = (seq: number) => {
+			const { type, blocks } = after.find((row) => row.seq === seq)!;
+			return [type, JSON.parse((blocks as string | null) ?? "null") as unknown];
+		};
+		const one = (type: string, text: string) => [{ type, text }];
+		expect(says(V4.created)).toEqual(["table.created", null]);
+		expect(says(V4.opened)).toEqual(["chapter.opened", null]);
+		expect(says(V4.narration)).toEqual(["message", one("narration", "A prota range.")]);
+		expect(says(V4.action)).toEqual(["message", one("action", HARD)]);
+		expect(says(V4.speech)).toEqual(["message", one("speech", "Quem está aí?")]);
+		expect(says(V4.ooc)).toEqual(["message", one("ooc", "Qe horas?")]);
+		expect(says(V4.whisper)).toEqual(["message", one("speech", "segredo um")]);
+		// An edit has the type of its original, never the new `message` and never null.
+		const edit = "message.edited";
+		expect(says(V4.narrationEdit)).toEqual([edit, one("narration", "A porta range.")]);
+		expect(says(V4.actionEdit)).toEqual([edit, one("action", `${HARD}!`)]);
+		expect(says(V4.speechEdit)).toEqual([edit, one("speech", "Quem é?")]);
+		expect(says(V4.oocEdit)).toEqual([edit, one("ooc", "Que horas?")]);
+		expect(says(V4.whisperEdit)).toEqual([edit, one("speech", "segredo dois")]);
+		expect(says(V4.actionEditAgain)).toEqual([edit, one("action", `${HARD}?`)]);
+	});
+
+	it("changes no row when the constructor runs again", async () => {
+		const { tableId } = await v4Table();
+		const first = [await rawState(tableId), await eventRows(tableId)];
+		await evictDurableObject(env.TABLE_ROOM.getByName(tableId));
+		expect([await rawState(tableId), await eventRows(tableId)]).toEqual(first);
+	});
+
+	it("everybody reads the table as before, and the whisper stays with who had it", async () => {
+		const { tableId, gm, ana, bia, caio, biaSeat } = await v4Table();
+		for (const { token } of [gm, ana, bia]) {
+			// Parsed by the schema the app uses.
+			const { story, conversation } = snapshotSchema.parse(await snapshotOf(token, tableId));
+			const said = applyEdits(story!.page.events);
+			expect(said.map((event) => event.blocks)).toEqual([
+				[{ type: "narration", text: "A porta range." }],
+				[{ type: "action", text: `${HARD}?` }],
+				[{ type: "speech", text: "Quem é?" }],
+				[{ type: "speech", text: "segredo dois" }],
+			]);
+			expect(said.at(-1)!.audience).toEqual({ kind: "whisper", to: [biaSeat] });
+			expect(applyEdits(conversation.events).map(textOf)).toEqual(["", "Que horas?"]);
+		}
+		for (const read of [
+			call(`/api/tables/${tableId}/snapshot`, authed(caio.token)),
+			getEvents(caio.token, tableId, 0),
+		]) {
+			const response = await read;
+			expect(response.status).toBe(200);
+			const raw = await response.text();
+			expect(raw).toContain("A porta range.");
+			expect(raw).not.toContain("segredo");
+		}
+		expect((await getVersions(caio.token, tableId, V4.whisper)).status).toBe(404);
+	});
+
+	it("an old message, of the open session or of the Conversa, is edited and keeps its versions", async () => {
+		const { tableId, ana, bia } = await v4Table();
+		const versionsOf = async (seq: number) => {
+			const response = await getVersions(bia.token, tableId, seq);
+			expect(response.status).toBe(200);
+			return versionsSchema.parse(await response.json()).versions.map(({ blocks }) => blocks);
+		};
+		const edit = async (seq: number, text: string) =>
+			expect((await postEdit(ana.token, tableId, seq, { text })).status).toBe(201);
+
+		await edit(V4.action, "Abro a porta.");
+		expect(await versionsOf(V4.action)).toEqual(
+			[HARD, `${HARD}!`, `${HARD}?`, "Abro a porta."].map((text) => [{ type: "action", text }]),
+		);
+		await edit(V4.ooc, "Que horas hoje?");
+		expect(await versionsOf(V4.ooc)).toEqual(
+			["Qe horas?", "Que horas?", "Que horas hoje?"].map((text) => [{ type: "ooc", text }]),
+		);
+	});
+
+	it("a retry from before the update still finds its message", async () => {
+		const { tableId, ana } = await v4Table();
+		const clientCmdId = `cmd_fase2_${V4.speech.toString().padStart(8, "0")}`;
+		const retry = { type: "speech", text: "Quem está aí?", clientCmdId };
+		const response = await postStory(ana.token, tableId, retry);
+		expect(response.status).toBe(201);
+		expect((await response.json<{ event: TableEvent }>()).event.seq).toBe(V4.speech);
+		expect(await eventRows(tableId)).toHaveLength(Object.keys(V4).length);
 	});
 });
 
