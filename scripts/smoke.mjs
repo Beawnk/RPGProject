@@ -9,6 +9,9 @@ import { readFileSync } from "node:fs";
 
 const STEP_TIMEOUT_MS = 5_000;
 const OVERALL_TIMEOUT_MS = 60_000;
+// PROTOCOL_VERSION of packages/core/src/protocol.ts: the room refuses a socket of any other one, so
+// a forgotten number here fails at the first socket.
+const PROTOCOL_VERSION = 3;
 
 function ok(message) {
 	console.log(`ok: ${message}`);
@@ -88,7 +91,8 @@ function openSocket(label, tableId, ticket) {
 	const messages = [];
 	const rawFrames = [];
 	const waiters = new Set();
-	const ws = new WebSocket(`${wsBaseUrl}/api/tables/${tableId}/ws?t=${encodeURIComponent(ticket)}`);
+	const query = new URLSearchParams({ v: String(PROTOCOL_VERSION), t: ticket });
+	const ws = new WebSocket(`${wsBaseUrl}/api/tables/${tableId}/ws?${query}`);
 
 	ws.addEventListener("message", (event) => {
 		// A frame that is not text could not be searched, so it never passes as clean.
@@ -164,13 +168,24 @@ async function connect(label, token, tableId) {
 const isPresence = (online) => (m) =>
 	m?.type === "presence" && Array.isArray(m.online) && online.every((id) => m.online.includes(id));
 
-const hasEvent = (type, text) => (m) =>
-	m?.type === "events" && m.events.some((e) => e.type === type && e.body === text);
+/** The content of a message of one block (FEED-10). */
+const blocksOf = (type, text) => [{ type, text }];
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** An edit (FEED-05) of the message in `targetSeq`. */
-const hasEdit = (targetSeq, text) => (m) =>
+/** A message whose only block has this type and text. */
+const hasEvent = (type, text) => (m) =>
 	m?.type === "events" &&
-	m.events.some((e) => e.type === "message.edited" && e.targetSeq === targetSeq && e.body === text);
+	m.events.some((e) => e.type === "message" && sameJson(e.blocks, blocksOf(type, text)));
+
+/** An edit (FEED-05) of the message in `targetSeq`, which had one block of this type. */
+const hasEdit = (targetSeq, type, text) => (m) =>
+	m?.type === "events" &&
+	m.events.some(
+		(e) =>
+			e.type === "message.edited" &&
+			e.targetSeq === targetSeq &&
+			sameJson(e.blocks, blocksOf(type, text)),
+	);
 
 /** Text nobody else could have written, in plain letters and digits, so JSON never escapes it. */
 const uniqueText = (prefix) => `${prefix} ${newCmdId()}`;
@@ -179,11 +194,14 @@ async function createDevice(what, displayName) {
 	return expectStatus(what, 201, "POST", "/api/devices", { body: { displayName } });
 }
 
-/** Posts one message; `message` is the body of POST /messages without `to` (everybody) and id. */
-async function post(what, token, message) {
+/**
+ * Posts a message of one block: its `type` and `text`, and the rest of the body of POST /messages
+ * without `to` (everybody) and id.
+ */
+async function post(what, token, { type, text, ...message }) {
 	const { event } = await expectStatus(what, 201, "POST", `/api/tables/${tableId}/messages`, {
 		token,
-		body: { to: [], ...message, clientCmdId: newCmdId() },
+		body: { to: [], ...message, blocks: blocksOf(type, text), clientCmdId: newCmdId() },
 	});
 	return event;
 }
@@ -271,8 +289,7 @@ const refused = await call("POST", `/api/tables/${tableId}/messages`, {
 	token: gm.token,
 	body: {
 		channel: "story",
-		type: "narration",
-		text: "Cedo demais.",
+		blocks: blocksOf("narration", "Cedo demais."),
 		to: [],
 		clientCmdId: newCmdId(),
 	},
@@ -321,6 +338,7 @@ ok("a ação do jogador 1 chegou ao mestre ao vivo");
 const chat = uniqueText("Conversa de fumaça");
 await post("o jogador 2 escrever na Conversa", player2.token, {
 	channel: "conversation",
+	type: "ooc",
 	text: chat,
 });
 for (const [who, socket] of everybody) {
@@ -334,7 +352,7 @@ ok("a mensagem do jogador 2 na Conversa chegou a todos");
 const canary = { story: uniqueText("Canário"), conversation: uniqueText("Canário") };
 const marker = { story: uniqueText("Aviso"), conversation: uniqueText("Aviso") };
 const narrate = { channel: "story", type: "narration" };
-const talk = { channel: "conversation" };
+const talk = { channel: "conversation", type: "ooc" };
 const to = [seat1];
 await post("o mestre sussurrar", gm.token, { ...narrate, text: canary.story, to });
 await post("o mestre sussurrar na Conversa", gm.token, { ...talk, text: canary.conversation, to });
@@ -413,10 +431,10 @@ const { event: edit } = await expectStatus(
 	201,
 	"POST",
 	`/api/tables/${tableId}/messages/${action.seq}/edits`,
-	{ token: player1.token, body: { text: editedText, clientCmdId: newCmdId() } },
+	{ token: player1.token, body: { texts: [editedText], clientCmdId: newCmdId() } },
 );
 for (const [who, socket] of everybody) {
-	await socket.waitFor(`a edição chegar para ${who}`, hasEdit(action.seq, editedText));
+	await socket.waitFor(`a edição chegar para ${who}`, hasEdit(action.seq, "action", editedText));
 }
 ok("o jogador 1 editou a ação e todos receberam o texto novo ao vivo");
 
@@ -427,8 +445,8 @@ const { versions } = await expectStatus(
 	`/api/tables/${tableId}/messages/${action.seq}/versions`,
 	{ token: player2.token },
 );
-const texts = versions?.map((version) => version.text);
-if (JSON.stringify(texts) !== JSON.stringify([actionText, editedText])) {
+const contents = versions?.map((version) => version.blocks);
+if (!sameJson(contents, [blocksOf("action", actionText), blocksOf("action", editedText)])) {
 	fail(`as versões da ação deveriam ser a original e a editada: ${JSON.stringify(versions)}`);
 }
 ok("as versões da mensagem mostram os dois textos, o original e o editado");
@@ -474,8 +492,8 @@ const caughtUp = await expectStatus(
 	`/api/tables/${tableId}/events?after=${cursor}`,
 	{ token: player1.token },
 );
-const summary = (events) => JSON.stringify(events?.map((e) => [e.type, e.body]));
-const wanted = summary([...missed, { type: "chapter.closed", body: "" }]);
+const summary = (events) => JSON.stringify(events?.map((e) => [e.type, e.blocks]));
+const wanted = summary([...missed, { type: "chapter.closed", blocks: [] }]);
 if (summary(caughtUp.events) !== wanted || caughtUp.scannedThrough !== caughtUp.headSeq) {
 	fail(`o jogador 1 deveria receber ${wanted}, veio ${JSON.stringify(caughtUp)}`);
 }

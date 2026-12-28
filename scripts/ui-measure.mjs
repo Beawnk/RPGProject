@@ -301,11 +301,12 @@ const STORY_KINDS = [
 	["action", "p1", "Encosto a mão na porta e espero o rangido parar."],
 	["speech", "p2", "Espera! A gente nem sabe o que tem aí dentro."],
 ];
+/** A message of one block of this `type`, or a line of the system (its type has a dot, no text). */
 const event = (seq, type, seatId, body, chapterNumber = 1) => ({
 	seq,
-	type,
+	type: type.includes(".") ? type : "message",
 	seatId,
-	body,
+	blocks: type.includes(".") ? [] : [{ type, text: body }],
 	createdAt: T0 + seq * 60_000,
 	chapterNumber,
 	audience: { kind: "table" },
@@ -605,7 +606,8 @@ const beforeApp = (ornamentsOff, online = ["gm", "p1"]) => `
 			setTimeout(() => {
 				this.readyState = 1;
 				this.emit(new Event("open"));
-				this.say(JSON.stringify({ v: 2, type: "presence", online: ${JSON.stringify(online)} }));
+				// PROTOCOL_VERSION of packages/core/src/protocol.ts: the app ignores a frame of another one.
+				this.say(JSON.stringify({ v: 3, type: "presence", online: ${JSON.stringify(online)} }));
 			}, 20);
 		}
 		emit(event) { this["on" + event.type]?.(event); this.dispatchEvent(event); }
