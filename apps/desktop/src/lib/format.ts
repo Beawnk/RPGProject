@@ -48,19 +48,22 @@ export function formatNameList(list: readonly string[]): string {
 
 /**
  * formatNameList in parts: each name apart from the commas and the "e", so the screen can isolate
- * it. `first` opens the list with something that is not a name ("você").
+ * it. `first` and `last` open and close the list with something that is not a name ("você", "o
+ * mestre").
  */
 export function nameListParts(
 	list: readonly string[],
 	first?: string,
+	last?: string,
 ): (string | { name: string })[] {
-	const items = first === undefined ? list : [first, ...list];
-	let index = 0;
-	return names.formatToParts(items).map(({ type, value }) => {
+	const before = first === undefined ? [] : [first];
+	const after = last === undefined ? [] : [last];
+	let index = -before.length;
+	return names.formatToParts([...before, ...list, ...after]).map(({ type, value }) => {
 		if (type === "literal") return value;
-		const isFirst = first !== undefined && index === 0;
+		const isName = index >= 0 && index < list.length;
 		index += 1;
-		return isFirst ? value : { name: value };
+		return isName ? { name: value } : value;
 	});
 }
 

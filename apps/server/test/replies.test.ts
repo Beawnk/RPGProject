@@ -95,7 +95,7 @@ describe("answering what cannot be answered (FEED-11, T-02.1-06-01)", () => {
 		expect(control).toEqual({ status: 409, text: '{"error":"reply_unavailable"}' });
 		for (const [what, answer] of [
 			["a hidden whisper", () => toStory(hidden.seq)],
-			["a whisper received", () => toStory(received.seq)],
+			["a whisper received, answered to everybody", () => toStory(received.seq)],
 			["a line of the system", () => toStory(closed.seq)],
 			["an edit", () => toStory(edit.seq)],
 			["a message of another session", () => toStory(ofSessionOne.seq)],
@@ -137,6 +137,88 @@ describe("answering what cannot be answered (FEED-11, T-02.1-06-01)", () => {
 			const answer = postStory(ana, tableId, { type: "action", text: "Saio.", replyTo });
 			expect(await rawOf(answer)).toEqual({ status: 409, text: '{"error":"no_open_chapter"}' });
 		}
+	});
+});
+
+describe("answering a whisper (FEED-11, Phase 2.1 D-08, D-10, T-02.1-07-01)", () => {
+	const WHISPER = "Só vocês dois.";
+
+	it.each(["story", "conversation"] as const)(
+		"%s: only with exactly the people of it; anything else is the refusal of a missing seq",
+		async (channel) => {
+			const { gm, ana, bia, seats, tableId } = await setUp();
+			const post = (
+				token: string,
+				body: { text: string; to: string[]; replyTo?: number; clientCmdId?: string },
+			) =>
+				channel === "story"
+					? postStory(token, tableId, { type: "action", ...body })
+					: postConversation(token, tableId, body);
+			const whisper = await eventOf(post(ana, { text: WHISPER, to: [seats.bia, seats.caio] }));
+
+			const before = await storedCount(gm, tableId);
+			const sockets = [await connect(gm, tableId), await connect(ana, tableId)];
+			const answer = (to: string[], replyTo = whisper.seq) =>
+				rawOf(post(bia, { text: "Entendi.", to, replyTo }));
+			const missing = await answer([seats.ana, seats.caio], before + 1000);
+			expect(missing).toEqual({ status: 409, text: '{"error":"reply_unavailable"}' });
+			for (const [what, to] of [
+				["the whole table", []],
+				["one fewer, the recipient", [seats.ana]],
+				["one fewer, the author", [seats.caio]],
+				["one more: the GM", [seats.ana, seats.caio, seats.gm]],
+				["the GM in place of one", [seats.ana, seats.gm]],
+			] as const) {
+				expect(await answer([...to]), what).toEqual(missing);
+			}
+			expect(await storedCount(gm, tableId)).toBe(before);
+			await sleep(200);
+			for (const socket of sockets) expect(framesWithEvents(socket)).toEqual([]);
+
+			const right = { text: "Entendi.", to: [seats.caio, seats.ana], clientCmdId: cmdId() };
+			const stored = await eventOf(post(bia, { ...right, replyTo: whisper.seq }));
+			expect(stored.audience).toEqual({ kind: "whisper", to: [seats.ana, seats.caio].sort() });
+			expect(stored.reply).toEqual({
+				seq: whisper.seq,
+				seatId: seats.ana,
+				excerpt: WHISPER,
+				textSeq: whisper.seq,
+			});
+			expect(await storedCount(gm, tableId)).toBe(before + 1);
+			for (const socket of sockets) {
+				await waitFor(() => framesWithEvents(socket).length > 0);
+				socket.ws.close(1000, "done");
+			}
+			// The same answer again, with the people in another order, is the stored one.
+			const again = { ...right, to: [seats.ana, seats.caio], replyTo: whisper.seq };
+			expect(await eventOf(post(bia, again))).toEqual(stored);
+		},
+	);
+
+	it("a GM who overhears writes to everybody in it, and my own whisper goes to its recipients", async () => {
+		const { gm, ana, seats, tableId } = await setUp();
+		const { seq } = await eventOf(
+			postStory(ana, tableId, { type: "speech", text: WHISPER, to: [seats.bia] }),
+		);
+		const narrate = (to: string[]) =>
+			rawOf(postStory(gm, tableId, { type: "narration", text: "Alguém ouve.", to, replyTo: seq }));
+		expect((await narrate([seats.ana])).status).toBe(409);
+		expect((await narrate([seats.bia])).status).toBe(409);
+		expect((await narrate([seats.ana, seats.bia])).status).toBe(201);
+		const more = (to: string[]) =>
+			rawOf(postStory(ana, tableId, { type: "speech", text: "Aliás…", to, replyTo: seq }));
+		expect((await more([seats.bia, seats.gm])).status).toBe(409);
+		expect((await more([seats.bia])).status).toBe(201);
+	});
+
+	it("a public message may be answered in a whisper, to anybody", async () => {
+		const { ana, bia, seats, tableId } = await setUp();
+		const { seq } = await eventOf(postStory(ana, tableId, { type: "speech", text: "Oi?" }));
+		const answer = await eventOf(
+			postStory(bia, tableId, { type: "speech", text: "Psiu.", to: [seats.caio], replyTo: seq }),
+		);
+		expect(answer.audience).toEqual({ kind: "whisper", to: [seats.caio] });
+		expect(answer.reply?.excerpt).toBe("“Oi?”");
 	});
 });
 

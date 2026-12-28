@@ -17,22 +17,47 @@ export function canReplyTo(
 }
 
 /**
+ * FEED-11, Phase 2.1 D-10: who an answer to a whisper goes to: everybody in it who is still at the
+ * table, without the one who answers. Null when the original was for the whole table: its answer
+ * goes to whoever its author chooses. The room checks with it and the screen shows it, so both
+ * agree. The author of the whisper comes first, because the screen shows one name of three or more.
+ */
+export function replyParticipants(
+	original: Pick<TableEvent, "seatId" | "audience">,
+	seats: readonly Pick<Seat, "id" | "status">[],
+	authorId: string,
+): string[] | null {
+	if (original.audience.kind === "table") return null;
+	const active = new Set(seats.filter((seat) => seat.status === "active").map((seat) => seat.id));
+	return [original.seatId, ...original.audience.to].filter(
+		(id) => id !== authorId && active.has(id),
+	);
+}
+
+/**
  * FEED-11: whether a new message may answer this one. The room decides with it, about an original
- * the author can see. For now a whisper is never answered this way: who gets an answer to one
- * depends on `seats`, `authorId` and `to`, and until that rule exists the door stays closed.
+ * the author can see. The answer to a whisper goes to exactly the people of replyParticipants
+ * (T-02.1-07-01): one more would show the secret, and one fewer would leave somebody out of it.
  */
 export function replyAllowed({
 	original,
 	chapterNumber,
+	seats,
+	authorId,
+	to,
 }: {
 	original: Pick<TableEvent, "type" | "chapterNumber" | "seatId" | "audience">;
 	/** Where the answer goes: the open session, or null for the Conversa. */
 	chapterNumber: number | null;
 	seats: readonly Pick<Seat, "id" | "status">[];
 	authorId: string;
+	/** Who the answer was sent to, in any order; empty is the whole table. */
 	to: readonly string[];
 }): boolean {
-	return canReplyTo(original, chapterNumber) && original.audience.kind === "table";
+	if (!canReplyTo(original, chapterNumber)) return false;
+	const people = replyParticipants(original, seats, authorId);
+	if (people === null) return true;
+	return people.length > 0 && JSON.stringify(people.sort()) === JSON.stringify([...to].sort());
 }
 
 /** The messages a batch of events answers, by seq, each one with its text of now. */

@@ -1,5 +1,6 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { Channel, ErrorCode, Quote, TableEvent, TextBlockType } from "@rpg/core";
+import { startReply, type ReplyDraft, type ReplyReader } from "@/features/reply/replyDraft";
 import { sameTableId } from "@/lib/sameTableId";
 import { tableRefused } from "./tableSlice";
 
@@ -36,13 +37,22 @@ export interface DraftReply extends Pick<Quote, "excerpt" | "textSeq"> {
 	original: Pick<TableEvent, "seq" | "seatId" | "audience" | "chapterNumber">;
 }
 
+/** The answer in progress in a draft. */
+export interface ReplyInProgress extends DraftReply {
+	/**
+	 * Phase 2.1 D-10: the seats "Para:" had before the first of a run of answers to whispers, to give
+	 * back if nothing gets written. Null in the answer to a public message, which never changes it.
+	 */
+	before: string[] | null;
+}
+
 /** What a person is writing in one composer of one table. */
 export interface Draft {
 	/** FEED-10: in order. Empty while untouched: the composer then draws one empty block. */
 	blocks: DraftBlock[];
 	removed: RemovedBlock | null;
 	/** The answer in progress. Only choosing another message, cancelling or sending changes it. */
-	reply: DraftReply | null;
+	reply: ReplyInProgress | null;
 	/**
 	 * Set when the server refused the answer. The original will not become valid again, so it stays
 	 * until the answer is cancelled or another message is chosen, whatever changes in the text.
@@ -91,8 +101,9 @@ export interface ComposerState {
 	drafts: Record<string, Partial<Record<Channel, Draft>>>;
 	/**
 	 * FEED-04, D-07: the seats each composer whispers to, in the order chosen; empty or missing is
-	 * "Todos". It stays after a send, and only the person changes it: forgetting to go back to
-	 * "Todos" keeps a message too private, while the opposite would leak a secret.
+	 * "Todos". It stays after a send, and only the person changes it, by hand or by answering a
+	 * whisper (replyDraft.ts): forgetting to go back to "Todos" keeps a message too private, while the
+	 * opposite would leak a secret.
 	 */
 	recipients: Record<string, Partial<Record<Channel, string[]>>>;
 	tabByTable: Record<string, TableTab>;
@@ -138,10 +149,24 @@ function clearFailure(draft: Draft): void {
 	delete draft.refusedRevision;
 }
 
-/** A message on its way keeps its answer: what is chosen meanwhile would be erased when it lands. */
-function changeReply(draft: Draft, reply: DraftReply | null): void {
+/**
+ * The answer and "Para:" change together. A message on its way keeps both: what is chosen meanwhile
+ * would be erased when it lands.
+ */
+function changeReply(
+	state: ComposerState,
+	key: DraftKey,
+	change: (now: ReplyDraft) => ReplyDraft,
+): void {
+	const { tableId, channel } = key;
+	const draft = draftOf(state, key);
 	if (draft.sendState === "sending") return;
-	draft.reply = reply;
+	const recipients = state.recipients[tableId]?.[channel] ?? [];
+	const next = change({ recipients, reply: draft.reply });
+	if (next.recipients !== recipients) {
+		(state.recipients[tableId] ??= {})[channel] = next.recipients;
+	}
+	draft.reply = next.reply;
 	delete draft.replyRefused;
 	clearFailure(draft);
 }
@@ -171,11 +196,14 @@ const composerSlice = createSlice({
 			clearFailure(draft);
 		},
 		/** "Responder": this answer takes the place of any other in the same composer. */
-		replyStarted: (state, action: PayloadAction<DraftKey & { reply: DraftReply }>) => {
-			changeReply(draftOf(state, action.payload), action.payload.reply);
+		replyStarted: (
+			state,
+			{ payload }: PayloadAction<DraftKey & { reply: DraftReply; reader: ReplyReader }>,
+		) => {
+			changeReply(state, payload, (now) => startReply(now, payload.reply, payload.reader));
 		},
-		replyCancelled: (state, action: PayloadAction<DraftKey>) => {
-			changeReply(draftOf(state, action.payload), null);
+		replyCancelled: (state, { payload }: PayloadAction<DraftKey>) => {
+			changeReply(state, payload, (now) => ({ ...now, reply: null }));
 		},
 		sendStarted: (
 			state,

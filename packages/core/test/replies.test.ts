@@ -4,6 +4,7 @@ import {
 	currentExcerpt,
 	quotedMessages,
 	replyAllowed,
+	replyParticipants,
 	wireEvent,
 	type Audience,
 	type FeedPage,
@@ -54,18 +55,50 @@ describe("canReplyTo (Phase 2.1 D-09)", () => {
 	});
 });
 
+const seats = [
+	{ id: "gm", status: "active" as const },
+	{ id: "ana", status: "active" as const },
+	{ id: "bia", status: "active" as const },
+	{ id: "caio", status: "active" as const },
+	{ id: "old", status: "inactive" as const },
+];
+
+describe("replyParticipants (Phase 2.1 D-08, D-10)", () => {
+	const people = (seatId: string, to: string[], authorId: string) =>
+		replyParticipants({ seatId, audience: { kind: "whisper", to } }, seats, authorId);
+
+	it("is the author first and then the recipients, without the one who answers", () => {
+		expect(people("caio", ["bia"], "bia")).toEqual(["caio"]);
+		expect(people("caio", ["ana", "bia", "gm"], "bia")).toEqual(["caio", "ana", "gm"]);
+	});
+
+	it("a GM who overhears answers everybody in it", () => {
+		expect(people("caio", ["ana"], "gm")).toEqual(["caio", "ana"]);
+	});
+
+	it("the answer to my own whisper goes to its recipients", () => {
+		expect(people("ana", ["bia", "caio"], "ana")).toEqual(["bia", "caio"]);
+	});
+
+	it("leaves out who left, down to nobody", () => {
+		expect(people("old", ["ana", "bia"], "bia")).toEqual(["ana"]);
+		expect(people("ana", ["bia", "old"], "bia")).toEqual(["ana"]);
+		expect(people("old", ["bia"], "bia")).toEqual([]);
+		expect(people("ana", ["old"], "ana")).toEqual([]);
+	});
+
+	it("is null for a public message, which is for whoever the answer chooses", () => {
+		expect(replyParticipants(stored(1), seats, "bia")).toBeNull();
+	});
+});
+
 describe("replyAllowed (FEED-11)", () => {
-	const allowed = (original: StoredEvent, chapterNumber: number | null = 1) =>
-		replyAllowed({
-			original,
-			chapterNumber,
-			seats: [
-				{ id: "ana", status: "active" },
-				{ id: "bia", status: "active" },
-			],
-			authorId: "bia",
-			to: [],
-		});
+	const allowed = (
+		original: StoredEvent,
+		chapterNumber: number | null = 1,
+		to: string[] = [],
+		authorId = "bia",
+	) => replyAllowed({ original, chapterNumber, seats, authorId, to });
 
 	it("takes a public message of the same place", () => {
 		expect(allowed(stored(1))).toBe(true);
@@ -74,8 +107,22 @@ describe("replyAllowed (FEED-11)", () => {
 		expect(allowed(storedEdit(2, 1, "x"))).toBe(false);
 	});
 
-	it("refuses every whisper, even one the author of the answer received", () => {
-		expect(allowed(stored(1, { audience: toBia }))).toBe(false);
+	it("lets the answer to a public message be a whisper", () => {
+		expect(allowed(stored(1), 1, ["caio"])).toBe(true);
+	});
+
+	it("takes an answer to a whisper with exactly the people of it, in any order", () => {
+		const original = stored(1, { audience: { kind: "whisper", to: ["bia", "caio"] } });
+		expect(allowed(original, 1, ["ana", "caio"])).toBe(true);
+		expect(allowed(original, 1, ["caio", "ana"])).toBe(true);
+		for (const to of [[], ["ana"], ["caio"], ["ana", "caio", "gm"], ["ana", "gm"]]) {
+			expect(allowed(original, 1, to), JSON.stringify(to)).toBe(false);
+		}
+		expect(allowed(original, 2, ["ana", "caio"])).toBe(false);
+	});
+
+	it("never takes an answer to a whisper with nobody left, not even for the table", () => {
+		expect(allowed(stored(1, { seatId: "old", audience: toBia }), 1, [])).toBe(false);
 	});
 });
 

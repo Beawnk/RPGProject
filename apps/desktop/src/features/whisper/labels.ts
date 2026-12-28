@@ -1,4 +1,4 @@
-import type { Seat, TableEvent } from "@rpg/core";
+import { replyParticipants, type Seat, type TableEvent } from "@rpg/core";
 import { nameListParts } from "@/lib/format";
 import { strings } from "@/strings";
 
@@ -54,17 +54,19 @@ export function resolveRecipients(
 }
 
 /**
- * "Responder em sussurro": the author, then the other recipients, minus me and minus who left.
- * Empty (nothing to offer) for my own whispers and when nobody of them is at the table.
+ * Phase 2.1 D-10: where the answer to a whisper goes: the people of the core rule, which the room
+ * checks, and nobody else. With all of them gone it is `blocked`, never the table; `selected` is who
+ * the answer went to when it started, for their names.
  */
-export function replyRecipients(
-	{ seatId, audience }: Pick<TableEvent, "seatId" | "audience">,
+export function resolveReply(
+	original: Pick<TableEvent, "seatId" | "audience">,
+	selected: readonly string[],
 	seats: readonly Seat[],
 	mySeatId: string | null,
-): string[] {
-	if (audience.kind !== "whisper" || mySeatId === null || seatId === mySeatId) return [];
-	const destination = resolveRecipients([seatId, ...audience.to], seats, mySeatId);
-	return destination.kind === "whisper" ? destination.to : [];
+): Destination {
+	const to = mySeatId === null ? [] : (replyParticipants(original, seats, mySeatId) ?? []);
+	if (to.length > 0) return { kind: "whisper", to };
+	return { kind: "blocked", missing: seatNames(selected, seats) };
 }
 
 /** Names of the seats, in the order given. */
@@ -94,6 +96,27 @@ export function whisperHint(
 	const roleOf = (id: string | null) => seats.find((seat) => seat.id === id)?.role;
 	if (roleOf(mySeatId) === "gm") return s.hintGm;
 	return to.every((id) => roleOf(id) === "gm") ? s.hintOnlyGm : s.hintPlayer;
+}
+
+/**
+ * The same line in the answer to a whisper (Phase 2.1 UI-SPEC '"Para:" travado'). From three people
+ * on the button shows one name and opens nothing, so everybody is written here. For a player the GM
+ * is the last of the list, chosen or not.
+ */
+export function replyHint(
+	to: readonly string[],
+	seats: readonly Seat[],
+	mySeatId: string | null,
+): TextPart[] {
+	const isGm = (id: string | null) => seats.find((seat) => seat.id === id)?.role === "gm";
+	const players = to.filter((id) => !isGm(id));
+	const gm = isGm(mySeatId) ? undefined : s.theGm;
+	if (to.length >= 3) {
+		const names = nameListParts(seatNames(players, seats), undefined, gm);
+		return [s.replyHintFor, ...names, s.replyHintSee];
+	}
+	if (gm === undefined) return [s.replyHintGm];
+	return [players.length === 0 ? s.replyHintOnlyGm : s.replyHintPlayer];
 }
 
 type WhisperReading = {

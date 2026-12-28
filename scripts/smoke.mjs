@@ -406,8 +406,44 @@ const marker = { story: uniqueText("Aviso"), conversation: uniqueText("Aviso") }
 const narrate = { channel: "story", type: "narration" };
 const talk = { channel: "conversation", type: "ooc" };
 const to = [seat1];
-await post("o mestre sussurrar", gm.token, { ...narrate, text: canary.story, to });
+const secret = await post("o mestre sussurrar", gm.token, {
+	...narrate,
+	text: canary.story,
+	to,
+});
 await post("o mestre sussurrar na Conversa", gm.token, { ...talk, text: canary.conversation, to });
+
+// Player 1 answers the whisper of the story (FEED-11, Phase 2.1 D-10): only among the same people.
+// Its text goes into `canary`, so expectClean looks for it in everything player 2 receives.
+canary.answer = uniqueText("Canário");
+const whisperBack = { channel: "story", blocks: blocksOf("speech", canary.answer) };
+const wider = await call("POST", `/api/tables/${tableId}/messages`, {
+	token: player1.token,
+	body: { ...whisperBack, to: [], replyTo: secret.seq, clientCmdId: newCmdId() },
+});
+if (wider.status !== 409 || wider.data?.error !== "reply_unavailable") {
+	fail(`responder ao sussurro para todos: esperava 409 reply_unavailable, veio ${wider.status}`);
+}
+ok("o servidor recusa a resposta a um sussurro que iria para a mesa toda");
+await post("o jogador 1 responder ao sussurro", player1.token, {
+	channel: "story",
+	type: "speech",
+	text: canary.answer,
+	to: [gmSeat],
+	replyTo: secret.seq,
+});
+const quotingSecret = {
+	seq: secret.seq,
+	seatId: gmSeat,
+	excerpt: canary.story,
+	textSeq: secret.seq,
+};
+const answersSecret = (m) =>
+	hasEvent("speech", canary.answer)(m) && m.events.some((e) => sameJson(e.reply, quotingSecret));
+await gmSocket.waitFor("a resposta ao sussurro chegar ao mestre", answersSecret);
+await socket1.waitFor("a resposta ao sussurro chegar ao jogador 1", answersSecret);
+ok("a resposta do jogador 1 ao sussurro chegou a ele e ao mestre, com o trecho");
+
 await post("o mestre avisar na Conversa", gm.token, { ...talk, text: marker.conversation });
 await post("o mestre narrar para todos", gm.token, { ...narrate, text: marker.story });
 
@@ -441,7 +477,7 @@ await socket2.waitFor(
 );
 await socket2.waitFor("o aviso chegar ao jogador 2", hasEvent("narration", marker.story));
 checkLiveOfPlayer2();
-ok("ao vivo, o jogador 2 recebeu os avisos públicos e nada dos sussurros");
+ok("ao vivo, o jogador 2 recebeu os avisos públicos e nada dos sussurros nem da resposta");
 
 // The same rules as READ_PATHS (apps/server/test/helpers.ts): the exact status first, then the
 // public message, and only then the whisper. So a failed or empty read never passes as a clean
@@ -467,14 +503,19 @@ async function checkReads(who, token, { mayRead }) {
 			if (!text.includes(marker[channel])) fail(`${where} não tem o aviso público`);
 			if (mayRead && !text.includes(canary[channel])) fail(`${where} não tem o sussurro`);
 		}
+		if (mayRead && channels.includes("story") && !text.includes(canary.answer)) {
+			fail(`${where} não tem a resposta ao sussurro`);
+		}
 		if (!mayRead) expectClean(where, text);
 	}
 }
 
 await checkReads("jogador 1", player1.token, { mayRead: true });
-ok("nas quatro leituras da mesa, o jogador 1 encontra os sussurros");
+ok("nas quatro leituras da mesa, o jogador 1 encontra os sussurros e a resposta");
 await checkReads("jogador 2", player2.token, { mayRead: false });
-ok("nas mesmas quatro leituras, o jogador 2 encontra os avisos públicos e nada dos sussurros");
+ok(
+	"nas mesmas quatro leituras, o jogador 2 encontra os avisos públicos e nada dos sussurros nem da resposta",
+);
 
 // 9. Player 1 edits the action; everybody gets the new text and may read both (FEED-05).
 const editedText = uniqueText("Ação corrigida");

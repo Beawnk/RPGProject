@@ -4,7 +4,7 @@ import type { Seat } from "@rpg/core";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { recipientsChosen } from "@/store/composerSlice";
+import { recipientsChosen, replyStarted } from "@/store/composerSlice";
 import { makeStore } from "@/store/store";
 import { seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
 import { makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
@@ -215,5 +215,93 @@ describe("RecipientPicker while a message is being sent (Phase 2.1 'Enviando')",
 		);
 		expect(button()).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Voltar para Todos" })).toBeDisabled();
+	});
+});
+
+describe("RecipientPicker while the message answers a whisper (Phase 2.1 D-10)", () => {
+	const REASON = "A resposta a um sussurro vai só para quem está nele.";
+	const everybody = [gm, marina, bia, caio, player("dora", "Dora")];
+
+	/** Dora answers a whisper of Marina to her and to `to`. */
+	function answering(to: string[], disabled = false) {
+		const view = setup("dora", everybody, disabled);
+		const original = {
+			seq: 7,
+			seatId: "marina",
+			audience: { kind: "whisper" as const, to: ["dora", ...to] },
+			chapterNumber: 1,
+		};
+		act(() => {
+			view.store.dispatch(
+				replyStarted({
+					tableId: TABLE_ID,
+					channel: "story",
+					reply: { original, excerpt: "Psiu", textSeq: 7 },
+					reader: { seats: everybody, mySeatId: "dora" },
+				}),
+			);
+		});
+		return view;
+	}
+
+	it("says who is in it and why, without the arrow and without the way back", () => {
+		answering(["bia"]);
+		expect(button()).toHaveTextContent(/^Para: Marina e Bia$/);
+		expect(button()).toHaveAccessibleName(`Para quem vai a mensagem: Marina e Bia. ${REASON}`);
+		expect(button().querySelector("svg.lucide-lock")).not.toBeNull();
+		expect(button().querySelector("svg.lucide-chevron-down")).toBeNull();
+		expect(screen.queryByRole("button", { name: "Voltar para Todos" })).toBeNull();
+	});
+
+	it("does not open by click, Enter or Space, and still takes the focus", async () => {
+		const { user } = answering(["bia"]);
+		expect(button()).toHaveAttribute("aria-disabled", "true");
+		expect(button()).toBeEnabled();
+		expect(button()).toHaveClass("cursor-default");
+		expect(button().className).not.toMatch(/(^| )opacity-/);
+		await user.click(button());
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await user.unhover(button());
+		act(() => button().blur());
+		await user.tab();
+		expect(button()).toHaveFocus();
+		await user.keyboard("{Enter} ");
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("explains itself in the Tooltip, to the keyboard too", async () => {
+		const { user } = answering(["bia"]);
+		await user.tab();
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(REASON);
+	});
+
+	it("with three people or more the button is short and its name has everybody", () => {
+		answering(["bia", "caio"]);
+		expect(button()).toHaveTextContent(/^Para: Marina \+2$/);
+		expect(button()).toHaveAccessibleName(
+			`Para quem vai a mensagem: Marina, Bia e Caio. ${REASON}`,
+		);
+	});
+
+	it("follows who leaves, and with nobody left asks for someone, never the table", () => {
+		const { store } = answering(["bia"]);
+		const leave = (revision: number, ...ids: string[]) =>
+			act(() => {
+				const now = everybody.map((seat) =>
+					ids.includes(seat.id) ? { ...seat, status: "inactive" as const } : seat,
+				);
+				store.dispatch(seatsUpdated({ tableId: TABLE_ID, seats: makeSeatList(now, revision) }));
+			});
+		leave(2, "marina");
+		expect(button()).toHaveTextContent(/^Para: Bia$/);
+		leave(3, "marina", "bia");
+		expect(button()).toHaveTextContent(/^Para: escolha alguém$/);
+		expect(button()).toHaveClass("border-destructive");
+		expect(button()).toHaveAttribute("aria-disabled", "true");
+	});
+
+	it("looks the same while the message is being sent: the names have to be read", () => {
+		answering(["bia"], true);
+		expect(button()).toBeEnabled();
 	});
 });

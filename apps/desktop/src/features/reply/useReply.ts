@@ -3,6 +3,7 @@ import {
 	channelOf,
 	excerptOf,
 	openChapterOf,
+	replyParticipants,
 	type Channel,
 	type CurrentEvent,
 } from "@rpg/core";
@@ -32,13 +33,16 @@ export function useReply(tableId: string, channel: Channel) {
 	const sending = useAppSelector(
 		(state) => state.composer.drafts[tableId]?.[channel]?.sendState === "sending",
 	);
+	const { seats, mySeatId } = useAppSelector((state) => state.table);
 	const focusBox = () => document.getElementById(COMPOSER_IDS[channel])?.focus();
 	return {
 		reply,
 		sending,
 		start: (event: CurrentEvent) => {
-			if (sending) return;
-			dispatch(replyStarted({ tableId, channel, reply: draftReplyTo(event) }));
+			if (sending || mySeatId === null) return;
+			dispatch(
+				replyStarted({ tableId, channel, reply: draftReplyTo(event), reader: { seats, mySeatId } }),
+			);
 			focusBox();
 		},
 		cancel: () => {
@@ -50,12 +54,12 @@ export function useReply(tableId: string, channel: Channel) {
 
 /**
  * Whether this seat can answer the message from where it is drawn (Phase 2.1 D-08, D-09), by the
- * rule the server applies: a public message of the open session, or of the Conversa. A whisper is
- * answered by "Responder em sussurro" for now.
+ * rule the server applies: a message of the open session, or of the Conversa, and, for a whisper,
+ * with somebody of it still at the table.
  */
 export function useCanReply(event: CurrentEvent): boolean {
-	const { mySeatId, feed } = useAppSelector((state) => state.table);
+	const { mySeatId, seats, feed } = useAppSelector((state) => state.table);
 	const place = channelOf(event) === "story" ? openChapterOf(feed.chapters)?.number : null;
 	if (mySeatId === null || place === undefined) return false;
-	return event.audience.kind === "table" && canReplyTo(event, place);
+	return canReplyTo(event, place) && replyParticipants(event, seats, mySeatId)?.length !== 0;
 }

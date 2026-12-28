@@ -47,7 +47,7 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 		>
 			{seated && <ReplyBand tableId={tableId} channel="conversation" />}
 			{seated && <RecipientPicker tableId={tableId} channel="conversation" />}
-			<WhisperHint id={destinationId} destination={destination} />
+			<WhisperHint id={destinationId} destination={destination} locked={sender.locked} />
 			<div className="flex items-end gap-2">
 				<Textarea
 					id={COMPOSER_IDS.conversation}

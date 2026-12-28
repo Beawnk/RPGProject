@@ -5,8 +5,9 @@ import {
 	partsText,
 	recipientButtonLabel,
 	recipientOptions,
-	replyRecipients,
+	replyHint,
 	resolveRecipients,
+	resolveReply,
 	whisperHint,
 	whisperSentence,
 } from "./labels";
@@ -72,28 +73,27 @@ describe("resolveRecipients (FEED-04)", () => {
 	});
 });
 
-describe("replyRecipients (UI-SPEC Responder em sussurro)", () => {
-	const reply = (seatId: string, to: string[], mySeatId: string | null) =>
-		replyRecipients(makeEvent({ seatId, audience: { kind: "whisper", to } }), seats, mySeatId);
+describe("resolveReply (Phase 2.1 D-10)", () => {
+	const whisper = (seatId: string, to: string[]) =>
+		makeEvent({ seatId, audience: { kind: "whisper", to } });
+	const original = whisper("lucas", ["bia", "marina", "old"]);
 
-	it("is the author first, then the other recipients, without me", () => {
-		expect(reply("lucas", ["marina"], "marina")).toEqual(["lucas"]);
-		expect(reply("lucas", ["bia", "gm", "marina"], "marina")).toEqual(["lucas", "bia", "gm"]);
+	it("is who the core rule says, author first, whatever was chosen before", () => {
+		expect(resolveReply(original, ["agata"], seats, "marina")).toEqual({
+			kind: "whisper",
+			to: ["lucas", "bia"],
+		});
 	});
 
-	it("GM who was not chosen: author and recipients", () => {
-		expect(reply("lucas", ["marina"], "gm")).toEqual(["lucas", "marina"]);
-	});
-
-	it("leaves out who is not at the table any more", () => {
-		expect(reply("old", ["bia", "marina"], "marina")).toEqual(["bia"]);
-		expect(reply("old", ["marina"], "marina")).toEqual([]);
-	});
-
-	it("is empty for my own whisper, for a public message and before my seat is known", () => {
-		expect(reply("lucas", ["marina"], "lucas")).toEqual([]);
-		expect(replyRecipients(makeEvent({ seatId: "gm" }), seats, "marina")).toEqual([]);
-		expect(reply("lucas", ["marina"], null)).toEqual([]);
+	it("is blocked, never the table, with everybody gone, and names who it went to", () => {
+		const alone = whisper("old", ["marina"]);
+		expect(resolveReply(alone, ["old"], seats, "marina")).toEqual({
+			kind: "blocked",
+			missing: ["Caio"],
+		});
+		// Even with nobody chosen, and before my seat is known.
+		expect(resolveReply(alone, [], seats, "marina").kind).toBe("blocked");
+		expect(resolveReply(original, ["lucas"], seats, null).kind).toBe("blocked");
 	});
 });
 
@@ -131,6 +131,38 @@ describe("whisperHint (D-01)", () => {
 
 	it("tells the GM that only the chosen see it", () => {
 		expect(whisperHint(["marina"], seats, "gm")).toBe("Sussurro: só os selecionados veem.");
+	});
+});
+
+describe("replyHint (Phase 2.1 UI-SPEC 'Linha do sussurro em resposta')", () => {
+	const hint = (to: string[], me: string) => partsText(replyHint(to, seats, me));
+
+	it("one or two people: a player always reads that the GM sees it", () => {
+		const both = "Resposta a um sussurro: só quem está nele e o mestre veem.";
+		expect(hint(["marina"], "lucas")).toBe(both);
+		expect(hint(["marina", "bia"], "lucas")).toBe(both);
+		expect(hint(["gm", "marina"], "lucas")).toBe(both);
+		expect(hint(["gm"], "lucas")).toBe("Resposta a um sussurro: só o mestre vê.");
+		expect(hint(["marina", "bia"], "gm")).toBe("Resposta a um sussurro: só quem está nele vê.");
+	});
+
+	it("three or more: every name, and for a player the GM as the last of the list", () => {
+		expect(hint(["marina", "bia", "agata"], "lucas")).toBe(
+			"Resposta a um sussurro: só Marina, Bia, Ágata e o mestre veem.",
+		);
+		expect(hint(["gm", "bia", "agata"], "lucas")).toBe(
+			"Resposta a um sussurro: só Bia, Ágata e o mestre veem.",
+		);
+		expect(hint(["marina", "bia", "agata"], "gm")).toBe(
+			"Resposta a um sussurro: só Marina, Bia e Ágata veem.",
+		);
+	});
+
+	it("keeps the names apart from the text, to be isolated on screen (IN-01)", () => {
+		const names = replyHint(["marina", "bia", "agata"], seats, "gm").filter(
+			(part) => typeof part !== "string",
+		);
+		expect(names).toEqual([{ name: "Marina" }, { name: "Bia" }, { name: "Ágata" }]);
 	});
 });
 

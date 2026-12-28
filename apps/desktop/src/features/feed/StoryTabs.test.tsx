@@ -161,7 +161,7 @@ describe("StoryTabs, the GM's 'História' (UI-SPEC Abas História | Sussurros)",
 });
 
 describe("StoryTabs, 'Sussurros' and 'Ver'", () => {
-	it("shows the five whispers with their outline and 'Responder em sussurro', and no narration", async () => {
+	it("shows the five whispers with their outline and 'Responder', and no narration", async () => {
 		setup([said(0, "A porta range."), ...session]);
 		await userEvent.setup().click(whispersTab());
 		for (const seq of [1, 2, 3, 4, 5]) {
@@ -169,7 +169,7 @@ describe("StoryTabs, 'Sussurros' and 'Ver'", () => {
 		}
 		expect(screen.queryByText("A porta range.")).toBeNull();
 		expect(screen.queryByRole("button", { name: /^Ver sussurros/ })).toBeNull();
-		expect(screen.getAllByRole("button", { name: "Responder em sussurro" }).length).toBe(4);
+		expect(screen.getAllByRole("button", { name: /^Responder/ })).toHaveLength(5);
 		expect(screen.getByText("Hoje")).toBeInTheDocument();
 	});
 

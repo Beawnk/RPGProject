@@ -33,6 +33,8 @@ export interface MessageSender {
 	draft: DraftBlocks;
 	/** FEED-04: the table, a whisper, or `blocked` (nothing can be sent). */
 	destination: Destination;
+	/** The message answers a whisper, so its destination is who is in it (Phase 2.1 D-10). */
+	locked: boolean;
 	sendState: SendState;
 	/** FEED-11: a message is being answered, so Esc in a box is taken (`data-owns-escape`). */
 	answering: boolean;
@@ -89,7 +91,7 @@ export function useMessageSender({
 	const chapters = useAppSelector((state) => state.table.feed.chapters);
 	const chaptersRevision = useAppSelector((state) => state.table.feed.chaptersRevision);
 
-	const { destination } = useRecipients(tableId, channel);
+	const { destination, locked } = useRecipients(tableId, channel);
 	// Sorted: the same people chosen in another order are the same message.
 	const to = destination.kind === "whisper" ? [...destination.to].sort() : [];
 
@@ -174,6 +176,7 @@ export function useMessageSender({
 	return {
 		draft: box,
 		destination,
+		locked,
 		sendState,
 		answering: reply !== null,
 		replyUnavailable,

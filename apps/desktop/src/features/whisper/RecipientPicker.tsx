@@ -23,6 +23,7 @@ const s = strings.whisper;
  * FEED-04, UI-SPEC "Para:": who receives the message, the same control in the story and in the
  * Conversa (D-07). A whisper is a destination, not a type (D-03). Choices apply at once, and
  * only a person's click on "Todos", on the X or on the last ticked name goes back to the table.
+ * While the message answers a whisper it only says who is in it (Phase 2.1 D-10).
  */
 export function RecipientPicker({
 	tableId,
@@ -35,7 +36,7 @@ export function RecipientPicker({
 	disabled?: boolean;
 }) {
 	const { seats, mySeatId } = useAppSelector((state) => state.table);
-	const { destination, choose } = useRecipients(tableId, channel);
+	const { destination, locked, choose } = useRecipients(tableId, channel);
 	const buttonRef = useRef<HTMLButtonElement>(null);
 
 	const options = recipientOptions(seats, mySeatId);
@@ -47,7 +48,7 @@ export function RecipientPicker({
 	const label = blocked
 		? { who: [s.toPrefix, s.chooseSomeone], more: "" }
 		: recipientButtonLabel(names);
-	const fullLabel = s.buttonLabel(
+	const fullLabel = (locked ? s.lockedLabel : s.buttonLabel)(
 		blocked ? s.chooseSomeone : everyone ? s.everyone : formatNameList(names),
 	);
 	const Icon = everyone ? Users : Lock;
@@ -62,9 +63,34 @@ export function RecipientPicker({
 				</span>
 				<span className="shrink-0">{label.more}</span>
 			</span>
-			<ChevronDown aria-hidden="true" />
+			{!locked && <ChevronDown aria-hidden="true" />}
 		</>
 	);
+
+	if (locked) {
+		return (
+			<div className="flex max-w-full min-w-0 items-center">
+				<Tooltip>
+					<TooltipTrigger asChild>
+						{/* aria-disabled, not disabled: whoever uses the keyboard reads the names and why. */}
+						<Button
+							type="button"
+							variant="secondary"
+							className={cn(
+								"min-w-0 shrink cursor-default hover:bg-card",
+								blocked && "border border-destructive",
+							)}
+							aria-label={fullLabel}
+							aria-disabled="true"
+						>
+							{face}
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>{fullLabel}</TooltipContent>
+				</Tooltip>
+			</div>
+		);
+	}
 
 	if (options.length === 0 && everyone) {
 		return (

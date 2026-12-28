@@ -187,6 +187,7 @@ describe("ConversationComposer (UI-SPEC Compositor da Conversa)", () => {
 });
 
 describe("ConversationComposer answering a message (FEED-11)", () => {
+	const reader = { seats: [makeSeat(), ana], mySeatId: "gm" };
 	const reply = (seq: number, chapterNumber: number | null, excerpt: string): DraftReply => ({
 		original: { seq, seatId: "ana", audience: { kind: "table" }, chapterNumber },
 		excerpt,
@@ -200,7 +201,7 @@ describe("ConversationComposer answering a message (FEED-11)", () => {
 		const view = setup(options);
 		const answer = { tableId: TABLE_ID, channel: "conversation" as const };
 		act(() => {
-			view.store.dispatch(replyStarted({ ...answer, reply: reply(3, null, "Que horas?") }));
+			view.store.dispatch(replyStarted({ ...answer, reply: reply(3, null, "Que horas?"), reader }));
 		});
 		return view;
 	}
@@ -216,12 +217,18 @@ describe("ConversationComposer answering a message (FEED-11)", () => {
 		expect(box()).not.toHaveAttribute("data-owns-escape");
 
 		const key = { tableId: TABLE_ID, channel: "conversation" as const };
-		act(() => void store.dispatch(replyStarted({ ...key, reply: reply(3, null, "Que horas?") })));
+		act(
+			() =>
+				void store.dispatch(replyStarted({ ...key, reply: reply(3, null, "Que horas?"), reader })),
+		);
 		await user.click(cancels()[0]!);
 		expect(box()).toHaveValue("Às oito.");
 		expect(box()).toHaveFocus();
 
-		act(() => void store.dispatch(replyStarted({ ...key, reply: reply(3, null, "Que horas?") })));
+		act(
+			() =>
+				void store.dispatch(replyStarted({ ...key, reply: reply(3, null, "Que horas?"), reader })),
+		);
 		postMessageMock.mockResolvedValue({ event: ooc("Às oito.") });
 		await user.keyboard("{Enter}");
 		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({ replyTo: 3 });
@@ -234,7 +241,7 @@ describe("ConversationComposer answering a message (FEED-11)", () => {
 			const chapters = makeChapterList([makeChapter()], 1);
 			store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters }));
 			const inStory = { tableId: TABLE_ID, channel: "story" as const };
-			store.dispatch(replyStarted({ ...inStory, reply: reply(8, 1, "Oi?") }));
+			store.dispatch(replyStarted({ ...inStory, reply: reply(8, 1, "Oi?"), reader }));
 		});
 		let reject: (reason: unknown) => void = () => {};
 		postMessageMock.mockReturnValue(new Promise((_, r) => (reject = r)));

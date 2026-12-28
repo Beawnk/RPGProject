@@ -91,7 +91,7 @@ export function Composer({ tableId }: { tableId: string }) {
 				</div>
 			)}
 
-			<WhisperHint id={destinationId} destination={destination} />
+			<WhisperHint id={destinationId} destination={destination} locked={sender.locked} />
 
 			{/* The same element with one block or many, so the box in use is never recreated. */}
 			<div

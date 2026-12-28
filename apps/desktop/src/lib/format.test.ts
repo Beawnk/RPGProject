@@ -76,6 +76,24 @@ describe("name lists (pt-BR)", () => {
 		expect(nameListParts(["Bia"], "você")).toEqual(["você", " e ", { name: "Bia" }]);
 		expect(nameListParts([], "você")).toEqual(["você"]);
 	});
+
+	it("closes the list with a word that is not a name", () => {
+		expect(nameListParts(["Marina", "Bia"], undefined, "o mestre")).toEqual([
+			{ name: "Marina" },
+			", ",
+			{ name: "Bia" },
+			" e ",
+			"o mestre",
+		]);
+		expect(nameListParts([], undefined, "o mestre")).toEqual(["o mestre"]);
+		expect(nameListParts(["Bia"], "você", "o mestre")).toEqual([
+			"você",
+			", ",
+			{ name: "Bia" },
+			" e ",
+			"o mestre",
+		]);
+	});
 });
 
 describe("formatChapterDates (the row of a session in the list)", () => {

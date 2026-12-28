@@ -223,7 +223,18 @@ export const strings = {
 		/** D-23: below the box while everybody chosen left. `names` is the joined list. */
 		gone: (names: string, count: number) =>
 			`${names} ${count === 1 ? "não está" : "não estão"} mais na mesa. Escolha para quem vai o sussurro ou volte para Todos.`,
-		reply: "Responder em sussurro",
+		/** The same name while the message answers a whisper: the button is locked and says why. */
+		lockedLabel: (names: string) =>
+			`Para quem vai a mensagem: ${names}. A resposta a um sussurro vai só para quem está nele.`,
+		/** The line above the box in that case. */
+		replyHintPlayer: "Resposta a um sussurro: só quem está nele e o mestre veem.",
+		replyHintOnlyGm: "Resposta a um sussurro: só o mestre vê.",
+		replyHintGm: "Resposta a um sussurro: só quem está nele vê.",
+		/** With three people or more: "Resposta a um sussurro: só " + names + " veem." */
+		replyHintFor: "Resposta a um sussurro: só ",
+		replyHintSee: " veem.",
+		/** Last item of that list of names, for a player (D-01). */
+		theGm: "o mestre",
 		sendLabel: "Enviar sussurro",
 		/** "Seu sussurro para " + names */
 		mine: "Seu sussurro para ",

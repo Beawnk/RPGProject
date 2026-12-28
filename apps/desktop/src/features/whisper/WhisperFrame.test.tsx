@@ -119,6 +119,47 @@ describe("WhisperFrame (UI-SPEC Mensagem sussurrada, D-02, D-03)", () => {
 		expect(names).toEqual(["Bea", "Bia"]);
 	});
 
+	it.each(["story", "conversation"] as const)(
+		"an answer to a whisper, %s: who to whom, header, quote and blocks inside one outline",
+		(place) => {
+			const ooc = place === "conversation";
+			const audience = { kind: "whisper" as const, to: ["ana"] };
+			const original = whisper({ audience, ...(ooc && { type: "ooc", chapterNumber: null }) });
+			const answer = whisper({
+				seq: 2,
+				seatId: "ana",
+				audience: { kind: "whisper", to: ["gm"] },
+				answers: original,
+				type: undefined,
+				body: undefined,
+				chapterNumber: ooc ? null : 1,
+				blocks: ooc
+					? [{ type: "ooc", text: "Combinado." }]
+					: [
+							{ type: "action", text: "Paro." },
+							{ type: "speech", text: "Eu também ouvi." },
+						],
+			});
+			const { container } = show(answer, "gm");
+			expect(container.querySelectorAll(".border-dashed")).toHaveLength(1);
+			const article = screen.getByRole("article");
+			expect(article).toHaveClass("border-dashed");
+			const inOrder = [
+				article.querySelector('p[aria-hidden="true"]')!,
+				article.querySelector("time")!,
+				within(article).getByText("Você ouve um passo."),
+				...(ooc ? ["Combinado."] : ["Paro.", "Eu também ouvi."]).map((text) =>
+					within(article).getByText(text, { exact: false }),
+				),
+			];
+			expect(inOrder[0]).toHaveTextContent(/^Sussurro de Ana para você$/);
+			for (const [i, element] of inOrder.slice(1).entries()) {
+				const position = inOrder[i]!.compareDocumentPosition(element);
+				expect(position & Node.DOCUMENT_POSITION_FOLLOWING, element.outerHTML).toBeTruthy();
+			}
+		},
+	);
+
 	it("a message for the table has no outline and no sentence", () => {
 		show(makeEvent({ body: "Para todos." }), "ana");
 		expect(screen.getByRole("article")).not.toHaveClass("border-dashed");
@@ -170,11 +211,12 @@ function showTable(
 	return { chosen, user: userEvent.setup() };
 }
 
-const replyButton = () => screen.queryByRole("button", { name: "Responder em sussurro" });
+const replyButtons = () => screen.queryAllByRole("button", { name: /^Responder/ });
+const replyButton = () => replyButtons()[0];
 const conversationBox = () => screen.getByRole("textbox", { name: "Mensagem na Conversa" });
 const storyBox = () => screen.getByRole("textbox", { name: "O que sua personagem faz?" });
 
-describe("Responder em sussurro (UI-SPEC)", () => {
+describe("answering a whisper (Phase 2.1 D-08, D-10)", () => {
 	it("in the story: sets the story's destination and focuses the story's box", async () => {
 		const event = whisper({ audience: { kind: "whisper", to: ["ana", "bia"] } });
 		const { chosen, user } = showTable([event], "ana");
@@ -204,10 +246,16 @@ describe("Responder em sussurro (UI-SPEC)", () => {
 		expect(chosen("story")).toEqual(["ana", "bia"]);
 	});
 
-	it("does not show to the author", () => {
-		showTable([whisper()], "gm");
-		expect(screen.getByText("Seu sussurro para Ana.")).toBeInTheDocument();
-		expect(replyButton()).toBeNull();
+	it("the answer to my own whisper goes to its recipients", async () => {
+		const { chosen, user } = showTable([whisper()], "gm");
+		await user.click(screen.getByRole("button", { name: "Responder à sua mensagem" }));
+		expect(chosen("story")).toEqual(["ana"]);
+	});
+
+	it("'Responder em sussurro' is gone: a whisper has the same option as any message", () => {
+		showTable([whisper()], "ana");
+		expect(screen.queryByText("Responder em sussurro")).toBeNull();
+		expect(replyButtons()).toEqual([screen.getByRole("button", { name: "Responder a Bea" })]);
 	});
 
 	it("does not show when nobody would be left to answer", () => {
@@ -216,7 +264,7 @@ describe("Responder em sussurro (UI-SPEC)", () => {
 		);
 		showTable([whisper({ type: "speech", seatId: "bia" })], "ana", { people });
 		expect(screen.getByText("Sussurro de Bia para você.")).toBeInTheDocument();
-		expect(replyButton()).toBeNull();
+		expect(replyButtons()).toEqual([]);
 	});
 
 	it("needs an open session in the story, and none in the Conversa", () => {
@@ -227,16 +275,16 @@ describe("Responder em sussurro (UI-SPEC)", () => {
 		);
 		expect(screen.getAllByText("Sussurro de Bea para você.")).toHaveLength(2);
 		const conversation = screen.getByRole("log", { name: "Conversa da mesa" });
-		expect(replyButton()).toBe(
-			within(conversation).getByRole("button", { name: "Responder em sussurro" }),
-		);
+		expect(replyButtons()).toEqual([
+			within(conversation).getByRole("button", { name: "Responder a Bea" }),
+		]);
 	});
 
 	it("does not show in an old session while another one is open (WR-03)", () => {
 		const chapters = [makeChapter({ closedAt: 9 }), makeChapter({ number: 2, openedAt: 10 })];
 		showTable([whisper(), whisper({ seq: 2, chapterNumber: 2 })], "ana", { chapters, viewed: 1 });
 		expect(screen.getByText("Sussurro de Bea para você.")).toBeInTheDocument();
-		expect(replyButton()).toBeNull();
+		expect(replyButtons()).toEqual([]);
 	});
 });
 

@@ -19,6 +19,7 @@ import {
 	type ComposerState,
 	type DraftReply,
 } from "./composerSlice";
+import { makeSeat } from "@/test/fixtures";
 import { tableRefused } from "./tableSlice";
 
 const TABLE = "t1";
@@ -143,10 +144,20 @@ const answerTo = (seq: number, excerpt = "Oi?"): DraftReply => ({
 	textSeq: seq,
 });
 
+/** Lucas answers it, at a table with Bea, Ana and Bia. */
+const reader = {
+	seats: ["gm", "lucas", "ana", "bia"].map((id) =>
+		makeSeat({ id, role: id === "gm" ? "gm" : "player" }),
+	),
+	mySeatId: "lucas",
+};
+const answered = (key: typeof story | typeof conversation, reply: DraftReply) =>
+	replyStarted({ ...key, reply, reader });
+
 describe("composerSlice answers (FEED-11)", () => {
 	const failedWith = (fields: object) => [
 		typed(story, "Bato."),
-		replyStarted({ ...story, reply: answerTo(7) }),
+		answered(story, answerTo(7)),
 		sendStarted({ ...story, cmdId: "a", signature: "s" }),
 		sendFailed({ ...story, cmdId: "a", ...fields }),
 	];
@@ -154,22 +165,19 @@ describe("composerSlice answers (FEED-11)", () => {
 	it("one per composer: the next one takes its place, with the text kept", () => {
 		const { drafts } = run(
 			typed(story, "Bato."),
-			replyStarted({ ...story, reply: answerTo(7) }),
-			replyStarted({ ...conversation, reply: answerTo(3) }),
-			replyStarted({ ...story, reply: answerTo(8) }),
+			answered(story, answerTo(7)),
+			answered(conversation, answerTo(3)),
+			answered(story, answerTo(8)),
 		);
-		expect(drafts[TABLE]?.story?.reply).toEqual(answerTo(8));
+		expect(drafts[TABLE]?.story?.reply).toMatchObject(answerTo(8));
 		expect(textIn(drafts[TABLE]?.story)).toBe("Bato.");
-		expect(drafts[TABLE]?.conversation?.reply).toEqual(answerTo(3));
+		expect(drafts[TABLE]?.conversation?.reply).toMatchObject(answerTo(3));
 	});
 
 	it("choosing and cancelling clear the failure, and typing keeps the answer", () => {
 		const failed = run(...failedWith({ refusedRevision: 1 }), typed(story, "Bato!"));
-		expect(failed.drafts[TABLE]?.story?.reply).toEqual(answerTo(7));
-		for (const action of [
-			replyStarted({ ...story, reply: answerTo(8) }),
-			replyCancelled({ ...story }),
-		]) {
+		expect(failed.drafts[TABLE]?.story?.reply).toMatchObject(answerTo(7));
+		for (const action of [answered(story, answerTo(8)), replyCancelled({ ...story })]) {
 			const draft = run(...failedWith({ refusedRevision: 1 }), action).drafts[TABLE]?.story;
 			expect(draft?.sendState).toBe("idle");
 			expect(draft).not.toHaveProperty("refusedRevision");
@@ -179,35 +187,45 @@ describe("composerSlice answers (FEED-11)", () => {
 	it("while sending, neither action changes anything", () => {
 		const sending = run(
 			typed(story, "Bato."),
-			replyStarted({ ...story, reply: answerTo(7) }),
+			answered(story, answerTo(7)),
 			sendStarted({ ...story, cmdId: "a", signature: "s" }),
 		);
 		expect(composerReducer(sending, replyCancelled({ ...story }))).toEqual(sending);
-		expect(composerReducer(sending, replyStarted({ ...story, reply: answerTo(8) }))).toEqual(
-			sending,
-		);
+		expect(composerReducer(sending, answered(story, answerTo(8)))).toEqual(sending);
 		// The composer of the other channel is not sending.
-		const other = replyStarted({ ...conversation, reply: answerTo(3) });
-		expect(composerReducer(sending, other).drafts[TABLE]?.conversation?.reply).toEqual(answerTo(3));
+		const other = answered(conversation, answerTo(3));
+		expect(composerReducer(sending, other).drafts[TABLE]?.conversation?.reply).toMatchObject(
+			answerTo(3),
+		);
 	});
 
 	it("a refused answer stays refused whatever is typed, until it is cancelled or changed", () => {
 		const refused = run(...failedWith({ replyRefused: true }), typed(story, "Bato de novo."));
 		expect(refused.drafts[TABLE]?.story?.replyRefused).toBe(true);
-		for (const action of [
-			replyStarted({ ...story, reply: answerTo(8) }),
-			replyCancelled({ ...story }),
-		]) {
+		for (const action of [answered(story, answerTo(8)), replyCancelled({ ...story })]) {
 			expect(composerReducer(refused, action).drafts[TABLE]?.story).not.toHaveProperty(
 				"replyRefused",
 			);
 		}
 	});
 
+	it("a whisper takes 'Para:' along in one action, and keeps what was chosen before", () => {
+		const whisper = answerTo(7);
+		whisper.original.audience = { kind: "whisper", to: ["bia", "lucas"] };
+		const chosen = recipientsChosen({ ...story, to: ["bia"] });
+		const state = run(chosen, answered(story, whisper));
+		expect(state.recipients[TABLE]).toEqual({ story: ["ana", "bia"] });
+		expect(state.drafts[TABLE]?.story?.reply).toEqual({ ...whisper, before: ["bia"] });
+
+		// A message on its way keeps its destination too.
+		const sending = run(chosen, sendStarted({ ...story, cmdId: "a", signature: "s" }));
+		expect(composerReducer(sending, answered(story, whisper))).toEqual(sending);
+	});
+
 	it("goes away with the message that was sent", () => {
 		const { drafts } = run(
 			typed(story, "Bato."),
-			replyStarted({ ...story, reply: answerTo(7) }),
+			answered(story, answerTo(7)),
 			sendStarted({ ...story, cmdId: "a", signature: "s" }),
 			sendSucceeded({ ...story, cmdId: "a" }),
 		);
@@ -380,7 +398,7 @@ describe("composerSlice when the table refuses this device (Phase 2 D-22, T-02-1
 		"%s also drops the excerpt of the message being answered (T-02.1-06-07)",
 		(code) => {
 			const state = run(
-				replyStarted({ ...conversation, reply: answerTo(7, SECRET) }),
+				answered(conversation, answerTo(7, SECRET)),
 				tableRefused({ tableId: TABLE, code }),
 			);
 			expect(state.drafts[TABLE]).toBeUndefined();
