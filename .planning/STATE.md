@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: "Phase 2.3 context gathered (app name still open). Phase 2.1 has its 12 plans ready. Next: /gsd-execute-phase 2.1, then /gsd-ui-phase 2.3"
-last_updated: "2026-12-28T04:24:30.116Z"
-last_activity: 2026-12-27
-last_activity_desc: Phase 02.2 complete, transitioned to Phase 2.1
-state_head: 07659ee70d697958abf03552d01525580fa814ef
+stopped_at: Completed 02.1-01-PLAN.md
+last_updated: "2026-12-28T04:44:10.982Z"
+last_activity: 2026-12-28
+last_activity_desc: Phase 02.1 execution started
+state_head: 0e4a0489c324f33e3c110a57e451ad28e89ce217
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 51
-  completed_plans: 39
+  completed_plans: 40
   percent: 27
 ---
 
@@ -23,16 +23,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-17)
 
 **Core value:** Um grupo de amigos, a maioria iniciante em RPG, consegue jogar uma campanha inteira no app (ao vivo e no assíncrono) com narração, dados que ninguém forja e fichas do sistema, sem precisar entender notação de dados nem regras de cor.
-**Current focus:** Phase 02.1 — mensagens-em-blocos-e-respostas
+**Current focus:** Phase 02.1 — Mensagens em blocos e respostas
 
 ## Current Position
 
-Phase: 02.1 (Mensagens em blocos e respostas) — READY TO EXECUTE
-Plan: Not started
+Phase: 02.1 (Mensagens em blocos e respostas) — EXECUTING
+Plan: 2 of 12
 Status: Ready to execute
-Last activity: 2026-12-27 — Phase 02.2 complete, transitioned to Phase 2.1
+Last activity: 2026-12-28 — Phase 02.1 execution started
 
-Progress: [███░░░░░░░] 30% (3 of 10 phases)
+Progress: [███░░░░░░░] 27% (3 of 10 phases)
 
 ## Performance Metrics
 
@@ -97,6 +97,7 @@ Progress: [███░░░░░░░] 30% (3 of 10 phases)
 | Phase 02.2 P09 | 54min + author decision | 2 tasks | 14 files |
 | Phase 02.2 P10 | 7min | 2 tasks | 2 files |
 | Phase 02.2 P11 | 10min | 3 tasks | 7 files |
+| Phase 02.1 P01 | 17min | 2 tasks | 63 files |
 
 ## Accumulated Context
 
@@ -210,6 +211,8 @@ Recent decisions affecting current work:
 - [Phase 02.2]: 02.2-10: 02.1-UI-SPEC.md and its preview describe the Estrelas + Vela look; the UI checker did not run again; the author checked the preview and approved it on 2026-12-26
 - [Phase 02.2]: 02.2-11 (author, 2026-12-26, 'O original'): the Quicksand is the untouched variable .ttf of google/fonts, not the .woff2 (changes D-11); the file is never cut, converted or renamed, and OFL.txt stays beside it
 - [Phase 02.2]: 02.2-11: a font is never inlined (assetsInlineLimit, .ttf and .woff2); ui-measure fails when the preload is not the file of the CSS or it is asked for twice, and mode text proves letters and labels at 360px
+- [Phase 02.1]: 02.1-01: migration v5 (blocks, reply_to_seq, conversion of the old rows) is FROZEN; a later need goes in v6. A message is one event of type message with blocks; the channel is channelOf(event), and whatever depends on being text asks isTextBlock
+- [Phase 02.1]: 02.1-01: an edit carries only texts, one per text block; replaceTexts (core blocks.ts) is the only way they enter a message, and another number of texts changes nothing
 
 ### Pending Todos
 
@@ -277,6 +280,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-28T04:24:28.864Z
-Stopped at: Phase 2.3 context gathered (app name still open). Phase 2.1 has its 12 plans ready. Next: /gsd-execute-phase 2.1, then /gsd-ui-phase 2.3
-Resume file: .planning/phases/02.3-celular-carregando-e-textos/02.3-CONTEXT.md
+Last session: 2026-12-28T04:44:10.053Z
+Stopped at: Completed 02.1-01-PLAN.md
+Resume file: None
