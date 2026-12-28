@@ -263,7 +263,55 @@ Plans:
   4. A resposta a um sussurro vai só para quem está nele, o servidor recusa ampliar o público, e o teste automático de vazamento confere que ninguém de fora recebe a resposta nem o trecho.
   5. Teste em dois computadores: um iniciante manda uma ação com uma fala na mesma mensagem e responde a uma mensagem, sem ajuda.
 
-**Plans**: TBD
+**Plans**: 0/12 plans executed
+**Wave 1**
+
+- [ ] 02.1-01-PLAN.md — O formato de blocos do banco à tela, com a migração v5; as mesas antigas são convertidas e o app continua igual
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 02.1-02-PLAN.md — Protocolo v3, conexões de página antiga encerradas, fumaça e medidas no formato novo
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 02.1-03-PLAN.md — O "+" com ação e fala na mesma mensagem: trocar o tipo, mover, remover, desfazer, e o feed com vários blocos
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 02.1-04-PLAN.md — Três pontinhos no "Enviar", textos novos de erro e botões de 36px com área de toque de 44px
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 02.1-05-PLAN.md — Edição bloco a bloco e versões com a mensagem inteira
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 02.1-06-PLAN.md — Responder a uma mensagem pública, na história e na Conversa, com o trecho da original
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 02.1-07-PLAN.md — Responder a um sussurro: público conferido pelo servidor, "Para:" travado e teste de vazamento
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 02.1-08-PLAN.md — "Ir para o fim", direto na última página, e rolagem leve em história longa
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 02.1-09-PLAN.md — Pulo até a original, busca página por página e "Voltar para a resposta"
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [ ] 02.1-10-PLAN.md — Menu ao segurar no toque e uma mensagem por vez no teclado
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
+- [ ] 02.1-11-PLAN.md — Fumaça completa, medidas no celular, prints do README e roteiro do teste
+
+**Wave 12** *(blocked on Wave 11 completion)*
+
+- [ ] 02.1-12-PLAN.md — Aprovação da autora para publicar, deploy e teste em dois computadores e num celular
+
 **UI hint**: yes
 **UI reminders** (autora, 2026-12-24, depois de testar no modo celular do navegador, com toque simulado; entram na UI-SPEC desta fase):
 
