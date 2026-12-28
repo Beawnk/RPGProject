@@ -1,6 +1,12 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { Channel, ErrorCode, Quote, TableEvent, TextBlockType } from "@rpg/core";
-import { startReply, type ReplyDraft, type ReplyReader } from "@/features/reply/replyDraft";
+import { hasWrittenText } from "@/features/composer/draftBlocks";
+import {
+	cancelReply,
+	startReply,
+	type ReplyDraft,
+	type ReplyReader,
+} from "@/features/reply/replyDraft";
 import { sameTableId } from "@/lib/sameTableId";
 import { tableRefused } from "./tableSlice";
 
@@ -58,6 +64,12 @@ export interface Draft {
 	 * until the answer is cancelled or another message is chosen, whatever changes in the text.
 	 */
 	replyRefused?: true;
+	/**
+	 * The seats that will read what was written before they entered "Para:", by answering a whisper
+	 * (replyDraft.ts newReaders). Outside `reply`, since the notice about them outlives the answer: it
+	 * ends with the text, with a change of "Para:" by hand or with the send.
+	 */
+	warned: string[];
 	/**
 	 * The last send that has no answer yet or failed. `signature` is the JSON of everything that
 	 * was sent except the id, so the same content reuses the id and any change gets a new one.
@@ -132,6 +144,7 @@ export const emptyDraft: Draft = {
 	blocks: [],
 	removed: null,
 	reply: null,
+	warned: [],
 	pending: null,
 	sendState: "idle",
 };
@@ -162,11 +175,13 @@ function changeReply(
 	const draft = draftOf(state, key);
 	if (draft.sendState === "sending") return;
 	const recipients = state.recipients[tableId]?.[channel] ?? [];
-	const next = change({ recipients, reply: draft.reply });
+	const written = hasWrittenText(draft.blocks, draft.removed);
+	const next = change({ recipients, reply: draft.reply, warned: draft.warned, written });
 	if (next.recipients !== recipients) {
 		(state.recipients[tableId] ??= {})[channel] = next.recipients;
 	}
 	draft.reply = next.reply;
+	draft.warned = next.warned;
 	delete draft.replyRefused;
 	clearFailure(draft);
 }
@@ -178,6 +193,8 @@ const composerSlice = createSlice({
 		recipientsChosen: (state, action: PayloadAction<DraftKey & { to: string[] }>) => {
 			const { tableId, channel, to } = action.payload;
 			(state.recipients[tableId] ??= {})[channel] = to;
+			const draft = state.drafts[tableId]?.[channel];
+			if (draft) draft.warned = [];
 		},
 		tabChosen: (state, action: PayloadAction<{ tableId: string; tab: TableTab }>) => {
 			state.tabByTable[action.payload.tableId] = action.payload.tab;
@@ -193,6 +210,7 @@ const composerSlice = createSlice({
 			const draft = draftOf(state, action.payload);
 			draft.blocks = action.payload.blocks;
 			draft.removed = action.payload.removed;
+			if (!hasWrittenText(draft.blocks, draft.removed)) draft.warned = [];
 			clearFailure(draft);
 		},
 		/** "Responder": this answer takes the place of any other in the same composer. */
@@ -203,7 +221,7 @@ const composerSlice = createSlice({
 			changeReply(state, payload, (now) => startReply(now, payload.reply, payload.reader));
 		},
 		replyCancelled: (state, { payload }: PayloadAction<DraftKey>) => {
-			changeReply(state, payload, (now) => ({ ...now, reply: null }));
+			changeReply(state, payload, cancelReply);
 		},
 		sendStarted: (
 			state,

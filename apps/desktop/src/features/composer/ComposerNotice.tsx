@@ -9,7 +9,7 @@ import type { MessageSender } from "./useMessageSender";
  * the second one to the boxes.
  */
 export function ComposerNotice({ id, sender }: { id: string; sender: MessageSender }) {
-	const { replyUnavailable, destination, error, connected, retry } = sender;
+	const { replyUnavailable, destination, locked, error, connected, retry } = sender;
 	if (replyUnavailable) {
 		return (
 			<p role="alert" className="text-sm text-destructive">
@@ -17,6 +17,8 @@ export function ComposerNotice({ id, sender }: { id: string; sender: MessageSend
 			</p>
 		);
 	}
-	if (destination.kind === "blocked") return <WhisperBlocked id={id} destination={destination} />;
+	if (destination.kind === "blocked") {
+		return <WhisperBlocked id={id} destination={destination} locked={locked} />;
+	}
 	return error && <SendError error={error} disabled={!connected} onRetry={() => void retry()} />;
 }

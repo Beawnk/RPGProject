@@ -35,6 +35,8 @@ export interface MessageSender {
 	destination: Destination;
 	/** The message answers a whisper, so its destination is who is in it (Phase 2.1 D-10). */
 	locked: boolean;
+	/** Who will read what was written before they entered "Para:" (ReplyWarning). */
+	warned: string[];
 	sendState: SendState;
 	/** FEED-11: a message is being answered, so Esc in a box is taken (`data-owns-escape`). */
 	answering: boolean;
@@ -177,6 +179,7 @@ export function useMessageSender({
 		draft: box,
 		destination,
 		locked,
+		warned: draft.warned,
 		sendState,
 		answering: reply !== null,
 		replyUnavailable,

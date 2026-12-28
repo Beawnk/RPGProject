@@ -3,6 +3,7 @@ import { ScrollText } from "lucide-react";
 import { useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ReplyBand } from "@/features/reply/ReplyBand";
+import { ReplyWarning } from "@/features/reply/ReplyWarning";
 import { RecipientPicker } from "@/features/whisper/RecipientPicker";
 import { WhisperHint } from "@/features/whisper/WhisperHint";
 import { useAppSelector } from "@/store/hooks";
@@ -92,6 +93,7 @@ export function Composer({ tableId }: { tableId: string }) {
 			)}
 
 			<WhisperHint id={destinationId} destination={destination} locked={sender.locked} />
+			<ReplyWarning warned={sender.warned} destination={destination} />
 
 			{/* The same element with one block or many, so the box in use is never recreated. */}
 			<div

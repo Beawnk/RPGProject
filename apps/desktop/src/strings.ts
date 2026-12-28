@@ -220,9 +220,12 @@ export const strings = {
 		hintPlayer: "Sussurro: só os selecionados e o mestre veem.",
 		hintOnlyGm: "Sussurro: só o mestre vê.",
 		hintGm: "Sussurro: só os selecionados veem.",
-		/** D-23: below the box while everybody chosen left. `names` is the joined list. */
-		gone: (names: string, count: number) =>
-			`${names} ${count === 1 ? "não está" : "não estão"} mais na mesa. Escolha para quem vai o sussurro ou volte para Todos.`,
+		/** D-23: below the box while everybody chosen left, after their names (each in a bdi). */
+		gone: (count: number) =>
+			` ${count === 1 ? "não está" : "não estão"} mais na mesa. Escolha para quem vai o sussurro ou volte para Todos.`,
+		/** The same in the answer to a whisper, whose "Para:" does not open. */
+		goneInReply: (count: number) =>
+			` ${count === 1 ? "não está" : "não estão"} mais na mesa. Para escrever para outra pessoa, cancele a resposta.`,
 		/** The same name while the message answers a whisper: the button is locked and says why. */
 		lockedLabel: (names: string) =>
 			`Para quem vai a mensagem: ${names}. A resposta a um sussurro vai só para quem está nele.`,
@@ -490,6 +493,10 @@ export const strings = {
 		/** What a screen reader hears in place of the quote. */
 		citationLabel: (name: string, excerpt: string) => `Em resposta a ${name}: ${excerpt}`,
 		citationLabelMine: (excerpt: string) => `Em resposta a você: ${excerpt}`,
+		/** "Agora " + names (each in a bdi) + " vai receber o que você já escreveu." */
+		newReaders: "Agora ",
+		willReceive: (count: number) =>
+			` ${count === 1 ? "vai" : "vão"} receber o que você já escreveu.`,
 		/** The message can no longer be answered, for any reason: the server gives only one. */
 		unavailable:
 			"Esta mensagem não aceita mais resposta. Cancele a resposta para enviar só o texto.",
