@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: "Completed 02.1-07-PLAN.md (next: 02.1-08). Phase 2.3 UI-SPEC: session A approved, B and C missing"
-last_updated: "2026-12-28T21:28:43.906Z"
+stopped_at: "Completed 02.1-08-PLAN.md (next: 02.1-09). Phase 2.3 UI-SPEC: session A approved, B and C missing"
+last_updated: "2026-12-28T22:02:35.501Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 02.1 execution started
-state_head: cb2b29b116575aa71014183346911c302c065edb
+state_head: a58dcfccd0aac6721f9604712fb92dada7a011da
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 51
-  completed_plans: 46
+  completed_plans: 47
   percent: 27
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.1 (Mensagens em blocos e respostas) — EXECUTING
-Plan: 8 of 12
+Plan: 9 of 12
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 02.1 execution started
 
@@ -104,6 +104,7 @@ Progress: [███░░░░░░░] 27% (3 of 10 phases)
 | Phase 02.1 P05 | 11min | 2 tasks | 14 files |
 | Phase 02.1 P06 | 26min | 3 tasks | 49 files |
 | Phase 02.1 P07 | 25min | 3 tasks | 36 files |
+| Phase 02.1 P08 | 30min | 3 tasks | 26 files |
 
 ## Accumulated Context
 
@@ -231,6 +232,9 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-07: core replyParticipants is the one rule of who an answer to a whisper goes to; the room asks for exactly those people and the screen derives the locked 'Para:' from it on every render
 - [Phase 02.1]: 02.1-07: only replyDraft.ts (pure) changes 'Para:' because of an answer; Draft.warned outlives the answer, and Draft.boxEpoch draws the boxes anew so the browser's Ctrl+Z never brings an erased secret back in front of other people
 - [Phase 02.1]: 02.1-07: a new secret text of the leak test goes in secretsOf and a new read in READ_PATHS (helpers.ts); live copies are counted by event, since an answer also carries the edited text
+- [Phase 02.1]: 02.1-08: core storyEndLoaded swaps the window of a session for its last page and hands over what waited, the edits of the old window and, when that window got to the end first, its later messages
+- [Phase 02.1]: 02.1-08: useFeedScroll keeps only the face of the floating button and atBottom as state; whoever moves a list by code uses placeAt, or the move counts as the reader's and cancels what is on its way
+- [Phase 02.1]: 02.1-08: perf exits 1 since the rows left the scroll (longest task at 6x from 899 to 116 ms): what is left is the ornaments' share of a frame, and whether that line should only warn is for the author; ui-measure.mjs was not changed
 
 ### Pending Todos
 
@@ -298,6 +302,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-28T21:28:42.989Z
-Stopped at: Completed 02.1-07-PLAN.md (next: 02.1-08). Phase 2.3 UI-SPEC: session A approved, B and C missing
+Last session: 2026-12-28T22:02:34.667Z
+Stopped at: Completed 02.1-08-PLAN.md (next: 02.1-09). Phase 2.3 UI-SPEC: session A approved, B and C missing
 Resume file: None
