@@ -19,7 +19,7 @@ vi.mock("@/services/api", async (importOriginal) => {
 
 const postMessageMock = vi.mocked(postMessage);
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
-const SEND_ERROR = "Não foi possível enviar. Seu texto continua aqui.";
+const SEND_ERROR = "Não foi possível enviar.";
 const ooc = (body: string): TableEvent =>
 	makeEvent({ seq: 9, type: "ooc", body, chapterNumber: null });
 
@@ -89,17 +89,46 @@ describe("ConversationComposer (UI-SPEC Compositor da Conversa)", () => {
 		expect(postMessageMock).toHaveBeenCalledTimes(1);
 	});
 
-	it("a failed send keeps the text and 'Tentar de novo' sends the same clientCmdId", async () => {
+	it("waits with three dots over the hidden icon, named 'Enviando…', at 36 × 36", async () => {
+		const { user } = setup();
+		let resolve: (value: { event: TableEvent }) => void = () => {};
+		postMessageMock.mockReturnValue(new Promise((r) => (resolve = r)));
+		const button = sendButton();
+		expect(button).toHaveAttribute("data-size", "icon");
+		expect(button).not.toHaveClass("size-11");
+		await user.type(box(), "oi{Enter}");
+
+		expect(screen.getByRole("button", { name: "Enviando…" })).toBe(button);
+		expect(button).toHaveAttribute("aria-busy", "true");
+		expect(button).toBeDisabled();
+		expect(button).toHaveClass("disabled:opacity-100");
+		expect(button.querySelector(".lucide-send")).toHaveClass("invisible");
+		expect(button.querySelector('[data-slot="loading-dots"]')).toHaveAttribute(
+			"viewBox",
+			"0 0 24 16",
+		);
+		expect(box()).toHaveAttribute("readonly");
+
+		await act(async () => resolve({ event: ooc("oi") }));
+		expect(sendButton()).toBe(button);
+		expect(button.querySelector('[data-slot="loading-dots"]')).toBeNull();
+	});
+
+	it("a failed send keeps the text and 'Tentar novamente' sends the same clientCmdId", async () => {
 		const { user } = setup();
 		postMessageMock.mockRejectedValueOnce(new ApiError("network"));
 		await user.type(box(), "Não se perca.{Enter}");
-		expect(await screen.findByRole("alert")).toHaveTextContent(SEND_ERROR);
+		expect((await screen.findByRole("alert")).textContent).toBe(SEND_ERROR);
 		expect(box()).toHaveValue("Não se perca.");
 
-		postMessageMock.mockResolvedValueOnce({ event: ooc("Não se perca.") });
-		await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+		let resolve: (value: { event: TableEvent }) => void = () => {};
+		postMessageMock.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+		await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+		expect(box()).toHaveFocus();
 		const [first, second] = postMessageMock.mock.calls;
 		expect(second![1].clientCmdId).toBe(first![1].clientCmdId);
+
+		await act(async () => resolve({ event: ooc("Não se perca.") }));
 		expect(box()).toHaveValue("");
 		expect(screen.queryByRole("alert")).toBeNull();
 	});

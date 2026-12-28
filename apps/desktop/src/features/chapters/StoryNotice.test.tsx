@@ -161,18 +161,18 @@ describe("'Reabrir Sessão {n}' (Phase 2 D-16)", () => {
 		expect(seqs).toEqual([reads === 1 ? 90 : 3]);
 	});
 
-	it("shows its error above the button, and 'Tentar de novo' tries again", async () => {
+	it("shows its error above the button, and 'Tentar novamente' tries again", async () => {
 		reopenChapterMock.mockRejectedValueOnce(new ApiError("network"));
 		reopenChapterMock.mockResolvedValueOnce(makeChapterList(reopened, 5));
 		const { store, user } = setup("gm", closed);
 		await user.click(screen.getByRole("button", { name: "Reabrir Sessão 2" }));
 		const alert = await screen.findByRole("alert");
-		expect(alert).toHaveTextContent("Não foi possível mudar a sessão. Tente de novo.");
+		expect(alert.textContent).toBe("Não foi possível mudar a sessão.");
 		const button = screen.getByRole("button", { name: "Reabrir Sessão 2" });
 		expect(alert.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 		expect(button).toBeEnabled();
 
-		await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+		await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
 		await waitFor(() => expect(store.getState().table.feed.chapters).toEqual(reopened));
 		expect(screen.queryByRole("alert")).toBeNull();
 	});

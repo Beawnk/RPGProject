@@ -1,7 +1,11 @@
 import { Button } from "@/components/ui/button";
 import { strings } from "@/strings";
 
-/** A send that failed: the text is still in the box and "Tentar de novo" sends it again. */
+/**
+ * A send that failed: one short sentence and "Tentar novamente" beside it, or below it when the two
+ * do not fit. The text is still in sight, so nothing is said about it (D-22). Only the sentence is
+ * announced.
+ */
 export function SendError({
 	error,
 	disabled,
@@ -13,7 +17,7 @@ export function SendError({
 }) {
 	return (
 		<div className="flex flex-wrap items-center gap-2 text-sm">
-			<p role="alert" className="text-destructive">
+			<p role="alert" className="font-medium text-destructive">
 				{error}
 			</p>
 			<Button

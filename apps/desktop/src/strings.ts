@@ -382,7 +382,7 @@ export const strings = {
 		editTitle: (n: number) => `Trocar título da Sessão ${n}`,
 		editTitleTooltip: "Trocar título",
 		/** Closing or reopening failed. */
-		changeError: "Não foi possível mudar a sessão. Tente de novo.",
+		changeError: "Não foi possível mudar a sessão.",
 		/** A player's button in the notice, and the message it sends to the Conversa in their name. */
 		askNext: "Pedir a próxima sessão",
 		askNextMessage: "Estou disponível para jogar. Mestre, pode abrir a próxima sessão?",
@@ -456,8 +456,8 @@ export const strings = {
 		send: "Enviar",
 		sendLabel: "Enviar mensagem",
 		sending: "Enviando…",
-		sendError: "Não foi possível enviar. Seu texto continua aqui.",
-		retry: "Tentar de novo",
+		sendError: "Não foi possível enviar.",
+		retry: "Tentar novamente",
 		/** "6.512 / 8.000" (numbers already formatted in pt-BR). */
 		counter: (count: string, max: string) => `${count} / ${max}`,
 		/** "8.100 / 8.000 · 100 acima do limite" */

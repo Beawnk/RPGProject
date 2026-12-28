@@ -125,7 +125,7 @@ describe("editing a message in its place (FEED-05, UI-SPEC Edição no lugar)", 
 		expect(button("Mensagem editada. Ver versões")).toBeInTheDocument();
 	});
 
-	it("a failure keeps the text and 'Tentar de novo' sends the same id", async () => {
+	it("a failure keeps the text and 'Tentar novamente' sends the same id", async () => {
 		const { user } = setup();
 		await user.click(pencils()[0]!);
 		await user.type(box(), "!");
@@ -134,7 +134,7 @@ describe("editing a message in its place (FEED-05, UI-SPEC Edição no lugar)", 
 		expect(screen.getByRole("alert")).toHaveTextContent(SAVE_ERROR);
 		expect(box()).toHaveValue("Abro a prota.!");
 
-		await user.click(button("Tentar de novo"));
+		await user.click(button("Tentar novamente"));
 		expect(screen.queryByRole("alert")).toBeNull();
 		expect(sentIds()).toHaveLength(2);
 		expect(new Set(sentIds()).size).toBe(1);
@@ -302,7 +302,7 @@ describe("retrying a save (UI-SPEC Edição no lugar)", () => {
 		const edit = makeEdit(5, mine, "Abro a porta.");
 		receive(edit);
 		await act(async () => saves[0]!.reject(new ApiError("network")));
-		await user.click(button("Tentar de novo"));
+		await user.click(button("Tentar novamente"));
 		await act(async () => saves[1]!.resolve({ event: edit }));
 		noBox();
 		expect(sentIds()[1]).toBe(sentIds()[0]);
@@ -513,7 +513,7 @@ function expectReadOnly(text: string) {
 	expect(screen.getByRole("alert")).toHaveTextContent(CLOSED);
 	expect(screen.getByText(CLOSED)).toHaveClass("text-muted-foreground");
 	expect(button("Fechar edição")).toBeEnabled();
-	for (const name of ["Salvar edição", "Descartar edição", "Tentar de novo"]) {
+	for (const name of ["Salvar edição", "Descartar edição", "Tentar novamente"]) {
 		expect(screen.queryByRole("button", { name })).toBeNull();
 	}
 }

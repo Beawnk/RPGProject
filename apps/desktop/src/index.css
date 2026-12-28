@@ -362,6 +362,37 @@
 	}
 }
 
+/*
+ * The three dots of a button that waits (Phase 2.1 UI-SPEC "Carregando: três pontinhos"): each goes
+ * from 2px below the middle to 2px above it. Without the animation they rest in the middle.
+ * `backwards` holds a delayed dot at the start of the path, so it does not jump when it starts.
+ */
+@media (prefers-reduced-motion: no-preference) {
+	.loading-dot {
+		animation: loading-dot 1.2s ease-in-out infinite backwards;
+	}
+
+	.loading-dot:nth-child(2) {
+		animation-delay: 0.16s;
+	}
+
+	.loading-dot:nth-child(3) {
+		animation-delay: 0.32s;
+	}
+
+	@keyframes loading-dot {
+		0%,
+		60%,
+		100% {
+			transform: translateY(2px);
+		}
+
+		30% {
+			transform: translateY(-2px);
+		}
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,

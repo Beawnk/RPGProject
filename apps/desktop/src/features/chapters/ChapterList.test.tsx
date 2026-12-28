@@ -237,7 +237,7 @@ describe("ChapterList for the GM (Phase 2 D-16, D-35)", () => {
 		const { store, user } = setup(closed, "gm");
 		await user.click(screen.getByRole("button", { name: "Reabrir Sessão 4" }));
 		const alert = await screen.findByRole("alert");
-		expect(alert).toHaveTextContent("Não foi possível mudar a sessão. Tente de novo.");
+		expect(alert.textContent).toBe("Não foi possível mudar a sessão.");
 		for (const name of ["Abrir Sessão 5", "Reabrir Sessão 4"]) {
 			const button = screen.getByRole("button", { name });
 			expect(alert.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -245,7 +245,7 @@ describe("ChapterList for the GM (Phase 2 D-16, D-35)", () => {
 		expect(store.getState().table.feed.chapters).toEqual(closed);
 
 		reopenChapterMock.mockResolvedValue(makeChapterList(chapters, 6));
-		await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+		await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
 		expect(await screen.findByText("aberta")).toBeInTheDocument();
 		expect(footer()).toEqual(["Abrir Sessão 5"]);
 		expect(reopenChapterMock).toHaveBeenCalledWith(TABLE_ID, 4);

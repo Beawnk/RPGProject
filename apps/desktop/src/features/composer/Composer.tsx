@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { Loader2, ScrollText, Send } from "lucide-react";
+import { ScrollText } from "lucide-react";
 import { useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { RecipientPicker } from "@/features/whisper/RecipientPicker";
@@ -13,6 +13,7 @@ import { openingType, PLAYER_TYPES } from "./blockTypes";
 import { isEmptyBlock } from "./draftBlocks";
 import { STORY_COMPOSER_ID } from "./ids";
 import { MessageCounter } from "./MessageCounter";
+import { SendButton } from "./SendButton";
 import { SendError } from "./SendError";
 import { useMessageSender } from "./useMessageSender";
 
@@ -35,7 +36,7 @@ export function Composer({ tableId }: { tableId: string }) {
 	const type = openingType(myRole, "story", lastFirstType);
 	const formRef = useRef<HTMLFormElement>(null);
 	const sender = useMessageSender({ tableId, channel: "story", type, formRef });
-	const { draft, sendState, error, canSend, send, counter, connected, opening } = sender;
+	const { draft, sendState, error, canSend, send, retry, counter, connected, opening } = sender;
 	const { onKeyDown, destination } = sender;
 	const { blocks } = draft;
 	const many = blocks.length > 1;
@@ -163,23 +164,15 @@ export function Composer({ tableId }: { tableId: string }) {
 						counter={counter}
 						className={counter.over ? "max-sm:order-1 max-sm:basis-full" : undefined}
 					/>
-					<Button
-						type="submit"
-						className="shrink-0"
-						aria-label={whispering ? strings.whisper.sendLabel : s.sendLabel}
+					<SendButton
+						label={whispering ? strings.whisper.sendLabel : s.sendLabel}
+						sending={sending}
 						disabled={!canSend}
-					>
-						{sending ? (
-							<Loader2 className="animate-spin" aria-hidden="true" />
-						) : (
-							<Send aria-hidden="true" />
-						)}
-						{sending ? s.sending : s.send}
-					</Button>
+					/>
 				</div>
 				<div className="flex basis-full flex-col gap-2 empty:hidden sm:order-4">
 					{myRole !== undefined && <WhisperBlocked id={destinationId} destination={destination} />}
-					{error && <SendError error={error} disabled={!connected} onRetry={() => void send()} />}
+					{error && <SendError error={error} disabled={!connected} onRetry={() => void retry()} />}
 				</div>
 				<div className="flex min-w-0 basis-full flex-col text-sm text-muted-foreground sm:order-2 sm:flex-1">
 					{only && <p className="sm:hidden">{s.addHelper}</p>}

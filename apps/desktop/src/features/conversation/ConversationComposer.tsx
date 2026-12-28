@@ -1,11 +1,10 @@
 import { cn } from "cn";
-import { Loader2, Send } from "lucide-react";
 import { useId, useRef } from "react";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { COMPOSER_IDS } from "@/features/composer/ids";
 import { MessageCounter } from "@/features/composer/MessageCounter";
+import { SendButton } from "@/features/composer/SendButton";
 import { SendError } from "@/features/composer/SendError";
 import { focusMark } from "@/features/composer/useDraftBlocks";
 import { useMessageSender } from "@/features/composer/useMessageSender";
@@ -25,7 +24,7 @@ const s = strings.conversation;
 export function ConversationComposer({ tableId }: { tableId: string }) {
 	const formRef = useRef<HTMLFormElement>(null);
 	const sender = useMessageSender({ tableId, channel: "conversation", type: "ooc", formRef });
-	const { draft, sendState, error, canSend, send, counter, connected, opening } = sender;
+	const { draft, sendState, error, canSend, send, retry, counter, connected, opening } = sender;
 	const { onKeyDown, destination } = sender;
 	// The Conversa is one `ooc` block: it has no "+" (Phase 2.1 UI-SPEC "Mestre e Conversa").
 	const block = draft.blocks[0]!;
@@ -69,27 +68,19 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 				/>
 				<Tooltip>
 					<TooltipTrigger asChild>
-						<Button
-							type="submit"
-							variant="secondary"
-							size="icon"
-							className="size-11"
-							aria-label={whispering ? strings.whisper.sendLabel : s.sendLabel}
+						<SendButton
+							iconOnly
+							label={whispering ? strings.whisper.sendLabel : s.sendLabel}
+							sending={sending}
 							disabled={!canSend}
-						>
-							{sending ? (
-								<Loader2 className="animate-spin" aria-hidden="true" />
-							) : (
-								<Send aria-hidden="true" />
-							)}
-						</Button>
+						/>
 					</TooltipTrigger>
 					<TooltipContent>{strings.composer.send}</TooltipContent>
 				</Tooltip>
 			</div>
 			<MessageCounter counter={counter} />
 			{seated && <WhisperBlocked id={destinationId} destination={destination} />}
-			{error && <SendError error={error} disabled={!connected} onRetry={() => void send()} />}
+			{error && <SendError error={error} disabled={!connected} onRetry={() => void retry()} />}
 		</form>
 	);
 }

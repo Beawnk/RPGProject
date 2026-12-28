@@ -45,7 +45,7 @@ const seats: Seat[] = [
 const ACTION_PLACEHOLDER = "O que sua personagem faz?";
 const SPEECH_PLACEHOLDER = "O que sua personagem diz?";
 const GM_PLACEHOLDER = "Narre o que acontece…";
-const SEND_ERROR = "Não foi possível enviar. Seu texto continua aqui.";
+const SEND_ERROR = "Não foi possível enviar.";
 
 function setup(
 	role: "gm" | "player",
@@ -75,6 +75,7 @@ function eventFor(type: TextBlockType, body: string, seq = 10): TableEvent {
 }
 
 const sendButton = () => screen.getByRole("button", { name: "Enviar mensagem" });
+const dotsOf = (element: HTMLElement) => element.querySelector('[data-slot="loading-dots"]');
 const addButton = () => screen.getByRole("button", { name: "Adicionar ação ou fala" });
 const queryAddButton = () => screen.queryByRole("button", { name: "Adicionar ação ou fala" });
 const HELPER = "Use + para adicionar outra ação ou fala.";
@@ -345,7 +346,7 @@ describe("Composer: the destination never changes by itself (FEED-04, T-02-04-04
 		await user.type(gmBox(), "Psiu{Enter}");
 		expect(await screen.findByText(SEND_ERROR)).toBeInTheDocument();
 		postMessageMock.mockResolvedValueOnce({ event: eventFor("narration", "Psiu") });
-		await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+		await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
 		const [first, second] = postMessageMock.mock.calls;
 		expect(second![1].to).toEqual(["p1"]);
 		expect(second![1].clientCmdId).toBe(first![1].clientCmdId);
@@ -540,19 +541,33 @@ describe("Composer sending (D-12, T-06-07)", () => {
 		expect(box).toHaveValue("   texto");
 	});
 
-	it("shows 'Enviando…' with a read-only box while the post is in flight", async () => {
+	it("waits with three dots over the hidden icon and text, named 'Enviando…'", async () => {
 		const { user } = setup("gm");
 		let resolve: (value: { event: TableEvent }) => void = () => {};
 		postMessageMock.mockReturnValue(new Promise((r) => (resolve = r)));
+		const button = sendButton();
+		expect(dotsOf(button)).toBeNull();
 		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
 		await user.type(box, "Narração longa{Enter}");
 
-		expect(screen.getByRole("button", { name: "Enviar mensagem" })).toHaveTextContent("Enviando…");
+		// The same button: what it had stays in the page, so it measures the same (D-20).
+		expect(screen.getByRole("button", { name: "Enviando…" })).toBe(button);
+		expect(button).toHaveAttribute("aria-busy", "true");
+		expect(button).toBeDisabled();
+		expect(button).toHaveClass("disabled:opacity-100");
+		expect(button.querySelector(".lucide-send")).toHaveClass("invisible");
+		expect(within(button).getByText("Enviar")).toHaveClass("invisible");
+		expect(button).toHaveTextContent(/^Enviar$/);
+		expect(dotsOf(button)).toHaveAttribute("viewBox", "0 0 24 16");
+		expect(dotsOf(button)).toHaveClass("absolute");
 		expect(box).toHaveAttribute("readonly");
 		expect(box).toHaveValue("Narração longa");
 
 		await act(async () => resolve({ event: eventFor("narration", "Narração longa") }));
 		expect(box).toHaveValue("");
+		expect(sendButton()).toBe(button);
+		expect(button).not.toHaveAttribute("aria-busy");
+		expect(dotsOf(button)).toBeNull();
 	});
 
 	it("keeps the text after a failure and retries with the same clientCmdId", async () => {
@@ -561,17 +576,52 @@ describe("Composer sending (D-12, T-06-07)", () => {
 		const box = screen.getByPlaceholderText(GM_PLACEHOLDER);
 		await user.type(box, "Não se perca.{Enter}");
 
-		expect(await screen.findByText(SEND_ERROR)).toBeInTheDocument();
+		// Only the sentence is announced, not the button beside it.
+		expect((await screen.findByRole("alert")).textContent).toBe(SEND_ERROR);
 		expect(box).toHaveValue("Não se perca.");
 
 		postMessageMock.mockResolvedValueOnce({ event: eventFor("narration", "Não se perca.") });
-		await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+		await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
 
 		expect(postMessageMock).toHaveBeenCalledTimes(2);
 		const [first, second] = postMessageMock.mock.calls;
 		expect(second![1].clientCmdId).toBe(first![1].clientCmdId);
 		expect(box).toHaveValue("");
 		expect(screen.queryByText(SEND_ERROR)).toBeNull();
+	});
+
+	it("'Tentar novamente' leaves the focus in the box of the last block, and can fail again", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockRejectedValueOnce(new ApiError("network"));
+		await user.type(screen.getByPlaceholderText(ACTION_PLACEHOLDER), "Encosto na porta.");
+		await add(user, "Fala");
+		await user.type(screen.getByPlaceholderText(SPEECH_PLACEHOLDER), "Alguém aí?{Enter}");
+		const first = await screen.findByRole("alert");
+
+		let reject: (reason: unknown) => void = () => {};
+		postMessageMock.mockReturnValueOnce(new Promise((_, r) => (reject = r)));
+		await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+		// The line leaves while it sends, so the link that was pressed no longer exists.
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(screen.getByRole("textbox", { name: "Fala, bloco 2 de 2" })).toHaveFocus();
+
+		await act(async () => reject(new ApiError("network")));
+		// Mounted again, so a screen reader says it again.
+		expect(screen.getByRole("alert")).not.toBe(first);
+		expect(screen.getByRole("textbox", { name: "Fala, bloco 2 de 2" })).toHaveFocus();
+		const calls = postMessageMock.mock.calls;
+		expect(calls[1]![1].clientCmdId).toBe(calls[0]![1].clientCmdId);
+	});
+
+	it("turns 'Tentar novamente' off without connection", async () => {
+		const { store, user } = setup("gm");
+		postMessageMock.mockRejectedValueOnce(new ApiError("network"));
+		await user.type(screen.getByPlaceholderText(GM_PLACEHOLDER), "Espere.{Enter}");
+		await screen.findByRole("alert");
+		act(() => {
+			store.dispatch(connectionChanged("reconnecting"));
+		});
+		expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeDisabled();
 	});
 
 	it("a failed action sent with a speech is another message: no error left and a new clientCmdId", async () => {

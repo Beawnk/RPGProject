@@ -27,7 +27,7 @@ vi.mock("@/services/api", async (importOriginal) => {
 const closeChapterMock = vi.mocked(closeChapter);
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
-const CHANGE_ERROR = "Não foi possível mudar a sessão. Tente de novo.";
+const CHANGE_ERROR = "Não foi possível mudar a sessão.";
 const open = makeChapter({ number: 1 });
 const closed = makeChapter({ number: 1, closedAt: 9 });
 

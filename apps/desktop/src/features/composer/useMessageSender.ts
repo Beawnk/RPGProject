@@ -30,6 +30,8 @@ export interface MessageSender {
 	error: string | null;
 	canSend: boolean;
 	send: () => Promise<void>;
+	/** "Tentar novamente": sends again, with the focus in the box of the last block. */
+	retry: () => Promise<void>;
 	/** D-12, from the same count the server uses. */
 	counter: MessageCounter;
 	/** False once a drop outlives its grace: "Enviar" turns off and the text stays. */
@@ -123,6 +125,12 @@ export function useMessageSender({
 		}
 	}
 
+	function retry() {
+		// The link that was pressed leaves the page with the error: the focus needs somewhere to be.
+		if (canSend) box.requestFocus({ id: blocks.at(-1)!.id, part: "box" });
+		return send();
+	}
+
 	function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
 		if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
 		event.preventDefault();
@@ -143,6 +151,7 @@ export function useMessageSender({
 					: strings.composer.sendError,
 		canSend,
 		send,
+		retry,
 		counter,
 		connected,
 		opening,
