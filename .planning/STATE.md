@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: "Completed 02.1-08-PLAN.md (next: 02.1-09). Phase 2.3 UI-SPEC: session A approved, B and C missing"
-last_updated: "2026-12-28T22:02:35.501Z"
+stopped_at: "Completed 02.1-09-PLAN.md (next: 02.1-10). Phase 2.3 UI-SPEC: session A approved, B and C missing"
+last_updated: "2026-12-28T22:28:53.425Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 02.1 execution started
-state_head: a58dcfccd0aac6721f9604712fb92dada7a011da
+state_head: dca9fb6dc12d8c9437a8db2ca5d2cb1ef57eea8e
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 51
-  completed_plans: 47
+  completed_plans: 48
   percent: 27
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.1 (Mensagens em blocos e respostas) — EXECUTING
-Plan: 9 of 12
+Plan: 10 of 12
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 02.1 execution started
 
@@ -105,6 +105,7 @@ Progress: [███░░░░░░░] 27% (3 of 10 phases)
 | Phase 02.1 P06 | 26min | 3 tasks | 49 files |
 | Phase 02.1 P07 | 25min | 3 tasks | 36 files |
 | Phase 02.1 P08 | 30min | 3 tasks | 26 files |
+| Phase 02.1 P09 | 22min | 3 tasks | 23 files |
 
 ## Accumulated Context
 
@@ -235,6 +236,9 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-08: core storyEndLoaded swaps the window of a session for its last page and hands over what waited, the edits of the old window and, when that window got to the end first, its later messages
 - [Phase 02.1]: 02.1-08: useFeedScroll keeps only the face of the floating button and atBottom as state; whoever moves a list by code uses placeAt, or the move counts as the reader's and cancels what is on its way
 - [Phase 02.1]: 02.1-08: perf exits 1 since the rows left the scroll (longest task at 6x from 899 to 116 ms): what is left is the ornaments' share of a frame, and whether that line should only warn is for the author; ui-measure.mjs was not changed
+- [Phase 02.1]: 02.1-09: useMessageJump (after useFeedPaging) is the only way to take a reader to a message: 'Ver', the quote and 'Voltar para a resposta'; it moves the list with landAt, never with scrollTop
+- [Phase 02.1]: 02.1-09: the search of a quoted original lives in createListJump, one per list, given by JumpContext; the way back lives above the lists (StoryTabs, ConversationPanel) and useWhileOpen throws it away when the session or the window changes
+- [Phase 02.1]: 02.1-09: every failed jump gives the same sentence, whatever the reason; inside 'Sussurros' a jump marks no whisper as seen by itself, and one coming from 'História' marks only the one it opens on, like 'Ver'
 
 ### Pending Todos
 
@@ -302,6 +306,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-28T22:02:34.667Z
-Stopped at: Completed 02.1-08-PLAN.md (next: 02.1-09). Phase 2.3 UI-SPEC: session A approved, B and C missing
+Last session: 2026-12-28T22:28:52.595Z
+Stopped at: Completed 02.1-09-PLAN.md (next: 02.1-10). Phase 2.3 UI-SPEC: session A approved, B and C missing
 Resume file: None
