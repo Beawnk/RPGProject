@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Seat, Snapshot, TableEvent, TextBlockType } from "@rpg/core";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError, getChapterPage, postMessage } from "@/services/api";
+import { draftChanged } from "@/store/composerSlice";
 import { connectionChanged, type ConnectionStatus } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
 import { chaptersUpdated, seatsUpdated, showChapter, snapshotLoaded } from "@/store/tableSlice";
@@ -631,4 +632,304 @@ describe("Composer when the session closes under a send (409 no_open_chapter, Ph
 			expect(box()).toHaveValue("");
 		},
 	);
+});
+
+/** A box by its name, which says its place once there are two or more. */
+const boxNamed = (name: string) => screen.getByRole<HTMLTextAreaElement>("textbox", { name });
+const button = (name: string) => screen.getByRole("button", { name });
+const queryButton = (name: string) => screen.queryByRole("button", { name });
+const values = () => screen.getAllByRole<HTMLTextAreaElement>("textbox").map((box) => box.value);
+/** What the hidden live region says. */
+const announced = () => document.querySelector("form [aria-live='polite'].sr-only")?.textContent;
+const LIMIT = "Uma mensagem pode ter no máximo 10 blocos.";
+
+/** An action, a speech and another action, written through the screen. */
+async function threeBlocks(user: ReturnType<typeof userEvent.setup>) {
+	await user.type(screen.getByRole("textbox"), "um");
+	await add(user, "Fala");
+	await user.type(boxNamed("Fala, bloco 2 de 2"), "dois");
+	await add(user, "Ação");
+	await user.type(boxNamed("Ação, bloco 3 de 3"), "três");
+}
+
+describe("Composer: the type of a block", () => {
+	it("one click changes action into speech and back, keeping the text, cursor at its end", async () => {
+		const { user } = setup("player");
+		const box = screen.getByRole<HTMLTextAreaElement>("textbox");
+		await user.type(box, "Quem vem?");
+		box.setSelectionRange(0, 0);
+
+		await user.click(button("Ação. Trocar para fala"));
+		expect(box).toHaveValue("Quem vem?");
+		expect(box).toHaveFocus();
+		expect(box.selectionStart).toBe(9);
+		expect(box).toHaveAccessibleName(SPEECH_PLACEHOLDER);
+		expect(screen.getByText(SPEECH_HELPER)).toBeInTheDocument();
+
+		await user.click(button("Fala. Trocar para ação"));
+		expect(box).toHaveAccessibleName(ACTION_PLACEHOLDER);
+		expect(box).toHaveFocus();
+	});
+
+	it("with three blocks each one has its own, with its place in the name", async () => {
+		const { user } = setup("player");
+		await threeBlocks(user);
+		expect(button("Ação, bloco 1 de 3. Trocar para fala")).toHaveClass("text-feed-action");
+		expect(button("Ação, bloco 3 de 3. Trocar para fala")).toBeInTheDocument();
+		await user.click(button("Fala, bloco 2 de 3. Trocar para ação"));
+		expect(boxNamed("Ação, bloco 2 de 3")).toHaveValue("dois");
+		expect(boxNamed("Ação, bloco 2 de 3")).toHaveFocus();
+		expect(queryButton("Ação. Trocar para fala")).toBeNull();
+	});
+
+	it("says in a tooltip which type it changes to", async () => {
+		const { user } = setup("player");
+		await user.tab();
+		await user.hover(button("Ação. Trocar para fala"));
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Trocar para Fala");
+	});
+});
+
+describe("Composer: moving a block up", () => {
+	it("is offered from the second block on, and only with two or more", async () => {
+		const { user } = setup("player");
+		expect(screen.queryByRole("button", { name: /para cima/ })).toBeNull();
+		await threeBlocks(user);
+		expect(screen.getAllByRole("button", { name: /para cima/ })).toHaveLength(2);
+		expect(button("Mover fala para cima, bloco 2 de 3")).toBeInTheDocument();
+		expect(button("Mover ação para cima, bloco 3 de 3")).toBeInTheDocument();
+	});
+
+	it("changes the order, keeps the focus on the button and says the new place", async () => {
+		const { user } = setup("player");
+		await threeBlocks(user);
+		await user.click(button("Mover ação para cima, bloco 3 de 3"));
+		expect(values()).toEqual(["um", "três", "dois"]);
+		expect(button("Mover ação para cima, bloco 2 de 3")).toHaveFocus();
+		expect(announced()).toBe("Bloco movido para a posição 2 de 3.");
+
+		await user.keyboard("{Enter}");
+		expect(values()).toEqual(["três", "um", "dois"]);
+		// It became the first: there is no button to stay on.
+		expect(boxNamed("Ação, bloco 1 de 3")).toHaveFocus();
+		expect(announced()).toBe("Bloco movido para a posição 1 de 3.");
+	});
+});
+
+describe("Composer: removing a block, and 'Desfazer'", () => {
+	const undo = () => button("Desfazer remoção");
+	const queryUndo = () => queryButton("Desfazer remoção");
+
+	it("is not offered with one block", () => {
+		setup("player");
+		expect(screen.queryByRole("button", { name: /^Remover/ })).toBeNull();
+	});
+
+	it("an empty block goes at once, with nothing to undo", async () => {
+		const { user } = setup("player");
+		await user.type(screen.getByRole("textbox"), "um");
+		await add(user, "Fala");
+		await user.click(button("Remover fala, bloco 2 de 2"));
+		expect(values()).toEqual(["um"]);
+		expect(screen.queryByText("Fala removida.")).toBeNull();
+		expect(queryUndo()).toBeNull();
+		expect(screen.getByRole("textbox")).toHaveFocus();
+	});
+
+	it("a written block says so, with 'Desfazer', and the focus goes to the box before", async () => {
+		const { user } = setup("player");
+		await threeBlocks(user);
+		await user.click(button("Remover fala, bloco 2 de 3"));
+		expect(values()).toEqual(["um", "três"]);
+		expect(screen.getAllByText("Fala removida.").length).toBeGreaterThan(0);
+		expect(announced()).toBe("Fala removida.");
+		expect(undo()).toHaveTextContent(/^Desfazer$/);
+		expect(boxNamed("Ação, bloco 1 de 2")).toHaveFocus();
+
+		await user.click(undo());
+		expect(values()).toEqual(["um", "dois", "três"]);
+		expect(boxNamed("Fala, bloco 2 de 3")).toHaveFocus();
+		expect(screen.queryByText("Fala removida.")).toBeNull();
+		expect(queryUndo()).toBeNull();
+	});
+
+	it("removing the first sends the focus to the new first one", async () => {
+		const { user } = setup("player");
+		await threeBlocks(user);
+		await user.click(button("Remover ação, bloco 1 de 3"));
+		expect(boxNamed("Fala, bloco 1 de 2")).toHaveFocus();
+		expect(screen.getAllByText("Ação removida.").length).toBeGreaterThan(0);
+	});
+
+	it("typing and moving keep the line; removing another block replaces it", async () => {
+		const { user } = setup("player");
+		await threeBlocks(user);
+		await user.click(button("Remover fala, bloco 2 de 3"));
+		await user.type(boxNamed("Ação, bloco 1 de 2"), "!");
+		await user.click(button("Mover ação para cima, bloco 2 de 2"));
+		expect(undo()).toBeInTheDocument();
+		await user.click(button("Remover ação, bloco 2 de 2"));
+		await user.click(undo());
+		expect(values()).toEqual(["três", "um!"]);
+	});
+
+	it("adding a block ends it", async () => {
+		const { user } = setup("player");
+		await threeBlocks(user);
+		await user.click(button("Remover fala, bloco 2 de 3"));
+		await add(user, "Fala");
+		expect(queryUndo()).toBeNull();
+		expect(screen.queryByText("Fala removida.")).toBeNull();
+	});
+
+	it("sending ends it", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockResolvedValue({ event: eventFor("action", "um") });
+		await threeBlocks(user);
+		await user.click(button("Remover fala, bloco 2 de 3"));
+		await user.click(sendButton());
+		expect(queryUndo()).toBeNull();
+		expect(screen.queryByText("Fala removida.")).toBeNull();
+		expect(postMessageMock.mock.calls[0]![1].blocks).toHaveLength(2);
+	});
+});
+
+describe("Composer: Backspace in an empty box", () => {
+	it("removes it and puts the cursor at the end of the one before", async () => {
+		const { user } = setup("player");
+		await user.type(screen.getByRole("textbox"), "um");
+		await add(user, "Fala");
+		boxNamed("Ação, bloco 1 de 2").setSelectionRange(0, 0);
+		await user.keyboard("{Backspace}");
+		const box = screen.getByRole<HTMLTextAreaElement>("textbox");
+		expect(box).toHaveValue("um");
+		expect(box).toHaveFocus();
+		expect(box.selectionStart).toBe(2);
+	});
+
+	it("a key held down erases the text and stops there", async () => {
+		const { user } = setup("player");
+		await user.type(screen.getByRole("textbox"), "um");
+		await add(user, "Fala");
+		fireEvent.keyDown(boxNamed("Fala, bloco 2 de 2"), { key: "Backspace", repeat: true });
+		expect(screen.getAllByRole("textbox")).toHaveLength(2);
+	});
+
+	it("does nothing in the only box", async () => {
+		const { user } = setup("player");
+		const box = screen.getByRole("textbox");
+		await user.click(box);
+		await user.keyboard("{Backspace}");
+		expect(screen.getByRole("textbox")).toBe(box);
+	});
+});
+
+describe("Composer: the '+' at its limit and on the keyboard", () => {
+	/** Ten blocks: nine written, and the last one as asked. */
+	function fillTen(store: AppStore, last: string) {
+		const blocks = Array.from({ length: 10 }, (_, i) => ({
+			id: `b${i}`,
+			type: "action" as const,
+			text: i === 9 ? last : `${i}`,
+		}));
+		act(() => {
+			store.dispatch(draftChanged({ tableId: TABLE_ID, channel: "story", blocks, removed: null }));
+		});
+	}
+
+	it("with an empty last block only changes its type", async () => {
+		const { user } = setup("player");
+		await user.type(screen.getByRole("textbox"), "um");
+		await add(user, "Fala");
+		const last = boxNamed("Fala, bloco 2 de 2");
+		await add(user, "Ação");
+		expect(screen.getAllByRole("textbox")).toHaveLength(2);
+		expect(boxNamed("Ação, bloco 2 de 2")).toBe(last);
+		expect(last).toHaveFocus();
+	});
+
+	it("at ten blocks with the last written it is off, focusable, and says why", async () => {
+		const { store, user } = setup("player");
+		fillTen(store, "nono");
+		const plus = addButton();
+		expect(plus).toHaveAttribute("aria-disabled", "true");
+		expect(plus).toHaveClass("opacity-50");
+		expect(plus).toBeEnabled();
+		expect(screen.getByText(LIMIT)).toBeInTheDocument();
+		expect(screen.queryByText("Enter envia · Shift+Enter pula linha")).toBeNull();
+		act(() => plus.focus());
+		expect(plus).toHaveFocus();
+		await user.keyboard("{Enter}");
+		await user.click(plus);
+		expect(screen.queryByRole("menu")).toBeNull();
+		expect(screen.getAllByRole("textbox")).toHaveLength(10);
+	});
+
+	it("at ten blocks with an empty last one it stays on", async () => {
+		const { store, user } = setup("player");
+		fillTen(store, "");
+		expect(addButton()).not.toHaveAttribute("aria-disabled");
+		expect(screen.queryByText(LIMIT)).toBeNull();
+		await add(user, "Fala");
+		expect(screen.getAllByRole("textbox")).toHaveLength(10);
+		expect(boxNamed("Fala, bloco 10 de 10")).toHaveFocus();
+	});
+
+	/** From an action, without the mouse: Tab to the "+" and open its menu. */
+	async function openByKeyboard(user: ReturnType<typeof userEvent.setup>) {
+		await user.type(screen.getByRole("textbox"), "um");
+		await user.tab();
+		expect(addButton()).toHaveFocus();
+		await user.keyboard("{Enter}");
+		return screen.findByRole("menu");
+	}
+
+	it.each([
+		["the arrows and Enter", "{ArrowDown}{Enter}"],
+		["F and Enter", "f{Enter}"],
+	])("chooses with %s", async (_, keys) => {
+		const { user } = setup("player");
+		const menu = await openByKeyboard(user);
+		expect(
+			within(menu)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent),
+		).toEqual(["Ação", "Fala"]);
+		await user.keyboard(keys);
+		expect(boxNamed("Fala, bloco 2 de 2")).toHaveFocus();
+		expect(postMessageMock).not.toHaveBeenCalled();
+	});
+
+	it("typing while the Enter that chose is still down never sends", async () => {
+		const { user } = setup("player");
+		await openByKeyboard(user);
+		await user.keyboard("{ArrowDown}{Enter>}");
+		const box = boxNamed("Fala, bloco 2 de 2");
+		expect(box).toHaveFocus();
+		fireEvent.keyDown(box, { key: "Enter", repeat: true });
+		await user.keyboard("oi{/Enter}");
+		expect(box).toHaveValue("oi");
+		expect(postMessageMock).not.toHaveBeenCalled();
+	});
+
+	it("Esc gives the focus back to the '+'", async () => {
+		const { user } = setup("player");
+		await openByKeyboard(user);
+		await user.keyboard("{Escape}");
+		expect(screen.queryByRole("menu")).toBeNull();
+		await waitFor(() => expect(addButton()).toHaveFocus());
+		expect(screen.getAllByRole("textbox")).toHaveLength(1);
+	});
+
+	it("so does a click outside, even after an item was chosen before", async () => {
+		const { user } = setup("player");
+		await user.type(screen.getByRole("textbox"), "um");
+		await add(user, "Fala");
+		await user.click(addButton());
+		await screen.findByRole("menu");
+		fireEvent.pointerDown(document.body, { button: 0 });
+		fireEvent.pointerUp(document.body, { button: 0 });
+		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+		await waitFor(() => expect(addButton()).toHaveFocus());
+	});
 });
