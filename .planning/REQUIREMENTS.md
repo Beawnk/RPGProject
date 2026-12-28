@@ -101,7 +101,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **PLAT-04**: O link de convite abre o app direto na mesa, com o código digitado como alternativa
 - [ ] **PLAT-05**: Visual acolhedor, com cara de jogo e tema por campanha, sem esconder controles necessários
 - [x] **PLAT-06**: Todo texto visível ao usuário está em pt-BR
-- [ ] **PLAT-10**: O app é confortável no celular (história na largura toda, sessões abertas pelo título), e as telas de carregando, vazias e de erro e os textos seguem um jeito só, no estilo do visual padrão
+- [ ] **PLAT-10**: O app é confortável no celular (história na largura toda, sessões abertas pelo título), e as telas de carregando, vazias e de erro e os textos seguem um jeito só, no estilo do visual padrão; cada pessoa pode desligar as dicas
 - [x] **PLAT-09**: Visual padrão Estrelas + Vela no app inteiro, com enfeites animados ligados por padrão que cada pessoa pode desligar
 
 ## v2 Requirements
