@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: Completed 02.1-01-PLAN.md
-last_updated: "2026-12-28T04:44:10.982Z"
+stopped_at: Completed 02.1-02-PLAN.md
+last_updated: "2026-12-28T05:54:57.031Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 02.1 execution started
-state_head: 0e4a0489c324f33e3c110a57e451ad28e89ce217
+state_head: 65c4fa3222861a621eef4992d082e5f502f0d1ba
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 51
-  completed_plans: 40
+  completed_plans: 41
   percent: 27
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.1 (Mensagens em blocos e respostas) — EXECUTING
-Plan: 2 of 12
+Plan: 3 of 12
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 02.1 execution started
 
@@ -98,6 +98,7 @@ Progress: [███░░░░░░░] 27% (3 of 10 phases)
 | Phase 02.2 P10 | 7min | 2 tasks | 2 files |
 | Phase 02.2 P11 | 10min | 3 tasks | 7 files |
 | Phase 02.1 P01 | 17min | 2 tasks | 63 files |
+| Phase 02.1 P02 | 6min | 2 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -213,6 +214,8 @@ Recent decisions affecting current work:
 - [Phase 02.2]: 02.2-11: a font is never inlined (assetsInlineLimit, .ttf and .woff2); ui-measure fails when the preload is not the file of the CSS or it is asked for twice, and mode text proves letters and labels at 360px
 - [Phase 02.1]: 02.1-01: migration v5 (blocks, reply_to_seq, conversion of the old rows) is FROZEN; a later need goes in v6. A message is one event of type message with blocks; the channel is channelOf(event), and whatever depends on being text asks isTextBlock
 - [Phase 02.1]: 02.1-01: an edit carries only texts, one per text block; replaceTexts (core blocks.ts) is the only way they enter a message, and another number of texts changes nothing
+- [Phase 02.1]: 02.1-02: PROTOCOL_VERSION (core protocol.ts) is 3; the page declares it in the parameter v of GET /ws, checked before the ticket and refused with the same 401 ticket_invalid, and the constructor of TableRoom closes with 1012 a socket whose attachment has another one
+- [Phase 02.1]: 02.1-02: a frame that changes shape raises PROTOCOL_VERSION and its copies in scripts/smoke.mjs and scripts/ui-measure.mjs; version 3 is not published until the deploy of 02.1-12, so plans before it stay in 3
 
 ### Pending Todos
 
@@ -280,6 +283,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-28T04:44:10.053Z
-Stopped at: Completed 02.1-01-PLAN.md
+Last session: 2026-12-28T05:54:56.058Z
+Stopped at: Completed 02.1-02-PLAN.md
 Resume file: None

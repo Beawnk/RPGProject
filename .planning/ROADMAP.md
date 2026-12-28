@@ -263,14 +263,14 @@ Plans:
   4. A resposta a um sussurro vai só para quem está nele, o servidor recusa ampliar o público, e o teste automático de vazamento confere que ninguém de fora recebe a resposta nem o trecho.
   5. Teste em dois computadores: um iniciante manda uma ação com uma fala na mesma mensagem e responde a uma mensagem, sem ajuda.
 
-**Plans**: 1/12 plans executed
+**Plans**: 2/12 plans executed
 **Wave 1**
 
 - [x] 02.1-01-PLAN.md — O formato de blocos do banco à tela, com a migração v5; as mesas antigas são convertidas e o app continua igual
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 02.1-02-PLAN.md — Protocolo v3, conexões de página antiga encerradas, fumaça e medidas no formato novo
+- [x] 02.1-02-PLAN.md — Protocolo v3, conexões de página antiga encerradas, fumaça e medidas no formato novo
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -478,7 +478,7 @@ Phases execute in this order (2.2 comes before 2.1 by the author's decision, 202
 | 1. Mesa ao vivo | 11/11 | Complete    | 2026-12-17 |
 | 2. Feed completo e segredos por assento | 16/16 | Complete    | 2026-12-27 |
 | 2.2. Visual padrão Estrelas | 12/12 | Complete    | 2026-12-27 |
-| 2.1. Mensagens em blocos e respostas | 1/12 | In Progress|  |
+| 2.1. Mensagens em blocos e respostas | 2/12 | In Progress|  |
 | 2.3. Celular, carregando e textos | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
