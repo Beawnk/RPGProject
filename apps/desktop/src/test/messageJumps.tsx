@@ -2,10 +2,17 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Channel, FeedPage, TableEvent } from "@rpg/core";
 import type { ReactNode } from "react";
 import { Provider } from "react-redux";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ApiError } from "@/services/api";
 import { makeStore } from "@/store/store";
-import { eventsReceived, snapshotLoaded } from "@/store/tableSlice";
+import {
+	chaptersUpdated,
+	eventsReceived,
+	feedReloadStarted,
+	showChapter,
+	snapshotLoaded,
+} from "@/store/tableSlice";
 import {
 	makeChapter,
 	makeChapterList,
@@ -26,13 +33,16 @@ const seats = [makeSeat(), makeSeat({ id: "p1", role: "player", displayName: "An
 /**
  * FEED-11, Phase 2.1 UI-SPEC "Pulo até a original": the same tests for the story and for the
  * Conversa, where Ana reads what the GM wrote. `children` is the list, with whoever keeps its way
- * back.
+ * back. `ask` is the request for a page of it: the file that calls this replaces it with a mock.
  */
 export function describeMessageJumps({
 	channel,
+	ask,
 	children,
 }: {
 	channel: Channel;
+	// Each list has a request of its own, with its own arguments.
+	ask: Mock<(...args: never[]) => Promise<FeedPage>>;
 	children: ReactNode;
 }): void {
 	const T0 = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
@@ -92,6 +102,25 @@ export function describeMessageJumps({
 		fireEvent.click(element);
 		fireEvent.scroll(log());
 	};
+	const SEARCHING = "Procurando a mensagem…";
+	const FAILED = "Não foi possível abrir a mensagem original.";
+	const RETRY = "Tentar novamente";
+	const dots = () => log().querySelectorAll('[data-slot="loading-dots"]');
+	/** The requests made, by the message before which each one asked. */
+	const askedBefore = () =>
+		(ask.mock.calls as unknown[][]).map((args) =>
+			channel === "story" ? (args[2] as { before: number }).before : args[1],
+		);
+	/** Page requests the test answers by hand, in the order they were made. */
+	let pages: { resolve: (page: FeedPage) => void; reject: (error: unknown) => void }[] = [];
+	const answer = async (page: FeedPage) => {
+		await act(async () => pages.at(-1)!.resolve(page));
+		fireEvent.scroll(log());
+	};
+	const middle = (from: number, to: number) =>
+		makePage(talk(from, to), { hasMoreBefore: true, hasMoreAfter: true });
+	const fail = (code: ApiError["code"] = "network") =>
+		act(async () => pages.at(-1)!.reject(new ApiError(code)));
 	const expectReached = (seq: number) => {
 		expect(offsetOf(seq)).toBe(0);
 		expect(row(seq)).toHaveFocus();
@@ -103,6 +132,11 @@ export function describeMessageJumps({
 		beforeEach(() => {
 			vi.useFakeTimers();
 			layout = fakeListLayout();
+			pages = [];
+			ask.mockReset();
+			ask.mockImplementation(
+				() => new Promise((resolve, reject) => pages.push({ resolve, reject })),
+			);
 		});
 		afterEach(() => {
 			layout.restore();
@@ -204,6 +238,217 @@ export function describeMessageJumps({
 				expect(offsetOf(120)).toBe(0);
 				expect(log().scrollTop).toBe(20 * ROW);
 			});
+		});
+
+		describe("with the original in a page before the window", () => {
+			/** 201 to 250; 240 answers 110, which is two pages away, and 239 answers 160, one away. */
+			const openFar = () => {
+				const store = open(talk(201, 250, { 240: 110, 239: 160 }));
+				read(238);
+				return store;
+			};
+
+			it("asks page by page without moving what is being read, and jumps when it comes", async () => {
+				openFar();
+				click(quoteIn(240));
+				expect(within(row(240)).getByText(SEARCHING)).toHaveClass("sr-only");
+				expect(quoteIn(240)).toHaveAttribute("aria-busy", "true");
+				expect(quoteIn(240).querySelectorAll("svg")).toHaveLength(1);
+				expect(dots()).toHaveLength(1);
+				expect(quoteIn(240)).toContainElement(dots()[0] as SVGElement);
+				expect(quoteIn(239)).not.toHaveAttribute("aria-busy");
+				expect(askedBefore()).toEqual([201]);
+				expect(offsetOf(238)).toBe(0);
+
+				await answer(middle(151, 200));
+				expect(offsetOf(238)).toBe(0);
+				expect(askedBefore()).toEqual([201, 151]);
+				expect(dots()).toHaveLength(1);
+				expect(button(BACK)).toBeNull();
+
+				await answer(middle(101, 150));
+				expectReached(110);
+				expect(dots()).toHaveLength(0);
+				expect(screen.queryByText(SEARCHING)).toBeNull();
+				expect(quoteIn(240)).not.toHaveAttribute("aria-busy");
+				expect(ask).toHaveBeenCalledTimes(2);
+				click(button(BACK)!);
+				expectReached(240);
+				expect(button(BACK)).toBeNull();
+			});
+
+			it("the reader's scroll cancels: what came stays, and there is no jump later", async () => {
+				openFar();
+				click(quoteIn(240));
+				await answer(middle(151, 200));
+				// The position put back by code is not the reader.
+				fireEvent.scroll(log());
+				expect(dots()).toHaveLength(1);
+				scrollTo(log().scrollTop - 10);
+				expect(dots()).toHaveLength(0);
+				expect(screen.queryByText(SEARCHING)).toBeNull();
+				const at = offsetOf(238);
+				await answer(middle(101, 150));
+				expect(offsetOf(238)).toBe(at);
+				expect(row(110)).not.toHaveClass(HIGHLIGHT);
+				expect(row(160)).toBeInTheDocument();
+				expect(button(BACK)).toBeNull();
+				expect(screen.queryByText(FAILED)).toBeNull();
+				expect(ask).toHaveBeenCalledTimes(2);
+			});
+
+			it("one search at a time: another quote takes the place of the first", async () => {
+				openFar();
+				click(quoteIn(240));
+				click(quoteIn(239));
+				expect(dots()).toHaveLength(1);
+				expect(quoteIn(239)).toContainElement(dots()[0] as SVGElement);
+				expect(ask).toHaveBeenCalledTimes(1);
+				await answer(middle(151, 200));
+				expectReached(160);
+				expect(dots()).toHaveLength(0);
+				expect(ask).toHaveBeenCalledTimes(1);
+				click(button(BACK)!);
+				expectReached(239);
+			});
+
+			it.each(["network", "rate_limited"] as const)(
+				"a page that fails (%s): one sentence, and 'Tentar novamente' goes on from there",
+				async (code) => {
+					openFar();
+					click(quoteIn(240));
+					await answer(middle(151, 200));
+					await fail(code);
+					expect(within(row(240)).getByRole("alert")).toHaveTextContent(
+						/^Não foi possível abrir a mensagem original\.$/,
+					);
+					expect(screen.getAllByRole("alert")).toHaveLength(1);
+					expect(dots()).toHaveLength(0);
+					expect(offsetOf(238)).toBe(0);
+					expect(button(BACK)).toBeNull();
+					expect(ask).toHaveBeenCalledTimes(2);
+
+					// A failure stays while the reader scrolls.
+					scrollTo(log().scrollTop + 10);
+					click(within(row(240)).getByRole("button", { name: RETRY }));
+					expect(screen.queryByRole("alert")).toBeNull();
+					expect(quoteIn(240)).toHaveFocus();
+					expect(dots()).toHaveLength(1);
+					expect(askedBefore()).toEqual([201, 151, 151]);
+					await answer(middle(101, 150));
+					expectReached(110);
+				},
+			);
+
+			it("the beginning of the list without it: the very same sentence", async () => {
+				openFar();
+				click(quoteIn(240));
+				await fail();
+				const told = within(row(240)).getByRole("alert").parentElement!.outerHTML;
+				click(within(row(240)).getByRole("button", { name: RETRY }));
+				await answer(makePage(talk(151, 200), { hasMoreAfter: true }));
+				expect(within(row(240)).getByRole("alert").parentElement!.outerHTML).toBe(told);
+				expect(ask).toHaveBeenCalledTimes(2);
+				// Nothing is left to ask for, so it says so again.
+				click(within(row(240)).getByRole("button", { name: RETRY }));
+				expect(within(row(240)).getByRole("alert")).toHaveTextContent(FAILED);
+				expect(ask).toHaveBeenCalledTimes(2);
+			});
+
+			it("a page that had failed before is asked for again", async () => {
+				openFar();
+				scrollTo(0);
+				await fail();
+				expect(ask).toHaveBeenCalledTimes(1);
+				read(238);
+				click(quoteIn(239));
+				expect(screen.queryByText(FAILED)).toBeNull();
+				expect(askedBefore()).toEqual([201, 201]);
+				await answer(middle(151, 200));
+				expectReached(160);
+			});
+
+			it("a page already asked for by the reader's scroll is not asked for twice", async () => {
+				openFar();
+				scrollTo(100);
+				expect(askedBefore()).toEqual([201]);
+				read(238);
+				click(quoteIn(239));
+				expect(ask).toHaveBeenCalledTimes(1);
+				expect(dots()).toHaveLength(1);
+				await answer(middle(151, 200));
+				expectReached(160);
+				expect(ask).toHaveBeenCalledTimes(1);
+			});
+
+			it("the table loaded again ends the search, without an error and without a jump", async () => {
+				const store = openFar();
+				click(quoteIn(240));
+				const window = makePage(talk(202, 251, { 240: 110 }), { hasMoreBefore: true });
+				act(() => {
+					store.dispatch(feedReloadStarted({ tableId: TABLE_ID }));
+					store.dispatch(
+						snapshotLoaded(
+							makeSnapshot({
+								mySeatId: "p1",
+								seats: makeSeatList(seats, 2),
+								chapters: makeChapterList([makeChapter({ openedAt: T0 })], 2),
+								headSeq: 251,
+								story: { chapterNumber: 1, page: channel === "story" ? window : makePage() },
+								conversation: channel === "story" ? makePage() : window,
+							}),
+						),
+					);
+				});
+				expect(dots()).toHaveLength(0);
+				expect(screen.queryByRole("alert")).toBeNull();
+				await answer(middle(151, 201));
+				expect(log()).not.toHaveTextContent("texto 160");
+				expect(ask).toHaveBeenCalledTimes(1);
+				expect(button(BACK)).toBeNull();
+			});
+
+			it("'Ir para o fim' gives up on the search", async () => {
+				openFar();
+				click(quoteIn(240));
+				click(button("Ir para o fim")!);
+				expect(dots()).toHaveLength(0);
+				await answer(middle(151, 200));
+				expect(ask).toHaveBeenCalledTimes(1);
+			});
+
+			if (channel === "story") {
+				it("another session on screen ends the search, without an error", async () => {
+					const store = openFar();
+					click(quoteIn(240));
+					act(() => {
+						store.dispatch(
+							chaptersUpdated({
+								tableId: TABLE_ID,
+								chapters: makeChapterList(
+									[
+										makeChapter({ openedAt: T0, closedAt: T0 + 300_000 }),
+										makeChapter({ number: 2, openedAt: T0 + 400_000 }),
+									],
+									2,
+								),
+							}),
+						);
+						const chosen = { tableId: TABLE_ID, number: 2 };
+						store.dispatch(showChapter.pending("request", chosen));
+						const other = makePage([said(260, undefined, { chapterNumber: 2 })], {
+							hasMoreBefore: false,
+						});
+						store.dispatch(showChapter.fulfilled(other, "request", chosen));
+					});
+					expect(log()).toHaveTextContent("texto 260");
+					expect(screen.queryByRole("alert")).toBeNull();
+					expect(dots()).toHaveLength(0);
+					await answer(middle(151, 200));
+					expect(log()).not.toHaveTextContent("texto 160");
+					expect(ask).toHaveBeenCalledTimes(1);
+				});
+			}
 		});
 	});
 }

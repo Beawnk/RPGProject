@@ -5,7 +5,13 @@ import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FeedList } from "@/features/feed/FeedList";
-import { ApiError, editMessage, getConversationPage, markConversationRead } from "@/services/api";
+import {
+	ApiError,
+	editMessage,
+	getChapterPage,
+	getConversationPage,
+	markConversationRead,
+} from "@/services/api";
 import { makeStore, type AppStore } from "@/store/store";
 import { connectionChanged } from "@/store/connectionSlice";
 import {
@@ -36,6 +42,7 @@ vi.mock("@/services/api", async (importOriginal) => {
 	return {
 		...actual,
 		editMessage: vi.fn(),
+		getChapterPage: vi.fn(),
 		getConversationPage: vi.fn(),
 		markConversationRead: vi.fn(),
 	};
@@ -354,7 +361,9 @@ describe("answers in the Conversa (FEED-11)", () => {
 		setup([theirs, answer(5, "Às oito.", theirs)]);
 		const [, second] = screen.getAllByRole("article");
 		const citation = second!.querySelector("header")!.nextElementSibling!;
-		expect(citation).toHaveAccessibleName("Em resposta a Ana: Que horas?. Ir para a mensagem");
+		expect(citation.querySelector("button")).toHaveAccessibleName(
+			"Em resposta a Ana: Que horas?. Ir para a mensagem",
+		);
 		expect(citation).toHaveTextContent(/^AnaQue horas\?$/);
 		expect(citation.nextElementSibling).toHaveTextContent("Às oito.");
 	});
@@ -384,7 +393,70 @@ describe("answers in the Conversa (FEED-11)", () => {
 
 describeMessageJumps({
 	channel: "conversation",
+	ask: getConversationPageMock,
 	children: <ConversationPanel tableId={TABLE_ID} shown />,
+});
+
+describe("a search in the Conversa beside one in the story (FEED-11)", () => {
+	let layout: ReturnType<typeof fakeListLayout>;
+	beforeEach(() => {
+		layout = fakeListLayout();
+	});
+	afterEach(() => layout.restore());
+
+	it("each list has its own, and neither ends nor moves the other", async () => {
+		const told = Array.from({ length: 12 }, (_, i) =>
+			makeEvent({ seq: 101 + i, type: "speech", body: `história ${101 + i}`, createdAt: T0 }),
+		);
+		const oldTold = makeEvent({ seq: 60, type: "speech", body: "história 60", createdAt: T0 });
+		const oldTalk = outside(50, "ooc", "p1", "conversa 50");
+		const story = [...told, makeEvent({ seq: 120, body: "Sim.", createdAt: T0, answers: oldTold })];
+		const talk = [
+			...Array.from({ length: 12 }, (_, i) => outside(131 + i, "ooc", "p1", `m${i}`)),
+			makeEvent({ seq: 150, type: "ooc", body: "Pode.", createdAt: T0, answers: oldTalk }),
+		];
+		let answerStory = (_page: FeedPage) => {};
+		vi.mocked(getChapterPage).mockReturnValue(new Promise((resolve) => (answerStory = resolve)));
+		const store = makeStore();
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({
+					table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+					seats: makeSeatList(seats),
+					headSeq: 150,
+					story: { chapterNumber: 1, page: makePage(story, { hasMoreBefore: true }) },
+					conversation: makePage(talk, { hasMoreBefore: true }),
+				}),
+			),
+		);
+		render(
+			<Provider store={store}>
+				<TooltipProvider>
+					<FeedList onOpenChapter={() => {}} />
+					<ConversationPanel tableId={TABLE_ID} shown />
+				</TooltipProvider>
+			</Provider>,
+		);
+		const feed = screen.getByRole("log", { name: "Mensagens da mesa" });
+		const quote = (list: HTMLElement) => within(list).getByRole("button", { name: /^Em resposta/ });
+		fireEvent.click(quote(feed));
+		fireEvent.click(quote(conversation()));
+		expect(quote(feed)).toHaveAttribute("aria-busy", "true");
+		expect(quote(conversation())).toHaveAttribute("aria-busy", "true");
+
+		const older = (event: TableEvent, before: number) =>
+			makePage([outside(before, "ooc", "p1", "antes"), event], { hasMoreAfter: true });
+		await act(async () => pages.at(-1)!.resolve(older(oldTalk, 49)));
+		expect(screen.getByText("conversa 50").closest("[data-feed-row]")).toHaveFocus();
+		expect(quote(feed)).toHaveAttribute("aria-busy", "true");
+		// The reader of the Conversa scrolls: the search of the story goes on.
+		conversation().scrollTop = 500;
+		fireEvent.scroll(conversation());
+		expect(quote(feed)).toHaveAttribute("aria-busy", "true");
+		await act(async () => answerStory(makePage([oldTold], { hasMoreAfter: true })));
+		expect(screen.getByText("história 60").closest("[data-feed-row]")).toHaveFocus();
+		expect(conversation().scrollTop).toBe(500);
+	});
 });
 
 describe("edits in the Conversa (FEED-05, UI-SPEC Edição)", () => {

@@ -1140,6 +1140,7 @@ describe("FeedList next messages of an old session (UI-SPEC Paginação)", () =>
 
 describeMessageJumps({
 	channel: "story",
+	ask: getChapterPageMock,
 	children: (
 		<StoryTabs tableId={TABLE_ID}>
 			{(feed) => <FeedList onOpenChapter={onOpenChapter} {...feed} />}
