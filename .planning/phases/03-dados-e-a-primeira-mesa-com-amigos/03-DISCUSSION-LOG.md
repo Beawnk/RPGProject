@@ -391,3 +391,16 @@ A autora pediu para a rolagem poder ficar dentro de uma mensagem com ação e fa
 |--------|----------|
 | Texto sim, rolagem não | ✓ |
 | Trava tudo |  |
+
+---
+
+## Depois da discussão (2026-12-28): versão antiga no navegador
+
+No planejamento da Fase 2.1, a checagem dos planos mostrou que uma página antiga recusada pelo servidor fica dizendo "Verifique sua internet.", quando só precisa ser recarregada. A D-36 cobria apenas o app instalado. Virou a D-45.
+
+### Avisar no navegador que é preciso recarregar a página
+
+| Option | Selected |
+|--------|----------|
+| Anotar na Fase 3 | ✓ |
+| Não precisa |  |
