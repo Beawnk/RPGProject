@@ -27,6 +27,13 @@ export interface WayBack {
 	answer: number | null;
 	/** Another answer was left, or (null) there is nothing to go back to any more. */
 	leave: (answer: number | null) => void;
+	/** The answer was left in the other tab of the GM. */
+	elsewhere?: boolean;
+	/**
+	 * Only for the GM, who reads the story in two lists: the other one opens on `seq`. `from` is the
+	 * answer left here, or null for the way back.
+	 */
+	otherTab?: (seq: number, from: number | null) => void;
 }
 
 /** Changes when the list shows another session or was opened again (listOpening). */
@@ -45,7 +52,10 @@ export function useWhileOpen<T>(channel: Channel): [T | null, (value: T | null) 
 		(value: T | null) => setHeld(value === null ? null : { value, key }),
 		[key],
 	);
-	return [held?.key === key ? held.value : null, hold];
+	const past = held !== null && held.key !== key;
+	// Really thrown away, or it would be good again for whoever comes back to that session.
+	if (past) setHeld(null);
+	return [held === null || past ? null : held.value, hold];
 }
 
 /** What the row of a message gets while a jump goes to it: the focus, and the highlight (`lit`). */
@@ -67,7 +77,8 @@ const rowOf = (scroller: HTMLElement | null, seq: number) =>
  * the top of it, with the focus and the highlight of 2 s. Three things ask for it: "Ver", with
  * `jumpTo`, read when the list mounts (`onReached` tells it was done); a quote, through `list` (the
  * value of JumpContext), whose original is looked for in the pages before when it is not loaded; and
- * "Voltar para a resposta" (`goBack`).
+ * "Voltar para a resposta" (`goBack`). In the GM's two lists a loaded message may have no row of its
+ * own in this one: the other tab opens on it.
  *
  * Call it after useFeedPaging: that one puts the reading position back in the same commit in which a
  * page enters, and would undo a jump made before it. `landAt` comes from useFeedScroll and
@@ -82,7 +93,7 @@ export function useMessageJump({
 	jumpTo = null,
 	onReached,
 	onSearch,
-	wayBack: { answer, leave },
+	wayBack: { answer, leave, elsewhere = false, otherTab },
 	landAt,
 	readAnchorAgain,
 }: {
@@ -148,6 +159,9 @@ export function useMessageJump({
 			list.stop();
 			leave(search.from);
 			setTarget({ seq: search.seq });
+		} else if (step === "reach" && otherTab) {
+			list.stop();
+			otherTab(search.seq, search.from);
 		} else if (step !== "wait") {
 			list.fail();
 		}
@@ -180,6 +194,10 @@ export function useMessageJump({
 
 	function goBack() {
 		if (answer === null) return;
+		if (elsewhere) {
+			otherTab?.(answer, null);
+			return;
+		}
 		leave(null);
 		if (reach(answer)) setTarget({ seq: answer });
 	}

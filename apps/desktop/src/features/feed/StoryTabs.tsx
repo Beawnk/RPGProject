@@ -1,10 +1,10 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { storyTabChosen, type StoryTab } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import type { FeedViewProps } from "./FeedList";
-import { useWhileOpen } from "./useMessageJump";
+import { useWhileOpen, type WayBack } from "./useMessageJump";
 import { useSeenWhispers } from "./useSeenWhispers";
 
 /**
@@ -37,10 +37,10 @@ export function StoryTabs({
 		({ table }) => table.seats.find((seat) => seat.id === table.mySeatId)?.role === "gm",
 	);
 	const tab = useAppSelector((state) => state.composer.storyTabByTable[tableId] ?? "story");
-	/** The whisper "Ver" asked for, until the list of whispers reaches it. */
-	const [jumpTo, setJumpTo] = useState<number | null>(null);
-	/** The answer a jump left ("Voltar para a resposta"). */
-	const [answer, leave] = useWhileOpen<number>("story");
+	/** The message the tab being opened goes to ("Ver", or a jump), until its list reaches it. */
+	const [jumpTo, setJumpTo] = useWhileOpen<number>("story");
+	/** The answer a jump left ("Voltar para a resposta"), and the tab it was in. */
+	const [left, setLeft] = useWhileOpen<{ answer: number; tab: StoryTab }>("story");
 	const { unseen, markSeen } = useSeenWhispers();
 
 	const choose = useCallback(
@@ -49,13 +49,25 @@ export function StoryTabs({
 	);
 	const viewWhisper = useCallback(
 		(seq: number) => {
-			leave(null);
+			setLeft(null);
 			setJumpTo(seq);
 			choose("whispers");
 		},
-		[choose, leave],
+		[choose, setLeft, setJumpTo],
 	);
-	const wayBack = { answer, leave };
+	const leave = (answer: number | null) => setLeft(answer === null ? null : { answer, tab });
+	const openOtherTab = (seq: number, from: number | null) => {
+		leave(from);
+		setJumpTo(seq);
+		choose(tab === "story" ? "whispers" : "story");
+	};
+	const wayBack: WayBack = {
+		// While the other tab opens nothing is in its place yet, so no answer counts as in sight.
+		answer: jumpTo === null ? (left?.answer ?? null) : null,
+		leave,
+		elsewhere: left !== null && left.tab !== tab,
+		otherTab: isGm ? openOtherTab : undefined,
+	};
 
 	if (!isGm) return children({ view: "all", wayBack });
 
@@ -63,7 +75,7 @@ export function StoryTabs({
 		<Tabs
 			value={tab}
 			onValueChange={(value) => {
-				leave(null);
+				setLeft(null);
 				setJumpTo(null);
 				choose(value as StoryTab);
 			}}
@@ -97,14 +109,20 @@ export function StoryTabs({
 				<div aria-hidden="true" className="invisible h-0 shrink-0 overflow-y-scroll" />
 			</div>
 			<TabsContent value="story" className="flex min-h-0 flex-col">
-				{children({ view: "story", onViewWhisper: viewWhisper, wayBack })}
+				{children({
+					view: "story",
+					onViewWhisper: viewWhisper,
+					jumpTo,
+					onJumped: () => setJumpTo(null),
+					wayBack,
+				})}
 			</TabsContent>
 			<TabsContent value="whispers" className="flex min-h-0 flex-col">
 				{children({
 					view: "whispers",
 					jumpTo,
 					onJumped: () => {
-						// Reached by "Ver": seen, even when the end of the list is further down.
+						// Reached from "História": seen, even when the end of the list is further down.
 						if (jumpTo !== null) markSeen({ seqs: [jumpTo] });
 						setJumpTo(null);
 					},

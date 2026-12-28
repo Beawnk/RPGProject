@@ -25,7 +25,7 @@ export interface FeedViewProps {
 	view?: "all" | "story" | "whispers";
 	/** "story": "Ver" of a compact line, with its first whisper. Always the same function (FeedRows). */
 	onViewWhisper?: (seq: number) => void;
-	/** "whispers": the whisper to open on, read when the list mounts. */
+	/** The message to open on, read when the list mounts: "Ver", or a jump from the other tab. */
 	jumpTo?: number | null;
 	onJumped?: () => void;
 	/** "whispers": what the reader has now seen. */
