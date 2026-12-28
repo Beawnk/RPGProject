@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: Completed 02.1-04-PLAN.md
-last_updated: "2026-12-28T07:09:45.020Z"
+stopped_at: Completed 02.1-05-PLAN.md
+last_updated: "2026-12-28T07:22:49.242Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 02.1 execution started
-state_head: 9ca31c92a68032ffdc8b53525070a5299a6a0910
+state_head: 685a68baf2cb9a0751aed8a99b44cba5709dea06
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 51
-  completed_plans: 43
+  completed_plans: 44
   percent: 27
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.1 (Mensagens em blocos e respostas) — EXECUTING
-Plan: 5 of 12
+Plan: 6 of 12
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 02.1 execution started
 
@@ -101,6 +101,7 @@ Progress: [███░░░░░░░] 27% (3 of 10 phases)
 | Phase 02.1 P02 | 6min | 2 tasks | 15 files |
 | Phase 02.1 P03 | 29min | 3 tasks | 25 files |
 | Phase 02.1 P04 | 14min | 2 tasks | 22 files |
+| Phase 02.1 P05 | 11min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -221,6 +222,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-03: the draft is a list of blocks; its rules are pure functions in features/composer/draftBlocks.ts and the slice has one reducer (draftChanged with blocks and removed)
 - [Phase 02.1]: 02.1-03: removing a block with the X keeps the cursor of the box before; only Backspace sends it to the end. Focus after the '+' is done once the Radix menu has closed
 - [Phase 02.1]: The touch area of Button is a centred 44px after: (24px on link), so a border never shortens it and no drawn size changes
+- [Phase 02.1]: 02.1-05: a box that answers to Esc by itself carries data-owns-escape; the Sheet looks for it with closest, never for an id (plan 06 uses it on a composer with a reply)
 
 ### Pending Todos
 
@@ -288,6 +290,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-28T07:09:44.124Z
-Stopped at: Completed 02.1-04-PLAN.md
+Last session: 2026-12-28T07:22:48.335Z
+Stopped at: Completed 02.1-05-PLAN.md
 Resume file: None
