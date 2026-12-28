@@ -264,6 +264,22 @@ describe("composerSlice when the table refuses this device (Phase 2 D-22, T-02-1
 		},
 	);
 
+	it.each(["seat_moved", "not_member"] as const)(
+		"%s also drops a removed block that 'Desfazer' could still bring back (T-02.1-03-02)",
+		(code) => {
+			const state = run(
+				draftChanged({
+					...story,
+					blocks: [block("fica")],
+					removed: { block: block(SECRET, "speech", "b"), index: 1 },
+				}),
+				tableRefused({ tableId: TABLE, code }),
+			);
+			expect(state.drafts[TABLE]).toBeUndefined();
+			expect(JSON.stringify(state)).not.toContain(SECRET);
+		},
+	);
+
 	it("keeps an open edit of another table", () => {
 		const state = run(
 			editStarted({ tableId: "t2", seq: 5, text: "oi" }),

@@ -4,6 +4,7 @@ import type { Seat } from "@rpg/core";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { recipientsChosen } from "@/store/composerSlice";
 import { makeStore } from "@/store/store";
 import { seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
 import { makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
@@ -20,7 +21,7 @@ const caio = player("caio", "Caio");
 const QUESTION = "Quem vê esta mensagem?";
 const GM_SEES_ALL = "O mestre vê todos os sussurros da mesa.";
 
-function setup(mySeatId: string, seats: Seat[] = [gm, marina, bia, caio]) {
+function setup(mySeatId: string, seats: Seat[] = [gm, marina, bia, caio], disabled = false) {
 	const store = makeStore();
 	store.dispatch(
 		snapshotLoaded(
@@ -34,7 +35,7 @@ function setup(mySeatId: string, seats: Seat[] = [gm, marina, bia, caio]) {
 	render(
 		<Provider store={store}>
 			<TooltipProvider>
-				<RecipientPicker tableId={TABLE_ID} channel="story" />
+				<RecipientPicker tableId={TABLE_ID} channel="story" disabled={disabled} />
 			</TooltipProvider>
 		</Provider>,
 	);
@@ -178,5 +179,17 @@ describe("RecipientPicker (UI-SPEC Para:)", () => {
 		const rows = within(popover()).getAllByRole("checkbox");
 		expect(rows).toHaveLength(6);
 		expect(rows[0]!.closest("div")).toHaveClass("max-h-80", "overflow-y-auto");
+	});
+});
+
+describe("RecipientPicker while a message is being sent (Phase 2.1 'Enviando')", () => {
+	it("turns off the control and the way back to everyone", () => {
+		const { store } = setup("marina", undefined, true);
+		act(
+			() =>
+				void store.dispatch(recipientsChosen({ tableId: TABLE_ID, channel: "story", to: ["bia"] })),
+		);
+		expect(button()).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Voltar para Todos" })).toBeDisabled();
 	});
 });

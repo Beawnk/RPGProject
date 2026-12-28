@@ -1,6 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Seat, Snapshot, TableEvent, TextBlockType } from "@rpg/core";
+import {
+	messageCounter,
+	type Seat,
+	type Snapshot,
+	type TableEvent,
+	type TextBlockType,
+} from "@rpg/core";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -135,7 +141,7 @@ describe("Composer for a player (D-08)", () => {
 		setup("player");
 		expect(screen.queryByRole("radiogroup")).toBeNull();
 		expect(screen.getByText("Ação")).toHaveClass("text-feed-action");
-		expect(screen.getByText(HELPER)).toBeInTheDocument();
+		expect(screen.getAllByText(HELPER)).toHaveLength(2);
 		expect(screen.getByPlaceholderText(ACTION_PLACEHOLDER)).toHaveAccessibleName(
 			ACTION_PLACEHOLDER,
 		);
@@ -931,5 +937,178 @@ describe("Composer: the '+' at its limit and on the keyboard", () => {
 		fireEvent.pointerUp(document.body, { button: 0 });
 		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 		await waitFor(() => expect(addButton()).toHaveFocus());
+	});
+});
+
+describe("Composer: one counter for the whole message (FEED-10, D-03)", () => {
+	const half = "a".repeat(4000);
+
+	/** An action and a speech, with these texts set at once. */
+	async function two(user: ReturnType<typeof userEvent.setup>, first: string, second: string) {
+		fill(screen.getByRole("textbox"), first);
+		await add(user, "Fala");
+		fill(boxNamed("Fala, bloco 2 de 2"), second);
+	}
+
+	it("sums the blocks as the core counts them, and sends at exactly 8.000", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockResolvedValue({ event: eventFor("action", "a") });
+		await two(user, half, half);
+		expect(messageCounter([half, half]).count).toBe(8000);
+		expect(screen.getByText("8.000 / 8.000")).toBeInTheDocument();
+		expect(sendButton()).toBeEnabled();
+		await user.click(sendButton());
+		expect(postMessageMock.mock.calls[0]![1].blocks).toHaveLength(2);
+	});
+
+	it("one more turns it red, 'Enviar' off and every box with text invalid, not the empty one", async () => {
+		const { user } = setup("player");
+		await two(user, half, `${half}a`);
+		await add(user, "Ação");
+		const counter = screen.getByText("8.001 / 8.000 · 1 acima do limite");
+		expect(counter).toHaveClass("text-destructive", "max-sm:basis-full");
+		expect(sendButton()).toBeDisabled();
+		expect(boxNamed("Ação, bloco 1 de 3")).toHaveAttribute("aria-invalid", "true");
+		expect(boxNamed("Fala, bloco 2 de 3")).toHaveAttribute("aria-invalid", "true");
+		expect(boxNamed("Ação, bloco 3 de 3")).not.toHaveAttribute("aria-invalid");
+	});
+});
+
+describe("Composer: states of the blocks", () => {
+	it("with an unknown role has no type, no '+' and no sentence about it", () => {
+		render(
+			<Provider store={makeStore()}>
+				<TooltipProvider>
+					<Composer tableId={TABLE_ID} />
+				</TooltipProvider>
+			</Provider>,
+		);
+		expect(queryAddButton()).toBeNull();
+		expect(screen.queryByRole("button", { name: /Trocar para/ })).toBeNull();
+		expect(screen.queryByText(/Use \+ para adicionar/)).toBeNull();
+		expect(screen.getByRole("textbox")).toBeDisabled();
+	});
+
+	it("with the role known and the table opening, the type and the '+' are off", () => {
+		setup("player", "connecting");
+		expect(addButton()).toBeDisabled();
+		expect(button("Ação. Trocar para fala")).toBeDisabled();
+	});
+
+	/** Every control that changes what is being sent. */
+	const controls = () => [
+		button("Ação, bloco 1 de 2. Trocar para fala"),
+		button("Mover fala para cima, bloco 2 de 2"),
+		button("Remover ação, bloco 1 de 2"),
+		addButton(),
+		screen.getByRole("button", { name: /^Para quem vai a mensagem/ }),
+		button("Voltar para Todos"),
+	];
+
+	async function whisperOfTwo(user: ReturnType<typeof userEvent.setup>) {
+		await user.click(screen.getByRole("button", { name: /^Para quem vai a mensagem/ }));
+		await user.click(screen.getByRole("checkbox", { name: /Bea/ }));
+		await user.keyboard("{Escape}");
+		await user.type(screen.getByRole("textbox"), "um");
+		await add(user, "Fala");
+		await user.type(boxNamed("Fala, bloco 2 de 2"), "dois");
+	}
+
+	it("while sending, the boxes are read only and every control is off, 'Para:' too", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockReturnValue(new Promise(() => {}));
+		await whisperOfTwo(user);
+		await user.keyboard("{Enter}");
+		for (const box of screen.getAllByRole("textbox")) expect(box).toHaveAttribute("readonly");
+		for (const control of controls()) expect(control).toBeDisabled();
+		fireEvent.keyDown(boxNamed("Fala, bloco 2 de 2"), { key: "Backspace" });
+		expect(screen.getAllByRole("textbox")).toHaveLength(2);
+	});
+
+	it("without connection only 'Enviar' is off", async () => {
+		const { store, user } = setup("player");
+		await whisperOfTwo(user);
+		act(() => void store.dispatch(connectionChanged("reconnecting")));
+		expect(screen.getByRole("button", { name: "Enviar sussurro" })).toBeDisabled();
+		for (const control of controls()) expect(control).toBeEnabled();
+		for (const box of screen.getAllByRole("textbox")) expect(box).not.toHaveAttribute("readonly");
+		expect(screen.getByText("Sem conexão. Seu texto fica guardado aqui.")).toBeInTheDocument();
+	});
+
+	it("Enter in any block sends the whole message; Shift+Enter and IME Enter do not", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockResolvedValue({ event: eventFor("action", "um") });
+		await user.type(screen.getByRole("textbox"), "um");
+		await add(user, "Fala");
+		await user.type(boxNamed("Fala, bloco 2 de 2"), "dois");
+		const first = boxNamed("Ação, bloco 1 de 2");
+		await user.type(first, "{Shift>}{Enter}{/Shift}mais");
+		expect(first).toHaveValue("um\nmais");
+		fireEvent.keyDown(first, { key: "Enter", isComposing: true });
+		expect(postMessageMock).not.toHaveBeenCalled();
+
+		await user.type(first, "{Enter}");
+		expect(postMessageMock.mock.calls[0]![1].blocks).toEqual([
+			{ type: "action", text: "um\nmais" },
+			{ type: "speech", text: "dois" },
+		]);
+	});
+});
+
+describe("Composer: many blocks and a narrow screen", () => {
+	const blocksArea = () => document.querySelector("textarea")!.parentElement!.parentElement!;
+
+	it("with two or more, only the area of the blocks scrolls, and it is a named group", async () => {
+		const { user } = setup("player");
+		expect(screen.queryByRole("group", { name: "Blocos da mensagem" })).toBeNull();
+		expect(screen.getByRole("textbox")).toHaveClass("overflow-y-auto");
+		const area = blocksArea();
+		expect(area).not.toHaveClass("overflow-y-auto");
+
+		await add(user, "Fala");
+		await user.type(screen.getByRole("textbox"), "um");
+		await add(user, "Ação");
+		expect(screen.getByRole("group", { name: "Blocos da mensagem" })).toBe(blocksArea());
+		expect(blocksArea()).toBe(area);
+		expect(area).toHaveClass("max-h-[min(384px,50dvh)]", "overflow-y-auto");
+		for (const box of screen.getAllByRole("textbox")) {
+			expect(box).not.toHaveClass("overflow-y-auto");
+		}
+	});
+
+	/** Whether `second` comes after `first` in the DOM, which is also the order on screen. */
+	const follows = (first: Element, second: Element) =>
+		Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+	it("puts '+', 'Enviar', the error, the '+' sentence and the keyboard hint in that order", async () => {
+		const { user } = setup("player");
+		postMessageMock.mockRejectedValue(new ApiError("network"));
+		await user.type(screen.getByRole("textbox"), "um{Enter}");
+		const error = await screen.findByText(SEND_ERROR);
+		const [wide, narrow] = screen.getAllByText(HELPER);
+		const hint = screen.getByText("Enter envia · Shift+Enter pula linha");
+		const order = [addButton(), sendButton(), error, narrow!, hint];
+		order.slice(1).forEach((element, i) => expect(follows(order[i]!, element)).toBe(true));
+		expect(wide).toHaveClass("max-sm:hidden");
+		expect(narrow).toHaveClass("sm:hidden");
+	});
+
+	it("says the same '+' sentence on a narrow screen for a speech, and none with two blocks", async () => {
+		const { user } = setup("player");
+		await add(user, "Fala");
+		expect(screen.getByText(SPEECH_HELPER)).toHaveClass("max-sm:hidden");
+		expect(screen.getByText(HELPER)).toHaveClass("sm:hidden");
+		await user.type(screen.getByRole("textbox"), "um");
+		await add(user, "Ação");
+		expect(screen.queryByText(SPEECH_HELPER)).toBeNull();
+		expect(screen.queryByText(HELPER)).toBeNull();
+	});
+
+	it("keeps the GM's helper on the line of the destination, at any width", () => {
+		setup("gm");
+		const helper = screen.getByText("Narre a cena. Fala de NPC vai dentro do texto.");
+		expect(helper).not.toHaveClass("max-sm:hidden");
+		expect(queryAddButton()).toBeNull();
+		expect(screen.queryByText(/Use \+ para adicionar/)).toBeNull();
 	});
 });

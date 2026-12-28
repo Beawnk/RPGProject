@@ -774,6 +774,47 @@ describe("TableScreen keeps the draft when the session closes (Phase 2 D-15)", (
 	});
 });
 
+describe("TableScreen keeps the blocks of a draft (FEED-10)", () => {
+	it("leaving the table and coming back brings the blocks, their types, order and texts", async () => {
+		const asPlayer: Snapshot = {
+			...snapshot,
+			mySeatId: "p1",
+			seats: makeSeatList([makeSeat(), makeSeat({ id: "p1", role: "player", displayName: "Ana" })]),
+		};
+		const store = makeStore();
+		store.dispatch(connectionChanged("open"));
+		answerSnapshot({ status: 200, body: asPlayer });
+		const router = renderTable(undefined, store);
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		const boxes = () =>
+			screen
+				.getAllByRole<HTMLTextAreaElement>("textbox", { name: /, bloco \d de \d$/ })
+				.map((box) => [box.getAttribute("aria-label"), box.value]);
+
+		await userEvent.type(
+			screen.getByRole("textbox", { name: "O que sua personagem faz?" }),
+			"Abro a porta.",
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Adicionar ação ou fala" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Fala" }));
+		await userEvent.keyboard("Tem alguém aí?");
+		await userEvent.click(
+			screen.getByRole("button", { name: "Mover fala para cima, bloco 2 de 2" }),
+		);
+		const written = [
+			["Fala, bloco 1 de 2", "Tem alguém aí?"],
+			["Ação, bloco 2 de 2", "Abro a porta."],
+		];
+		expect(boxes()).toEqual(written);
+
+		await act(() => router.navigate("/mesas"));
+		expect(screen.getByTestId("tables-screen")).toBeInTheDocument();
+		await act(() => router.navigate(`/mesa/${TABLE_ID}`));
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		expect(boxes()).toEqual(written);
+	});
+});
+
 describe("TableScreen when the session closes with an edit open (UI-SPEC Edição)", () => {
 	it("the footer and the box both say it, and reopening gives both back", async () => {
 		const store = makeStore();
