@@ -212,6 +212,12 @@ describe("Composer for a player (D-08)", () => {
 		expect(boxes[1]).toHaveFocus();
 		expect(boxes[1]).toHaveAttribute("id", "story-composer");
 		expect(box).not.toHaveAttribute("id");
+
+		// Back to one block with the "X": the same box, with the cursor where the person left it.
+		await user.click(screen.getByRole("button", { name: "Remover fala, bloco 2 de 2" }));
+		expect(screen.getByRole("textbox")).toBe(box);
+		expect(box).toHaveFocus();
+		expect(box.selectionStart).toBe(4);
 	});
 
 	it("goes back to one empty block of the first type sent, and remembers it per table", async () => {

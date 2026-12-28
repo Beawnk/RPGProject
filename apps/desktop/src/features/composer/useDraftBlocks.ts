@@ -110,10 +110,13 @@ export function useDraftBlocks({
 			const place = blocks.findIndex((block) => block.id === id);
 			run(moveUp(blocks, id, draft.removed), s.moved(place, blocks.length));
 		},
-		remove: (id: string) => {
+		/** `caretAtEnd`: Backspace goes on writing where the block before ends. */
+		remove: (id: string, caretAtEnd: boolean) => {
 			const next = removeBlock(blocks, id, draft.removed);
 			const type = next.removed?.block.type;
-			run(next, type === "action" || type === "speech" ? s.removed(PLAYER_TYPES[type].label) : "");
+			const said =
+				type === "action" || type === "speech" ? s.removed(PLAYER_TYPES[type].label) : "";
+			run({ ...next, focus: { ...next.focus, caretAtEnd } }, said);
 		},
 		undo: () => {
 			if (draft.removed) run(restoreBlock(blocks, draft.removed));

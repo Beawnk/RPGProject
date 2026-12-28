@@ -110,7 +110,7 @@ export function removeBlock(
 	return {
 		blocks: left,
 		removed: isEmptyBlock(block) ? null : { block, index },
-		focus: { id: left[Math.max(0, index - 1)]!.id, part: "box", caretAtEnd: true },
+		focus: { id: left[Math.max(0, index - 1)]!.id, part: "box" },
 	};
 }
 

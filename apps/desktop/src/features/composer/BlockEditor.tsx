@@ -108,7 +108,8 @@ export function BlockEditor({
 	onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
 	onSwap: () => void;
 	onMoveUp: () => void;
-	onRemove: () => void;
+	/** `caretAtEnd` when Backspace asked for it. */
+	onRemove: (caretAtEnd: boolean) => void;
 }) {
 	const placeholder = opening ? s.connecting : PLACEHOLDERS[block.type];
 	const type = isPlayerType(block.type) ? block.type : null;
@@ -142,7 +143,7 @@ export function BlockEditor({
 								size="icon"
 								aria-label={s.removeLabel(PLAYER_TYPES[type].label, place.n, place.total)}
 								disabled={off}
-								onClick={onRemove}
+								onClick={() => onRemove(false)}
 							>
 								<X aria-hidden="true" />
 							</Button>
@@ -160,7 +161,7 @@ export function BlockEditor({
 					// A key held down erases the text and stops there: only a new press removes the box.
 					if (event.key === "Backspace" && block.text === "" && place && !off) {
 						event.preventDefault();
-						if (!event.repeat) onRemove();
+						if (!event.repeat) onRemove(true);
 						return;
 					}
 					onKeyDown(event);

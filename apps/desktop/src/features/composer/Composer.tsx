@@ -118,7 +118,7 @@ export function Composer({ tableId }: { tableId: string }) {
 						onKeyDown={onKeyDown}
 						onSwap={() => draft.swap(block.id)}
 						onMoveUp={() => draft.moveUp(block.id)}
-						onRemove={() => draft.remove(block.id)}
+						onRemove={(caretAtEnd) => draft.remove(block.id, caretAtEnd)}
 					/>
 				))}
 			</div>

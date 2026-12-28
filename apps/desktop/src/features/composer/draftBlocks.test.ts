@@ -130,7 +130,8 @@ describe("removeBlock and restoreBlock", () => {
 			index: ids(ten).indexOf(id),
 		});
 		// The box before it, or the new first one.
-		expect(change.focus).toEqual({ id: neighbor, part: "box", caretAtEnd: true });
+		// Its cursor stays where the person left it (Backspace is who asks for the end).
+		expect(change.focus).toEqual({ id: neighbor, part: "box" });
 		const back = restoreBlock(change.blocks, change.removed!);
 		expect(back.blocks).toEqual(ten);
 		expect(back.removed).toBeNull();
