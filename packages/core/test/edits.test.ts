@@ -32,6 +32,7 @@ const message = (seq: number, overrides: Partial<TableEvent> = {}): TableEvent =
 	chapterNumber: 1,
 	audience: { kind: "table" },
 	targetSeq: null,
+	reply: null,
 	...overrides,
 });
 const edit = (seq: number, targetSeq: number, ...texts: string[]): TableEvent =>
@@ -145,12 +146,13 @@ describe("isSameEdit (IN-03 for edits)", () => {
 	});
 
 	it("a message is never taken for an edit, nor an edit for a message", () => {
-		const said = message(5, { blocks: blocksOf(["ooc", "x"]) });
+		const said = { ...message(5, { blocks: blocksOf(["ooc", "x"]) }), replyTo: null };
 		expect(isSameEdit(said, { targetSeq: 5, texts: ["x"] })).toBe(false);
 		const input = {
 			channel: "conversation" as const,
 			blocks: [{ type: "ooc" as const, text: "x" }],
 			to: [],
+			replyTo: null,
 			clientCmdId,
 		};
 		expect(isSameMessage(said, input)).toBe(true);
@@ -159,6 +161,12 @@ describe("isSameEdit (IN-03 for edits)", () => {
 });
 
 describe("applyEdits (FEED-05)", () => {
+	it("keeps what the message answers, which an edit never carries (FEED-11)", () => {
+		const reply = { seq: 1, seatId: "bia", excerpt: "Oi.", textSeq: 1 };
+		const [answer] = applyEdits([message(2, { reply }), edit(3, 2, "novo")]);
+		expect(answer).toMatchObject({ reply, latestEditSeq: 3 });
+	});
+
 	it("gives each message its newest text and when it changed, and leaves the edits out", () => {
 		const events = [message(1), message(2), edit(3, 1, "um"), edit(4, 1, "dois")];
 		expect(applyEdits(events)).toEqual([

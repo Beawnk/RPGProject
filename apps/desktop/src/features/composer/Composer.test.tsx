@@ -15,10 +15,12 @@ import { draftChanged } from "@/store/composerSlice";
 import { connectionChanged, type ConnectionStatus } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
 import { chaptersUpdated, seatsUpdated, showChapter, snapshotLoaded } from "@/store/tableSlice";
+import { MessageItem } from "@/features/feed/MessageItem";
 import { Composer } from "./Composer";
 import {
 	makeChapter,
 	makeChapterList,
+	makeCurrentEvent,
 	makeEvent,
 	makePage,
 	makeSeat,
@@ -186,6 +188,7 @@ describe("Composer for a player (D-08)", () => {
 				{ type: "speech", text: "Tem alguém aí?" },
 			],
 			to: [],
+			replyTo: null,
 			clientCmdId: expect.any(String),
 		});
 	});
@@ -266,6 +269,45 @@ describe("Composer for the GM (D-09)", () => {
 	});
 });
 
+describe("Composer answering a message (FEED-11, Phase 2.1 UI-SPEC 'Responder')", () => {
+	const theirs = makeEvent({ seq: 7, type: "speech", seatId: "p2", body: "Tem alguém aí?" });
+
+	function setupWithFeed() {
+		const store = makeStore();
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({ mySeatId: "p1", seats: makeSeatList(seats), events: [theirs] }),
+			),
+		);
+		store.dispatch(connectionChanged("open"));
+		render(
+			<Provider store={store}>
+				<TooltipProvider>
+					<MessageItem event={makeCurrentEvent(theirs)} authorName="Bia" />
+					<Composer tableId={TABLE_ID} />
+				</TooltipProvider>
+			</Provider>,
+		);
+		return { store, user: userEvent.setup() };
+	}
+
+	it("'Responder' shows whose message it is, goes to the box, and the send says which one", async () => {
+		const { user } = setupWithFeed();
+		postMessageMock.mockResolvedValue({ event: eventFor("action", "Bato na porta.") });
+		await user.click(screen.getByRole("button", { name: "Responder a Bia" }));
+		const cancel = screen.getByRole("button", { name: "Cancelar resposta" });
+		const band = cancel.parentElement!;
+		expect(band).toHaveTextContent("Respondendo a Bia“Tem alguém aí?”");
+		expect(band).toHaveClass("h-9", "bg-frame");
+		expect(within(band).getByText("Bia").tagName).toBe("BDI");
+		const box = screen.getByPlaceholderText(ACTION_PLACEHOLDER);
+		expect(box).toHaveFocus();
+		await user.type(box, "Bato na porta.{Enter}");
+		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({ replyTo: 7, to: [] });
+		expect(screen.queryByRole("button", { name: "Cancelar resposta" })).toBeNull();
+	});
+});
+
 describe("Composer whispering (FEED-04, D-01, D-03)", () => {
 	const recipients = () => screen.getByRole("button", { name: /^Para quem vai a mensagem: / });
 	const whisperButton = () => screen.getByRole("button", { name: "Enviar sussurro" });
@@ -295,6 +337,7 @@ describe("Composer whispering (FEED-04, D-01, D-03)", () => {
 			channel: "story",
 			blocks: [{ type: "narration", text: "Um passo." }],
 			to: ["p1"],
+			replyTo: null,
 			clientCmdId: expect.any(String),
 		});
 	});

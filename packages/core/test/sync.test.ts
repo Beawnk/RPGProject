@@ -39,6 +39,7 @@ function event(seq: number, chapterNumber: number | null = 1, type?: TableEvent[
 		chapterNumber,
 		audience: { kind: "table" },
 		targetSeq: null,
+		reply: null,
 	} satisfies TableEvent;
 }
 

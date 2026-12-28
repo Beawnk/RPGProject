@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import { SeatAvatar } from "@/components/SeatAvatar";
 import { EditedMark } from "@/features/edit/EditedMark";
 import { MessageText } from "@/features/edit/MessageText";
+import { Citation } from "@/features/reply/Citation";
 import { WhisperFrame } from "@/features/whisper/WhisperFrame";
 import { strings } from "@/strings";
 import { MessageActions } from "./MessageActions";
@@ -100,7 +101,8 @@ const PLAYER_LABEL: Partial<Record<TextBlockType, Parameters<typeof TypeLabel>[0
  * and the action's 2px dotted rule. BlockList draws the text of each block. The author is the
  * seat's current display name (D-07). A whisper keeps all of it, inside WhisperFrame (Phase 2
  * D-03), also while its author edits it (FEED-05). A message of several blocks has one header,
- * which lists the types it has, once each, in the order they appear (Phase 2.1 UI-SPEC).
+ * which lists the types it has, once each, in the order they appear (Phase 2.1 UI-SPEC). What it
+ * answers comes right after the header (Citation), also while the message is edited.
  */
 export function MessageItem({ event, authorName }: { event: CurrentEvent; authorName: string }) {
 	const type = event.blocks[0]?.type;
@@ -118,6 +120,7 @@ export function MessageItem({ event, authorName }: { event: CurrentEvent; author
 					<HeaderDot />
 					<HeaderEnd event={event} />
 				</MessageHeader>
+				<Citation reply={event.reply} />
 				<MessageText event={event} />
 			</NarrationBlock>
 		);
@@ -141,6 +144,7 @@ export function MessageItem({ event, authorName }: { event: CurrentEvent; author
 				})}
 				<HeaderEnd event={event} />
 			</MessageHeader>
+			<Citation reply={event.reply} />
 			<MessageText event={event} />
 		</PlayerRow>
 	);

@@ -464,6 +464,25 @@ export const strings = {
 		counterOver: (count: string, max: string, excess: string) =>
 			`${count} / ${max} · ${excess} acima do limite`,
 	},
+	/** FEED-11: answering one message, the same words in the story and in the Conversa. */
+	reply: {
+		/** The first action of a message, and its Tooltip. */
+		button: (name: string) => `Responder a ${name}`,
+		buttonMine: "Responder à sua mensagem",
+		buttonTooltip: "Responder",
+		/** "Respondendo a **{nome}**": the name is drawn in a bdi, and the excerpt comes after it. */
+		band: "Respondendo a ",
+		bandMine: "Respondendo à sua mensagem",
+		cancel: "Cancelar resposta",
+		/** The name in the quote of my own message. */
+		citationMine: "Você",
+		/** What a screen reader hears in place of the quote. */
+		citationLabel: (name: string, excerpt: string) => `Em resposta a ${name}: ${excerpt}`,
+		citationLabelMine: (excerpt: string) => `Em resposta a você: ${excerpt}`,
+		/** The message can no longer be answered, for any reason: the server gives only one. */
+		unavailable:
+			"Esta mensagem não aceita mais resposta. Cancele a resposta para enviar só o texto.",
+	},
 	/** FEED-05, Phase 2 D-09 to D-12: the author changes the text of a message, in its place. */
 	edit: {
 		/** The pencil of my messages, and its Tooltip. */
@@ -558,6 +577,7 @@ export const errorText: Record<ErrorCode, (ctx?: ErrorContext) => string> = {
 	chapter_not_reopenable: () => strings.chapters.changeError,
 	not_author: () => "Só quem escreveu a mensagem pode editar.",
 	chapter_closed: () => "A sessão foi encerrada e a mensagem não pode mais ser editada.",
+	reply_unavailable: () => strings.reply.unavailable,
 	not_found: () => networkError,
 	internal: () => networkError,
 };

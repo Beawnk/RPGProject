@@ -71,6 +71,7 @@ describe("ConversationComposer (UI-SPEC Compositor da Conversa)", () => {
 			channel: "conversation",
 			blocks: [{ type: "ooc", text: "Oi, gente" }],
 			to: [],
+			replyTo: null,
 			clientCmdId: expect.any(String),
 		});
 		expect(store.getState().table.feed.conversation?.events).toContainEqual(event);

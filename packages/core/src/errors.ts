@@ -21,6 +21,7 @@ export const ERROR_CODES = [
 	"chapter_not_reopenable",
 	"not_author",
 	"chapter_closed",
+	"reply_unavailable",
 	"not_found",
 	"internal",
 ] as const;
@@ -39,6 +40,12 @@ const HTTP_STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 410 | 429 | 5
 	not_author: 403,
 	/** A story message is edited only while its chapter is open. */
 	chapter_closed: 409,
+	/**
+	 * FEED-11: the message cannot be answered. One answer for every reason (not there, hidden from
+	 * this seat, of another session, a line of the system), so it never confirms a hidden message
+	 * (T-02.1-06-01).
+	 */
+	reply_unavailable: 409,
 	/** IN-04: an /api path that matches no route (never table_not_found), or a message or chapter not there. */
 	not_found: 404,
 	forbidden: 403,

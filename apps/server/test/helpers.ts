@@ -268,6 +268,7 @@ export const storyMessage = (type: string, text: string) => ({
 	channel: "story",
 	blocks: [{ type, text }],
 	to: [] as string[],
+	replyTo: null as number | null,
 	clientCmdId: cmdId(),
 });
 
@@ -282,7 +283,14 @@ export function postStory(
 		type = "",
 		text = "",
 		...body
-	}: { type?: string; text?: string; blocks?: unknown; to?: string[]; clientCmdId?: string },
+	}: {
+		type?: string;
+		text?: string;
+		blocks?: unknown;
+		to?: string[];
+		replyTo?: unknown;
+		clientCmdId?: string;
+	},
 ): Promise<Response> {
 	return call(
 		`/api/tables/${tableId}/messages`,
@@ -294,7 +302,7 @@ export function postStory(
 export function postConversation(
 	token: string,
 	tableId: string,
-	{ text, ...body }: { text: string; to?: string[]; clientCmdId?: string },
+	{ text, ...body }: { text: string; to?: string[]; replyTo?: unknown; clientCmdId?: string },
 ): Promise<Response> {
 	return call(
 		`/api/tables/${tableId}/messages`,

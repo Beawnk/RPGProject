@@ -25,6 +25,7 @@ function talk(seq: number, overrides: Partial<TableEvent> = {}): TableEvent {
 		chapterNumber: null,
 		audience: { kind: "table" },
 		targetSeq: null,
+		reply: null,
 		...overrides,
 	};
 }

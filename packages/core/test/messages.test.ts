@@ -16,6 +16,7 @@ const postBlocks = (...pairs: [type: string, text: string][]) =>
 		channel: "story",
 		blocks: pairs.map(([type, text]) => ({ type, text })),
 		to: [],
+		replyTo: null,
 		clientCmdId: CMD,
 	});
 const post = (text: string, type = "narration") => postBlocks([type, text]);
@@ -46,7 +47,12 @@ describe("postMessageSchema (D-12)", () => {
 			expect(post("oi", type).success).toBe(true);
 		expect(post("oi", "whisper").success).toBe(false);
 		expect(post("oi", "ooc").success).toBe(false);
-		const input = { channel: "story", blocks: [{ type: "action", text: "oi" }], to: [] };
+		const input = {
+			channel: "story",
+			blocks: [{ type: "action", text: "oi" }],
+			to: [],
+			replyTo: null,
+		};
 		const accepts = (fields: object) =>
 			postMessageSchema.safeParse({ ...input, clientCmdId: CMD, ...fields }).success;
 		expect(accepts({})).toBe(true);
@@ -103,14 +109,19 @@ describe("postMessageSchema blocks (FEED-10)", () => {
 			["oi"],
 			[{ type: "action", text: 5 }],
 		]) {
-			const input = { channel: "story", blocks, to: [], clientCmdId: CMD };
+			const input = { channel: "story", blocks, to: [], replyTo: null, clientCmdId: CMD };
 			expect(postMessageSchema.safeParse(input).success).toBe(false);
 		}
 	});
 });
 
 describe("postMessageSchema channel (Phase 2)", () => {
-	const body = { blocks: [{ type: "action", text: "oi" }], to: [], clientCmdId: CMD };
+	const body = {
+		blocks: [{ type: "action", text: "oi" }],
+		to: [],
+		replyTo: null,
+		clientCmdId: CMD,
+	};
 
 	it("needs a known channel", () => {
 		expect(postMessageSchema.safeParse({ channel: "story", ...body }).success).toBe(true);
@@ -124,6 +135,7 @@ describe("postMessageSchema channel (Phase 2)", () => {
 				channel: "conversation",
 				blocks: [{ type: "ooc", text: "oi" }],
 				to: [],
+				replyTo: null,
 				clientCmdId: CMD,
 				...fields,
 			}).success;
@@ -146,10 +158,16 @@ describe("postMessageSchema channel (Phase 2)", () => {
 
 describe("postMessageSchema recipients (FEED-04, T-02-04-02)", () => {
 	const uuid = (n: number) => `6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8${n}`;
-	const story = { channel: "story", blocks: [{ type: "action", text: "oi" }], clientCmdId: CMD };
+	const story = {
+		channel: "story",
+		blocks: [{ type: "action", text: "oi" }],
+		replyTo: null,
+		clientCmdId: CMD,
+	};
 	const conversation = {
 		channel: "conversation",
 		blocks: [{ type: "ooc", text: "oi" }],
+		replyTo: null,
 		clientCmdId: CMD,
 	};
 
@@ -171,6 +189,23 @@ describe("postMessageSchema recipients (FEED-04, T-02-04-02)", () => {
 	it("reads ids in canonical lower case, so one seat cannot be spelled two ways (CR-01)", () => {
 		const parsed = postMessageSchema.safeParse({ ...story, to: [uuid(1).toUpperCase()] });
 		expect(parsed.data?.to).toEqual([uuid(1)]);
+	});
+});
+
+describe("postMessageSchema replyTo (FEED-11)", () => {
+	const body = { to: [], clientCmdId: CMD };
+	const story = { channel: "story", blocks: [{ type: "action", text: "oi" }], ...body };
+	const conversation = { channel: "conversation", blocks: [{ type: "ooc", text: "oi" }], ...body };
+
+	it.each([story, conversation])("is required in $channel: a seq, or null", (input) => {
+		const accepts = (fields: object) =>
+			postMessageSchema.safeParse({ ...input, ...fields }).success;
+		expect(accepts({ replyTo: null })).toBe(true);
+		expect(accepts({ replyTo: 12 })).toBe(true);
+		expect(accepts({})).toBe(false);
+		for (const replyTo of [undefined, 0, -1, 1.5, "12", [12], 2 ** 53]) {
+			expect(accepts({ replyTo }), String(replyTo)).toBe(false);
+		}
 	});
 });
 
@@ -233,6 +268,7 @@ describe("isSameMessage (IN-03)", () => {
 			{ type: "speech" as const, text: "Oi" },
 		],
 		to: [bia, ana],
+		replyTo: null,
 		clientCmdId: CMD,
 		...overrides,
 	});
@@ -240,6 +276,7 @@ describe("isSameMessage (IN-03)", () => {
 		type: "message" as const,
 		blocks: input().blocks,
 		audience: { kind: "whisper" as const, to: [ana, bia] },
+		replyTo: null as number | null,
 	};
 
 	const aceno = { type: "action" as const, text: "Aceno." };
@@ -250,6 +287,13 @@ describe("isSameMessage (IN-03)", () => {
 		expect(isSameMessage(toTable, input({ to: [] }))).toBe(true);
 	});
 
+	it("compares the message it answers too (FEED-11)", () => {
+		const answer = { ...stored, replyTo: 7 };
+		expect(isSameMessage(answer, input({ replyTo: 7 }))).toBe(true);
+		expect(isSameMessage(answer, input({ replyTo: 8 }))).toBe(false);
+		expect(isSameMessage(answer, input())).toBe(false);
+	});
+
 	it.each([
 		["type", { blocks: [aceno, { type: "action" as const, text: "Oi" }] }],
 		["text", { blocks: [aceno, { type: "speech" as const, text: "Olá" }] }],
@@ -258,6 +302,7 @@ describe("isSameMessage (IN-03)", () => {
 		["people", { to: [ana] }],
 		["people, one of them twice", { to: [ana, ana] }],
 		["destination, now the whole table", { to: [] }],
+		["message answered", { replyTo: 7 }],
 	])("is another one with another %s", (_what, change) => {
 		expect(isSameMessage(stored, input(change))).toBe(false);
 	});

@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { Channel, ErrorCode, TextBlockType } from "@rpg/core";
+import type { Channel, ErrorCode, Quote, TableEvent, TextBlockType } from "@rpg/core";
 import { sameTableId } from "@/lib/sameTableId";
 import { tableRefused } from "./tableSlice";
 
@@ -27,11 +27,27 @@ export interface RemovedBlock {
 	index: number;
 }
 
+/**
+ * FEED-11: the message a draft answers. Its window may go away while the answer is written, so what
+ * the answer depends on is kept here, with the excerpt of the moment it was chosen (currentExcerpt
+ * finds a newer one).
+ */
+export interface DraftReply extends Pick<Quote, "excerpt" | "textSeq"> {
+	original: Pick<TableEvent, "seq" | "seatId" | "audience" | "chapterNumber">;
+}
+
 /** What a person is writing in one composer of one table. */
 export interface Draft {
 	/** FEED-10: in order. Empty while untouched: the composer then draws one empty block. */
 	blocks: DraftBlock[];
 	removed: RemovedBlock | null;
+	/** The answer in progress. Only choosing another message, cancelling or sending changes it. */
+	reply: DraftReply | null;
+	/**
+	 * Set when the server refused the answer. The original will not become valid again, so it stays
+	 * until the answer is cancelled or another message is chosen, whatever changes in the text.
+	 */
+	replyRefused?: true;
 	/**
 	 * The last send that has no answer yet or failed. `signature` is the JSON of everything that
 	 * was sent except the id, so the same content reuses the id and any change gets a new one.
@@ -101,13 +117,31 @@ const initialState: ComposerState = {
 	editing: null,
 };
 
-export const emptyDraft: Draft = { blocks: [], removed: null, pending: null, sendState: "idle" };
+export const emptyDraft: Draft = {
+	blocks: [],
+	removed: null,
+	reply: null,
+	pending: null,
+	sendState: "idle",
+};
 
 type DraftKey = { tableId: string; channel: Channel };
 
 function draftOf(state: ComposerState, { tableId, channel }: DraftKey): Draft {
 	const drafts = (state.drafts[tableId] ??= {});
 	return (drafts[channel] ??= { ...emptyDraft });
+}
+
+/** Every change of what would be sent clears the failure of what was sent before. */
+function clearFailure(draft: Draft): void {
+	if (draft.sendState === "failed") draft.sendState = "idle";
+	delete draft.refusedRevision;
+}
+
+function changeReply(draft: Draft, reply: DraftReply | null): void {
+	draft.reply = reply;
+	delete draft.replyRefused;
+	clearFailure(draft);
 }
 
 const composerSlice = createSlice({
@@ -127,13 +161,19 @@ const composerSlice = createSlice({
 		storyTabChosen: (state, action: PayloadAction<{ tableId: string; tab: StoryTab }>) => {
 			state.storyTabByTable[action.payload.tableId] = action.payload.tab;
 		},
-		/** Every change of what is written, whatever it is: a change clears the failure. */
+		/** Every change of what is written, whatever it is. */
 		draftChanged: (state, action: PayloadAction<DraftKey & Pick<Draft, "blocks" | "removed">>) => {
 			const draft = draftOf(state, action.payload);
 			draft.blocks = action.payload.blocks;
 			draft.removed = action.payload.removed;
-			if (draft.sendState === "failed") draft.sendState = "idle";
-			delete draft.refusedRevision;
+			clearFailure(draft);
+		},
+		/** "Responder": this answer takes the place of any other in the same composer. */
+		replyStarted: (state, action: PayloadAction<DraftKey & { reply: DraftReply }>) => {
+			changeReply(draftOf(state, action.payload), action.payload.reply);
+		},
+		replyCancelled: (state, action: PayloadAction<DraftKey>) => {
+			changeReply(draftOf(state, action.payload), null);
 		},
 		sendStarted: (
 			state,
@@ -250,6 +290,8 @@ export const {
 	conversationEndShown,
 	storyTabChosen,
 	draftChanged,
+	replyStarted,
+	replyCancelled,
 	sendStarted,
 	sendSucceeded,
 	sendFailed,

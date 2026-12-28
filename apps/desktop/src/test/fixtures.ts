@@ -1,7 +1,9 @@
 import {
 	currentChapter,
+	quotedMessages,
 	textBlockSchema,
 	textsOf,
+	wireEvent,
 	type CatchUpPage,
 	type Chapter,
 	type ChapterList,
@@ -11,8 +13,10 @@ import {
 	type Seat,
 	type SeatList,
 	type Snapshot,
+	type StoredEvent,
 	type TableEvent,
 	type TextBlockType,
+	type Viewer,
 } from "@rpg/core";
 
 /**
@@ -35,16 +39,34 @@ export function makeSeat(overrides: Partial<Seat> = {}): Seat {
 /**
  * An event, or the short form of a message of one block: `type` is the type of the block and `body`
  * its text. Over an event that already exists (`...original`) each one changes only its own part.
+ * `answers` is the message it answers: the quote is made by the rule of the room, for `viewer` (the
+ * GM unless told otherwise).
  */
 export type EventInput = Partial<Omit<TableEvent, "type">> & {
 	type?: EventType | TextBlockType;
 	body?: string;
+	answers?: TableEvent;
+	viewer?: Viewer;
 };
+
+/** The event as the room holds it: what it answers by seq, and no quote. */
+export function toStored(event: TableEvent, replyTo: number | null): StoredEvent {
+	const stored: Partial<TableEvent> & StoredEvent = { ...event, replyTo };
+	delete stored.reply;
+	return stored;
+}
 
 const isBlockType = (type: EventType | TextBlockType): type is TextBlockType =>
 	textBlockSchema.shape.type.safeParse(type).success;
 
-export function makeEvent({ type, body, blocks, ...overrides }: EventInput = {}): TableEvent {
+export function makeEvent({
+	type,
+	body,
+	blocks,
+	answers,
+	viewer = { id: "gm", role: "gm" },
+	...overrides
+}: EventInput = {}): TableEvent {
 	const kind = type ?? (blocks ? "message" : "narration");
 	const blockType = isBlockType(kind) ? kind : null;
 	const eventType = isBlockType(kind) ? "message" : kind;
@@ -54,7 +76,7 @@ export function makeEvent({ type, body, blocks, ...overrides }: EventInput = {})
 		text: body ?? textsOf(blocks ?? [])[0] ?? "",
 	};
 	const hasText = eventType === "message" || eventType === "message.edited";
-	return {
+	const event: TableEvent = {
 		seq: 1,
 		type: eventType,
 		seatId: "gm",
@@ -64,8 +86,12 @@ export function makeEvent({ type, body, blocks, ...overrides }: EventInput = {})
 		chapterNumber: kind === "ooc" ? null : 1,
 		audience: { kind: "table" },
 		targetSeq: null,
+		reply: null,
 		...overrides,
 	};
+	if (!answers) return event;
+	const quoted = quotedMessages([toStored(answers, null)]);
+	return wireEvent(toStored(event, answers.seq), quoted, viewer);
 }
 
 /** What an event says, for the tests that look at its text alone. */
@@ -89,7 +115,8 @@ export function makeEdit(
 	createdAt = original.createdAt + seq,
 ): TableEvent {
 	const type = "message.edited";
-	return makeEvent({ ...original, seq, type, body, createdAt, targetSeq: original.seq });
+	const targetSeq = original.seq;
+	return makeEvent({ ...original, seq, type, body, createdAt, targetSeq, reply: null });
 }
 
 export function makeChapter(overrides: Partial<Chapter> = {}): Chapter {

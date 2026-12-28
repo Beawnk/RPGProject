@@ -39,6 +39,7 @@ export function AskNextSession({
 				channel: "conversation",
 				blocks: [{ type: "ooc", text: s.askNextMessage }],
 				to: [],
+				replyTo: null,
 				clientCmdId: clientCmdId.current,
 			});
 			dispatch(eventsReceived({ tableId, events: [event] }));

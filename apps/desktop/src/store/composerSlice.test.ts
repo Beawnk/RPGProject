@@ -58,6 +58,7 @@ describe("composerSlice drafts", () => {
 		expect(failed.drafts[TABLE]?.conversation).toEqual({
 			blocks: [block("oi")],
 			removed: null,
+			reply: null,
 			pending: { cmdId: "a", signature: "s" },
 			sendState: "failed",
 		});
@@ -74,6 +75,7 @@ describe("composerSlice drafts", () => {
 		expect(refused.drafts[TABLE]?.story).toEqual({
 			blocks: [block("oi")],
 			removed: null,
+			reply: null,
 			pending: { cmdId: "a", signature: "s" },
 			sendState: "failed",
 			refusedRevision: 1,
@@ -98,6 +100,7 @@ describe("composerSlice drafts", () => {
 		expect(drafts[TABLE]?.conversation).toEqual({
 			blocks: [],
 			removed: null,
+			reply: null,
 			pending: null,
 			sendState: "idle",
 		});

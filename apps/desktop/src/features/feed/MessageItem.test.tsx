@@ -11,6 +11,7 @@ import {
 	makeChapter,
 	makeChapterList,
 	makeCurrentEvent,
+	makeEvent,
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
@@ -280,7 +281,15 @@ describe("MessageItem edits (FEED-05, UI-SPEC Edição)", () => {
 	it("not the message of somebody else, not even for the GM", () => {
 		renderMessage("action", "Da Ana.", "Ana", { mySeatId: "gm" });
 		expect(pencil()).toBeNull();
-		// No action at all, so a finger still selects this text as usual.
+	});
+
+	it("a message with no action has no copy: a finger still selects its text as usual", () => {
+		// A whisper to somebody else's eyes: nothing to edit, and answered from its own line.
+		renderMessage("action", "Da Ana.", "Ana", {
+			mySeatId: "gm",
+			audience: { kind: "whisper", to: ["gm"] },
+		});
+		expect(pencil()).toBeNull();
 		expect(copy()).toBeNull();
 	});
 
@@ -297,6 +306,57 @@ describe("MessageItem edits (FEED-05, UI-SPEC Edição)", () => {
 		expect(pencil()).toBeNull();
 		push(3, null);
 		expect(pencil()).not.toBeNull();
+	});
+});
+
+describe("MessageItem that answers another one (FEED-11, Phase 2.1 D-08)", () => {
+	const original = makeEvent({
+		seq: 2,
+		seatId: "s1",
+		blocks: [
+			{ type: "action", text: "Encosto a mão na porta." },
+			{ type: "speech", text: "Tem alguém aí?" },
+		],
+	});
+	const seats = [makeSeat(), makeSeat({ id: "s1", role: "player", displayName: "Ana" })];
+
+	function renderAnswer(event: CurrentEvent, mySeatId = "gm") {
+		const store = makeStore();
+		const events = [original, event];
+		store.dispatch(snapshotLoaded(makeSnapshot({ mySeatId, seats: makeSeatList(seats), events })));
+		return render(
+			<Provider store={store}>
+				<MessageItem event={event} authorName="Bea" />
+			</Provider>,
+		);
+	}
+
+	it.each(["narration", "speech"] as const)(
+		"%s: the name and the excerpt in one line, between the header and the first block",
+		(type) => {
+			const event = makeCurrentEvent({ seq: 3, type, body: "Silêncio.", answers: original });
+			const { container } = renderAnswer(event);
+			const citation = container.querySelector("header")!.nextElementSibling!;
+			expect(citation.nextElementSibling).toHaveTextContent("Silêncio.");
+			expect(citation).toHaveClass("h-8", "max-w-full", "bg-card", "border-frame");
+			const drawn = citation.querySelector(".truncate")!;
+			expect(drawn).toHaveTextContent(/^Ana ?Encosto a mão na porta. “Tem alguém aí\?”$/);
+			expect(drawn.querySelector("bdi")).toHaveTextContent("Ana");
+			expect(citation.querySelector(".sr-only")).toHaveTextContent(
+				"Em resposta a Ana: Encosto a mão na porta. “Tem alguém aí?”",
+			);
+		},
+	);
+
+	it("with nothing quoted, it is the very same page as a message that answers nothing", () => {
+		const hidden = { ...original, audience: { kind: "whisper" as const, to: ["gm"] } };
+		const outsider = { id: "s2", role: "player" as const };
+		const said = { seq: 3, body: "Silêncio." };
+		const answer = makeCurrentEvent({ ...said, answers: hidden, viewer: outsider });
+		expect(answer.reply).toBeNull();
+		const html = renderAnswer(answer).container.outerHTML;
+		expect(html).toBe(renderAnswer(makeCurrentEvent(said)).container.outerHTML);
+		expect(html).not.toMatch(/resposta/i);
 	});
 });
 

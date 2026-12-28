@@ -8,6 +8,7 @@ import { SendButton } from "@/features/composer/SendButton";
 import { SendError } from "@/features/composer/SendError";
 import { focusMark } from "@/features/composer/useDraftBlocks";
 import { useMessageSender } from "@/features/composer/useMessageSender";
+import { ReplyBand } from "@/features/reply/ReplyBand";
 import { RecipientPicker } from "@/features/whisper/RecipientPicker";
 import { WhisperBlocked } from "@/features/whisper/WhisperBlocked";
 import { WhisperHint } from "@/features/whisper/WhisperHint";
@@ -45,6 +46,7 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 				void send();
 			}}
 		>
+			<ReplyBand tableId={tableId} channel="conversation" />
 			{seated && <RecipientPicker tableId={tableId} channel="conversation" />}
 			<WhisperHint id={destinationId} destination={destination} />
 			<div className="flex items-end gap-2">

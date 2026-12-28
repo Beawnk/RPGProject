@@ -6,6 +6,7 @@ import { MessageArticle } from "@/features/feed/MessageArticle";
 import { AuthorName, HeaderDot, MessageHeader } from "@/features/feed/MessageHeader";
 import { MessageTime } from "@/features/feed/MessageTime";
 import { SystemLine } from "@/features/feed/SystemLine";
+import { Citation } from "@/features/reply/Citation";
 import { WhisperFrame } from "@/features/whisper/WhisperFrame";
 import { strings } from "@/strings";
 
@@ -39,6 +40,7 @@ export function ConversationItem({
 						<EditedMark event={event} />
 						<MessageActions event={event} />
 					</MessageHeader>
+					<Citation reply={event.reply} />
 					<MessageText event={event} />
 				</>
 			);

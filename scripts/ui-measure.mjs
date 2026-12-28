@@ -318,6 +318,7 @@ const event = (seq, type, seatId, body, chapterNumber = 1) => ({
 	chapterNumber,
 	audience: { kind: "table" },
 	targetSeq: null,
+	reply: null,
 });
 const page = (events) => ({
 	events,

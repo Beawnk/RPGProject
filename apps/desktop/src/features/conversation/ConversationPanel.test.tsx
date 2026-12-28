@@ -135,7 +135,8 @@ describe("ConversationPanel (FEED-03, UI-SPEC Conversa)", () => {
 		);
 		expect(article.querySelector("p")?.textContent).toBe("Que horas\nhoje?");
 		expect(article.querySelector('[data-slot="avatar"]')).toBeNull();
-		expect(article.querySelector("svg")).toBeNull();
+		// The icons of the header are the message's actions, never a type.
+		expect(article.querySelector("svg:not([data-message-action] svg)")).toBeNull();
 	});
 
 	it("shows user text literally, never as HTML (T-02-03-02)", () => {
@@ -284,9 +285,12 @@ describe("edits in the Conversa (FEED-05, UI-SPEC Edição)", () => {
 		const [first, second] = screen.getAllByRole("article");
 		expect(within(first!).queryByText("editada")).toBeNull();
 		expect(second).toHaveTextContent("Às nove.");
-		expect(within(second!).getByRole("button")).toHaveAccessibleName(
+		const names = within(second!).getAllByRole("button");
+		expect(names.map((button) => button.getAttribute("aria-label"))).toEqual([
 			"Mensagem editada. Ver versões",
-		);
+			"Responder a Ana",
+			"Copiar texto",
+		]);
 		expect(second!.querySelector("header")).toHaveTextContent(/·\s*editada$/);
 	});
 

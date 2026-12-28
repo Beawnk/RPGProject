@@ -17,6 +17,7 @@ const event = (seq: number, text = `e${seq}`): TableEvent => ({
 	chapterNumber: 1,
 	audience: { kind: "table" },
 	targetSeq: null,
+	reply: null,
 });
 
 describe("mergeEvents", () => {

@@ -24,6 +24,18 @@ export const eventTypeSchema = z.enum([
 	"message.edited",
 ]);
 
+/**
+ * FEED-11, Phase 2.1 D-11: the message an answer is about, as its reader may see it. The text is the
+ * one of now, computed on every exit of the server and never stored. `textSeq` is the event that
+ * wrote it (the message, or its newest edit), so a client can tell which of two texts is newer.
+ */
+export const quoteSchema = z.object({
+	seq: z.number().int().positive(),
+	seatId: z.string(),
+	excerpt: z.string(),
+	textSeq: z.number().int().positive(),
+});
+
 /** One row of a table's append-only feed. `seq` is assigned by the server and orders the feed. */
 export const tableEventSchema = z.object({
 	seq: z.number().int().positive(),
@@ -38,10 +50,23 @@ export const tableEventSchema = z.object({
 	audience: audienceSchema,
 	/** The event this one changes (an edit), else null. */
 	targetSeq: z.number().int().positive().nullable(),
+	/**
+	 * What this message answers, or null. Null also for a reader who never got that message: then
+	 * nothing here tells the answer from a common message.
+	 */
+	reply: quoteSchema.nullable(),
 });
 
 export type EventType = z.infer<typeof eventTypeSchema>;
+export type Quote = z.infer<typeof quoteSchema>;
+/** An event as one reader gets it. */
 export type TableEvent = z.infer<typeof tableEventSchema>;
+/**
+ * An event as the room stores it: the bare seq of what it answers, and no quote. It is another type
+ * on purpose, because that seq must never leave the room (T-02.1-06-03): only wireEvent
+ * (replies.ts) turns one into the other, and an exit that forgets it does not compile.
+ */
+export type StoredEvent = Omit<TableEvent, "reply"> & { replyTo: number | null };
 
 /**
  * Types that are not rows of the feed, so no page counts them. Live frames and the catch-up still

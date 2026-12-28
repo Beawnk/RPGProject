@@ -10,6 +10,7 @@ const event = {
 	chapterNumber: 1,
 	audience: { kind: "table" },
 	targetSeq: null,
+	reply: null,
 };
 const chapters = { revision: 2, items: [{ number: 1, title: null, openedAt: 1, closedAt: null }] };
 const seat = {

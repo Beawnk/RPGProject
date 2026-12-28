@@ -196,12 +196,18 @@ async function createDevice(what, displayName) {
 
 /**
  * Posts a message of one block: its `type` and `text`, and the rest of the body of POST /messages
- * without `to` (everybody) and id.
+ * without id; `to` (everybody) and `replyTo` (nothing) only when they are not the usual ones.
  */
 async function post(what, token, { type, text, ...message }) {
 	const { event } = await expectStatus(what, 201, "POST", `/api/tables/${tableId}/messages`, {
 		token,
-		body: { to: [], ...message, blocks: blocksOf(type, text), clientCmdId: newCmdId() },
+		body: {
+			to: [],
+			replyTo: null,
+			...message,
+			blocks: blocksOf(type, text),
+			clientCmdId: newCmdId(),
+		},
 	});
 	return event;
 }
@@ -291,6 +297,7 @@ const refused = await call("POST", `/api/tables/${tableId}/messages`, {
 		channel: "story",
 		blocks: blocksOf("narration", "Cedo demais."),
 		to: [],
+		replyTo: null,
 		clientCmdId: newCmdId(),
 	},
 });
@@ -346,7 +353,13 @@ const { event: joined } = await expectStatus(
 	`/api/tables/${tableId}/messages`,
 	{
 		token: player1.token,
-		body: { channel: "story", blocks: together, to: [], clientCmdId: newCmdId() },
+		body: {
+			channel: "story",
+			blocks: together,
+			to: [],
+			replyTo: null,
+			clientCmdId: newCmdId(),
+		},
 	},
 );
 const bothBlocks = (m) =>
@@ -355,6 +368,23 @@ const bothBlocks = (m) =>
 await gmSocket.waitFor("a ação com fala chegar ao mestre", bothBlocks);
 await socket2.waitFor("a ação com fala chegar ao jogador 2", bothBlocks);
 ok("uma ação com uma fala chegou ao mestre e ao jogador 2 como uma mensagem só, em ordem");
+
+// An answer carries what the original says, never its bare reference (FEED-11).
+const answerText = uniqueText("Resposta de fumaça");
+await post("o jogador 2 responder à ação", player2.token, {
+	channel: "story",
+	type: "speech",
+	text: answerText,
+	replyTo: action.seq,
+});
+const quoting = { seq: action.seq, seatId: seat1, excerpt: actionText, textSeq: action.seq };
+await gmSocket.waitFor(
+	"a resposta chegar ao mestre com o trecho da ação",
+	(m) =>
+		hasEvent("speech", answerText)(m) &&
+		m.events.some((e) => sameJson(e.reply, quoting) && !("replyTo" in e)),
+);
+ok("a resposta do jogador 2 à ação do jogador 1 chegou ao mestre com o trecho dela");
 
 // 7. The Conversa, outside the story (FEED-03).
 const chat = uniqueText("Conversa de fumaça");

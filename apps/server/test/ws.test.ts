@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { PROTOCOL_VERSION, type ServerMessage, type TableEvent } from "@rpg/core";
+import { PROTOCOL_VERSION, type ServerMessage, type StoredEvent, type TableEvent } from "@rpg/core";
 import type { SocketAttachment, TableRoom } from "../src/rooms/TableRoom";
 import {
 	authed,
@@ -15,6 +15,7 @@ import {
 	joinWith,
 	json,
 	openChapter,
+	postConversation,
 	postStory,
 	seatIdOf,
 	sleep,
@@ -107,6 +108,55 @@ describe("WebSocket fan-out (FEED-07)", () => {
 		for (const { ws } of sockets) ws.close(1000, "done");
 	});
 
+	it("an answer reaches every socket with the excerpt, and never the bare reference (FEED-11)", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia"], { chapter: true });
+		const [ana, bia] = players as [CreatedDevice, CreatedDevice];
+		const sockets = [
+			await connect(gm.token, tableId),
+			await connect(ana.token, tableId),
+			await connect(bia.token, tableId),
+		];
+		const anaSeat = await seatIdOf(ana.token, tableId);
+		const eventOf = async (answer: Promise<Response>) => {
+			const response = await answer;
+			expect(response.status).toBe(201);
+			return (await response.json<{ event: TableEvent }>()).event;
+		};
+		const door = [
+			{ type: "action", text: "Encosto a mão na porta." },
+			{ type: "speech", text: "Tem alguém aí?" },
+		];
+		for (const [original, answer, excerpt] of [
+			[
+				postStory(ana.token, tableId, { blocks: door }),
+				(replyTo: number) =>
+					postStory(gm.token, tableId, { type: "narration", text: "Um rangido.", replyTo }),
+				"Encosto a mão na porta. “Tem alguém aí?”",
+			],
+			[
+				postConversation(ana.token, tableId, { text: "Vocês voltam?" }),
+				(replyTo: number) => postConversation(bia.token, tableId, { text: "Já!", replyTo }),
+				"Vocês voltam?",
+			],
+		] as const) {
+			const { seq } = await eventOf(original);
+			const posted = await eventOf(answer(seq));
+			expect(posted.reply).toEqual({ seq, seatId: anaSeat, excerpt, textSeq: seq });
+			for (const { messages } of sockets) {
+				const received = () =>
+					messages
+						.flatMap((m) => (m.type === "events" ? m.events : []))
+						.find((event) => event.seq === posted.seq);
+				await waitFor(() => received() !== undefined);
+				expect(received()).toEqual(posted);
+			}
+		}
+		for (const { ws, rawFrames } of sockets) {
+			expect(rawFrames.join()).not.toMatch(/replyTo|reply_to_seq/);
+			ws.close(1000, "done");
+		}
+	});
+
 	it("tells the sockets already open when a player joins (member.joined + seats)", async () => {
 		const { gm, tableId } = await createGmTable();
 		const gmSocket = await connect(gm.token, tableId);
@@ -129,14 +179,14 @@ describe("WebSocket fan-out (FEED-07)", () => {
 });
 
 /** Hands the room an event to send (the whole command path is in leak.test.ts). */
-function fanOut(tableId: string, event: TableEvent): Promise<void> {
+function fanOut(tableId: string, event: StoredEvent): Promise<void> {
 	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (room: TableRoom) => {
-		(room as unknown as { fanOutEvents(events: TableEvent[]): void }).fanOutEvents([event]);
+		(room as unknown as { fanOutEvents(events: StoredEvent[]): void }).fanOutEvents([event]);
 	});
 }
 
 describe("WebSocket fan-out per seat (ACCS-06, Phase 2 D-25)", () => {
-	const secret = (seatId: string, to: string[]): TableEvent => ({
+	const secret = (seatId: string, to: string[]): StoredEvent => ({
 		seq: 999,
 		type: "message",
 		seatId,
@@ -145,6 +195,7 @@ describe("WebSocket fan-out per seat (ACCS-06, Phase 2 D-25)", () => {
 		chapterNumber: 1,
 		audience: { kind: "whisper", to },
 		targetSeq: null,
+		replyTo: null,
 	});
 	const gotEvents = (client: Client) => client.messages.some((m) => m.type === "events");
 

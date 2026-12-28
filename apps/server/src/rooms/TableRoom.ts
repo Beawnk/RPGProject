@@ -34,10 +34,13 @@ import {
 	isTextBlock,
 	mergeEvents,
 	ok,
+	quotedMessages,
 	replaceTexts,
+	replyAllowed,
 	textsOf,
 	validateRecipients,
 	visibleTo,
+	wireEvent,
 	type ActiveInvite,
 	type Audience,
 	type Block,
@@ -53,6 +56,7 @@ import {
 	type InviteState,
 	type InviteStatus,
 	type PageQuery,
+	type QuotedMessages,
 	type ReadCursorResult,
 	type RecoveryState,
 	type RecoveryStatus,
@@ -66,6 +70,7 @@ import {
 	type ServerMessage,
 	type SocketInfo,
 	type Snapshot,
+	type StoredEvent,
 	type TableEvent,
 	type Versions,
 	type Viewer,
@@ -101,6 +106,8 @@ type EventRow = {
 	audience: string;
 	recipients: string | null;
 	target_seq: number | null;
+	/** FEED-11: the message this one answers. Never leaves the room (StoredEvent, wireEvent). */
+	reply_to_seq: number | null;
 };
 type ChapterRow = {
 	number: number;
@@ -145,7 +152,7 @@ export type SocketAttachment = {
 };
 
 const EVENT_COLUMNS =
-	"seq, type, seat_id, blocks, created_at, chapter_number, audience, recipients, target_seq";
+	"seq, type, seat_id, blocks, created_at, chapter_number, audience, recipients, target_seq, reply_to_seq";
 
 /** Rows readVisible scans per statement while it looks for visible ones. */
 const READ_BATCH = 200;
@@ -202,7 +209,7 @@ const toAudience = (row: EventRow): Audience =>
 		: { kind: "whisper", to: JSON.parse(row.recipients ?? "[]") as string[] };
 
 /** A line of the system has `blocks: []`: one shape on the wire, with no optional field. */
-const toEvent = (row: EventRow): TableEvent => ({
+const toEvent = (row: EventRow): StoredEvent => ({
 	seq: row.seq,
 	type: row.type as EventType,
 	seatId: row.seat_id,
@@ -211,6 +218,7 @@ const toEvent = (row: EventRow): TableEvent => ({
 	chapterNumber: row.chapter_number,
 	audience: toAudience(row),
 	targetSeq: row.target_seq,
+	replyTo: row.reply_to_seq,
 });
 
 const toChapter = (row: ChapterRow): Chapter => ({
@@ -376,7 +384,7 @@ export class TableRoom extends DurableObject<Env> {
 	 */
 	join(deviceId: string, displayName: string, code: string, now: number): Result<JoinOutcome> {
 		if (!this.hasSchema) return fail("table_not_found");
-		let joinedEvent: TableEvent | null = null;
+		let joinedEvent: StoredEvent | null = null;
 		const result = this.ctx.storage.transactionSync((): Result<JoinOutcome> => {
 			const meta = this.meta();
 			if (!meta) return fail("table_not_found");
@@ -540,7 +548,7 @@ export class TableRoom extends DurableObject<Env> {
 	): Result<RedeemOutcome> {
 		const done = (alreadyMember: boolean, movedFromDeviceId: string | null) =>
 			ok<RedeemOutcome>({ alreadyMember, tableName, role: "player", movedFromDeviceId });
-		let moved: { event: TableEvent; seatId: string; replacedSeatId: string | null } | null = null;
+		let moved: { event: StoredEvent; seatId: string; replacedSeatId: string | null } | null = null;
 
 		const result = this.ctx.storage.transactionSync((): Result<RedeemOutcome> => {
 			const row = this.recoveryRow(code);
@@ -628,7 +636,7 @@ export class TableRoom extends DurableObject<Env> {
 	 * never answers the close, and would leave the seat online.
 	 */
 	private announceMove(
-		moved: { event: TableEvent; seatId: string; replacedSeatId: string | null },
+		moved: { event: StoredEvent; seatId: string; replacedSeatId: string | null },
 		now: number,
 	): void {
 		this.closeSeatSockets(moved.seatId, SEAT_MOVED_CLOSE, "seat moved");
@@ -704,11 +712,15 @@ export class TableRoom extends DurableObject<Env> {
 	 * T-02.1-01-03), and a repeated clientCmdId returns the stored event instead of writing a second
 	 * row (T-06-07). The insert happens before the broadcast, so nobody sees a message the table
 	 * does not have.
+	 *
+	 * FEED-11: an answer stores the seq of its original and nothing else (Phase 2.1 D-11). The
+	 * original is read as this seat reads it, and whatever keeps it from being answered gets the same
+	 * reply_unavailable as a seq nobody used (T-02.1-06-01).
 	 */
 	postMessage(deviceId: string, raw: unknown, now: number): Result<TableEvent> {
 		const parsed = postMessageSchema.safeParse(raw);
 		if (!parsed.success) return fail("invalid_input");
-		const { channel, blocks, to, clientCmdId } = parsed.data;
+		const { channel, blocks, to, replyTo, clientCmdId } = parsed.data;
 
 		if (!this.meta()) return fail("table_not_found");
 		const seat = this.memberOf(deviceId);
@@ -738,9 +750,23 @@ export class TableRoom extends DurableObject<Env> {
 			chapterNumber = open.number;
 		}
 
+		if (replyTo !== null) {
+			const original = this.readEvent(seat.value, replyTo);
+			const allowed =
+				original.ok &&
+				replyAllowed({
+					original: original.value,
+					chapterNumber,
+					seats: this.seats(),
+					authorId: seat.value.id,
+					to,
+				});
+			if (!allowed) return fail("reply_unavailable");
+		}
+
 		const row = this.sql
 			.exec<EventRow>(
-				`INSERT INTO events (type, seat_id, blocks, audience, recipients, client_cmd_id, created_at, chapter_number) VALUES ('message', ?, ?, ?, ?, ?, ?, ?) RETURNING ${EVENT_COLUMNS}`,
+				`INSERT INTO events (type, seat_id, blocks, audience, recipients, client_cmd_id, created_at, chapter_number, reply_to_seq) VALUES ('message', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${EVENT_COLUMNS}`,
 				seat.value.id,
 				JSON.stringify(blocks),
 				audience.value.kind,
@@ -748,6 +774,7 @@ export class TableRoom extends DurableObject<Env> {
 				clientCmdId,
 				now,
 				chapterNumber,
+				replyTo,
 			)
 			.one();
 		this.fanOutEvents([toEvent(row)]);
@@ -761,7 +788,8 @@ export class TableRoom extends DurableObject<Env> {
 	 * and its chapter are copied from the original in the same statement, never taken from the
 	 * client: the edit of a whisper reaches exactly who got the whisper (T-02-10-01). The types, the
 	 * order and the number of blocks are the original's too (Phase 2.1 D-05): the client sends only
-	 * texts, one for each text block.
+	 * texts, one for each text block. What the original answers is not copied: the edit changes texts,
+	 * and applyEdits keeps the quote of the original.
 	 *
 	 * A message this seat cannot see answers like one that does not exist, so the command never
 	 * confirms a hidden one (T-02-10-03). A repeated clientCmdId follows the rules of postMessage.
@@ -825,7 +853,7 @@ export class TableRoom extends DurableObject<Env> {
 		// CR-01: an id that was never a table writes nothing.
 		if (!this.hasSchema) return fail("table_not_found");
 
-		const written: TableEvent[] = [];
+		const written: StoredEvent[] = [];
 		const result = this.ctx.storage.transactionSync((): Result<OpenedChapterOutcome> => {
 			const seat = this.checkSeatAction(deviceId, "chapter:manage");
 			if (!seat.ok) return seat;
@@ -918,12 +946,12 @@ export class TableRoom extends DurableObject<Env> {
 	private changeChapter(
 		deviceId: string,
 		number: number,
-		change: (chapter: Chapter, seatId: string, items: Chapter[]) => Result<TableEvent[] | null>,
+		change: (chapter: Chapter, seatId: string, items: Chapter[]) => Result<StoredEvent[] | null>,
 	): Result<ChaptersOutcome> {
 		// CR-01: an id that was never a table writes nothing.
 		if (!this.hasSchema) return fail("table_not_found");
 
-		let written: TableEvent[] | null = null;
+		let written: StoredEvent[] | null = null;
 		const result = this.ctx.storage.transactionSync((): Result<ChaptersOutcome> => {
 			const seat = this.checkSeatAction(deviceId, "chapter:manage");
 			if (!seat.ok) return seat;
@@ -952,7 +980,7 @@ export class TableRoom extends DurableObject<Env> {
 		number: number,
 		now: number,
 		clientCmdId: string | null = null,
-	): TableEvent {
+	): StoredEvent {
 		return toEvent(
 			this.sql
 				.exec<EventRow>(
@@ -1443,10 +1471,12 @@ export class TableRoom extends DurableObject<Env> {
 	/**
 	 * ACCS-06, Phase 2 D-25: the only code that puts events in a socket frame. Each socket gets
 	 * what its own seat may see (core visibleTo), and no frame at all when that is nothing, so
-	 * not even the existence of a hidden event shows. One failing socket never stops the others.
+	 * not even the existence of a hidden event shows. The quote of an answer is worked out for each
+	 * seat too (wireEvent). One failing socket never stops the others.
 	 */
-	private fanOutEvents(events: readonly TableEvent[]): void {
+	private fanOutEvents(events: readonly StoredEvent[]): void {
 		const viewers = this.viewers();
+		const quoted = this.quotedBy(events);
 		for (const ws of this.ctx.getWebSockets()) {
 			if (ws.readyState !== WebSocket.OPEN) continue;
 			try {
@@ -1459,7 +1489,7 @@ export class TableRoom extends DurableObject<Env> {
 					JSON.stringify({
 						v: PROTOCOL_VERSION,
 						type: "events",
-						events: visible,
+						events: visible.map((event) => wireEvent(event, quoted, viewer)),
 					} satisfies ServerMessage),
 				);
 			} catch {
@@ -1474,14 +1504,14 @@ export class TableRoom extends DurableObject<Env> {
 	 * `hasMore` speaks of visible rows only and never hints at a hidden one. With
 	 * `count: "scanned"` it looks at exactly one batch of `limit` rows instead (catchUp), and
 	 * `scannedThrough` is the last of them (null when there was none). Events come back oldest
-	 * first, whatever the scan order.
+	 * first, whatever the scan order. Quotes are looked up after the cut, only for what leaves.
 	 */
 	private readVisible(
 		viewer: Viewer,
 		{ where, params, order, limit, count = "visible" }: EventQuery,
 	): { events: TableEvent[]; hasMore: boolean; scannedThrough: number | null } {
 		const batch = count === "scanned" ? limit : READ_BATCH;
-		const visible: TableEvent[] = [];
+		const visible: StoredEvent[] = [];
 		let scanned: number | null = null;
 		while (visible.length <= limit) {
 			const from: string = scanned === null ? "" : ` AND seq ${order === "ASC" ? ">" : "<"} ?`;
@@ -1501,7 +1531,35 @@ export class TableRoom extends DurableObject<Env> {
 		}
 		const events = visible.slice(0, limit);
 		if (order === "DESC") events.reverse();
-		return { events, hasMore: visible.length > limit, scannedThrough: scanned };
+		const quoted = this.quotedBy(events);
+		return {
+			events: events.map((event) => wireEvent(event, quoted, viewer)),
+			hasMore: visible.length > limit,
+			scannedThrough: scanned,
+		};
+	}
+
+	/**
+	 * FEED-11: the messages a batch answers, each with its newest edit, in one statement (none when
+	 * nothing answers anything). Not filtered: it only feeds wireEvent, which asks visibleTo for each
+	 * reader. The ids go as one JSON parameter, because a catch-up page can answer CATCH_UP_PAGE
+	 * messages and SQLite takes 100 parameters here (T-02.1-06-05).
+	 */
+	private quotedBy(events: readonly StoredEvent[]): QuotedMessages {
+		const seqs = new Set(events.flatMap(({ replyTo }) => (replyTo === null ? [] : [replyTo])));
+		if (seqs.size === 0) return quotedMessages([]);
+		const ids = JSON.stringify([...seqs]);
+		const rows = this.sql
+			.exec<EventRow>(
+				`SELECT ${EVENT_COLUMNS} FROM events
+				WHERE seq IN (SELECT value FROM json_each(?))
+					OR seq IN (SELECT MAX(seq) FROM events WHERE type = 'message.edited'
+						AND target_seq IN (SELECT value FROM json_each(?)) GROUP BY target_seq)`,
+				ids,
+				ids,
+			)
+			.toArray();
+		return quotedMessages(rows.map(toEvent));
 	}
 
 	/** One stored event as a command answers it to its author, through the same filter as any read. */

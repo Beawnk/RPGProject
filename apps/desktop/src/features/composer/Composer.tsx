@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { ScrollText } from "lucide-react";
 import { useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { ReplyBand } from "@/features/reply/ReplyBand";
 import { RecipientPicker } from "@/features/whisper/RecipientPicker";
 import { WhisperBlocked } from "@/features/whisper/WhisperBlocked";
 import { WhisperHint } from "@/features/whisper/WhisperHint";
@@ -22,8 +23,8 @@ const s = strings.composer;
 /**
  * The composer at the bottom of S5 (UI-SPEC "Compositor"; Phase 2.1 "Compositor da história"). The
  * GM narrates (D-09) in one block; a player writes actions and speeches, as many blocks as the
- * message needs (FEED-10), and both choose who receives it (FEED-04). Draft, counter, send and
- * retry come from useMessageSender.
+ * message needs (FEED-10), and both choose who receives it (FEED-04) and may be answering a message
+ * (FEED-11). Draft, counter, send and retry come from useMessageSender.
  */
 export function Composer({ tableId }: { tableId: string }) {
 	const myRole = useAppSelector((state) => {
@@ -63,6 +64,7 @@ export function Composer({ tableId }: { tableId: string }) {
 				void send();
 			}}
 		>
+			<ReplyBand tableId={tableId} channel="story" />
 			{myRole !== undefined && (
 				<div className="flex flex-wrap items-center gap-2">
 					{isGm ? (

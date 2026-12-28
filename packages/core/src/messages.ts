@@ -8,7 +8,7 @@ import {
 	type TextBlockType,
 } from "./blocks";
 import { clientCmdIdSchema, uuidSchema } from "./commands";
-import { tableEventSchema, type TableEvent } from "./events";
+import { tableEventSchema, type StoredEvent, type TableEvent } from "./events";
 import {
 	MAX_BLOCKS,
 	MAX_MESSAGE_CHARS,
@@ -41,9 +41,16 @@ const blocksFitTogether = (blocks: readonly Block[]): boolean =>
 export const recipientsSchema = uuidSchema.array().max(MAX_PLAYERS);
 
 /**
+ * FEED-11: the seq of the message this one answers, or null. Shape only: the room decides whether it
+ * may be answered (replyAllowed).
+ */
+const replyToSchema = z.number().int().positive().nullable();
+
+/**
  * Body of POST /api/tables/:tableId/messages, one shape per channel (any other field is
  * rejected). `to` is required on purpose (T-02-04-02): a client that forgets it is refused,
- * instead of sending a secret to the whole table. FEED-10: `blocks` is the whole message, in
+ * instead of sending a secret to the whole table. `replyTo` is required for the same reason: an
+ * answer never goes out as a common message in silence. FEED-10: `blocks` is the whole message, in
  * order. FEED-03, Phase 2 D-05: a Conversa message is one block, always `ooc`.
  */
 export const postMessageSchema = z.discriminatedUnion("channel", [
@@ -52,6 +59,7 @@ export const postMessageSchema = z.discriminatedUnion("channel", [
 			channel: z.literal("story"),
 			blocks: storyBlockSchema.array().min(1).max(MAX_BLOCKS),
 			to: recipientsSchema,
+			replyTo: replyToSchema,
 			clientCmdId: clientCmdIdSchema,
 		})
 		.strict()
@@ -61,6 +69,7 @@ export const postMessageSchema = z.discriminatedUnion("channel", [
 			channel: z.literal("conversation"),
 			blocks: conversationBlockSchema.array().length(1),
 			to: recipientsSchema,
+			replyTo: replyToSchema,
 			clientCmdId: clientCmdIdSchema,
 		})
 		.strict(),
@@ -91,11 +100,11 @@ export function channelOf(event: Pick<TableEvent, "chapterNumber">): Channel {
 
 /**
  * IN-03: whether a repeated clientCmdId is a retry of the stored message: the same blocks in the
- * same order, for the same people in any order. `stored` is the row as it was first written, so a later edit does not
- * turn a retry into another message.
+ * same order, for the same people in any order, answering the same message. `stored` is the row as
+ * it was first written, so a later edit does not turn a retry into another message.
  */
 export function isSameMessage(
-	stored: Pick<TableEvent, "type" | "blocks" | "audience">,
+	stored: Pick<StoredEvent, "type" | "blocks" | "audience" | "replyTo">,
 	input: PostMessageInput,
 ): boolean {
 	const people = (ids: readonly string[]) => JSON.stringify([...ids].sort());
@@ -103,7 +112,8 @@ export function isSameMessage(
 	return (
 		stored.type === "message" &&
 		sameBlocks(stored.blocks, input.blocks) &&
-		people(storedTo) === people(input.to)
+		people(storedTo) === people(input.to) &&
+		stored.replyTo === input.replyTo
 	);
 }
 

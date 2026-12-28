@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
 	blockSchema,
+	excerptOf,
 	isTextBlock,
 	MAX_BLOCKS,
 	MAX_MESSAGE_CHARS,
+	MAX_QUOTE_CHARS,
 	messageChars,
 	messageTextSchema,
 	replaceTexts,
@@ -44,6 +46,7 @@ describe("the blocks of an event (Phase 2.1 D-01)", () => {
 		chapterNumber: 1,
 		audience: { kind: "table" },
 		targetSeq: null,
+		reply: null,
 	});
 	const accepts = (blocks: unknown) => tableEventSchema.safeParse(event(blocks)).success;
 
@@ -114,5 +117,34 @@ describe("messageChars (Phase 2.1 D-03)", () => {
 
 	it("counts each text as the server stores it: trimmed by itself", () => {
 		expect(messageChars([" oi ", "\r\ntchau\n"])).toBe(7);
+	});
+});
+
+describe("excerptOf (FEED-11)", () => {
+	const action = (text: string): Block => ({ type: "action", text });
+
+	it("puts the blocks in one line, the speeches between quotes", () => {
+		const blocks: Block[] = [
+			action("Encosto a mão na porta."),
+			{ type: "speech", text: "Tem alguém aí?" },
+		];
+		expect(excerptOf(blocks)).toBe("Encosto a mão na porta. “Tem alguém aí?”");
+		expect(excerptOf([{ type: "ooc", text: "Oi." }])).toBe("Oi.");
+		expect(excerptOf([])).toBe("");
+	});
+
+	it("turns line breaks, tabs and runs of spaces into one space", () => {
+		expect(excerptOf([action("Aceno.\n\n\tEntro   devagar.")])).toBe("Aceno. Entro devagar.");
+	});
+
+	it("has MAX_QUOTE_CHARS characters at most, the … included", () => {
+		const whole = "a".repeat(MAX_QUOTE_CHARS);
+		expect(excerptOf([action(whole)])).toBe(whole);
+		expect(excerptOf([action(`${whole}a`)])).toBe(`${"a".repeat(MAX_QUOTE_CHARS - 1)}…`);
+	});
+
+	it("never cuts an emoji in half", () => {
+		const excerpt = excerptOf([action("😀".repeat(MAX_QUOTE_CHARS + 1))]);
+		expect(excerpt).toBe(`${"😀".repeat(MAX_QUOTE_CHARS - 1)}…`);
 	});
 });

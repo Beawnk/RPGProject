@@ -1,5 +1,5 @@
 import { z } from "./zod";
-import { MAX_BLOCKS, MAX_MESSAGE_CHARS } from "./limits";
+import { MAX_BLOCKS, MAX_MESSAGE_CHARS, MAX_QUOTE_CHARS } from "./limits";
 import { fail, ok, type Result } from "./result";
 import { countChars, normalizeText } from "./text";
 
@@ -69,4 +69,20 @@ export function sameBlocks(a: readonly Block[], b: readonly Block[]): boolean {
  */
 export function messageChars(texts: readonly string[]): number {
 	return texts.reduce((sum, text) => sum + countChars(text), 0);
+}
+
+/**
+ * FEED-11: a message in one line, as the answers to it quote it: the blocks joined by a space, line
+ * breaks as spaces, a speech between quotes. The server and the client both call this one, so a
+ * quote reads the same whoever computed it.
+ */
+export function excerptOf(blocks: readonly Block[]): string {
+	const line = blocks
+		.filter(isTextBlock)
+		.map(({ type, text }) => (type === "speech" ? `“${text}”` : text))
+		.join(" ")
+		.replace(/\s+/gu, " ");
+	const chars = Array.from(line);
+	if (chars.length <= MAX_QUOTE_CHARS) return line;
+	return `${chars.slice(0, MAX_QUOTE_CHARS - 1).join("")}…`;
 }

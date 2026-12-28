@@ -93,9 +93,12 @@ export type Version = Versions["versions"][number];
 
 export const isEdit = (event: Pick<TableEvent, "type">): boolean => event.type === "message.edited";
 
+/** What putting an edit on its message needs of both, on the wire or in the room. */
+type EditableEvent = Pick<TableEvent, "seq" | "type" | "blocks" | "createdAt" | "targetSeq">;
+
 /** The newest edit of each message, by the seq of the message. */
-function newestEdits(events: readonly TableEvent[]): Map<number, TableEvent> {
-	const newest = new Map<number, TableEvent>();
+function newestEdits<E extends EditableEvent>(events: readonly E[]): Map<number, E> {
+	const newest = new Map<number, E>();
 	for (const event of events) {
 		if (!isEdit(event) || event.targetSeq === null) continue;
 		const known = newest.get(event.targetSeq);
@@ -117,17 +120,18 @@ export function dropOldEdits(events: readonly TableEvent[]): TableEvent[] {
  * An event as it reads now. `editedAt` is when its text last changed and `latestEditSeq` the event
  * that changed it (both null: never).
  */
-export type CurrentEvent = TableEvent & {
+export type Current<E> = E & {
 	editedAt: number | null;
 	latestEditSeq: number | null;
 };
+export type CurrentEvent = Current<TableEvent>;
 
 /**
  * The events to draw: each message with the texts of its newest edit, and no edits, which are not
- * rows of the feed. Order and everything else about a message stay as they were sent. An edit with
- * another number of texts, which the server never writes, changes nothing.
+ * rows of the feed. Order and everything else about a message stay as they were sent, what it
+ * answers included. An edit with another number of texts, which the server never writes, changes nothing.
  */
-export function applyEdits(events: readonly TableEvent[]): CurrentEvent[] {
+export function applyEdits<E extends EditableEvent>(events: readonly E[]): Current<E>[] {
 	const newest = newestEdits(events);
 	return events
 		.filter((event) => !isEdit(event))

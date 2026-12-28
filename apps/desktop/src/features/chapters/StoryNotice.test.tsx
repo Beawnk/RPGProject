@@ -217,6 +217,7 @@ describe("'Pedir a próxima sessão' (FEED-06, FEED-03)", () => {
 			channel: "conversation",
 			blocks: [{ type: "ooc", text: sentence }],
 			to: [],
+			replyTo: null,
 			clientCmdId: expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/),
 		});
 		expect(store.getState().table.feed.conversation?.events).toContainEqual(event);

@@ -46,7 +46,7 @@ export interface MessageSender {
  * Draft, send and retry shared by the story's composer and the Conversa's (D-12). The draft and
  * its pending id live in the store, per table and channel. A failed send keeps both, and sending
  * the same content again reuses the clientCmdId, so the server never stores it twice; any change
- * (text, `type` or recipients) changes the signature and gets a new id, so a retry never answers
+ * (text, `type`, recipients or the message answered) changes the signature and gets a new id, so a retry never answers
  * with a message that went to other people (T-02-04-04).
  */
 export function useMessageSender({
@@ -80,7 +80,7 @@ export function useMessageSender({
 	const { draft, blocks } = box;
 	const { pending } = draft;
 	const sent = blocksToSend(blocks);
-	const content = { channel, blocks: sent, to };
+	const content = { channel, blocks: sent, to, replyTo: draft.reply?.original.seq ?? null };
 	const signature = JSON.stringify(content);
 	const refused = draft.refusedRevision !== undefined;
 	// A failure belongs to the content that failed: another mode or text starts clean. A refusal for

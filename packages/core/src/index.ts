@@ -24,5 +24,6 @@ export * from "./invite";
 export * from "./recovery";
 export * from "./messages";
 export * from "./edits";
+export * from "./replies";
 export * from "./protocol";
 export * from "./presence";
