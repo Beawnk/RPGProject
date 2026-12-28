@@ -24,6 +24,7 @@ import {
 	tableWith,
 	waitFor,
 	type RawEvent,
+	textOf,
 } from "./helpers";
 
 /** GM Bea, Ana, Bia and Caio, with Sessão 1 open. */
@@ -42,7 +43,7 @@ async function setUp() {
 type Table = Awaited<ReturnType<typeof setUp>>;
 
 const created = async (answer: Promise<Response>) => expect((await answer).status).toBe(201);
-const bodies = (events: TableEvent[]) => events.map((event) => event.body || event.type);
+const bodies = (events: TableEvent[]) => events.map((event) => textOf(event) || event.type);
 const seqs = (events: TableEvent[]) => events.map((event) => event.seq);
 
 /** What the table did while Ana was away. Returns the bodies (or types) she has to end up with. */
@@ -158,9 +159,9 @@ describe("GET /api/tables/:tableId/events (FEED-08, Phase 2 D-27)", () => {
 		await created(postEdit(bia, tableId, whisper.seq, { text: "psiu" }));
 
 		const { events } = await catchUpAll(ana, tableId, headSeq);
-		expect(events.map((event) => [event.seq, event.type, event.targetSeq, event.body])).toEqual([
+		expect(events.map((event) => [event.seq, event.type, event.targetSeq, textOf(event)])).toEqual([
 			[headSeq + 1, "message.edited", narration.seq, "Uma porta."],
-			[headSeq + 3, "ooc", null, "Volto já."],
+			[headSeq + 3, "message", null, "Volto já."],
 			[headSeq + 4, "message.edited", whisper.seq, "psiu"],
 		]);
 		expect(events[2]?.audience).toEqual({ kind: "whisper", to: [seats.ana] });

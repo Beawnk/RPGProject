@@ -38,7 +38,7 @@ export function Composer({ tableId }: { tableId: string }) {
 	const mode = useAppSelector((state) => state.composer.modeByTable[tableId] ?? "action");
 
 	const type: MessageType = isGm ? "narration" : mode;
-	const sender = useMessageSender({ tableId, channel: "story", body: { type } });
+	const sender = useMessageSender({ tableId, channel: "story", type });
 	const { text, setText, sendState, error, canSend, send, counter, connected, opening } = sender;
 	const { boxRef, onKeyDown, destination } = sender;
 	const whispering = destination.kind !== "table";

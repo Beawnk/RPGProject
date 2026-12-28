@@ -1,4 +1,4 @@
-import { editRefusal, type CurrentEvent } from "@rpg/core";
+import { editRefusal, textsOf, type CurrentEvent } from "@rpg/core";
 import { EditButton } from "@/features/edit/EditButton";
 import { useAppSelector } from "@/store/hooks";
 import { CopyTextButton } from "./CopyTextButton";
@@ -16,7 +16,7 @@ export function MessageActions({ event }: { event: CurrentEvent }) {
 	if (refusal !== null) return null;
 	return (
 		<div className="relative ml-auto flex items-center">
-			<CopyTextButton text={event.body} />
+			<CopyTextButton text={textsOf(event.blocks).join("\n\n")} />
 			<EditButton event={event} />
 		</div>
 	);

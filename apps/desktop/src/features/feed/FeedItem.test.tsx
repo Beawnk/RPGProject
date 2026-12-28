@@ -4,10 +4,10 @@ import type { ReactElement } from "react";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { FeedItem } from "./FeedItem";
-import { makeCurrentEvent } from "@/test/fixtures";
+import { makeCurrentEvent, type EventInput } from "@/test/fixtures";
 import { makeStore } from "@/store/store";
 
-function event(type: CurrentEvent["type"], body: string, seatId = "p1"): CurrentEvent {
+function event(type: EventInput["type"], body: string, seatId = "p1"): CurrentEvent {
 	return makeCurrentEvent({ seq: 7, type, seatId, body });
 }
 

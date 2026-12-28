@@ -31,6 +31,7 @@ import {
 	tableWith,
 	waitFor,
 	type CreatedDevice,
+	textOf,
 } from "./helpers";
 
 /** GM Bea, Ana, Bia and Caio, with Sessão 1 open. */
@@ -68,7 +69,7 @@ function rowsAbout(tableId: string, seq: number): Promise<Record<string, unknown
 async function editMany(tableId: string, { deviceId }: CreatedDevice, seqs: number[], text = "v") {
 	const room = env.TABLE_ROOM.getByName(tableId);
 	for (const [i, seq] of seqs.entries()) {
-		const raw = { text: `${text}${i + 1}`, clientCmdId: cmdId() };
+		const raw = { texts: [`${text}${i + 1}`], clientCmdId: cmdId() };
 		const result = await room.editMessage(deviceId, seq, raw, Date.now());
 		expect(result.ok).toBe(true);
 	}
@@ -83,7 +84,7 @@ async function chapterPage(token: string, tableId: string, query = "", number = 
 const isEdit = (event: TableEvent) => event.type === "message.edited";
 const rows = (page: FeedPage | undefined) => (page?.events ?? []).filter((e) => !isEdit(e));
 const edits = (page: FeedPage | undefined) => (page?.events ?? []).filter(isEdit);
-const texts = (page: FeedPage | undefined) => applyEdits(page?.events ?? []).map((e) => e.body);
+const texts = (page: FeedPage | undefined) => applyEdits(page?.events ?? []).map(textOf);
 const seqs = (events: TableEvent[]) => events.map((event) => event.seq);
 
 describe("POST /messages/:seq/edits (FEED-05, Phase 2 D-09 to D-12)", () => {
@@ -98,14 +99,18 @@ describe("POST /messages/:seq/edits (FEED-05, Phase 2 D-09 to D-12)", () => {
 			...original,
 			seq: original.seq + 1,
 			type: "message.edited",
-			body: "Abro a porta.\nDevagar.",
+			blocks: [{ type: "action", text: "Abro a porta.\nDevagar." }],
 			createdAt: expect.any(Number) as number,
 			targetSeq: original.seq,
 		});
 		const after = await rowsAbout(tableId, original.seq);
 		expect(after).toHaveLength(2);
 		expect(after[0]).toEqual(before);
-		expect(after[0]).toMatchObject({ body: "Abro a prota.", type: "action", target_seq: null });
+		expect(after[0]).toMatchObject({
+			type: "message",
+			blocks: JSON.stringify([{ type: "action", text: "Abro a prota." }]),
+			target_seq: null,
+		});
 	});
 
 	it("the author changes narration, speech and the Conversa, more than once", async () => {
@@ -235,12 +240,13 @@ describe("POST /messages/:seq/edits (FEED-05, Phase 2 D-09 to D-12)", () => {
 		expect(await rowsAbout(tableId, second.seq)).toHaveLength(1);
 	});
 
-	it("takes only the text: any other field is refused (T-02-10-01)", async () => {
+	it("takes only the texts: any other field is refused (T-02-10-01)", async () => {
 		const { ana, tableId } = await setUp();
 		const { seq } = await action(ana.token, tableId);
 		for (const extra of [
 			{ to: [] },
 			{ type: "speech" },
+			{ blocks: [{ type: "speech", text: "Oi" }] },
 			{ channel: "story" },
 			{ audience: "table" },
 		]) {
@@ -257,7 +263,7 @@ describe("POST /messages/:seq/edits (FEED-05, Phase 2 D-09 to D-12)", () => {
 		const { ana, tableId } = await setUp();
 		const { seq } = await action(ana.token, tableId);
 		const edit = (text: string) => postEdit(ana.token, tableId, seq, { text });
-		expect((await eventOf(edit("a".repeat(8000)))).body).toHaveLength(8000);
+		expect(textOf(await eventOf(edit("a".repeat(8000))))).toHaveLength(8000);
 		for (const text of ["a".repeat(8001), "", " \n ", "\u200B"]) {
 			await expectError(edit(text), 400, "invalid_input");
 		}
@@ -421,9 +427,9 @@ describe("GET /messages/:seq/versions (FEED-05, Phase 2 D-10)", () => {
 		const third = await eventOf(postEdit(ana.token, tableId, original.seq, { text: "Três." }));
 		for (const { token } of [gm, ana, bia]) {
 			expect(await versionsOf(token, tableId, original.seq)).toEqual(
-				[original, second, third].map(({ seq, body, createdAt }) => ({
+				[original, second, third].map(({ seq, blocks, createdAt }) => ({
 					seq,
-					text: body,
+					blocks,
 					createdAt,
 				})),
 			);
@@ -433,7 +439,9 @@ describe("GET /messages/:seq/versions (FEED-05, Phase 2 D-10)", () => {
 	it("a message never edited has one", async () => {
 		const { gm, ana, tableId } = await setUp();
 		const { seq, createdAt } = await eventOf(postConversation(ana.token, tableId, { text: "Oi" }));
-		expect(await versionsOf(gm.token, tableId, seq)).toEqual([{ seq, text: "Oi", createdAt }]);
+		expect(await versionsOf(gm.token, tableId, seq)).toEqual([
+			{ seq, blocks: [{ type: "ooc", text: "Oi" }], createdAt },
+		]);
 	});
 
 	it("still opens with the session closed, because it only reads", async () => {
@@ -441,7 +449,7 @@ describe("GET /messages/:seq/versions (FEED-05, Phase 2 D-10)", () => {
 		const { seq } = await action(ana.token, tableId, "Um.");
 		await eventOf(postEdit(ana.token, tableId, seq, { text: "Dois." }));
 		expect((await changeChapter(gm.token, tableId, 1, "close")).status).toBe(200);
-		const texts = (await versionsOf(bia.token, tableId, seq)).map((version) => version.text);
+		const texts = (await versionsOf(bia.token, tableId, seq)).map(textOf);
 		expect(texts).toEqual(["Um.", "Dois."]);
 	});
 
@@ -455,7 +463,7 @@ describe("GET /messages/:seq/versions (FEED-05, Phase 2 D-10)", () => {
 		const edit = await eventOf(postEdit(ana.token, tableId, edited.seq, { text: "psiu" }));
 
 		for (const { token } of [gm, ana, bia]) {
-			const texts = (await versionsOf(token, tableId, edited.seq)).map((version) => version.text);
+			const texts = (await versionsOf(token, tableId, edited.seq)).map(textOf);
 			expect(texts).toEqual(["pssiu", "psiu"]);
 		}
 		/** All a client can tell answers apart by. */
@@ -495,9 +503,9 @@ describe("GET /messages/:seq/versions (FEED-05, Phase 2 D-10)", () => {
 		await editMany(tableId, ana, Array<number>(MAX_VERSIONS + 5).fill(seq));
 		const versions = await versionsOf(gm.token, tableId, seq);
 		expect(versions).toHaveLength(MAX_VERSIONS);
-		expect(versions[0]).toMatchObject({ seq, text: "original" });
-		expect(versions[1]!.text).toBe("v7");
-		expect(versions.at(-1)!.text).toBe(`v${MAX_VERSIONS + 5}`);
+		expect(versions[0]).toMatchObject({ seq, blocks: [{ text: "original" }] });
+		expect(textOf(versions[1]!)).toBe("v7");
+		expect(textOf(versions.at(-1)!)).toBe(`v${MAX_VERSIONS + 5}`);
 		// The ones left out are still stored.
 		expect(await rowsAbout(tableId, seq)).toHaveLength(MAX_VERSIONS + 6);
 	});

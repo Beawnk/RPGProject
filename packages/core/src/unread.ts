@@ -38,7 +38,7 @@ export function countUnread(
 ): number {
 	return events.filter(
 		(event) =>
-			event.type === "ooc" &&
+			event.type === "message" &&
 			event.chapterNumber === null &&
 			event.seq > cursor &&
 			event.seatId !== viewerId,

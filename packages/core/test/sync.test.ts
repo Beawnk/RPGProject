@@ -32,9 +32,9 @@ import {
 function event(seq: number, chapterNumber: number | null = 1, type?: TableEvent["type"]) {
 	return {
 		seq,
-		type: type ?? (chapterNumber === null ? "member.joined" : "narration"),
+		type: type ?? (chapterNumber === null ? "member.joined" : "message"),
 		seatId: "gm",
-		body: `e${seq}`,
+		blocks: [{ type: "narration", text: `e${seq}` }],
 		createdAt: 1000 + seq,
 		chapterNumber,
 		audience: { kind: "table" },
@@ -826,7 +826,7 @@ describe("older pages of the Conversa (FEED-03, Phase 2 D-13)", () => {
 /** The edit `seq` of the message `target`, in the same chapter as the message. */
 function edit(seq: number, target: number, chapterNumber: number | null = 1): TableEvent {
 	const type = "message.edited" as const;
-	return { ...event(seq, chapterNumber), type, targetSeq: target, body: `novo ${seq}` };
+	return { ...event(seq, chapterNumber), type, targetSeq: target };
 }
 
 describe("edits (FEED-05)", () => {

@@ -1,45 +1,53 @@
 import { z } from "./zod";
+import { blocksSchema, isTextBlock, messageTextSchema, replaceTexts, textsOf } from "./blocks";
 import type { Chapter } from "./chapters";
 import { clientCmdIdSchema } from "./commands";
 import type { ErrorCode } from "./errors";
 import type { EventType, TableEvent } from "./events";
-import { MAX_VERSIONS } from "./limits";
-import { messageTextSchema } from "./messages";
+import { MAX_BLOCKS, MAX_VERSIONS } from "./limits";
+import { withinMessageLimit } from "./messages";
 
 /**
  * Body of POST /api/tables/:tableId/messages/:seq/edits (FEED-05, Phase 2 D-12): only the new
- * text. Strict, because who reads the message, its type and its chapter are copied from the
- * original by the room; a client that sends any of them is refused (T-02-10-01).
+ * texts, one per text block, in order (Phase 2.1 D-05). Strict, because who reads the message, the
+ * types of its blocks and its chapter are copied from the original by the room; a client that sends
+ * any of them is refused (T-02-10-01). The room also checks the number of texts.
  */
 export const editMessageSchema = z
-	.object({ text: messageTextSchema, clientCmdId: clientCmdIdSchema })
+	.object({
+		texts: messageTextSchema.array().min(1).max(MAX_BLOCKS).refine(withinMessageLimit),
+		clientCmdId: clientCmdIdSchema,
+	})
 	.strict();
 
 export type EditMessageInput = z.infer<typeof editMessageSchema>;
 
 /**
  * Phase 2 D-09: what its author may edit. A closed list, so a new event type cannot be edited
- * until somebody adds it here. Rolls must never be added (FEED-05).
+ * until somebody adds it here. Inside a message only the text blocks change (isTextBlock): a roll
+ * must never be one of them (FEED-05).
  */
-export const EDITABLE_TYPES: readonly EventType[] = ["narration", "action", "speech", "ooc"];
+export const EDITABLE_TYPES: readonly EventType[] = ["message"];
 
 export type EditRefusal = Extract<ErrorCode, "invalid_input" | "not_author" | "chapter_closed">;
 
 /**
  * Why a seat cannot edit an event, or null when it can (Phase 2 D-09, D-11): only the author, at
- * any time, while its session is open. The Conversa has no session, so it never closes. The room
- * decides with this, and the screen uses the same rule to offer the button.
+ * any time, while its session is open. The Conversa has no session, so it never closes. A
+ * message with no text block has nothing to edit. The room decides with this, and the screen uses
+ * the same rule to offer the button.
  */
 export function editRefusal({
 	original,
 	seatId,
 	chapters,
 }: {
-	original: Pick<TableEvent, "type" | "seatId" | "chapterNumber">;
+	original: Pick<TableEvent, "type" | "blocks" | "seatId" | "chapterNumber">;
 	seatId: string;
 	chapters: readonly Pick<Chapter, "number" | "closedAt">[];
 }): EditRefusal | null {
 	if (!EDITABLE_TYPES.includes(original.type)) return "invalid_input";
+	if (!original.blocks.some(isTextBlock)) return "invalid_input";
 	if (original.seatId !== seatId) return "not_author";
 	if (original.chapterNumber === null) return null;
 	const chapter = chapters.find((item) => item.number === original.chapterNumber);
@@ -47,30 +55,32 @@ export function editRefusal({
 }
 
 /**
- * Whether a repeated clientCmdId is a retry of the stored edit: same message and same text. The
+ * Whether a repeated clientCmdId is a retry of the stored edit: same message and same texts. The
  * same rule as isSameMessage (IN-03), so an id used by a message is never taken for an edit.
  */
 export function isSameEdit(
-	stored: Pick<TableEvent, "type" | "body" | "targetSeq">,
-	edit: { targetSeq: number; text: string },
+	stored: Pick<TableEvent, "type" | "blocks" | "targetSeq">,
+	edit: { targetSeq: number; texts: readonly string[] },
 ): boolean {
+	const texts = textsOf(stored.blocks);
 	return (
 		stored.type === "message.edited" &&
 		stored.targetSeq === edit.targetSeq &&
-		stored.body === edit.text
+		texts.length === edit.texts.length &&
+		texts.every((text, i) => text === edit.texts[i])
 	);
 }
 
 /**
  * Answer of GET /api/tables/:tableId/messages/:seq/versions (FEED-05, Phase 2 D-10): what the
- * message said, oldest first. The first one is always the original; `seq` is the event that wrote
- * each text.
+ * message said, oldest first. The first one is always the original. Each one is the whole message
+ * (Phase 2.1 D-05), and `seq` is the event that wrote it.
  */
 export const versionsSchema = z.object({
 	versions: z
 		.object({
 			seq: z.number().int().positive(),
-			text: z.string(),
+			blocks: blocksSchema,
 			createdAt: z.number().int(),
 		})
 		.array()
@@ -113,8 +123,9 @@ export type CurrentEvent = TableEvent & {
 };
 
 /**
- * The events to draw: each message with the text of its newest edit, and no edits, which are not
- * rows of the feed. Order and everything else about a message stay as they were sent.
+ * The events to draw: each message with the texts of its newest edit, and no edits, which are not
+ * rows of the feed. Order and everything else about a message stay as they were sent. An edit with
+ * another number of texts, which the server never writes, changes nothing.
  */
 export function applyEdits(events: readonly TableEvent[]): CurrentEvent[] {
 	const newest = newestEdits(events);
@@ -122,8 +133,13 @@ export function applyEdits(events: readonly TableEvent[]): CurrentEvent[] {
 		.filter((event) => !isEdit(event))
 		.map((event) => {
 			const edit = newest.get(event.seq);
-			return edit
-				? { ...event, body: edit.body, editedAt: edit.createdAt, latestEditSeq: edit.seq }
-				: { ...event, editedAt: null, latestEditSeq: null };
+			const edited = edit ? replaceTexts(event.blocks, textsOf(edit.blocks)) : null;
+			if (!edit || !edited?.ok) return { ...event, editedAt: null, latestEditSeq: null };
+			return {
+				...event,
+				blocks: edited.value,
+				editedAt: edit.createdAt,
+				latestEditSeq: edit.seq,
+			};
 		});
 }

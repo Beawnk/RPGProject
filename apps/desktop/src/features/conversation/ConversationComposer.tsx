@@ -16,16 +16,13 @@ import { strings } from "@/strings";
 
 const s = strings.conversation;
 
-/** A Conversa message has no type: it is its text and who receives it. */
-const BODY = {};
-
 /**
  * UI-SPEC "Compositor da Conversa": one box (1 to 6 lines) and a secondary icon button, since the
  * story's "Enviar" is the main action of the screen. Same "Para:" (D-07) and same sending rules
  * as the story, and it works with or without an open session (D-08).
  */
 export function ConversationComposer({ tableId }: { tableId: string }) {
-	const sender = useMessageSender({ tableId, channel: "conversation", body: BODY });
+	const sender = useMessageSender({ tableId, channel: "conversation", type: "ooc" });
 	const { text, setText, sendState, error, canSend, send, counter, connected, opening } = sender;
 	const { boxRef, onKeyDown, destination } = sender;
 	const whispering = destination.kind !== "table";

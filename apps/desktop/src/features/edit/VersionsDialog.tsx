@@ -1,5 +1,4 @@
 import type { Channel, Version } from "@rpg/core";
-import { cn } from "cn";
 import { RefreshCw, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +12,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { BlockList } from "@/features/feed/BlockList";
 import { formatFullDateTime } from "@/lib/format";
 import { getVersions } from "@/services/api";
 import { strings } from "@/strings";
@@ -160,15 +160,7 @@ function VersionList({ tableId, seq, channel, latestEditSeq }: VersionsProps) {
 						<h3 className="text-sm font-semibold">
 							{versionLabel(index, versions.length, version.createdAt)}
 						</h3>
-						{/* A text node, never HTML, like the message itself (D-10). */}
-						<p
-							className={cn(
-								"whitespace-pre-wrap wrap-anywhere",
-								channel === "story" ? "text-base" : "text-sm",
-							)}
-						>
-							{version.text}
-						</p>
+						<BlockList blocks={version.blocks} size={channel} />
 					</article>
 				</Fragment>
 			))}

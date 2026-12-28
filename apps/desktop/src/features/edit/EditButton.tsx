@@ -1,4 +1,4 @@
-import type { CurrentEvent } from "@rpg/core";
+import { textsOf, type CurrentEvent } from "@rpg/core";
 import { cn } from "cn";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,8 @@ export function EditButton({ event }: { event: CurrentEvent }) {
 		}
 		// The box takes the focus from here (EditBox); not every browser focuses a clicked button.
 		button.focus();
-		dispatch(editStarted({ tableId: tableId!, seq: event.seq, text: event.body }));
+		const text = textsOf(event.blocks).join("\n\n");
+		dispatch(editStarted({ tableId: tableId!, seq: event.seq, text }));
 	}
 
 	return (

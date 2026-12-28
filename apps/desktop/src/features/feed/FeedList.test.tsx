@@ -22,6 +22,7 @@ import {
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
+	type EventInput,
 } from "@/test/fixtures";
 import { fakeListLayout, ROW, SKELETON, VIEWPORT } from "@/test/listLayout";
 
@@ -44,7 +45,7 @@ const seats: Seat[] = [
 const today = new Date();
 const T0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
 
-function event(seq: number, type: TableEvent["type"], seatId: string): TableEvent {
+function event(seq: number, type: EventInput["type"], seatId: string): TableEvent {
 	const tableLevel = type === "table.created" || type === "member.joined";
 	return makeEvent({
 		seq,

@@ -32,8 +32,6 @@ export type FeedRow =
  */
 export type RowsView = { view: "all" } | { view: "story"; viewer: Viewer } | { view: "whispers" };
 
-const STORY_TYPES: ReadonlySet<TableEvent["type"]> = new Set(["narration", "action", "speech"]);
-
 /**
  * Rows of one session's window, oldest first (Phase 2 D-13: one chat per session). When nothing
  * comes before the window the first row is the session's start line; its time comes from the
@@ -130,16 +128,18 @@ export function countUnseenWhispers(
 	).length;
 }
 
-/** True once the session has any narration, action or speech (otherwise its empty state shows). */
+/** True once somebody wrote in the session (otherwise its empty state shows). */
 export function hasStoryMessages(story: Pick<FeedPage, "events" | "hasMoreBefore">): boolean {
-	return story.hasMoreBefore || story.events.some((event) => STORY_TYPES.has(event.type));
+	return story.hasMoreBefore || story.events.some((event) => event.type === "message");
 }
 
 /** True once somebody wrote in the Conversa (the table's own lines do not count). */
 export function hasConversationMessages(
 	conversation: Pick<FeedPage, "events" | "hasMoreBefore">,
 ): boolean {
-	return conversation.hasMoreBefore || conversation.events.some((event) => event.type === "ooc");
+	return (
+		conversation.hasMoreBefore || conversation.events.some((event) => event.type === "message")
+	);
 }
 
 /** The author of a row (null for any other row): own rows always scroll to the end. */

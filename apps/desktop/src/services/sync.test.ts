@@ -25,6 +25,8 @@ import {
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
+	textOf,
+	type EventInput,
 } from "@/test/fixtures";
 import { AWAY_SEATS, fakeRoom, playBefore, playWhileAway, type Push } from "@/test/fakeRoom";
 import { buildFeedRows } from "@/features/feed/rows";
@@ -41,7 +43,7 @@ const catchUpMock = vi.mocked(catchUp);
 
 const A = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 
-const event = (seq: number, overrides: Partial<TableEvent> = {}) =>
+const event = (seq: number, overrides: EventInput = {}) =>
 	makeEvent({ seq, body: `#${seq}`, createdAt: seq, ...overrides });
 const pageOf = (events: TableEvent[], overrides: Partial<CatchUpPage> = {}) =>
 	makeCatchUpPage({ events, ...overrides });
@@ -327,7 +329,7 @@ describe("the one who dropped ends like the one who did not (FEED-08 backstop, P
 		}
 		// And it is what the table says now, not two clients wrong in the same way.
 		const bodies = drawnRows(store).map((rows) =>
-			rows.flatMap((row) => (row.kind === "event" && row.event.body ? [row.event.body] : [])),
+			rows.flatMap((row) => (row.kind === "event" && textOf(row.event) ? [textOf(row.event)] : [])),
 		);
 		const whisper = scenario.viewer === "gm" ? ["psiu!"] : [];
 		expect(bodies).toEqual([

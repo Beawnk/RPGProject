@@ -215,7 +215,7 @@ describe("'Pedir a próxima sessão' (FEED-06, FEED-03)", () => {
 		push(store, closed, 6);
 		expect(postMessageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, {
 			channel: "conversation",
-			text: sentence,
+			blocks: [{ type: "ooc", text: sentence }],
 			to: [],
 			clientCmdId: expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/),
 		});

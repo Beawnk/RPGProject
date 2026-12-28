@@ -45,6 +45,7 @@ import {
 	visibleEvents,
 	waitFor,
 	type CreatedDevice,
+	textOf,
 } from "./helpers";
 
 /** The table ids GET /api/me/tables lists for a device. */
@@ -104,7 +105,7 @@ describe("a code from the GM gives a player their seat back (ACCS-05, Phase 2 D-
 		const after = await snapshotOf(fresh.token, tableId);
 		expect(after.mySeatId).toBe(anaSeat);
 		expect(after.story).toEqual(before.story);
-		const bodies = visibleEvents(after).map((event) => event.body);
+		const bodies = visibleEvents(after).map(textOf);
 		expect(bodies).toEqual(expect.arrayContaining(["Abro a porta.", "Só você viu.", "Oi"]));
 		expect(after.conversationCursor).toBe(read.seq);
 		// Nobody was added, and everybody can see that the seat moved (Phase 2 D-34).
@@ -115,7 +116,7 @@ describe("a code from the GM gives a player their seat back (ACCS-05, Phase 2 D-
 			expect((await snapshotOf(token, tableId)).conversation.events.at(-1)).toMatchObject({
 				type: "seat.recovered",
 				seatId: anaSeat,
-				body: "",
+				blocks: [],
 				chapterNumber: null,
 				audience: { kind: "table" },
 			});
@@ -253,7 +254,7 @@ describe("a device that already had a newer seat at the table (Phase 2 D-23)", (
 			displayName: "Ana nova",
 			status: "inactive",
 		});
-		expect(visibleEvents(view).find((event) => event.body === "Sou eu de novo")).toMatchObject({
+		expect(visibleEvents(view).find((event) => textOf(event) === "Sou eu de novo")).toMatchObject({
 			seatId: secondSeat,
 		});
 		// The recovered seat goes on from its own cursor, never from the other seat's.

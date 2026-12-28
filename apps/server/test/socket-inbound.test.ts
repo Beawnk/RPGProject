@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import type { TableRoom } from "../src/rooms/TableRoom";
-import { cmdId, connect, seatIdOf, snapshotOf, tableWith, waitFor, type Client } from "./helpers";
+import {
+	connect,
+	seatIdOf,
+	snapshotOf,
+	tableWith,
+	waitFor,
+	type Client,
+	storyMessage,
+} from "./helpers";
 
 /** The close frame the room sends, once it arrives. */
 function closeOf({ ws }: Client): { current: CloseEvent | null } {
@@ -37,13 +45,7 @@ async function threePongs(client: Client): Promise<void> {
 }
 
 describe("frames from a client (IN-03, Phase 2 D-28)", () => {
-	const command = JSON.stringify({
-		channel: "story",
-		type: "narration",
-		text: "pelo socket",
-		to: [],
-		clientCmdId: cmdId(),
-	});
+	const command = JSON.stringify(storyMessage("narration", "pelo socket"));
 	const FRAMES: [string, string | ArrayBuffer][] = [
 		["text", "hello"],
 		["a JSON command", command],

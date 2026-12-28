@@ -69,7 +69,7 @@ describe("ConversationComposer (UI-SPEC Compositor da Conversa)", () => {
 
 		expect(postMessageMock).toHaveBeenCalledWith(TABLE_ID, {
 			channel: "conversation",
-			text: "Oi, gente",
+			blocks: [{ type: "ooc", text: "Oi, gente" }],
 			to: [],
 			clientCmdId: expect.any(String),
 		});

@@ -497,7 +497,7 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		stubNarrowWindow();
 		const talk = makeEvent({ seq: 4, type: "ooc", body: "Já vlto.", chapterNumber: null });
 		const events = [talk, makeEdit(5, talk, "Já volto.")];
-		const versions = events.map(({ seq, body, createdAt }) => ({ seq, text: body, createdAt }));
+		const versions = events.map(({ seq, blocks, createdAt }) => ({ seq, blocks, createdAt }));
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
 			const url = input instanceof Request ? input.url : String(input);
 			if (url.endsWith("/messages/4/versions")) return Response.json({ versions });

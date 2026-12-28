@@ -1,4 +1,5 @@
 import { z } from "./zod";
+import { blocksSchema } from "./blocks";
 import { chapterListSchema } from "./chapters";
 import { UNREAD_CAP } from "./limits";
 import { seatListSchema } from "./seats";
@@ -10,18 +11,16 @@ export const eventTypeSchema = z.enum([
 	// ACCS-05, Phase 2 D-34: a recovery code took this seat to another device. A line of the
 	// Conversa for everybody, so a move is never silent. It says nothing about the devices.
 	"seat.recovered",
-	"narration",
-	"action",
-	"speech",
-	// FEED-03, Phase 2 D-05: a message of the Conversa, outside the story. Never has a chapter.
-	"ooc",
+	// FEED-10, Phase 2.1 D-01: what somebody wrote, in the story or (with no chapter) in the
+	// Conversa. One event and one seq, however many `blocks` it has, so nothing lands inside it.
+	"message",
 	// FEED-06: chapter lifecycle. chapter.opened stays in the log (history, idempotency) but is
 	// never a feed row; closed and reopened are drawn as system lines at their seq.
 	"chapter.opened",
 	"chapter.closed",
 	"chapter.reopened",
-	// FEED-05, Phase 2 D-12: the new text (`body`) of the message in `targetSeq`. The original
-	// stays as it was written; applyEdits (edits.ts) puts the two together.
+	// FEED-05, Phase 2 D-12: the new texts (`blocks`, the text ones only) of the message in
+	// `targetSeq`. The original stays as it was written; applyEdits (edits.ts) puts them together.
 	"message.edited",
 ]);
 
@@ -30,7 +29,8 @@ export const tableEventSchema = z.object({
 	seq: z.number().int().positive(),
 	type: eventTypeSchema,
 	seatId: z.string(),
-	body: z.string(),
+	/** What was written, in order; [] for the lines of the system, which have no text. */
+	blocks: blocksSchema,
 	createdAt: z.number().int(),
 	/** The chapter the event belongs to; null for table-level (system) events. */
 	chapterNumber: z.number().int().positive().nullable(),

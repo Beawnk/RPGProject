@@ -9,7 +9,14 @@ import {
 	type TableEvent,
 	type Viewer,
 } from "@rpg/core";
-import { makeCatchUpPage, makeChapter, makeEvent, makeSeatList, makeSnapshot } from "./fixtures";
+import {
+	makeCatchUpPage,
+	makeChapter,
+	makeEvent,
+	makeSeatList,
+	makeSnapshot,
+	type EventInput,
+} from "./fixtures";
 
 /** What a socket gets when something is written, in the order the room sends it. */
 export type Push = Extract<ServerMessage, { type: "events" | "chapters" }>;
@@ -42,18 +49,18 @@ export function fakeRoom({
 		const seen = visible(events);
 		if (seen.length > 0) pushes.push({ v: 2, type: "events", events: seen });
 	}
-	function append(event: Partial<TableEvent>): TableEvent {
+	function append(event: EventInput): TableEvent {
 		const seq = headSeq() + 1;
 		const written = makeEvent({ seq, chapterNumber: null, createdAt: Date.now(), ...event });
 		log.push(written);
 		return written;
 	}
 	/** Changes the sessions; the lines it wrote come after the list. */
-	function changeChapters(items: Chapter[], lines: Partial<TableEvent>[]): void {
+	function changeChapters(items: Chapter[], lines: EventInput[]): void {
 		chapters = items;
 		revision += 1;
 		push(
-			lines.map((line) => append({ body: "", ...line })),
+			lines.map((line) => append(line)),
 			true,
 		);
 	}
@@ -67,7 +74,7 @@ export function fakeRoom({
 		pushes,
 		headSeq,
 		/** A message, in the open session unless told otherwise. */
-		say(event: Partial<TableEvent>): TableEvent {
+		say(event: EventInput): TableEvent {
 			const written = append({ chapterNumber: last().number, ...event });
 			push([written]);
 			return written;

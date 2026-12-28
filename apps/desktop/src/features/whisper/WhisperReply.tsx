@@ -1,4 +1,4 @@
-import { openChapterOf, type Channel, type TableEvent } from "@rpg/core";
+import { channelOf, openChapterOf, type TableEvent } from "@rpg/core";
 import { Reply } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { COMPOSER_IDS } from "@/features/composer/ids";
@@ -17,7 +17,7 @@ import { replyRecipients } from "./labels";
 export function WhisperReply({ event }: { event: TableEvent }) {
 	const dispatch = useAppDispatch();
 	const { tableId, seats, mySeatId, feed } = useAppSelector((state) => state.table);
-	const channel: Channel = event.type === "ooc" ? "conversation" : "story";
+	const channel = channelOf(event);
 	const to = replyRecipients(event, seats, mySeatId);
 	const open = openChapterOf(feed.chapters);
 	const canWrite =

@@ -18,9 +18,9 @@ import {
 function talk(seq: number, overrides: Partial<TableEvent> = {}): TableEvent {
 	return {
 		seq,
-		type: "ooc",
+		type: "message",
 		seatId: "gm",
-		body: `e${seq}`,
+		blocks: [{ type: "ooc", text: `e${seq}` }],
 		createdAt: seq,
 		chapterNumber: null,
 		audience: { kind: "table" },
@@ -54,7 +54,7 @@ describe("countUnread (FEED-03, Phase 2 D-29)", () => {
 			talk(1, { seatId: "ana" }),
 			talk(2, { type: "member.joined" }),
 			talk(3, { type: "message.edited", targetSeq: 1 }),
-			talk(4, { type: "narration", chapterNumber: 1 }),
+			talk(4, { chapterNumber: 1 }),
 		];
 		expect(countUnread(events, 0, "ana")).toBe(0);
 		expect(countUnread([...events, talk(5)], 0, "ana")).toBe(1);

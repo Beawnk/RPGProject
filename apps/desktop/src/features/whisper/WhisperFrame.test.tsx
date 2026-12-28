@@ -1,6 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { applyEdits, type Channel, type Chapter, type Seat, type TableEvent } from "@rpg/core";
+import {
+	applyEdits,
+	channelOf,
+	type Channel,
+	type Chapter,
+	type Seat,
+	type TableEvent,
+} from "@rpg/core";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -20,6 +27,7 @@ import {
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
+	type EventInput,
 } from "@/test/fixtures";
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
@@ -29,7 +37,7 @@ const seats: Seat[] = [
 	makeSeat({ id: "bia", role: "player", displayName: "Bia" }),
 ];
 
-function whisper(overrides: Partial<TableEvent> = {}): TableEvent {
+function whisper(overrides: EventInput = {}): TableEvent {
 	return makeEvent({
 		type: "narration",
 		seatId: "gm",
@@ -51,7 +59,7 @@ function show(event: TableEvent, mySeatId: string) {
 		),
 	);
 	const authorName = seats.find((seat) => seat.id === event.seatId)!.displayName;
-	const Item = event.type === "ooc" ? ConversationItem : FeedItem;
+	const Item = channelOf(event) === "conversation" ? ConversationItem : FeedItem;
 	return render(
 		<Provider store={store}>
 			<Item event={applyEdits([event])[0]!} authorName={authorName} />

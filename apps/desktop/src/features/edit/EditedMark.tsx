@@ -1,4 +1,4 @@
-import type { CurrentEvent } from "@rpg/core";
+import { channelOf, type CurrentEvent } from "@rpg/core";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -19,7 +19,7 @@ const s = strings.edit;
 export function EditedMark({ event }: { event: CurrentEvent }) {
 	const tableId = useAppSelector((state) => state.table.tableId);
 	const [open, setOpen] = useState(false);
-	const { seq, type, editedAt, latestEditSeq } = event;
+	const { seq, editedAt, latestEditSeq } = event;
 	if (editedAt === null || latestEditSeq === null) return null;
 	return (
 		<>
@@ -45,7 +45,7 @@ export function EditedMark({ event }: { event: CurrentEvent }) {
 				<VersionsDialog
 					tableId={tableId}
 					seq={seq}
-					channel={type === "ooc" ? "conversation" : "story"}
+					channel={channelOf(event)}
 					latestEditSeq={latestEditSeq}
 					open={open}
 					onOpenChange={setOpen}

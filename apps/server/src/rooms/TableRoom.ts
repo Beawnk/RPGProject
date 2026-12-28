@@ -9,7 +9,7 @@ import {
 	SEAT_MOVED_CLOSE,
 	UNREAD_CAP,
 	WS_TICKET_TTL_MS,
-	actionForMessageType,
+	actionForBlock,
 	can,
 	canReopen,
 	currentChapter,
@@ -23,7 +23,6 @@ import {
 	fail,
 	nextSweepAt,
 	postMessageSchema,
-	postedEventType,
 	randomBase64Url,
 	readCursorSchema,
 	recoveryStatus,
@@ -31,12 +30,16 @@ import {
 	inviteStatus,
 	isSameEdit,
 	isSameMessage,
+	isTextBlock,
 	mergeEvents,
 	ok,
+	replaceTexts,
+	textsOf,
 	validateRecipients,
 	visibleTo,
 	type ActiveInvite,
 	type Audience,
+	type Block,
 	type CatchUpPage,
 	type Channel,
 	type Chapter,
@@ -90,7 +93,8 @@ type EventRow = {
 	seq: number;
 	type: string;
 	seat_id: string;
-	body: string;
+	/** JSON array of blocks (v5); null for a line of the system. */
+	blocks: string | null;
 	created_at: number;
 	chapter_number: number | null;
 	audience: string;
@@ -135,7 +139,7 @@ export type RedeemOutcome = JoinOutcome & { movedFromDeviceId: string | null };
 export type SocketAttachment = { seatId: string; connectedAt: number };
 
 const EVENT_COLUMNS =
-	"seq, type, seat_id, body, created_at, chapter_number, audience, recipients, target_seq";
+	"seq, type, seat_id, blocks, created_at, chapter_number, audience, recipients, target_seq";
 
 /** Rows readVisible scans per statement while it looks for visible ones. */
 const READ_BATCH = 200;
@@ -191,11 +195,12 @@ const toAudience = (row: EventRow): Audience =>
 		? { kind: "table" }
 		: { kind: "whisper", to: JSON.parse(row.recipients ?? "[]") as string[] };
 
+/** A line of the system has `blocks: []`: one shape on the wire, with no optional field. */
 const toEvent = (row: EventRow): TableEvent => ({
 	seq: row.seq,
 	type: row.type as EventType,
 	seatId: row.seat_id,
-	body: row.body,
+	blocks: row.blocks === null ? [] : (JSON.parse(row.blocks) as Block[]),
 	createdAt: row.created_at,
 	chapterNumber: row.chapter_number,
 	audience: toAudience(row),
@@ -664,24 +669,26 @@ export class TableRoom extends DurableObject<Env> {
 	}
 
 	/**
-	 * FEED-01 to FEED-04 (D-08, D-09, D-12): stores one message, of the story or of the Conversa
-	 * (type `ooc`, no chapter, accepted with or without an open one), for the whole table or as a
-	 * whisper. A whisper stores the author and the chosen seats, never who can read it (Phase 2
-	 * D-25): that is computed by visibleTo on the way out. The seat comes from the
-	 * authenticated device, the role check uses core `can` (T-06-01), and a repeated clientCmdId
-	 * returns the stored event instead of writing a second row (T-06-07). The insert happens
-	 * before the broadcast, so nobody sees a message the table does not have.
+	 * FEED-01 to FEED-04, FEED-10 (D-08, D-09, D-12): stores one message, of the story or of the
+	 * Conversa (no chapter, accepted with or without an open one), for the whole table or as a
+	 * whisper. All its blocks are one row with one seq, so nobody's message ever lands inside it
+	 * (Phase 2.1 D-01). A whisper stores the author and the chosen seats, never who can read it
+	 * (Phase 2 D-25): that is computed by visibleTo on the way out. The seat comes from the
+	 * authenticated device, the role check asks core `can` for every block (T-06-01,
+	 * T-02.1-01-03), and a repeated clientCmdId returns the stored event instead of writing a second
+	 * row (T-06-07). The insert happens before the broadcast, so nobody sees a message the table
+	 * does not have.
 	 */
 	postMessage(deviceId: string, raw: unknown, now: number): Result<TableEvent> {
 		const parsed = postMessageSchema.safeParse(raw);
 		if (!parsed.success) return fail("invalid_input");
-		const { channel, text, to, clientCmdId } = parsed.data;
-		const type = postedEventType(parsed.data);
+		const { channel, blocks, to, clientCmdId } = parsed.data;
 
 		if (!this.meta()) return fail("table_not_found");
 		const seat = this.memberOf(deviceId);
 		if (!seat.ok) return seat;
-		if (!can(seat.value, actionForMessageType(type))) return fail("forbidden");
+		if (!blocks.every(({ type }) => can(seat.value, actionForBlock(type))))
+			return fail("forbidden");
 
 		// Idempotency comes before the chapter check, so a retry that arrives after the session
 		// closed still gets the stored event back. The same id with other content is not a retry:
@@ -707,10 +714,9 @@ export class TableRoom extends DurableObject<Env> {
 
 		const row = this.sql
 			.exec<EventRow>(
-				`INSERT INTO events (type, seat_id, body, audience, recipients, client_cmd_id, created_at, chapter_number) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${EVENT_COLUMNS}`,
-				type,
+				`INSERT INTO events (type, seat_id, blocks, audience, recipients, client_cmd_id, created_at, chapter_number) VALUES ('message', ?, ?, ?, ?, ?, ?, ?) RETURNING ${EVENT_COLUMNS}`,
 				seat.value.id,
-				text,
+				JSON.stringify(blocks),
 				audience.value.kind,
 				audience.value.kind === "whisper" ? JSON.stringify(audience.value.to) : null,
 				clientCmdId,
@@ -723,11 +729,13 @@ export class TableRoom extends DurableObject<Env> {
 	}
 
 	/**
-	 * FEED-05, Phase 2 D-09 to D-12: the author changes the text of a message, with no deadline
+	 * FEED-05, Phase 2 D-09 to D-12: the author changes the texts of a message, with no deadline
 	 * while its session is open (the Conversa is always open). The change is a new event and the
 	 * original row stays as it was, so no edit is ever silent (T-02-10-04). Who reads it, its author
 	 * and its chapter are copied from the original in the same statement, never taken from the
-	 * client: the edit of a whisper reaches exactly who got the whisper (T-02-10-01).
+	 * client: the edit of a whisper reaches exactly who got the whisper (T-02-10-01). The types, the
+	 * order and the number of blocks are the original's too (Phase 2.1 D-05): the client sends only
+	 * texts, one for each text block.
 	 *
 	 * A message this seat cannot see answers like one that does not exist, so the command never
 	 * confirms a hidden one (T-02-10-03). A repeated clientCmdId follows the rules of postMessage.
@@ -735,7 +743,7 @@ export class TableRoom extends DurableObject<Env> {
 	editMessage(deviceId: string, seq: number, raw: unknown, now: number): Result<TableEvent> {
 		const parsed = editMessageSchema.safeParse(raw);
 		if (!parsed.success) return fail("invalid_input");
-		const { text, clientCmdId } = parsed.data;
+		const { texts, clientCmdId } = parsed.data;
 
 		if (!this.meta()) return fail("table_not_found");
 		const seat = this.memberOf(deviceId);
@@ -746,7 +754,7 @@ export class TableRoom extends DurableObject<Env> {
 		// Before the refusal, so a retry that arrives after the session closed gets its event back.
 		const existing = this.eventByCommand(seat.value.id, clientCmdId);
 		if (existing) {
-			return isSameEdit(toEvent(existing), { targetSeq: seq, text })
+			return isSameEdit(toEvent(existing), { targetSeq: seq, texts })
 				? this.readEvent(seat.value, existing.seq)
 				: fail("invalid_input");
 		}
@@ -757,13 +765,15 @@ export class TableRoom extends DurableObject<Env> {
 			chapters: this.chapterRows(),
 		});
 		if (refusal) return fail(refusal);
+		const edited = replaceTexts(original.value.blocks, texts);
+		if (!edited.ok) return edited;
 
 		const row = this.sql
 			.exec<EventRow>(
-				`INSERT INTO events (type, seat_id, body, audience, recipients, client_cmd_id, created_at, chapter_number, target_seq)
+				`INSERT INTO events (type, seat_id, blocks, audience, recipients, client_cmd_id, created_at, chapter_number, target_seq)
 				SELECT 'message.edited', seat_id, ?, audience, recipients, ?, ?, chapter_number, seq FROM events WHERE seq = ?
 				RETURNING ${EVENT_COLUMNS}`,
-				text,
+				JSON.stringify(edited.value.filter(isTextBlock)),
 				clientCmdId,
 				now,
 				seq,
@@ -1179,14 +1189,15 @@ export class TableRoom extends DurableObject<Env> {
 	 * through readVisible like any other read (T-02-11-01). A message this seat cannot see answers
 	 * like one that does not exist, and so does whatever has no versions (a system line, an edit), so
 	 * asking never confirms anything hidden (T-02-11-02). MAX_VERSIONS at most: the original and its
-	 * newest edits (T-02-11-03).
+	 * newest edits (T-02-11-03). Each version is the whole message (Phase 2.1 D-05).
 	 */
 	versions(deviceId: string, seq: number): Result<Versions> {
 		if (!this.meta()) return fail("table_not_found");
 		const seat = this.memberOf(deviceId);
 		if (!seat.ok) return seat;
-		const original = this.readEvent(seat.value, seq);
-		if (!original.ok || !EDITABLE_TYPES.includes(original.value.type)) return fail("not_found");
+		const read = this.readEvent(seat.value, seq);
+		if (!read.ok || !EDITABLE_TYPES.includes(read.value.type)) return fail("not_found");
+		const original = read.value;
 
 		const { events: edits } = this.readVisible(seat.value, {
 			where: "type = 'message.edited' AND target_seq = ?",
@@ -1195,11 +1206,10 @@ export class TableRoom extends DurableObject<Env> {
 			limit: MAX_VERSIONS - 1,
 		});
 		return ok({
-			versions: [original.value, ...edits].map((event) => ({
-				seq: event.seq,
-				text: event.body,
-				createdAt: event.createdAt,
-			})),
+			versions: [original, ...edits].flatMap(({ seq, blocks, createdAt }) => {
+				const whole = replaceTexts(original.blocks, textsOf(blocks));
+				return whole.ok ? [{ seq, blocks: whole.value, createdAt }] : [];
+			}),
 		});
 	}
 
@@ -1288,7 +1298,7 @@ export class TableRoom extends DurableObject<Env> {
 	 */
 	private conversationUnread(viewer: Viewer, cursor: number): number {
 		return this.readVisible(viewer, {
-			where: "type = 'ooc' AND chapter_number IS NULL AND seat_id <> ? AND seq > ?",
+			where: "type = 'message' AND chapter_number IS NULL AND seat_id <> ? AND seq > ?",
 			params: [viewer.id, cursor],
 			order: "ASC",
 			limit: UNREAD_CAP,

@@ -183,4 +183,22 @@ export const TABLE_ROOM_MIGRATIONS: readonly Migration[] = [
 				'', 'table', 1, closed_at
 			FROM chapters WHERE number = 1`,
 	],
+	// v5 (plan 02.1-01, Phase 2.1): a message is a list of blocks (FEED-10, D-01) and may answer
+	// another one (FEED-11). It holds everything the whole phase needs, so it also creates
+	// `reply_to_seq`, which plan 02.1-06 starts to use. FROZEN after plan 02.1-01: a later need goes
+	// in v6, never here.
+	[
+		// blocks: JSON array of { type, text } (NULL = a line of the system).
+		"ALTER TABLE events ADD COLUMN blocks TEXT",
+		// The message this one answers (NULL = none).
+		"ALTER TABLE events ADD COLUMN reply_to_seq INTEGER",
+		// D-07: what was written before becomes messages of one block. `body` stays as it was, a
+		// backup nobody reads. Edits first: they copy the block type from the original, whose `type`
+		// the next statement changes.
+		`UPDATE events SET blocks = json_array(json_object('type',
+			(SELECT original.type FROM events AS original WHERE original.seq = events.target_seq), 'text', body))
+			WHERE type = 'message.edited'`,
+		`UPDATE events SET blocks = json_array(json_object('type', type, 'text', body)), type = 'message'
+			WHERE type IN ('narration', 'action', 'speech', 'ooc')`,
+	],
 ];

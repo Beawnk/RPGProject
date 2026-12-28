@@ -3,9 +3,9 @@ import { serverMessageSchema } from "../src/index";
 
 const event = {
 	seq: 3,
-	type: "narration",
+	type: "message",
 	seatId: "s1",
-	body: "A porta range.",
+	blocks: [{ type: "narration", text: "A porta range." }],
 	createdAt: 1,
 	chapterNumber: 1,
 	audience: { kind: "table" },

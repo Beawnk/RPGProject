@@ -1,14 +1,18 @@
 import {
 	currentChapter,
+	textBlockSchema,
+	textsOf,
 	type CatchUpPage,
 	type Chapter,
 	type ChapterList,
 	type CurrentEvent,
+	type EventType,
 	type FeedPage,
 	type Seat,
 	type SeatList,
 	type Snapshot,
 	type TableEvent,
+	type TextBlockType,
 } from "@rpg/core";
 
 /**
@@ -28,24 +32,53 @@ export function makeSeat(overrides: Partial<Seat> = {}): Seat {
 	};
 }
 
-export function makeEvent(overrides: Partial<TableEvent> = {}): TableEvent {
+/**
+ * An event, or the short form of a message of one block: `type` is the type of the block and `body`
+ * its text. Over an event that already exists (`...original`) each one changes only its own part.
+ */
+export type EventInput = Partial<Omit<TableEvent, "type">> & {
+	type?: EventType | TextBlockType;
+	body?: string;
+};
+
+const isBlockType = (type: EventType | TextBlockType): type is TextBlockType =>
+	textBlockSchema.shape.type.safeParse(type).success;
+
+export function makeEvent({ type, body, blocks, ...overrides }: EventInput = {}): TableEvent {
+	const kind = type ?? (blocks ? "message" : "narration");
+	const blockType = isBlockType(kind) ? kind : null;
+	const eventType = isBlockType(kind) ? "message" : kind;
+	const asGiven = blocks && blockType === null && body === undefined;
+	const block = {
+		type: blockType ?? blocks?.[0]?.type ?? "narration",
+		text: body ?? textsOf(blocks ?? [])[0] ?? "",
+	};
+	const hasText = eventType === "message" || eventType === "message.edited";
 	return {
 		seq: 1,
-		type: "narration",
+		type: eventType,
 		seatId: "gm",
-		body: "",
+		blocks: !hasText ? [] : asGiven ? blocks : [block],
 		createdAt: 1,
-		chapterNumber: 1,
+		// A message of the Conversa has no chapter.
+		chapterNumber: kind === "ooc" ? null : 1,
 		audience: { kind: "table" },
 		targetSeq: null,
 		...overrides,
 	};
 }
 
+/** What an event says, for the tests that look at its text alone. */
+export const textOf = (event: Pick<TableEvent, "blocks">): string =>
+	textsOf(event.blocks).join("\n");
+
 /** An event as the rows draw it: never edited, unless told otherwise (then by seq 1000). */
-export function makeCurrentEvent(overrides: Partial<CurrentEvent> = {}): CurrentEvent {
-	const latestEditSeq = overrides.editedAt == null ? null : 1000;
-	return { ...makeEvent(overrides), editedAt: null, latestEditSeq, ...overrides };
+export function makeCurrentEvent({
+	editedAt = null,
+	latestEditSeq = editedAt === null ? null : 1000,
+	...event
+}: EventInput & Partial<Pick<CurrentEvent, "editedAt" | "latestEditSeq">> = {}): CurrentEvent {
+	return { ...makeEvent(event), editedAt, latestEditSeq };
 }
 
 /** The edit `seq` of a message: its new text, with the same author, audience and chapter. */
@@ -55,7 +88,8 @@ export function makeEdit(
 	body: string,
 	createdAt = original.createdAt + seq,
 ): TableEvent {
-	return { ...original, seq, type: "message.edited", body, createdAt, targetSeq: original.seq };
+	const type = "message.edited";
+	return makeEvent({ ...original, seq, type, body, createdAt, targetSeq: original.seq });
 }
 
 export function makeChapter(overrides: Partial<Chapter> = {}): Chapter {

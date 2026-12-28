@@ -286,7 +286,7 @@ export function postMessage(tableId: string, body: PostMessageInput): Promise<Po
 }
 
 /**
- * FEED-05: the author's new text for the message `seq`. Answers the stored edit, the same one for
+ * FEED-05: the author's new texts for the message `seq`. Answers the stored edit, the same one for
  * a retry with the same clientCmdId.
  */
 export function editMessage(
@@ -302,7 +302,7 @@ export function editMessage(
 	);
 }
 
-/** FEED-05 (Phase 2 D-10): every text a message had, oldest first; the first is the original. */
+/** FEED-05 (Phase 2 D-10): the message before each edit, oldest first; the first is the original. */
 export function getVersions(tableId: string, seq: number): Promise<Versions> {
 	return apiFetch(
 		"GET",

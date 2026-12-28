@@ -17,6 +17,7 @@ import {
 	snapshotOf,
 	tableWith,
 	visibleEvents,
+	textOf,
 } from "./helpers";
 
 describe("GET /api/health", () => {
@@ -186,9 +187,7 @@ describe("GET /api/tables/:tableId/snapshot: windows (Phase 2 D-13)", () => {
 
 		const snapshot = snapshotSchema.parse(await snapshotOf(gm.token, tableId));
 		const story = snapshot.story!.page;
-		expect(story.events.map((e) => e.body)).toEqual(
-			Array.from({ length: 50 }, (_, i) => `#${i + 2}`),
-		);
+		expect(story.events.map(textOf)).toEqual(Array.from({ length: 50 }, (_, i) => `#${i + 2}`));
 		expect(story).toMatchObject({
 			hasMoreBefore: true,
 			hasMoreAfter: false,
@@ -232,8 +231,8 @@ describe("GET /api/tables/:tableId/snapshot: what each seat gets (ACCS-06, Phase
 
 		for (const device of [gm, ana!, bia!]) {
 			const snapshot = snapshotSchema.parse(await snapshotOf(device.token, tableId));
-			const secrets = visibleEvents(snapshot).filter((e) => e.body.startsWith("segredo"));
-			expect(secrets.map((e) => e.body)).toEqual(["segredo-historia", "segredo-conversa"]);
+			const secrets = visibleEvents(snapshot).filter((e) => textOf(e).startsWith("segredo"));
+			expect(secrets.map(textOf)).toEqual(["segredo-historia", "segredo-conversa"]);
 			expect(secrets[0]!.audience).toEqual({ kind: "whisper", to: [biaSeat] });
 		}
 		const raw = await (await call(`/api/tables/${tableId}/snapshot`, authed(caio!.token))).text();
@@ -251,7 +250,7 @@ describe("GET /api/tables/:tableId/snapshot: what each seat gets (ACCS-06, Phase
 		]);
 
 		const caio = (await snapshotOf(players[1]!.token, tableId)).story!.page;
-		expect(caio.events.map((e) => e.body)).toEqual(["para todos"]);
+		expect(caio.events.map(textOf)).toEqual(["para todos"]);
 		expect(caio.hasMoreBefore).toBe(false);
 		const ana = (await snapshotOf(players[0]!.token, tableId)).story!.page;
 		expect(ana.events).toHaveLength(50);

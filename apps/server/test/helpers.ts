@@ -3,6 +3,7 @@ import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
 	catchUpPageSchema,
+	textsOf,
 	type CatchUpPage,
 	type Channel,
 	type MessageType,
@@ -250,15 +251,34 @@ export function getConversationPage(
 	return call(`/api/tables/${tableId}/conversation/events${query}`, authed(token));
 }
 
-/** POST /messages with a story message (narration, action or speech) for the table, or `to` some. */
+/** What an event says, for the tests that look at its text alone ("" for a line of the system). */
+export const textOf = (event: Pick<TableEvent, "blocks">): string =>
+	textsOf(event.blocks).join("\n");
+
+/** The command of a story message of one block, as the app sends it. */
+export const storyMessage = (type: string, text: string) => ({
+	channel: "story",
+	blocks: [{ type, text }],
+	to: [] as string[],
+	clientCmdId: cmdId(),
+});
+
+/**
+ * POST /messages with a story message for the table, or `to` some. The short form (`type` and
+ * `text`) is a message of one block; `blocks` is the list itself.
+ */
 export function postStory(
 	token: string,
 	tableId: string,
-	body: { type: string; text: string; to?: string[]; clientCmdId?: string },
+	{
+		type = "",
+		text = "",
+		...body
+	}: { type?: string; text?: string; blocks?: unknown; to?: string[]; clientCmdId?: string },
 ): Promise<Response> {
 	return call(
 		`/api/tables/${tableId}/messages`,
-		authed(token, json({ channel: "story", to: [], clientCmdId: cmdId(), ...body })),
+		authed(token, json({ ...storyMessage(type, text), ...body })),
 	);
 }
 
@@ -266,28 +286,31 @@ export function postStory(
 export function postConversation(
 	token: string,
 	tableId: string,
-	body: { text: string; to?: string[]; clientCmdId?: string },
+	{ text, ...body }: { text: string; to?: string[]; clientCmdId?: string },
 ): Promise<Response> {
 	return call(
 		`/api/tables/${tableId}/messages`,
-		authed(token, json({ channel: "conversation", to: [], clientCmdId: cmdId(), ...body })),
+		authed(token, json({ ...storyMessage("ooc", text), channel: "conversation", ...body })),
 	);
 }
 
-/** POST /messages/:seq/edits (FEED-05): the author's new text. */
+/** POST /messages/:seq/edits (FEED-05): the author's new `texts`, or `text` for one block. */
 export function postEdit(
 	token: string,
 	tableId: string,
 	seq: number | string,
-	body: { text: string; clientCmdId?: string } & Record<string, unknown>,
+	{
+		text = "",
+		...body
+	}: { text?: string; texts?: unknown; clientCmdId?: string } & Record<string, unknown>,
 ): Promise<Response> {
 	return call(
 		`/api/tables/${tableId}/messages/${seq}/edits`,
-		authed(token, json({ clientCmdId: cmdId(), ...body })),
+		authed(token, json({ texts: [text], clientCmdId: cmdId(), ...body })),
 	);
 }
 
-/** GET /messages/:seq/versions (FEED-05): every text the message had. */
+/** GET /messages/:seq/versions (FEED-05): the message before each of its edits. */
 export function getVersions(
 	token: string,
 	tableId: string,
@@ -355,14 +378,14 @@ export async function catchUpAll(
 
 export type RawEvent = { seatId: string; body: string; to?: string[]; chapter?: number | null };
 
-/** Writes rows straight into the log (the whole command path is in leak.test.ts). */
+/** Writes messages of one block straight into the log (the command path is in leak.test.ts). */
 export function insertEvents(tableId: string, rows: RawEvent[]): Promise<void> {
 	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) => {
 		for (const { seatId, body, to, chapter = 1 } of rows) {
 			state.storage.sql.exec(
-				"INSERT INTO events (type, seat_id, body, audience, recipients, chapter_number, created_at) VALUES ('narration', ?, ?, ?, ?, ?, 1)",
+				"INSERT INTO events (type, seat_id, blocks, audience, recipients, chapter_number, created_at) VALUES ('message', ?, ?, ?, ?, ?, 1)",
 				seatId,
-				body,
+				JSON.stringify([{ type: chapter === null ? "ooc" : "narration", text: body }]),
 				to ? "whisper" : "table",
 				to ? JSON.stringify(to) : null,
 				chapter,

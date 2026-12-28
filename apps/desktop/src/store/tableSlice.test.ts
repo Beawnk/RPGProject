@@ -882,7 +882,7 @@ describe("loadPage thunk (Phase 2 D-13, UI-SPEC Paginação)", () => {
 
 	it("the Conversa has its own pages, whatever session is on screen", async () => {
 		getConversationPageMock.mockReset();
-		const outside = (seq: number) => ({ ...event(seq), type: "ooc" as const, chapterNumber: null });
+		const outside = (seq: number) => makeEvent({ ...event(seq), type: "ooc", chapterNumber: null });
 		const store = makeStore();
 		store.dispatch(
 			snapshotLoaded({

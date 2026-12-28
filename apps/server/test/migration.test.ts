@@ -9,7 +9,14 @@ import {
 	runMigrations,
 } from "../src/rooms/migrations";
 import type { TableRoom } from "../src/rooms/TableRoom";
-import { createDevice, openChapter, postStory, snapshotOf, type CreatedDevice } from "./helpers";
+import {
+	createDevice,
+	openChapter,
+	postStory,
+	snapshotOf,
+	type CreatedDevice,
+	textOf,
+} from "./helpers";
 
 /** Times of the rows a Phase 1 table had (ms, increasing). */
 const T = { created: 1_000, joined: 2_000, narration: 3_000, action: 4_000, speech: 5_000 };
@@ -106,16 +113,16 @@ describe("TableRoom migration v3 → v4 (Phase 2 D-18, D-31)", () => {
 		const { tableId, gm, player, gmSeat } = await v3Table(true);
 		const state = await rawState(tableId);
 
-		expect(state.version).toBe("4");
+		expect(state.version).toBe("5");
 		expect(state.chapters).toEqual([
 			{ number: 1, title: null, opened_at: T.narration, closed_at: T.speech },
 		]);
 		expect(state.events.map((e) => [e.type, e.chapter_number])).toEqual([
 			["table.created", null],
 			["member.joined", null],
-			["narration", 1],
-			["action", 1],
-			["speech", 1],
+			["message", 1],
+			["message", 1],
+			["message", 1],
 			["chapter.closed", 1],
 		]);
 		// The end line is the newest row, written by the GM seat.
@@ -141,7 +148,9 @@ describe("TableRoom migration v3 → v4 (Phase 2 D-18, D-31)", () => {
 				items: [{ number: 1, title: null, openedAt: T.narration, closedAt: T.speech }],
 			});
 			expect(snapshot.story?.chapterNumber).toBe(1);
-			expect(snapshot.story?.page.events.map((e) => [e.type, e.body])).toEqual([
+			expect(
+				snapshot.story?.page.events.map((e) => [e.blocks[0]?.type ?? e.type, textOf(e)]),
+			).toEqual([
 				["narration", "A porta range."],
 				["action", "Abro a porta."],
 				["speech", "Quem está aí?"],
@@ -188,7 +197,7 @@ describe("TableRoom migration v3 → v4 (Phase 2 D-18, D-31)", () => {
 		const first = await rawState(tableId);
 		await evictDurableObject(env.TABLE_ROOM.getByName(tableId));
 		const second = await rawState(tableId);
-		expect(second.version).toBe("4");
+		expect(second.version).toBe("5");
 		expect(second).toEqual(first);
 	});
 });

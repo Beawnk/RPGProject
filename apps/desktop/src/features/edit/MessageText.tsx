@@ -1,19 +1,11 @@
-import type { CurrentEvent } from "@rpg/core";
-import { cn } from "cn";
+import { channelOf, type CurrentEvent } from "@rpg/core";
+import { BlockList } from "@/features/feed/BlockList";
 import { EditBox } from "./EditBox";
 import { useEditingOf } from "./editing";
 
-/**
- * The text of a message, or the box to edit it in its place (UI-SPEC "Edição no lugar"). A React
- * text node, never HTML (D-10), line breaks kept, and `wrap-anywhere` so a long word or URL wraps
- * inside the column.
- */
-export function MessageText({ event, className }: { event: CurrentEvent; className?: string }) {
+/** What a message says, or the box to edit it in its place (UI-SPEC "Edição no lugar"). */
+export function MessageText({ event }: { event: CurrentEvent }) {
 	const editing = useEditingOf(event.seq);
 	if (editing) return <EditBox editing={editing} event={event} />;
-	return (
-		<p className={cn("whitespace-pre-wrap wrap-anywhere text-foreground", className)}>
-			{event.body}
-		</p>
-	);
+	return <BlockList blocks={event.blocks} size={channelOf(event)} />;
 }

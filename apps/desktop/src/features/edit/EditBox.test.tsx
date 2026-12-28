@@ -20,6 +20,7 @@ import {
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
+	type EventInput,
 } from "@/test/fixtures";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -45,7 +46,7 @@ const seats: Seat[] = [
 	makeSeat({ id: "bia", role: "player", displayName: "Bia", joinedAt: 3 }),
 ];
 const NOW = Date.now();
-const said = (seq: number, body: string, overrides: Partial<TableEvent> = {}) =>
+const said = (seq: number, body: string, overrides: EventInput = {}) =>
 	makeEvent({ seq, type: "action", seatId: "ana", body, createdAt: NOW, ...overrides });
 
 const mine = said(3, "Abro a prota.");
@@ -113,7 +114,7 @@ describe("editing a message in its place (FEED-05, UI-SPEC Edição no lugar)", 
 		expect(box()).toHaveAttribute("readonly");
 		expect(button("Descartar edição")).toBeDisabled();
 		expect(editMessageMock).toHaveBeenCalledExactlyOnceWith(tableId, 3, {
-			text: "Abro a porta.",
+			texts: ["Abro a porta."],
 			clientCmdId: expect.any(String) as string,
 		});
 
@@ -182,7 +183,7 @@ describe("the keys of the box (UI-SPEC Edição no lugar)", () => {
 		expect(box()).toHaveValue("Abro a prota.\nDevagar.");
 		expect(editMessageMock).not.toHaveBeenCalled();
 		await user.keyboard("{Enter}");
-		expect(editMessageMock.mock.calls[0]?.[2].text).toBe("Abro a prota.\nDevagar.");
+		expect(editMessageMock.mock.calls[0]?.[2].texts).toEqual(["Abro a prota.\nDevagar."]);
 	});
 
 	it("Esc discards without asking", async () => {
@@ -574,7 +575,7 @@ describe("the session closes with an edit open (UI-SPEC Sessão encerrada não a
 		expect(box()).not.toHaveAttribute("readonly");
 		expect(pencils()).toHaveLength(1);
 		await user.click(save());
-		expect(editMessageMock.mock.calls[0]?.[2].text).toBe("Abro a prota.!");
+		expect(editMessageMock.mock.calls[0]?.[2].texts).toEqual(["Abro a prota.!"]);
 	});
 
 	it("a save answered 409 ends the same, before the new list arrives and after it", async () => {

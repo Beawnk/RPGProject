@@ -15,6 +15,7 @@ export * from "./seats";
 export * from "./visibility";
 export * from "./revision";
 export * from "./chapters";
+export * from "./blocks";
 export * from "./events";
 export * from "./sync";
 export * from "./unread";

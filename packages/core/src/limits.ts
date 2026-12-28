@@ -2,6 +2,8 @@
 export const MAX_PLAYERS = 6;
 /** Maximum characters (code points after normalizeText) of one feed message. */
 export const MAX_MESSAGE_CHARS = 8000;
+/** FEED-10: the most blocks one message can have (Phase 2.1 UI-SPEC, 'O "+"'). */
+export const MAX_BLOCKS = 10;
 /** The composer shows the counter from this many characters on (80%). */
 export const MESSAGE_COUNTER_FROM = 6400;
 /** The counter is announced live to screen readers from this many characters on (95%). */

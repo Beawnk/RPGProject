@@ -4,6 +4,7 @@ import {
 	type Channel,
 	type MessageCounter,
 	type PostMessageInput,
+	type TextBlockType,
 } from "@rpg/core";
 import { useRef, type KeyboardEvent, type RefObject } from "react";
 import { useConnectionView } from "@/features/connection/useConnectionView";
@@ -23,12 +24,6 @@ import { eventsReceived, reportRefusal, showChapterEnd } from "@/store/tableSlic
 import { errorText, strings } from "@/strings";
 
 const fillRandom = (bytes: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(bytes);
-
-/** What a channel sends besides the channel itself, the text, the recipients and the id. */
-export type MessageBody<C extends Channel> = Omit<
-	Extract<PostMessageInput, { channel: C }>,
-	"channel" | "text" | "to" | "clientCmdId"
->;
 
 export interface MessageSender {
 	text: string;
@@ -65,17 +60,18 @@ function refocus(box: HTMLTextAreaElement | null) {
  * Draft, send and retry shared by the story's composer and the Conversa's (D-12). The draft and
  * its pending id live in the store, per table and channel. A failed send keeps both, and sending
  * the same content again reuses the clientCmdId, so the server never stores it twice; any change
- * (text, `body` or recipients) changes the signature and gets a new id, so a retry never answers
+ * (text, `type` or recipients) changes the signature and gets a new id, so a retry never answers
  * with a message that went to other people (T-02-04-04).
  */
-export function useMessageSender<C extends Channel>({
+export function useMessageSender({
 	tableId,
 	channel,
-	body,
+	type,
 }: {
 	tableId: string;
-	channel: C;
-	body: MessageBody<C>;
+	channel: Channel;
+	/** The type of the one block of this composer. */
+	type: TextBlockType;
 }): MessageSender {
 	const dispatch = useAppDispatch();
 	// During RECONNECT_GRACE_MS of a drop the composer still counts as connected: sending is an
@@ -94,7 +90,7 @@ export function useMessageSender<C extends Channel>({
 	const to = destination.kind === "whisper" ? [...destination.to].sort() : [];
 
 	const { text, pending } = draft;
-	const content = { channel, ...body, text, to };
+	const content = { channel, blocks: [{ type, text }], to };
 	const signature = JSON.stringify(content);
 	const refused = draft.refusedRevision !== undefined;
 	// A failure belongs to the content that failed: another mode or text starts clean. A refusal for
@@ -105,7 +101,7 @@ export function useMessageSender<C extends Channel>({
 	// UI-SPEC "Abrindo a mesa": until the socket first opens (or the seat is known) the box is
 	// disabled. A drop later never disables it.
 	const opening = status === "connecting" || !seated;
-	const counter = messageCounter(text);
+	const counter = messageCounter([text]);
 	// A blocked whisper is refused here: `to` is empty then, and [] would mean the whole table.
 	const canSend =
 		destination.kind !== "blocked" &&

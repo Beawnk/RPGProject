@@ -25,6 +25,7 @@ import {
 	snapshotOf,
 	tableWith,
 	waitFor,
+	textOf,
 } from "./helpers";
 
 async function expectError(response: Response, status: number, error: string) {
@@ -124,7 +125,7 @@ describe("POST /api/tables/:tableId/chapters (FEED-06, Phase 2 D-14 to D-16)", (
 
 		await post("Na sessão 2.");
 		const snapshot = await snapshotOf(players[0]!.token, tableId);
-		expect(snapshot.story?.page.events.map((e) => [e.body, e.chapterNumber])).toEqual([
+		expect(snapshot.story?.page.events.map((e) => [textOf(e), e.chapterNumber])).toEqual([
 			["Na sessão 2.", 2],
 		]);
 		expect(snapshot.conversation.events.map((e) => e.type)).toEqual([
@@ -245,7 +246,7 @@ describe("POST /chapters/:number/close and /reopen (FEED-06, Phase 2 D-15, D-16,
 			(await postStory(gm.token, tableId, { type: "narration", text: "De volta." })).status,
 		).toBe(201);
 		const { story } = await snapshotOf(gm.token, tableId);
-		expect(story?.page.events.map((e) => e.body || e.type)).toEqual([
+		expect(story?.page.events.map((e) => textOf(e) || e.type)).toEqual([
 			"chapter.closed",
 			"chapter.reopened",
 			"De volta.",
@@ -349,7 +350,7 @@ describe("GET /chapters/:number/events (FEED-06, Phase 2 D-13)", () => {
 		expect(answer.status).toBe(200);
 		return feedPageSchema.parse(await answer.json());
 	}
-	const bodies = (page: FeedPage) => page.events.map((event) => event.body || event.type);
+	const bodies = (page: FeedPage) => page.events.map((event) => textOf(event) || event.type);
 
 	it("reads an old session from its beginning or from its end, 50 rows at a time", async () => {
 		const { gm, players, tableId } = await tableWith(["Ana"], { chapter: true });
@@ -637,7 +638,11 @@ describe("PATCH /chapters/:number (Phase 2 D-14, D-35)", () => {
 			await waitFor(() => messages.some((m) => m.type === "events"));
 			expect(messages.filter((m) => m.type !== "presence")).toEqual([
 				{ v: 2, type: "chapters", chapters: list },
-				{ v: 2, type: "events", events: [expect.objectContaining({ body: "Oi." })] },
+				{
+					v: 2,
+					type: "events",
+					events: [expect.objectContaining({ blocks: [{ type: "narration", text: "Oi." }] })],
+				},
 			]);
 			ws.close(1000, "done");
 		}

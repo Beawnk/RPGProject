@@ -6,7 +6,6 @@ import type { TableRoom } from "../src/rooms/TableRoom";
 import {
 	authed,
 	call,
-	cmdId,
 	connect,
 	createDevice,
 	createGmTable,
@@ -24,6 +23,7 @@ import {
 	waitFor,
 	type Client,
 	type CreatedDevice,
+	storyMessage,
 } from "./helpers";
 
 /** GM plus the player "Ana", with Sessão 1 open (story messages need an open chapter). */
@@ -39,10 +39,7 @@ async function tableWithPlayer(): Promise<{
 function postNarration(token: string, tableId: string, text: string): Promise<Response> {
 	return call(
 		`/api/tables/${tableId}/messages`,
-		authed(
-			token,
-			json({ channel: "story", type: "narration", text, to: [], clientCmdId: cmdId() }),
-		),
+		authed(token, json(storyMessage("narration", text))),
 	);
 }
 
@@ -57,10 +54,10 @@ describe("WebSocket fan-out (FEED-07)", () => {
 
 		const response = await postNarration(gm.token, tableId, "A porta range.");
 		expect(response.status).toBe(201);
-		const { event } = await response.json<{ event: { seq: number; body: string } }>();
+		const { event } = await response.json<{ event: { seq: number } }>();
 
 		const isNarration = (m: ServerMessage) =>
-			m.type === "events" && m.events.some((e) => e.seq === event.seq && e.type === "narration");
+			m.type === "events" && m.events.some((e) => e.seq === event.seq && e.type === "message");
 		await waitFor(() => gmSocket.messages.some(isNarration));
 		await waitFor(() => playerSocket.messages.some(isNarration));
 		const received = playerSocket.messages.find(isNarration);
@@ -104,9 +101,9 @@ function fanOut(tableId: string, event: TableEvent): Promise<void> {
 describe("WebSocket fan-out per seat (ACCS-06, Phase 2 D-25)", () => {
 	const secret = (seatId: string, to: string[]): TableEvent => ({
 		seq: 999,
-		type: "speech",
+		type: "message",
 		seatId,
-		body: "segredo",
+		blocks: [{ type: "speech", text: "segredo" }],
 		createdAt: 1,
 		chapterNumber: 1,
 		audience: { kind: "whisper", to },
@@ -241,16 +238,7 @@ describe("authenticated writes — rate limit (WR-01)", () => {
 
 		const message = await call(
 			`/api/tables/${tableId}/messages`,
-			authed(
-				gm.token,
-				json({
-					channel: "story",
-					type: "narration",
-					text: "Ainda posso narrar",
-					to: [],
-					clientCmdId: cmdId(),
-				}),
-			),
+			authed(gm.token, json(storyMessage("narration", "Ainda posso narrar"))),
 		);
 		expect(message.status).toBe(201);
 	});

@@ -149,7 +149,10 @@ tables.delete("/:tableId/invite", limitWritesByDevice, async (c) => {
 	return respond(c, await room.revokeInvite(c.var.device.deviceId, Date.now()));
 });
 
-/** FEED-01, FEED-02: posts narration (GM) or action/speech (player). Idempotent per clientCmdId. */
+/**
+ * FEED-01 to FEED-04, FEED-10: posts one message, in the story (narration blocks for the GM, action
+ * and speech ones for a player) or in the Conversa. Idempotent per clientCmdId.
+ */
 tables.post("/:tableId/messages", limitByDevice, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));
 	if (!tableId.success) return errorResponse(c, "table_not_found");
@@ -165,9 +168,10 @@ tables.post("/:tableId/messages", limitByDevice, async (c) => {
 });
 
 /**
- * FEED-05, Phase 2 D-12: the author's new text for a message. 201 with the stored edit; the same
- * budget as posting (T-02-10-05). 404 not_found for a message that is not there or that this seat
- * cannot see, 403 not_author, 409 chapter_closed. Idempotent per clientCmdId.
+ * FEED-05, Phase 2 D-12: the author's new texts for a message, one per text block. 201 with the
+ * stored edit; the same budget as posting (T-02-10-05). 404 not_found for a message that is not
+ * there or that this seat cannot see, 403 not_author, 409 chapter_closed. Idempotent per
+ * clientCmdId.
  */
 tables.post("/:tableId/messages/:seq/edits", limitByDevice, async (c) => {
 	const tableId = uuidSchema.safeParse(c.req.param("tableId"));

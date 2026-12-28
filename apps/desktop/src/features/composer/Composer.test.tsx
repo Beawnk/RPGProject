@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Seat, Snapshot, TableEvent } from "@rpg/core";
+import type { Seat, Snapshot, TableEvent, TextBlockType } from "@rpg/core";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -63,7 +63,7 @@ function setup(
 	return { store, user: userEvent.setup() };
 }
 
-function eventFor(type: TableEvent["type"], body: string, seq = 10): TableEvent {
+function eventFor(type: TextBlockType, body: string, seq = 10): TableEvent {
 	return makeEvent({ seq, type, seatId: "p1", body });
 }
 
@@ -142,7 +142,7 @@ describe("Composer for a player (D-08)", () => {
 
 		expect(postMessageMock).toHaveBeenCalledWith(
 			TABLE_ID,
-			expect.objectContaining({ type: "speech", text: "Quem está aí?" }),
+			expect.objectContaining({ blocks: [{ type: "speech", text: "Quem está aí?" }] }),
 		);
 	});
 
@@ -187,7 +187,7 @@ describe("Composer for the GM (D-09)", () => {
 
 		expect(postMessageMock).toHaveBeenCalledWith(
 			TABLE_ID,
-			expect.objectContaining({ type: "narration", text: "A porta range." }),
+			expect.objectContaining({ blocks: [{ type: "narration", text: "A porta range." }] }),
 		);
 		expect(store.getState().table.feed.story?.events).toContainEqual(event);
 		expect(box).toHaveValue("");
@@ -222,8 +222,7 @@ describe("Composer whispering (FEED-04, D-01, D-03)", () => {
 		await user.click(whisperButton());
 		expect(postMessageMock).toHaveBeenCalledWith(TABLE_ID, {
 			channel: "story",
-			type: "narration",
-			text: "Um passo.",
+			blocks: [{ type: "narration", text: "Um passo." }],
 			to: ["p1"],
 			clientCmdId: expect.any(String),
 		});
@@ -239,7 +238,10 @@ describe("Composer whispering (FEED-04, D-01, D-03)", () => {
 		const box = screen.getByPlaceholderText(SPEECH_PLACEHOLDER);
 		expect(box).toHaveAccessibleDescription("Sussurro: só o mestre vê.");
 		await user.type(box, "Psiu{Enter}");
-		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({ type: "speech", to: ["gm"] });
+		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({
+			blocks: [{ type: "speech" }],
+			to: ["gm"],
+		});
 	});
 });
 
@@ -399,7 +401,7 @@ describe("Composer keys", () => {
 
 		await user.type(box, "{Enter}");
 		expect(postMessageMock).toHaveBeenCalledTimes(1);
-		expect(postMessageMock.mock.calls[0]![1].text).toBe("a\nb");
+		expect(postMessageMock.mock.calls[0]![1].blocks).toEqual([{ type: "narration", text: "a\nb" }]);
 	});
 
 	it("does not send on Enter during IME composition", () => {
@@ -504,7 +506,7 @@ describe("Composer sending (D-12, T-06-07)", () => {
 		postMessageMock.mockResolvedValueOnce({ event: eventFor("speech", "Corro!") });
 		await user.click(sendButton());
 		const [first, second] = postMessageMock.mock.calls;
-		expect(second![1]).toMatchObject({ type: "speech", text: "Corro!" });
+		expect(second![1]).toMatchObject({ blocks: [{ type: "speech", text: "Corro!" }] });
 		expect(second![1].clientCmdId).not.toBe(first![1].clientCmdId);
 	});
 

@@ -45,7 +45,7 @@ describe("an id that was never a table (CR-01)", () => {
 			[`/api/tables/${tableId}/chapters/1/events?before=9`, {}],
 			[`/api/tables/${tableId}/chapters/1/events?after=9`, {}],
 			[`/api/tables/${tableId}/conversation/events?before=9`, {}],
-			[`/api/tables/${tableId}/messages/1/edits`, json({ text: "Oi", clientCmdId: cmdId() })],
+			[`/api/tables/${tableId}/messages/1/edits`, json({ texts: ["Oi"], clientCmdId: cmdId() })],
 			[`/api/tables/${tableId}/messages/1/versions`, {}],
 			[`/api/tables/${tableId}/read-cursor`, json({ channel: "conversation", seq: 0 })],
 			[`/api/tables/${tableId}/chapters/1/close`, { method: "POST" }],

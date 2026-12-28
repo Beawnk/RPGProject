@@ -37,7 +37,7 @@ export function AskNextSession({
 		try {
 			const { event } = await postMessage(tableId, {
 				channel: "conversation",
-				text: s.askNextMessage,
+				blocks: [{ type: "ooc", text: s.askNextMessage }],
 				to: [],
 				clientCmdId: clientCmdId.current,
 			});

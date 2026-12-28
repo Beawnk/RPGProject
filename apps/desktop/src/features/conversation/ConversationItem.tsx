@@ -29,7 +29,7 @@ export function ConversationItem({
 			return <SystemLine kind="joined" name={authorName} text={strings.feed.joined} />;
 		case "seat.recovered":
 			return <SystemLine kind="recovered" name={authorName} text={strings.feed.recovered} />;
-		case "ooc": {
+		case "message": {
 			const message = (
 				<>
 					<MessageHeader>
@@ -39,7 +39,7 @@ export function ConversationItem({
 						<EditedMark event={event} />
 						<MessageActions event={event} />
 					</MessageHeader>
-					<MessageText event={event} className="text-sm" />
+					<MessageText event={event} />
 				</>
 			);
 			return event.audience.kind === "whisper" ? (

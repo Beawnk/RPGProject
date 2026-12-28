@@ -45,7 +45,7 @@ const at = (minute: number) => new Date(2026, 11, 15, 14, minute).getTime();
 const mine = makeEvent({ seq: 3, type: "action", seatId: "ana", body: "Um.", createdAt: at(1) });
 const second = makeEdit(5, mine, "Dois.", at(2));
 const third = makeEdit(6, mine, "Três.", at(3));
-const version = ({ seq, body, createdAt }: TableEvent): Version => ({ seq, text: body, createdAt });
+const version = ({ seq, blocks, createdAt }: TableEvent): Version => ({ seq, blocks, createdAt });
 /** What the server answers: oldest first. */
 const answer = (...events: TableEvent[]): Versions => ({ versions: events.map(version) });
 
@@ -175,14 +175,14 @@ describe("VersionsDialog (D6, FEED-05, Phase 2 D-10)", () => {
 		const { user } = setup();
 		const text = `<b>oi</b>\n${"a".repeat(300)}`;
 		await user.click(mark());
-		await answerRead(0, answer({ ...mine, body: text }, third));
+		await answerRead(0, answer(makeEvent({ ...mine, body: text }), third));
 		const paragraph = within(dialog()).getAllByRole("article")[1]!.querySelector("p");
 		expect(paragraph?.textContent).toBe(text);
 		expect(paragraph).toHaveClass("whitespace-pre-wrap", "wrap-anywhere", "text-base");
 	});
 
 	it("a message of the Conversa shows its versions in its own size", async () => {
-		const ooc = { ...mine, type: "ooc" as const, chapterNumber: null };
+		const ooc = makeEvent({ ...mine, type: "ooc", chapterNumber: null });
 		const edit = makeEdit(5, ooc, "Dois.", at(2));
 		const { user } = setup([ooc, edit]);
 		await user.click(mark());
@@ -238,7 +238,7 @@ describe("an edit that arrives with the versions open (UI-SPEC Edição chegando
 		const { receive, user } = setup([mine, other, second]);
 		await user.click(mark());
 		await answerRead(0, answer(mine, second));
-		receive({ ...other, seq: 7, body: "Mais uma." }, makeEdit(8, other, "Outra!"));
+		receive(makeEvent({ ...other, seq: 7, body: "Mais uma." }), makeEdit(8, other, "Outra!"));
 		expect(getVersionsMock).toHaveBeenCalledTimes(1);
 	});
 });

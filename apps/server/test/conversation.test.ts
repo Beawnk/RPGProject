@@ -16,6 +16,7 @@ import {
 	snapshotOf,
 	tableWith,
 	waitFor,
+	textOf,
 } from "./helpers";
 
 async function postedEvent(response: Response): Promise<TableEvent> {
@@ -23,7 +24,7 @@ async function postedEvent(response: Response): Promise<TableEvent> {
 	return (await response.json<{ event: TableEvent }>()).event;
 }
 
-const bodies = (events: TableEvent[] | undefined) => (events ?? []).map((event) => event.body);
+const bodies = (events: TableEvent[] | undefined) => (events ?? []).map(textOf);
 
 describe("Conversa: POST /messages with channel conversation (FEED-03, D-05, D-08)", () => {
 	it("takes messages from the GM and from a player while no chapter is open", async () => {
@@ -32,15 +33,19 @@ describe("Conversa: POST /messages with channel conversation (FEED-03, D-05, D-0
 		const fromPlayer = await postedEvent(
 			await postConversation(players[0]!.token, tableId, { text: "Que horas hoje?" }),
 		);
-		expect(fromGm).toMatchObject({ type: "ooc", body: "Oi!", chapterNumber: null });
-		expect(fromPlayer).toMatchObject({ type: "ooc", chapterNumber: null });
+		expect(fromGm).toMatchObject({
+			type: "message",
+			blocks: [{ type: "ooc", text: "Oi!" }],
+			chapterNumber: null,
+		});
+		expect(fromPlayer).toMatchObject({ type: "message", chapterNumber: null });
 	});
 
 	it("takes them with a chapter open too, still without a chapter", async () => {
 		const { gm, players, tableId } = await tableWith(["Ana"], { chapter: true });
 		for (const token of [gm.token, players[0]!.token]) {
 			const event = await postedEvent(await postConversation(token, tableId, { text: "Dúvida" }));
-			expect(event).toMatchObject({ type: "ooc", chapterNumber: null });
+			expect(event).toMatchObject({ blocks: [{ type: "ooc" }], chapterNumber: null });
 		}
 	});
 
@@ -52,7 +57,7 @@ describe("Conversa: POST /messages with channel conversation (FEED-03, D-05, D-0
 			client.messages.some(
 				(message) =>
 					message.type === "events" &&
-					message.events.some((event) => event.type === "ooc" && event.body === "Cheguei"),
+					message.events.some((event) => event.type === "message" && textOf(event) === "Cheguei"),
 			),
 		);
 		client.ws.close();
@@ -69,13 +74,15 @@ describe("Conversa: POST /messages with channel conversation (FEED-03, D-05, D-0
 
 		const { story, conversation } = await snapshotOf(players[0]!.token, tableId);
 		expect(bodies(story?.page.events)).toEqual(["A porta range."]);
-		expect(story?.page.events.some((event) => event.type === "ooc")).toBe(false);
+		expect(
+			story?.page.events.some((event) => event.blocks.some(({ type }) => type === "ooc")),
+		).toBe(false);
 		// D-34: who created and who joined the table show here, never in a chapter.
 		expect(conversation.events.map((event) => event.type)).toEqual([
 			"table.created",
 			"member.joined",
-			"ooc",
-			"ooc",
+			"message",
+			"message",
 		]);
 		expect(conversation.events.every((event) => event.chapterNumber === null)).toBe(true);
 	});
@@ -88,7 +95,7 @@ describe("Conversa: POST /messages with channel conversation (FEED-03, D-05, D-0
 			await postConversation(ana!.token, tableId, { text: "Só nós", to: [biaSeat] }),
 		);
 		expect(event).toMatchObject({
-			type: "ooc",
+			blocks: [{ type: "ooc" }],
 			chapterNumber: null,
 			audience: { kind: "whisper", to: [biaSeat] },
 		});
@@ -134,8 +141,8 @@ describe("Conversa: POST /messages with channel conversation (FEED-03, D-05, D-0
 		const { conversation } = await snapshotOf(gm.token, tableId);
 		expect(conversation.events).toHaveLength(FEED_PAGE_SIZE);
 		expect(conversation.hasMoreBefore).toBe(true);
-		expect(conversation.events[0]!.body).toBe("mensagem 2");
-		expect(conversation.events.at(-1)!.body).toBe(`mensagem ${FEED_PAGE_SIZE + 1}`);
+		expect(textOf(conversation.events[0]!)).toBe("mensagem 2");
+		expect(textOf(conversation.events.at(-1)!)).toBe(`mensagem ${FEED_PAGE_SIZE + 1}`);
 	});
 });
 

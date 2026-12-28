@@ -29,6 +29,7 @@ import {
 	waitFor,
 	type ReadPath,
 	type WhisperScenario,
+	textOf,
 } from "./helpers";
 
 /**
@@ -89,7 +90,11 @@ async function editWhisper(author: SeatRecorder, tableId: string, seq: number): 
 		201,
 	);
 	const { event } = JSON.parse(answer) as { event: TableEvent };
-	expect(event).toMatchObject({ type: "message.edited", body: editCanary, targetSeq: seq });
+	expect(event).toMatchObject({
+		type: "message.edited",
+		blocks: [{ text: editCanary }],
+		targetSeq: seq,
+	});
 	return editCanary;
 }
 
@@ -109,7 +114,7 @@ async function sendWhisper(table: Table, whisper: Whisper): Promise<WhisperScena
 		201,
 	);
 	const { event } = JSON.parse(answer) as { event: TableEvent };
-	expect(event.body).toBe(canary);
+	expect(textOf(event)).toBe(canary);
 	return {
 		tableId,
 		channel: whisper.channel,
@@ -232,7 +237,7 @@ describe("whisper leak matrix (ACCS-06, Phase 2 D-26)", () => {
 		const { token } = seats.Caio;
 		const replay = { type: "speech", text: "eco", clientCmdId };
 		const echo = await seats.Caio.record("replay", postStory(token, tableId, replay), 201);
-		expect((JSON.parse(echo) as { event: TableEvent }).event.body).toBe("eco");
+		expect(textOf((JSON.parse(echo) as { event: TableEvent }).event)).toBe("eco");
 
 		for (const [seat, isMember] of [
 			[seats.Caio, true],
@@ -289,7 +294,7 @@ describe("what a person has read is theirs alone (FEED-03, Phase 2 D-29, T-02-12
 		// A row far ahead, so the log ends after the canary.
 		await runInDurableObject(room, (_room: TableRoom, state) => {
 			state.storage.sql.exec(
-				"INSERT INTO events (seq, type, seat_id, body, created_at) VALUES (?, 'ooc', ?, 'longe', 1)",
+				`INSERT INTO events (seq, type, seat_id, blocks, created_at) VALUES (?, 'message', ?, '[{"type":"ooc","text":"longe"}]', 1)`,
 				CURSOR + 1000,
 				seatIds.Bia,
 			);

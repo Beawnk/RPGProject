@@ -1,8 +1,10 @@
 import {
+	channelOf,
 	editRefusal,
 	messageCounter,
 	newClientCmdId,
 	normalizeText,
+	textsOf,
 	type Channel,
 	type CurrentEvent,
 } from "@rpg/core";
@@ -62,8 +64,8 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 	const { online } = useConnectionView();
 	const { tableId, seq, text, pending, sendState, failedWith, refusedRevision } = editing;
 	const { chapters, chaptersRevision } = useAppSelector((state) => state.table.feed);
-	const channel: Channel = event.type === "ooc" ? "conversation" : "story";
-	const counter = messageCounter(text);
+	const channel = channelOf(event);
+	const counter = messageCounter([text]);
 	const sending = sendState === "sending";
 	// The server's 409 can arrive before the list that says the session closed. A save on its way
 	// waits for its answer: it may have arrived in time.
@@ -72,7 +74,7 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 		!sending &&
 		((refused && refusedRevision === chaptersRevision) ||
 			editRefusal({ original: event, seatId: event.seatId, chapters }) === "chapter_closed");
-	const sameAsNow = normalizeText(text) === event.body;
+	const sameAsNow = normalizeText(text) === textsOf(event.blocks).join("\n\n");
 	const nothingToCopy = counter.count === 0 || !isChanged(editing) || sameAsNow;
 	const empty = counter.count === 0 && !closed;
 	// Also against what the message says now: a save whose answer was lost may have changed it, and
@@ -123,7 +125,7 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 		const cmdId = pending?.signature === signature ? pending.cmdId : newClientCmdId(fillRandom);
 		dispatch(editSending({ cmdId, signature }));
 		try {
-			const { event } = await editMessage(tableId, seq, { text, clientCmdId: cmdId });
+			const { event } = await editMessage(tableId, seq, { texts: [text], clientCmdId: cmdId });
 			dispatch(eventsReceived({ tableId, events: [event] }));
 			giveFocusBack();
 			dispatch(editClosed({ cmdId }));

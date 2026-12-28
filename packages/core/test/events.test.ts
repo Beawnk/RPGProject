@@ -8,11 +8,11 @@ import {
 	type TableEvent,
 } from "../src/index";
 
-const event = (seq: number, body = `e${seq}`): TableEvent => ({
+const event = (seq: number, text = `e${seq}`): TableEvent => ({
 	seq,
-	type: "narration",
+	type: "message",
 	seatId: "seat-1",
-	body,
+	blocks: [{ type: "narration", text }],
 	createdAt: 1000 + seq,
 	chapterNumber: 1,
 	audience: { kind: "table" },

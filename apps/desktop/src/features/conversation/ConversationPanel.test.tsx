@@ -24,6 +24,7 @@ import {
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
+	type EventInput,
 } from "@/test/fixtures";
 import { fakeListLayout, ROW, VIEWPORT } from "@/test/listLayout";
 import { stubWindowFocus } from "@/test/window";
@@ -61,7 +62,7 @@ const seats: Seat[] = [
 ];
 
 const T0 = Date.now();
-const outside = (seq: number, type: TableEvent["type"], seatId: string, body = "") =>
+const outside = (seq: number, type: EventInput["type"], seatId: string, body = "") =>
 	makeEvent({ seq, type, seatId, body, createdAt: T0, chapterNumber: null });
 
 const created = outside(1, "table.created", "gm");
@@ -308,7 +309,7 @@ describe("edits in the Conversa (FEED-05, UI-SPEC Edição)", () => {
 		await user.type(box(), "Que horas?{Enter}");
 		expect(await screen.findByText("Que horas?")).toHaveClass("text-sm");
 		expect(editMessage).toHaveBeenCalledWith(TABLE_ID, 3, {
-			text: "Que horas?",
+			texts: ["Que horas?"],
 			clientCmdId: expect.any(String) as string,
 		});
 		expect(pencils()[0]).toHaveFocus();

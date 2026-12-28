@@ -28,9 +28,15 @@ function message(
 	type: MessageType,
 	body: string,
 	overrides: Partial<CurrentEvent> = {},
-): CurrentEvent & { type: MessageType } {
-	const base = { seq: 3, seatId: "s1", body, createdAt: CREATED_AT, ...overrides };
-	return { ...makeCurrentEvent(base), type };
+): CurrentEvent {
+	return makeCurrentEvent({
+		seq: 3,
+		seatId: "s1",
+		createdAt: CREATED_AT,
+		...overrides,
+		type,
+		body,
+	});
 }
 
 /** The table with the message on screen, seen by `mySeatId` (nobody at first). */
@@ -149,6 +155,25 @@ describe("MessageItem anatomy (UI-SPEC, D-08)", () => {
 			expect(container).not.toHaveTextContent(/sussurro/i);
 			unmount();
 		}
+	});
+
+	it("draws every block, in order, each by its own type (FEED-10, Phase 2.1 D-01)", () => {
+		const blocks = [
+			{ type: "action" as const, text: "Abro a porta." },
+			{ type: "speech" as const, text: "<b>Oi?</b>" },
+			{ type: "action" as const, text: "Entro." },
+		];
+		const { container } = render(
+			<Provider store={makeStore()}>
+				<MessageItem event={makeCurrentEvent({ seatId: "s1", blocks })} authorName="Ana" />
+			</Provider>,
+		);
+		const drawn = [...container.querySelectorAll("p")];
+		expect(drawn.map((block) => block.textContent)).toEqual(blocks.map(({ text }) => text));
+		for (const i of [0, 2]) expect(drawn[i]).toHaveClass("italic", "border-dotted");
+		expect(drawn[1]).toHaveClass("bg-bubble");
+		expect(drawn[1]).not.toHaveClass("italic");
+		expect(container.querySelectorAll("article")).toHaveLength(1);
 	});
 
 	it("icons are decorative: the written label carries the type", () => {

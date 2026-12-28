@@ -17,6 +17,8 @@ import {
 	tableWith,
 	visibleEvents,
 	type CreatedDevice,
+	textOf,
+	storyMessage,
 } from "./helpers";
 
 /** GM plus the player "Ana", with Sessão 1 open (story messages need an open chapter). */
@@ -46,7 +48,10 @@ describe("POST /api/tables/:tableId/messages — roles (FEED-01, FEED-02, D-09)"
 		const narration = await post(gm.token, tableId, { type: "narration", text: "A porta range." });
 		expect(narration.status).toBe(201);
 		const { event } = await narration.json<{ event: TableEvent }>();
-		expect(event).toMatchObject({ type: "narration", body: "A porta range." });
+		expect(event).toMatchObject({
+			type: "message",
+			blocks: [{ type: "narration", text: "A porta range." }],
+		});
 
 		await expectError(
 			await post(gm.token, tableId, { type: "action", text: "x" }),
@@ -113,11 +118,11 @@ describe("POST /api/tables/:tableId/messages — text (D-12)", () => {
 		const response = await post(gm.token, tableId, { type: "narration", text: "um\r\ndois" });
 		expect(response.status).toBe(201);
 		const { event } = await response.json<{ event: TableEvent }>();
-		expect(event.body).toBe("um\ndois");
+		expect(textOf(event)).toBe("um\ndois");
 		const stored = visibleEvents(await snapshot(gm.token, tableId)).find(
 			(e) => e.seq === event.seq,
 		);
-		expect(stored?.body).toBe("um\ndois");
+		expect(stored?.blocks).toEqual(event.blocks);
 	});
 });
 
@@ -142,7 +147,7 @@ describe("POST /api/tables/:tableId/messages — idempotency (T-06-07)", () => {
 		expect(b.seq).toBe(a.seq);
 
 		const copies = visibleEvents(await snapshot(gm.token, tableId)).filter(
-			(e) => e.body === "Uma vez.",
+			(e) => textOf(e) === "Uma vez.",
 		);
 		expect(copies).toHaveLength(1);
 	});
@@ -169,13 +174,7 @@ describe("request body size (WR-03)", () => {
 
 	it("refuses a message body over 64 KiB with 400 invalid_input, before the room sees it", async () => {
 		const { gm, tableId } = await gmTable();
-		const body = padded({
-			channel: "story",
-			type: "narration",
-			text: "Olá",
-			to: [],
-			clientCmdId: cmdId(),
-		});
+		const body = padded(storyMessage("narration", "Olá"));
 		const response = await call(
 			`/api/tables/${tableId}/messages`,
 			authed(gm.token, { method: "POST", headers: { "Content-Type": "application/json" }, body }),
@@ -307,12 +306,11 @@ describe("POST /api/tables/:tableId/messages — recipients (FEED-04, D-01, D-02
 	it("refuses a post without the field `to`, in both channels (T-02-04-02)", async () => {
 		const { gm, tableId } = await whisperTable();
 		const send = (body: object) =>
-			call(
-				`/api/tables/${tableId}/messages`,
-				authed(gm.token, json({ text: "Segredo", clientCmdId: cmdId(), ...body })),
-			);
-		await expectError(await send({ channel: "story", type: "narration" }), 400, "invalid_input");
-		await expectError(await send({ channel: "conversation" }), 400, "invalid_input");
+			call(`/api/tables/${tableId}/messages`, authed(gm.token, json({ ...body, to: undefined })));
+		const story = storyMessage("narration", "Segredo");
+		const conversation = { ...storyMessage("ooc", "Segredo"), channel: "conversation" };
+		await expectError(await send(story), 400, "invalid_input");
+		await expectError(await send(conversation), 400, "invalid_input");
 		expect(await storedMessages(tableId)).toEqual([]);
 	});
 

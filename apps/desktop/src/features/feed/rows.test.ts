@@ -9,7 +9,15 @@ import {
 	type FeedRow,
 } from "./rows";
 import { isNearBottom } from "./scroll";
-import { makeChapter, makeEdit, makeEvent, makePage, makeSeat } from "@/test/fixtures";
+import {
+	makeChapter,
+	makeEdit,
+	makeEvent,
+	makePage,
+	makeSeat,
+	textOf,
+	type EventInput,
+} from "@/test/fixtures";
 
 // Local date parts, so the expectations hold in any device time zone.
 const at = (y: number, m: number, d: number, h = 0, min = 0) =>
@@ -22,7 +30,7 @@ const seats: Seat[] = [
 
 function event(
 	seq: number,
-	type: TableEvent["type"],
+	type: EventInput["type"],
 	seatId: string,
 	createdAt: number,
 	chapterNumber = 1,
@@ -110,7 +118,8 @@ describe("buildFeedRows (edits, FEED-05)", () => {
 		expect(view(after)).toEqual(view(before));
 		expect(after.map((row) => row.key)).toEqual(before.map((row) => row.key));
 		const row = after.find((item) => item.kind === "event");
-		expect(row?.event).toMatchObject({ seq: 2, body: "A porta bate.", editedAt: edit.createdAt });
+		expect(row?.event).toMatchObject({ seq: 2, editedAt: edit.createdAt });
+		expect(row && textOf(row.event)).toBe("A porta bate.");
 	});
 
 	it("the last row and its author are those of the last message", () => {
