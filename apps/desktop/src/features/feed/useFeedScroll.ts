@@ -1,12 +1,21 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { isNearBottom, scrollBehaviorFor } from "./scroll";
+import {
+	floatingButton,
+	isNearBottom,
+	movedByReader,
+	scrollBehaviorFor,
+	type FloatingFace,
+} from "./scroll";
 
 /**
  * UI-SPEC "Rolagem", shared by the story and the Conversa. Opens at the end; a new last row keeps
  * following while the reader is within 80px of the end or when it is the reader's own
- * (`ownLast`); otherwise the position stays and `showNew` asks for "Novas mensagens". The button
- * glides to the end (instant under reduced motion) and in-between positions of that glide never
- * count as "scrolled up".
+ * (`ownLast`); otherwise the position stays and "Novas mensagens" is offered. `jumpToEnd` glides
+ * to the end (instant under reduced motion) and in-between positions of that glide never count as
+ * "scrolled up".
+ *
+ * `button` is the face of the floating button to show. It and `atBottom` are the only things about
+ * the position kept as state, so scrolling draws the component again only when one of them changes.
  *
  * `lastRowKey` is the key of the last visible row (null when there is none). `opening` changes when
  * the whole list was loaded again (Phase 2 D-33): it goes to the end, like a list just opened.
@@ -15,6 +24,8 @@ import { isNearBottom, scrollBehaviorFor } from "./scroll";
  * is a page the reader asked for, not news: the position stays and nothing is announced.
  * With an edit open in the list (`editing`) somebody else's new row never moves it, not even from
  * the end: the box being typed in would run away. "Novas mensagens" tells instead.
+ * `onReaderScroll` runs when the reader scrolls, by any means. Whoever moves the list by code uses
+ * `placeAt`, so that is not taken for the reader.
  */
 export function useFeedScroll({
 	lastRowKey,
@@ -23,6 +34,7 @@ export function useFeedScroll({
 	initial = "end",
 	reachesEnd = true,
 	editing = false,
+	onReaderScroll,
 }: {
 	lastRowKey: string | null;
 	ownLast: boolean;
@@ -30,6 +42,7 @@ export function useFeedScroll({
 	initial?: "start" | "end";
 	reachesEnd?: boolean;
 	editing?: boolean;
+	onReaderScroll?: () => void;
 }) {
 	const scrollerRef = useRef<HTMLDivElement>(null);
 	const [trackedKey, setTrackedKey] = useState(lastRowKey);
@@ -39,7 +52,8 @@ export function useFeedScroll({
 	const [pagedKey, setPagedKey] = useState<string | null>(null);
 	/** Whether the reader was within 80px of the end at the last scroll (before new rows). */
 	const [atBottom, setAtBottom] = useState(initial === "end");
-	const [showNew, setShowNew] = useState(false);
+	const [hasNew, setHasNew] = useState(false);
+	const [button, setButton] = useState<FloatingFace | null>(null);
 	const followKey = `${opening}:${lastRowKey ?? ""}`;
 	/**
 	 * The last row the view already followed to the end (undefined until the first follow). A list
@@ -48,6 +62,8 @@ export function useFeedScroll({
 	const followedKeyRef = useRef(initial === "start" ? followKey : undefined);
 	/** A smooth glide from the button is in flight: its in-between frames are not the reader's. */
 	const glidingRef = useRef(false);
+	/** Where the code last put the list, or the reader last left it (movedByReader). */
+	const placedRef = useRef(0);
 
 	// New rows arrived: decide here, during render, from the position before they were added.
 	if (reachesEnd !== trackedReachesEnd) setTrackedReachesEnd(reachesEnd);
@@ -55,12 +71,12 @@ export function useFeedScroll({
 		setTrackedOpening(opening);
 		setTrackedKey(lastRowKey);
 		setAtBottom(true);
-		setShowNew(false);
+		setHasNew(false);
 	} else if (lastRowKey !== trackedKey) {
 		setTrackedKey(lastRowKey);
 		if (trackedReachesEnd) {
 			const held = editing && !ownLast;
-			setShowNew(trackedKey !== null && !ownLast && (held || !atBottom));
+			setHasNew(trackedKey !== null && !ownLast && (held || !atBottom));
 			if (held) setAtBottom(false);
 		} else {
 			// The end moved away from the reader; the effect below measures by how much.
@@ -73,12 +89,13 @@ export function useFeedScroll({
 	// already followed, so the run caused by the button hiding never cancels its glide.
 	useLayoutEffect(() => {
 		const scroller = scrollerRef.current;
-		if (showNew || !scroller || followedKeyRef.current === followKey) return;
+		if (hasNew || !scroller || followedKeyRef.current === followKey) return;
 		followedKeyRef.current = followKey;
 		if (pagedKey === followKey) return;
 		glidingRef.current = false;
 		scroller.scrollTop = scroller.scrollHeight;
-	}, [followKey, showNew, pagedKey]);
+		placedRef.current = scroller.scrollTop;
+	}, [followKey, hasNew, pagedKey]);
 
 	const readPosition = useEffectEvent(handleScroll);
 	// A list opened at its start, or the page that entered after it, may fit whole on the screen: its
@@ -89,16 +106,49 @@ export function useFeedScroll({
 		return () => cancelAnimationFrame(frame);
 	}, [initial, pagedKey]);
 
+	// What was drawn may have moved the end away, and so may a list that changed size: no scroll event
+	// says either. After the paint, when whoever keeps the reading position has already put it back.
+	const choose = useEffectEvent(() => chooseButton(hasNew));
+	useEffect(() => choose());
+	useEffect(() => {
+		const scroller = scrollerRef.current;
+		if (!scroller) return;
+		const observer = new ResizeObserver(() => choose());
+		observer.observe(scroller);
+		return () => observer.disconnect();
+	}, []);
+
+	function chooseButton(news: boolean) {
+		const scroller = scrollerRef.current;
+		if (!scroller) return;
+		const { scrollTop, clientHeight, scrollHeight } = scroller;
+		const face = floatingButton({
+			canReturn: false,
+			hasNew: news,
+			distance: scrollHeight - clientHeight - scrollTop,
+			viewport: clientHeight,
+			reachesEnd,
+		});
+		// On the way to the end there is nothing to offer, unless something arrived meanwhile.
+		setButton(glidingRef.current && !news ? null : face);
+	}
+
 	function handleScroll() {
 		const scroller = scrollerRef.current;
 		if (!scroller) return;
-		const near = isNearBottom(scroller.scrollTop, scroller.clientHeight, scroller.scrollHeight);
+		const { scrollTop, clientHeight, scrollHeight } = scroller;
+		const near = isNearBottom(scrollTop, clientHeight, scrollHeight);
 		if (glidingRef.current) {
+			placedRef.current = scrollTop;
 			if (!near) return;
 			glidingRef.current = false;
+		} else if (movedByReader(scrollTop, placedRef.current, scrollHeight - clientHeight)) {
+			placedRef.current = scrollTop;
+			onReaderScroll?.();
 		}
 		setAtBottom(near);
-		if (near) setShowNew(false);
+		if (near) setHasNew(false);
+		chooseButton(hasNew && !near);
 	}
 
 	/** The glide ended (possibly away from the end): read the final position. */
@@ -121,10 +171,20 @@ export function useFeedScroll({
 			const near = isNearBottom(scroller.scrollTop, scroller.clientHeight, scroller.scrollHeight);
 			glidingRef.current = behavior === "smooth" && !near;
 			scroller.scrollTo({ top: scroller.scrollHeight, behavior });
+			placedRef.current = scroller.scrollTop;
 		}
 		followedKeyRef.current = followKey;
 		setAtBottom(true);
-		setShowNew(false);
+		setHasNew(false);
+		chooseButton(false);
+	}
+
+	/** Moves the list by code, for whoever keeps the reading position. */
+	function placeAt(top: number) {
+		const scroller = scrollerRef.current;
+		if (!scroller) return;
+		scroller.scrollTop = top;
+		placedRef.current = scroller.scrollTop;
 	}
 
 	/** Older messages entered above during the glide and moved the end: it goes on to the new one. */
@@ -136,9 +196,10 @@ export function useFeedScroll({
 
 	return {
 		scrollerRef,
-		showNew,
+		button,
 		jumpToEnd,
 		atBottom,
+		placeAt,
 		resumeGlide,
 		scrollerProps: {
 			onScroll: handleScroll,

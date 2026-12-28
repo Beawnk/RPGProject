@@ -36,6 +36,7 @@ const getChapterPageMock = vi.mocked(getChapterPage);
 
 const TABLE_ID = "6f1c2a8e-0b7d-4c55-9a3e-2f4d5b6c7d8e";
 const NEW_MESSAGES = "Novas mensagens";
+const GO_TO_END = "Ir para o fim";
 const seats: Seat[] = [
 	makeSeat(),
 	makeSeat({ id: "p1", role: "player", displayName: "Ana", joinedAt: 2 }),
@@ -591,6 +592,104 @@ describe("FeedList older messages (UI-SPEC Paginação)", () => {
 		// The page asked for the old window would leave a gap in the new one.
 		await answer(makePage(story(51, 100), { hasMoreBefore: true, hasMoreAfter: true }));
 		expect(screen.queryByText("mensagem 51")).toBeNull();
+	});
+});
+
+describe("FeedList 'Ir para o fim' (UI-SPEC Botão flutuante da lista)", () => {
+	const ROWS = 21;
+	const END_OF_LIST = ROWS * ROW - VIEWPORT;
+	const long = Array.from({ length: ROWS - 2 }, (_, i) => event(i + 3, "narration", "p1"));
+	const button = (name: string) => screen.queryByRole("button", { name });
+	let layout: ReturnType<typeof fakeListLayout>;
+	beforeEach(() => {
+		layout = fakeListLayout();
+	});
+	afterEach(() => layout.restore());
+
+	/** The start line, "Hoje" and 19 messages, open at the end. */
+	function setupList() {
+		const store = setup("gm", long);
+		expect(log().scrollTop).toBe(END_OF_LIST);
+		return store;
+	}
+
+	it("nothing up to one height of the list from the end; above it, the button", () => {
+		setupList();
+		expect(button(GO_TO_END)).toBeNull();
+		scrollReaderTo(END_OF_LIST - VIEWPORT);
+		expect(button(GO_TO_END)).toBeNull();
+		scrollReaderTo(END_OF_LIST - VIEWPORT - 1);
+		expect(button(GO_TO_END)).toHaveAttribute("data-variant", "secondary");
+		// After the list in the Tab order.
+		expect(log().compareDocumentPosition(button(GO_TO_END)!)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+		scrollReaderTo(END_OF_LIST - VIEWPORT);
+		expect(button(GO_TO_END)).toBeNull();
+	});
+
+	it("a list that fits in two screens never shows it, not even at its beginning", () => {
+		setup("gm", long.slice(0, 6));
+		scrollReaderTo(0);
+		expect(button(GO_TO_END)).toBeNull();
+	});
+
+	it("one click glides to the end, the button goes away and the focus stays in the list", async () => {
+		setupList();
+		scrollReaderTo(0);
+		await userEvent.setup().click(button(GO_TO_END)!);
+		expect(layout.scrollToCalls).toEqual([{ top: ROWS * ROW, behavior: "smooth" }]);
+		expect(button(GO_TO_END)).toBeNull();
+		expect(log()).toHaveFocus();
+		scrollReaderTo(500);
+		expect(button(GO_TO_END)).toBeNull();
+		scrollReaderTo(END_OF_LIST);
+		expect(button(GO_TO_END)).toBeNull();
+	});
+
+	it("reduced motion: goes straight there", async () => {
+		prefersReducedMotion(true);
+		setupList();
+		scrollReaderTo(0);
+		await userEvent.setup().click(button(GO_TO_END)!);
+		expect(layout.scrollToCalls).toEqual([{ top: ROWS * ROW, behavior: "auto" }]);
+		expect(log().scrollTop).toBe(END_OF_LIST);
+	});
+
+	it("the reader who takes over in the middle of the way gets the button back", async () => {
+		setupList();
+		scrollReaderTo(0);
+		await userEvent.setup().click(button(GO_TO_END)!);
+		scrollReaderTo(300);
+		fireEvent.wheel(log());
+		scrollReaderTo(200);
+		expect(button(GO_TO_END)).toBeInTheDocument();
+	});
+
+	it("a message of somebody else turns it into 'Novas mensagens', in the same place", async () => {
+		const store = setupList();
+		scrollReaderTo(0);
+		const before = button(GO_TO_END);
+		receive(store, event(30, "speech", "p1"));
+		expect(button(GO_TO_END)).toBeNull();
+		expect(button(NEW_MESSAGES)).toBe(before);
+		expect(button(NEW_MESSAGES)).toHaveAttribute("data-variant", "default");
+		await userEvent.setup().click(button(NEW_MESSAGES)!);
+		expect(layout.scrollToCalls).toEqual([{ top: (ROWS + 1) * ROW, behavior: "smooth" }]);
+		expect(log()).toHaveFocus();
+	});
+
+	it("an edit that pushes the end away brings the button without any scroll", () => {
+		const store = setupList();
+		scrollReaderTo(END_OF_LIST - VIEWPORT);
+		expect(button(GO_TO_END)).toBeNull();
+		layout.restore();
+		layout = fakeListLayout(VIEWPORT, (child) =>
+			child.textContent?.includes("bem mais longa") ? 2 * ROW : null,
+		);
+		log().scrollTop = END_OF_LIST - VIEWPORT;
+		receive(store, makeEdit(40, long.at(-1)!, "Uma narração bem mais longa."));
+		expect(button(GO_TO_END)).toBeInTheDocument();
 	});
 });
 

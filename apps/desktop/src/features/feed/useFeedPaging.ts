@@ -22,12 +22,12 @@ function readAnchor(scroller: HTMLElement): Anchor | null {
 	return null;
 }
 
-/** Puts that message back where it was. */
-function restoreAnchor(scroller: HTMLElement, { key, offset }: Anchor): void {
+/** The scrollTop that puts that message back where it was, or null when it is not there any more. */
+function anchorPosition(scroller: HTMLElement, { key, offset }: Anchor): number | null {
 	const row = scroller.querySelector(`[${ROW_ATTRIBUTE}="${key}"]`);
-	if (!row) return;
+	if (!row) return null;
 	const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-	scroller.scrollTop = anchoredScrollTop(top + scroller.scrollTop, offset);
+	return anchoredScrollTop(top + scroller.scrollTop, offset);
 }
 
 /**
@@ -35,15 +35,18 @@ function restoreAnchor(scroller: HTMLElement, { key, offset }: Anchor): void {
  * window when the reader gets near that edge, one request per edge at a time, and keeps the line
  * being read in place when something appears or goes away above it. A window shorter than the
  * screen is near its edges without any scrolling, so it goes on asking until it fills it. Call it
- * after useFeedScroll, whose decisions about the end come first; `resumeGlide` comes from there.
+ * after useFeedScroll, whose decisions about the end come first; `placeAt` and `resumeGlide` come from
+ * there.
  */
 export function useFeedPaging({
 	scrollerRef,
 	channel,
+	placeAt,
 	resumeGlide,
 }: {
 	scrollerRef: RefObject<HTMLElement | null>;
 	channel: Channel;
+	placeAt: (top: number) => void;
 	resumeGlide: () => void;
 }) {
 	const dispatch = useAppDispatch();
@@ -68,7 +71,8 @@ export function useFeedPaging({
 		const drawn = drawnRef.current;
 		drawnRef.current = { above, opening: feedOpening };
 		if (drawn.above !== above && drawn.opening === feedOpening && anchorRef.current) {
-			restoreAnchor(scroller, anchorRef.current);
+			const top = anchorPosition(scroller, anchorRef.current);
+			if (top !== null) placeAt(top);
 			resumeGlide();
 		}
 		anchorRef.current = readAnchor(scroller);

@@ -6,7 +6,7 @@ import { strings } from "@/strings";
 import { DayDivider } from "./DayDivider";
 import { EmptyFeed } from "./EmptyFeed";
 import { FeedItem } from "./FeedItem";
-import { NewMessagesButton } from "./NewMessagesButton";
+import { FloatingButton } from "./FloatingButton";
 import { PageEdge } from "./PageEdge";
 import { buildFeedRows, hasStoryMessages, rowAuthor } from "./rows";
 import { SystemLine } from "./SystemLine";
@@ -75,7 +75,7 @@ export function FeedList({
 		!story?.hasMoreAfter &&
 		!rows.some((row) => row.kind === "event");
 	const last = rows[rows.length - 1];
-	const { scrollerRef, showNew, jumpToEnd, resumeGlide, scrollerProps } = useFeedScroll({
+	const { scrollerRef, button, jumpToEnd, placeAt, resumeGlide, scrollerProps } = useFeedScroll({
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
 		opening: feedOpening,
@@ -84,7 +84,7 @@ export function FeedList({
 		editing: useIsEditingIn(rows),
 	});
 	const jump = useJumpToMessage(scrollerRef, jumpTo, onJumped);
-	const paging = useFeedPaging({ scrollerRef, channel: "story", resumeGlide });
+	const paging = useFeedPaging({ scrollerRef, channel: "story", placeAt, resumeGlide });
 	const markIfAtEnd = useMarkSeenAtEnd(
 		scrollerRef,
 		last?.kind === "event" ? last.event.seq : null,
@@ -190,7 +190,7 @@ export function FeedList({
 					<PageEdge direction="newer" status={paging.newer} onRetry={paging.retryNewer} />
 				</div>
 			</div>
-			{showNew && <NewMessagesButton onClick={jumpToEnd} />}
+			{button && <FloatingButton face={button} listRef={scrollerRef} onPress={jumpToEnd} />}
 		</div>
 	);
 }

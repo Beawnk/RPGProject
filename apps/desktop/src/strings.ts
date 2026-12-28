@@ -320,7 +320,10 @@ export const strings = {
 		/** Next to the pencil on touch, where holding a message does not select its text. */
 		copyText: "Copiar texto",
 		copyTextFailed: "Não deu para copiar.",
+		/** The floating button of a list, in its faces (UI-SPEC "Botão flutuante da lista"). */
 		newMessages: "Novas mensagens",
+		goToEnd: "Ir para o fim",
+		backToAnswer: "Voltar para a resposta",
 		/** Phase 2 UI-SPEC "Estados vazios do feed do capítulo": a table with no session yet. */
 		noChapterGmTitle: "A mesa está pronta",
 		noChapterGmBody: "Convide o grupo e abra a Sessão 1 quando quiser começar a história.",

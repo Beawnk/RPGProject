@@ -273,6 +273,50 @@ describe("older messages of the Conversa (UI-SPEC Paginação)", () => {
 	});
 });
 
+describe("'Ir para o fim' in the Conversa (UI-SPEC Botão flutuante da lista)", () => {
+	const ROWS = 21;
+	const END_OF_LIST = ROWS * ROW - VIEWPORT;
+	const talk = Array.from({ length: ROWS - 1 }, (_, i) => outside(i + 1, "ooc", "p1", `m${i + 1}`));
+	const button = (name: string) => screen.queryByRole("button", { name });
+	const scrollTo = (top: number) => {
+		conversation().scrollTop = top;
+		fireEvent.scroll(conversation());
+	};
+	let layout: ReturnType<typeof fakeListLayout>;
+	beforeEach(() => {
+		layout = fakeListLayout();
+	});
+	afterEach(() => layout.restore());
+
+	it("shows above one height from the end, and one click goes back to the last message", async () => {
+		setup(talk);
+		expect(conversation().scrollTop).toBe(END_OF_LIST);
+		scrollTo(END_OF_LIST - VIEWPORT);
+		expect(button("Ir para o fim")).toBeNull();
+		scrollTo(END_OF_LIST - VIEWPORT - 1);
+		await userEvent.setup().click(button("Ir para o fim")!);
+		expect(layout.scrollToCalls).toEqual([{ top: ROWS * ROW, behavior: "smooth" }]);
+		expect(button("Ir para o fim")).toBeNull();
+		expect(conversation()).toHaveFocus();
+		// Its end is always loaded: nothing is asked of the server.
+		expect(getConversationPageMock).not.toHaveBeenCalled();
+	});
+
+	it("a message of somebody else turns it into 'Novas mensagens'", async () => {
+		const store = setup(talk);
+		scrollTo(0);
+		expect(button("Ir para o fim")).toBeInTheDocument();
+		act(() => {
+			const events = [outside(30, "ooc", "p1", "Alguém aí?")];
+			store.dispatch(eventsReceived({ tableId: TABLE_ID, events }));
+		});
+		expect(button("Ir para o fim")).toBeNull();
+		await userEvent.setup().click(button("Novas mensagens")!);
+		expect(layout.scrollToCalls).toEqual([{ top: (ROWS + 1) * ROW, behavior: "smooth" }]);
+		expect(conversation()).toHaveFocus();
+	});
+});
+
 describe("answers in the Conversa (FEED-11)", () => {
 	const theirs = outside(4, "ooc", "p1", "Que horas?");
 	const answer = (seq: number, body: string, answers: TableEvent) =>

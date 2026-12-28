@@ -1,7 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsEditingIn } from "@/features/edit/editing";
 import { DayDivider } from "@/features/feed/DayDivider";
-import { NewMessagesButton } from "@/features/feed/NewMessagesButton";
+import { FloatingButton } from "@/features/feed/FloatingButton";
 import { PageEdge } from "@/features/feed/PageEdge";
 import { buildFeedRows, hasConversationMessages, rowAuthor } from "@/features/feed/rows";
 import { ROW_ATTRIBUTE, useFeedPaging } from "@/features/feed/useFeedPaging";
@@ -32,9 +32,9 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 		opening: feedOpening,
 		editing: useIsEditingIn(rows),
 	});
-	const { scrollerRef, showNew, jumpToEnd, atBottom, resumeGlide, scrollerProps } = scroll;
+	const { scrollerRef, button, jumpToEnd, atBottom, placeAt, resumeGlide, scrollerProps } = scroll;
 	useConversationRead({ tableId, shown, atBottom });
-	const paging = useFeedPaging({ scrollerRef, channel: "conversation", resumeGlide });
+	const paging = useFeedPaging({ scrollerRef, channel: "conversation", placeAt, resumeGlide });
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
@@ -73,7 +73,7 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 						)}
 					</div>
 				</div>
-				{showNew && <NewMessagesButton onClick={jumpToEnd} />}
+				{button && <FloatingButton face={button} listRef={scrollerRef} onPress={jumpToEnd} />}
 			</div>
 			<div className="shrink-0 border-t border-transparent p-4">
 				<ConversationComposer tableId={tableId} />
