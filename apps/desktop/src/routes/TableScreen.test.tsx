@@ -524,6 +524,49 @@ describe("TableScreen layout (UI-SPEC S5, Estados de conexão)", () => {
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	});
 
+	it("narrow window: the first Esc cancels an answer in the Sheet, the second closes it (FEED-11)", async () => {
+		stubNarrowWindow();
+		const talk = makeEvent({ seq: 4, type: "ooc", body: "Que horas?" });
+		const body = { ...snapshot, conversation: makePage([talk]), headSeq: 4 };
+		let answerPost: (response: Response) => void = () => {};
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = input instanceof Request ? input.url : String(input);
+			if (url.endsWith("/messages")) return new Promise((resolve) => (answerPost = resolve));
+			return new Response(JSON.stringify(body), { status: 200 });
+		});
+		const store = makeStore();
+		store.dispatch(connectionChanged("open"));
+		renderTable(undefined, store);
+		const openSheet = async () => {
+			await userEvent.click(await screen.findByRole("button", { name: "Conversa (OOC)" }));
+			return screen.findByRole("dialog", { name: "Conversa (OOC)" });
+		};
+		let sheet = await openSheet();
+		await userEvent.click(within(sheet).getByRole("button", { name: "Responder à sua mensagem" }));
+		const box = () => screen.getByRole("textbox", { name: "Mensagem na Conversa" });
+		const cancel = () => screen.queryByRole("button", { name: "Cancelar resposta" });
+		await userEvent.type(box(), "Às oito.");
+
+		// Closing the Sheet and opening it again brings the band back.
+		await userEvent.click(within(sheet).getByRole("button", { name: strings.common.close }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		sheet = await openSheet();
+		expect(cancel()).toBeInTheDocument();
+
+		// While the message is on its way, Esc neither cancels nor closes.
+		await userEvent.type(box(), "{Enter}{Escape}{Escape}");
+		expect(cancel()).toBeDisabled();
+		expect(sheet).toBeInTheDocument();
+		await act(async () => answerPost(new Response("{}", { status: 500 })));
+
+		await userEvent.type(box(), "{Escape}");
+		expect(cancel()).toBeNull();
+		expect(box()).toHaveValue("Às oito.");
+		expect(sheet).toBeInTheDocument();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	});
+
 	it("narrow window: Esc closes the versions of a message and leaves the Sheet open (FEED-05)", async () => {
 		stubNarrowWindow();
 		const talk = makeEvent({ seq: 4, type: "ooc", body: "Já vlto.", chapterNumber: null });
@@ -843,6 +886,97 @@ describe("TableScreen keeps the blocks of a draft (FEED-10)", () => {
 		await act(() => router.navigate(`/mesa/${TABLE_ID}`));
 		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
 		expect(boxes()).toEqual(written);
+	});
+});
+
+describe("TableScreen with an answer in progress (FEED-11)", () => {
+	const ana = makeSeat({ id: "p1", role: "player", displayName: "Ana" });
+	const bia = makeSeat({ id: "p2", role: "player", displayName: "Bia" });
+	const speech = makeEvent({ seq: 4, type: "speech", seatId: "p2", body: "Oi?", createdAt: 3 });
+	const talk = makeEvent({ seq: 5, type: "ooc", seatId: "p2", body: "Que horas?", createdAt: 4 });
+	const asAna: Snapshot = {
+		...snapshot,
+		mySeatId: "p1",
+		seats: makeSeatList([makeSeat(), ana, bia]),
+		story: {
+			chapterNumber: 1,
+			page: makePage([makeEvent({ seq: 3, body: NARRATION, createdAt: 2 }), speech]),
+		},
+		conversation: makePage([talk]),
+		headSeq: 5,
+	};
+	const bands = () =>
+		screen
+			.queryAllByRole("button", { name: "Cancelar resposta" })
+			.map((cancel) => cancel.parentElement!.textContent);
+	const feed = () => screen.getByRole("log", { name: strings.table.feedLabel });
+	const talks = () => screen.getByRole("log", { name: "Conversa da mesa" });
+	const answerTo = (list: HTMLElement, name: string) =>
+		userEvent.click(within(list).getByRole("button", { name: `Responder a ${name}` }));
+	const box = () => screen.getByRole("textbox", { name: "O que sua personagem faz?" });
+
+	async function open(fetched?: () => Promise<Response>) {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = input instanceof Request ? input.url : String(input);
+			if (url.endsWith("/messages") && fetched) return fetched();
+			return new Response(JSON.stringify(asAna), { status: 200 });
+		});
+		const store = makeStore();
+		store.dispatch(connectionChanged("open"));
+		const router = renderTable(undefined, store);
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		return { store, router };
+	}
+
+	it("one in the story and one in the Conversa live side by side, and survive leaving the table", async () => {
+		const { router } = await open();
+		await answerTo(feed(), "Bia");
+		await userEvent.type(box(), "Aceno.");
+		await answerTo(talks(), "Bia");
+		const both = ["Respondendo a Bia“Oi?”", "Respondendo a BiaQue horas?"];
+		expect(bands()).toEqual(both);
+
+		await userEvent.click(screen.getByRole("tab", { name: /^Participantes/ }));
+		expect(bands()).toEqual(both.slice(0, 1));
+		await userEvent.click(screen.getByRole("tab", { name: /^Conversa/ }));
+		expect(bands()).toEqual(both);
+
+		await act(() => router.navigate("/mesas"));
+		expect(bands()).toEqual([]);
+		await act(() => router.navigate(`/mesa/${TABLE_ID}`));
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		expect(bands()).toEqual(both);
+		expect(box()).toHaveValue("Aceno.");
+	});
+
+	it("during the send, 'Responder' of another message changes nothing; after it, it works", async () => {
+		let answerPost: (response: Response) => void = () => {};
+		await open(() => new Promise((resolve) => (answerPost = resolve)));
+		await answerTo(feed(), "Bia");
+		await userEvent.type(box(), "Aceno.{Enter}");
+		const other = within(feed()).getByRole("button", { name: "Responder a Bea" });
+		expect(other).toHaveAttribute("aria-disabled", "true");
+		await userEvent.click(other);
+		expect(bands()).toEqual(["Respondendo a Bia“Oi?”"]);
+		// The Conversa is another composer.
+		await answerTo(talks(), "Bia");
+		expect(bands()).toHaveLength(2);
+
+		const event = makeEvent({ seq: 6, type: "action", seatId: "p1", body: "Aceno.", createdAt: 5 });
+		await act(async () => answerPost(new Response(JSON.stringify({ event }), { status: 201 })));
+		expect(bands()).toEqual(["Respondendo a BiaQue horas?"]);
+		await userEvent.click(other);
+		expect(bands()[0]).toBe(`Respondendo a Bea${NARRATION}`);
+	});
+
+	it("rereading a closed session, no message offers to be answered", async () => {
+		const { store } = await open();
+		expect(within(feed()).getAllByRole("button", { name: /^Responder/ })).toHaveLength(2);
+		act(() => {
+			const chapters = makeChapterList([makeChapter({ openedAt: 2, closedAt: 9 })], 2);
+			store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters }));
+		});
+		expect(within(feed()).queryByRole("button", { name: /^Responder/ })).toBeNull();
 	});
 });
 

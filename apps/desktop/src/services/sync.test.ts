@@ -1,5 +1,6 @@
 import {
 	CATCH_UP_RETRY_MS,
+	currentExcerpt,
 	type CatchUpPage,
 	type FeedPage,
 	type Snapshot,
@@ -279,6 +280,63 @@ describe("the one who dropped ends like the one who did not (FEED-08 backstop, P
 			buildFeedRows(feed.conversation!, null, seats, Date.now()),
 		];
 	}
+
+	/** What the quote of each answer on screen says (FEED-11), or null for none. */
+	function drawnQuotes(client: AppStore) {
+		const { feed } = client.getState().table;
+		return drawnRows(client).map((rows) =>
+			rows.flatMap((row) =>
+				row.kind === "event"
+					? [row.event.reply && [row.event.reply.seq, currentExcerpt(feed, row.event.reply)]]
+					: [],
+			),
+		);
+	}
+
+	it("draws the same quotes, of messages edited later, hidden, or no longer in the window (FEED-11)", async () => {
+		const viewer = AWAY_SEATS.find((seat) => seat.id === "ana")!;
+		const room = fakeRoom({ seats: AWAY_SEATS, viewer, pageSize: 2 });
+		const [story, mine, talk] = playBefore(room);
+		// The window starts after the first message: its edits wait, with nowhere to go.
+		const whole = room.snapshot();
+		const held = whole.story!.page.events.filter((item) => item.seq !== story!.seq);
+		const page = makePage(held, { hasMoreBefore: true });
+		const opened = { ...whole, story: { ...whole.story!, page } };
+		const stayed = makeStore();
+		stayed.dispatch(openTable.pending("request", A));
+		for (const client of [stayed, store]) client.dispatch(snapshotLoaded(opened));
+		store.dispatch(connectionOpened(Date.now()));
+		store.dispatch(connectionLost(Date.now()));
+
+		room.pushes.length = 0;
+		const ooc = { type: "ooc" as const, chapterNumber: null, seatId: "bia" };
+		room.say({ seatId: "gm", body: "Ninguém responde." }, story!.seq);
+		room.say({ type: "speech", seatId: "bia", body: "Cuidado!" }, mine!.seq);
+		room.say({ ...ooc, body: "Vamos!" }, talk!.seq);
+		room.edit(story!, "A porta bate.");
+		room.edit(mine!, "Empurro a porta.");
+		room.edit(talk!, "Vamos começar?");
+		const hidden = room.say({
+			type: "speech",
+			seatId: "bia",
+			body: "psiu",
+			audience: { kind: "whisper", to: ["caio"] },
+		});
+		room.say({ seatId: "gm", body: "O vento para." }, hidden.seq);
+		room.edit(hidden, "psiu!");
+		for (const push of room.pushes) takeLive(stayed, push);
+
+		catchUpMock.mockImplementation(async (_, after) => room.catchUp(after));
+		start();
+		await flush();
+		expect(connection()).toMatchObject({ status: "open", lostAt: null });
+
+		expect(drawnQuotes(store)).toEqual(drawnQuotes(stayed));
+		expect(drawnQuotes(store)).toEqual([
+			[null, [story!.seq, "A porta bate."], [mine!.seq, "Empurro a porta."], null],
+			[null, [talk!.seq, "Vamos começar?"]],
+		]);
+	});
 
 	it.each([
 		{ ending: "reopened", viewer: "ana", pageSize: 200 },

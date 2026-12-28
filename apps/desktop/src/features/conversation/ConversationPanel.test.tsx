@@ -273,6 +273,42 @@ describe("older messages of the Conversa (UI-SPEC Paginação)", () => {
 	});
 });
 
+describe("answers in the Conversa (FEED-11)", () => {
+	const theirs = outside(4, "ooc", "p1", "Que horas?");
+	const answer = (seq: number, body: string, answers: TableEvent) =>
+		makeEvent({ seq, type: "ooc", body, createdAt: T0, answers });
+
+	it("the quote comes between the header and the text, in a public answer", () => {
+		setup([theirs, answer(5, "Às oito.", theirs)]);
+		const [, second] = screen.getAllByRole("article");
+		const citation = second!.querySelector("header")!.nextElementSibling!;
+		expect(citation).toHaveTextContent(/^Em resposta a Ana: Que horas\?AnaQue horas\?$/);
+		expect(citation.nextElementSibling).toHaveTextContent("Às oito.");
+	});
+
+	it("'Responder' is on every message, with a closed session too, and on no line of the table", () => {
+		const store = setup([created, joined, theirs, outside(5, "ooc", "gm", "Já volto.")]);
+		act(() => {
+			const chapters = makeChapterList([makeChapter({ closedAt: 5 })], 2);
+			store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters }));
+		});
+		const names = screen
+			.getAllByRole("button", { name: /^Responder/ })
+			.map((button) => button.getAttribute("aria-label"));
+		expect(names).toEqual(["Responder a Ana", "Responder à sua mensagem"]);
+	});
+
+	it("shows its band in the Conversa's composer, above 'Para:', and puts the focus there", async () => {
+		const store = setup([theirs]);
+		act(() => void store.dispatch(connectionChanged("open")));
+		await userEvent.setup().click(screen.getByRole("button", { name: "Responder a Ana" }));
+		const band = screen.getByRole("button", { name: "Cancelar resposta" }).parentElement!;
+		expect(band).toHaveTextContent(/^Respondendo a Ana ?Que horas\?$/);
+		expect(band.nextElementSibling).toHaveTextContent(/^Para: Todos$/);
+		expect(screen.getByRole("textbox", { name: "Mensagem na Conversa" })).toHaveFocus();
+	});
+});
+
 describe("edits in the Conversa (FEED-05, UI-SPEC Edição)", () => {
 	const mine = outside(3, "ooc", "gm", "Qe horas?");
 	const theirs = outside(4, "ooc", "p1", "Às oito.");

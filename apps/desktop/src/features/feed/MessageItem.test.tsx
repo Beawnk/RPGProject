@@ -1,20 +1,22 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { CurrentEvent } from "@rpg/core";
+import { quotedMessages, wireEvent, type CurrentEvent, type StoredEvent } from "@rpg/core";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { formatFullDateTime, formatTime } from "@/lib/format";
 import { makeStore } from "@/store/store";
-import { chaptersUpdated, seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
+import { chaptersUpdated, eventsReceived, seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
 import {
 	makeChapter,
 	makeChapterList,
 	makeCurrentEvent,
 	makeEvent,
+	makePage,
 	makeSeat,
 	makeSeatList,
 	makeSnapshot,
+	toStored,
 } from "@/test/fixtures";
 import { MESSAGE_ACTION_CLASS } from "./messageAction";
 import { MessageItem } from "./MessageItem";
@@ -320,43 +322,112 @@ describe("MessageItem that answers another one (FEED-11, Phase 2.1 D-08)", () =>
 	});
 	const seats = [makeSeat(), makeSeat({ id: "s1", role: "player", displayName: "Ana" })];
 
-	function renderAnswer(event: CurrentEvent, mySeatId = "gm") {
+	/** The answer on screen; `events` is what the window holds. */
+	function renderAnswer(event: CurrentEvent, mySeatId = "gm", events = [original, event]) {
 		const store = makeStore();
-		const events = [original, event];
-		store.dispatch(snapshotLoaded(makeSnapshot({ mySeatId, seats: makeSeatList(seats), events })));
-		return render(
+		const story = { chapterNumber: 1, page: makePage(events, { hasMoreBefore: true }) };
+		store.dispatch(
+			snapshotLoaded(makeSnapshot({ mySeatId, seats: makeSeatList(seats), headSeq: 9, story })),
+		);
+		const view = render(
 			<Provider store={store}>
 				<MessageItem event={event} authorName="Bea" />
 			</Provider>,
 		);
+		return { ...view, store, tableId: store.getState().table.tableId! };
 	}
+	const answer = makeCurrentEvent({ seq: 3, body: "Silêncio.", answers: original });
+	const citation = (container: HTMLElement) =>
+		container.querySelector("header")!.nextElementSibling!;
+	const drawn = (container: HTMLElement) => citation(container).querySelector(".truncate");
 
 	it.each(["narration", "speech"] as const)(
 		"%s: the name and the excerpt in one line, between the header and the first block",
 		(type) => {
 			const event = makeCurrentEvent({ seq: 3, type, body: "Silêncio.", answers: original });
 			const { container } = renderAnswer(event);
-			const citation = container.querySelector("header")!.nextElementSibling!;
-			expect(citation.nextElementSibling).toHaveTextContent("Silêncio.");
-			expect(citation).toHaveClass("h-8", "max-w-full", "bg-card", "border-frame");
-			const drawn = citation.querySelector(".truncate")!;
-			expect(drawn).toHaveTextContent(/^Ana ?Encosto a mão na porta. “Tem alguém aí\?”$/);
-			expect(drawn.querySelector("bdi")).toHaveTextContent("Ana");
-			expect(citation.querySelector(".sr-only")).toHaveTextContent(
+			const line = citation(container);
+			expect(line.nextElementSibling).toHaveTextContent("Silêncio.");
+			expect(line).toHaveClass("h-8", "max-w-full", "bg-card", "border-frame");
+			expect(drawn(container)).toHaveTextContent(
+				/^Ana ?Encosto a mão na porta. “Tem alguém aí\?”$/,
+			);
+			expect(drawn(container)!.querySelector("bdi")).toHaveTextContent("Ana");
+			expect(line.querySelector(".sr-only")).toHaveTextContent(
 				"Em resposta a Ana: Encosto a mão na porta. “Tem alguém aí?”",
 			);
 		},
 	);
 
-	it("with nothing quoted, it is the very same page as a message that answers nothing", () => {
-		const hidden = { ...original, audience: { kind: "whisper" as const, to: ["gm"] } };
-		const outsider = { id: "s2", role: "player" as const };
+	it("my own message is quoted as 'Você'", () => {
+		const { container } = renderAnswer(answer, "s1");
+		expect(drawn(container)!.querySelector("bdi")).toHaveTextContent(/^Você$/);
+		expect(citation(container).querySelector(".sr-only")).toHaveTextContent(
+			/^Em resposta a você: Encosto a mão na porta\./,
+		);
+	});
+
+	it.each([
+		["in the window", [original, answer]],
+		["out of the window", [answer]],
+	])("the original edited live, %s: the new text in the same place", (_where, events) => {
+		const { container, store, tableId } = renderAnswer(answer, "gm", events);
+		const before = citation(container);
+		const edit = makeEvent({
+			...original,
+			seq: 10,
+			type: "message.edited",
+			blocks: [
+				{ type: "action", text: "Encosto o ouvido na porta." },
+				{ type: "speech", text: "Tem alguém aí?" },
+			],
+			targetSeq: original.seq,
+		});
+		act(() => void store.dispatch(eventsReceived({ tableId, events: [edit] })));
+		expect(citation(container)).toBe(before);
+		expect(before).toHaveTextContent(/Encosto o ouvido na porta\. “Tem alguém aí\?”$/);
+		expect(before).not.toHaveTextContent(/a mão|editada/);
+	});
+
+	it("the name follows a rename", () => {
+		const { container, store, tableId } = renderAnswer(answer);
+		const renamed = makeSeatList([seats[0]!, { ...seats[1]!, displayName: "Ana Clara" }], 2);
+		act(() => void store.dispatch(seatsUpdated({ tableId, seats: renamed })));
+		expect(drawn(container)!.querySelector("bdi")).toHaveTextContent("Ana Clara");
+	});
+
+	it("while the answer is edited, what it answers stays, and no box holds it", async () => {
+		const { container } = renderAnswer(answer);
+		await userEvent.setup().click(screen.getByRole("button", { name: "Editar mensagem" }));
+		const boxes = screen.getAllByRole<HTMLTextAreaElement>("textbox");
+		expect(boxes.map((box) => box.value)).toEqual(["Silêncio."]);
+		expect(drawn(container)).toHaveTextContent("Encosto a mão na porta.");
+		expect(citation(container).nextElementSibling).toContainElement(boxes[0]!);
+	});
+
+	it("no original, one not received, and no answer at all are the very same page (backstop)", () => {
 		const said = { seq: 3, body: "Silêncio." };
-		const answer = makeCurrentEvent({ ...said, answers: hidden, viewer: outsider });
-		expect(answer.reply).toBeNull();
-		const html = renderAnswer(answer).container.outerHTML;
-		expect(html).toBe(renderAnswer(makeCurrentEvent(said)).container.outerHTML);
-		expect(html).not.toMatch(/resposta/i);
+		const viewer = { id: "s2", role: "player" as const };
+		const whisper = { ...original, audience: { kind: "whisper" as const, to: ["gm"] } };
+		const stored = toStored(makeEvent(said), original.seq);
+		const asCurrent = (quoted: StoredEvent[]) =>
+			makeCurrentEvent(wireEvent(stored, quotedMessages(quoted), viewer));
+
+		const [missing, hidden, common] = [
+			asCurrent([]),
+			asCurrent([toStored(whisper, null)]),
+			makeCurrentEvent(said),
+		].map((event) => {
+			const { container, unmount } = renderAnswer(event, "s2", [event]);
+			const html = container.outerHTML;
+			unmount();
+			return html;
+		});
+		expect(common).toContain("Silêncio.");
+		expect(missing).toBe(common);
+		expect(hidden).toBe(common);
+		// "Responder" is the option of every message; nothing says that this one is an answer.
+		expect(common).not.toMatch(/resposta|citação/i);
 	});
 });
 

@@ -6,10 +6,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Composer } from "@/features/composer/Composer";
 import { ApiError, postMessage } from "@/services/api";
+import { replyStarted, type DraftReply } from "@/store/composerSlice";
 import { connectionChanged } from "@/store/connectionSlice";
 import { makeStore } from "@/store/store";
-import { seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
-import { makeChapterList, makeEvent, makeSeat, makeSeatList, makeSnapshot } from "@/test/fixtures";
+import { chaptersUpdated, seatsUpdated, snapshotLoaded } from "@/store/tableSlice";
+import {
+	makeChapter,
+	makeChapterList,
+	makeEvent,
+	makeSeat,
+	makeSeatList,
+	makeSnapshot,
+} from "@/test/fixtures";
 import { ConversationComposer } from "./ConversationComposer";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -175,6 +183,98 @@ describe("ConversationComposer (UI-SPEC Compositor da Conversa)", () => {
 		await act(async () => resolve({ event: ooc("oi") }));
 		expect(storyBox).toHaveFocus();
 		expect(box()).toHaveValue("");
+	});
+});
+
+describe("ConversationComposer answering a message (FEED-11)", () => {
+	const reply = (seq: number, chapterNumber: number | null, excerpt: string): DraftReply => ({
+		original: { seq, seatId: "ana", audience: { kind: "table" }, chapterNumber },
+		excerpt,
+		textSeq: seq,
+	});
+	const cancels = () => screen.queryAllByRole("button", { name: "Cancelar resposta" });
+	const bands = () => cancels().map((cancel) => cancel.parentElement!.textContent);
+	const OF_ANA = "Respondendo a AnaQue horas?";
+
+	function setupAnswering(options?: Parameters<typeof setup>[0]) {
+		const view = setup(options);
+		const answer = { tableId: TABLE_ID, channel: "conversation" as const };
+		act(() => {
+			view.store.dispatch(replyStarted({ ...answer, reply: reply(3, null, "Que horas?") }));
+		});
+		return view;
+	}
+
+	it("sends the reference; the X and Esc cancel and keep the text", async () => {
+		const { store, user } = setupAnswering();
+		expect(bands()).toEqual([OF_ANA]);
+		await user.type(box(), "Às oito.");
+		await user.keyboard("{Escape}");
+		expect(bands()).toEqual([]);
+		expect(box()).toHaveValue("Às oito.");
+		expect(box()).toHaveFocus();
+		expect(box()).not.toHaveAttribute("data-owns-escape");
+
+		const key = { tableId: TABLE_ID, channel: "conversation" as const };
+		act(() => void store.dispatch(replyStarted({ ...key, reply: reply(3, null, "Que horas?") })));
+		await user.click(cancels()[0]!);
+		expect(box()).toHaveValue("Às oito.");
+		expect(box()).toHaveFocus();
+
+		act(() => void store.dispatch(replyStarted({ ...key, reply: reply(3, null, "Que horas?") })));
+		postMessageMock.mockResolvedValue({ event: ooc("Às oito.") });
+		await user.keyboard("{Enter}");
+		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({ replyTo: 3 });
+		expect(bands()).toEqual([]);
+	});
+
+	it("while it sends the X is off and Esc leaves the band; the story's composer goes on", async () => {
+		const { store, user } = setupAnswering({ withStory: true });
+		act(() => {
+			const chapters = makeChapterList([makeChapter()], 1);
+			store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters }));
+			const inStory = { tableId: TABLE_ID, channel: "story" as const };
+			store.dispatch(replyStarted({ ...inStory, reply: reply(8, 1, "Oi?") }));
+		});
+		let reject: (reason: unknown) => void = () => {};
+		postMessageMock.mockReturnValue(new Promise((_, r) => (reject = r)));
+		await user.type(box(), "Às oito.{Enter}");
+		const [ofStory, ofConversation] = cancels();
+		expect(ofConversation).toBeDisabled();
+		await user.keyboard("{Escape}");
+		expect(bands()).toEqual(["Respondendo a AnaOi?", OF_ANA]);
+		// It still answers to Esc, so the Sheet around it does not close either.
+		expect(box()).toHaveAttribute("data-owns-escape");
+
+		expect(ofStory).toBeEnabled();
+		await user.click(ofStory!);
+		expect(bands()).toEqual([OF_ANA]);
+
+		await act(async () => reject(new ApiError("network")));
+		expect(bands()).toEqual([OF_ANA]);
+		await user.click(cancels()[0]!);
+		expect(bands()).toEqual([]);
+	});
+
+	it("refused by the server: the sentence below the box and the button off, until it is cancelled", async () => {
+		const { user } = setupAnswering();
+		postMessageMock.mockRejectedValueOnce(new ApiError("reply_unavailable"));
+		await user.type(box(), "Às oito.{Enter}");
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Esta mensagem não aceita mais resposta. Cancele a resposta para enviar só o texto.",
+		);
+		expect(sendButton()).toBeDisabled();
+		await user.type(box(), "{Escape}");
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(box()).toHaveValue("Às oito.");
+		expect(sendButton()).toBeEnabled();
+	});
+
+	it("no session open is no reason to refuse an answer here", async () => {
+		const { user } = setupAnswering();
+		await user.type(box(), "Às oito.");
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(sendButton()).toBeEnabled();
 	});
 });
 

@@ -14,13 +14,20 @@ import { ApiError, getChapterPage, postMessage } from "@/services/api";
 import { draftChanged } from "@/store/composerSlice";
 import { connectionChanged, type ConnectionStatus } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
-import { chaptersUpdated, seatsUpdated, showChapter, snapshotLoaded } from "@/store/tableSlice";
+import {
+	chaptersUpdated,
+	eventsReceived,
+	seatsUpdated,
+	showChapter,
+	snapshotLoaded,
+} from "@/store/tableSlice";
 import { MessageItem } from "@/features/feed/MessageItem";
 import { Composer } from "./Composer";
 import {
 	makeChapter,
 	makeChapterList,
 	makeCurrentEvent,
+	makeEdit,
 	makeEvent,
 	makePage,
 	makeSeat,
@@ -270,13 +277,35 @@ describe("Composer for the GM (D-09)", () => {
 });
 
 describe("Composer answering a message (FEED-11, Phase 2.1 UI-SPEC 'Responder')", () => {
+	const REFUSED =
+		"Esta mensagem não aceita mais resposta. Cancele a resposta para enviar só o texto.";
 	const theirs = makeEvent({ seq: 7, type: "speech", seatId: "p2", body: "Tem alguém aí?" });
+	const mine = makeEvent({ seq: 8, type: "action", seatId: "p1", body: "Encosto na porta." });
+	const recipients = () => screen.getByRole("button", { name: /^Para quem vai a mensagem: / });
+	const firstBox = () => screen.getByPlaceholderText(ACTION_PLACEHOLDER);
+	const cancelButton = () => screen.queryByRole("button", { name: "Cancelar resposta" });
+	/** What the band says, or null without one. */
+	const band = () => cancelButton()?.parentElement?.textContent ?? null;
+	const OF_BIA = "Respondendo a Bia“Tem alguém aí?”";
+	const OF_MINE = "Respondendo à sua mensagemEncosto na porta.";
+	const answerTo = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+		user.click(screen.getByRole("button", { name }));
+	const answerBia = (user: ReturnType<typeof userEvent.setup>) => answerTo(user, "Responder a Bia");
 
-	function setupWithFeed() {
+	/** Ana's composer under two messages. `inWindow` false: the window no longer holds them. */
+	function setupWithFeed({ inWindow = true } = {}) {
 		const store = makeStore();
+		const events = [theirs, mine];
+		const page = makePage([eventFor("action", "Depois.", 90)], { hasMoreBefore: true });
 		store.dispatch(
 			snapshotLoaded(
-				makeSnapshot({ mySeatId: "p1", seats: makeSeatList(seats), events: [theirs] }),
+				makeSnapshot({
+					table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+					mySeatId: "p1",
+					seats: makeSeatList(seats),
+					events,
+					...(!inWindow && { headSeq: 90, story: { chapterNumber: 1, page } }),
+				}),
 			),
 		);
 		store.dispatch(connectionChanged("open"));
@@ -284,27 +313,268 @@ describe("Composer answering a message (FEED-11, Phase 2.1 UI-SPEC 'Responder')"
 			<Provider store={store}>
 				<TooltipProvider>
 					<MessageItem event={makeCurrentEvent(theirs)} authorName="Bia" />
+					<MessageItem event={makeCurrentEvent(mine)} authorName="Ana" />
 					<Composer tableId={TABLE_ID} />
 				</TooltipProvider>
 			</Provider>,
 		);
 		return { store, user: userEvent.setup() };
 	}
+	/** A send the test answers by hand. */
+	function heldSend() {
+		let resolve: (value: { event: TableEvent }) => void = () => {};
+		let reject: (reason: unknown) => void = () => {};
+		postMessageMock.mockReturnValueOnce(
+			new Promise((yes, no) => {
+				resolve = yes;
+				reject = no;
+			}),
+		);
+		return {
+			arrives: () => act(async () => resolve({ event: eventFor("action", "Bato.", 91) })),
+			fails: (code: ApiError["code"]) => act(async () => reject(new ApiError(code))),
+		};
+	}
 
 	it("'Responder' shows whose message it is, goes to the box, and the send says which one", async () => {
 		const { user } = setupWithFeed();
-		postMessageMock.mockResolvedValue({ event: eventFor("action", "Bato na porta.") });
-		await user.click(screen.getByRole("button", { name: "Responder a Bia" }));
-		const cancel = screen.getByRole("button", { name: "Cancelar resposta" });
-		const band = cancel.parentElement!;
-		expect(band).toHaveTextContent("Respondendo a Bia“Tem alguém aí?”");
-		expect(band).toHaveClass("h-9", "bg-frame");
-		expect(within(band).getByText("Bia").tagName).toBe("BDI");
-		const box = screen.getByPlaceholderText(ACTION_PLACEHOLDER);
-		expect(box).toHaveFocus();
-		await user.type(box, "Bato na porta.{Enter}");
+		postMessageMock.mockResolvedValue({ event: eventFor("action", "Bato na porta.", 91) });
+		await answerBia(user);
+		expect(band()).toBe(OF_BIA);
+		expect(cancelButton()!.parentElement).toHaveClass("h-9", "bg-frame");
+		expect(within(cancelButton()!.parentElement!).getByText("Bia").tagName).toBe("BDI");
+		expect(firstBox()).toHaveFocus();
+		await user.type(firstBox(), "Bato na porta.{Enter}");
 		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({ replyTo: 7, to: [] });
-		expect(screen.queryByRole("button", { name: "Cancelar resposta" })).toBeNull();
+		expect(band()).toBeNull();
+	});
+
+	it("goes to the box of the last block, with the text already written still there", async () => {
+		const { user } = setupWithFeed();
+		await user.type(firstBox(), "Paro.");
+		await add(user, "Fala");
+		await user.click(screen.getByRole("textbox", { name: "Ação, bloco 1 de 2" }));
+		await answerBia(user);
+		expect(screen.getByRole("textbox", { name: "Fala, bloco 2 de 2" })).toHaveFocus();
+		expect(screen.getByRole("textbox", { name: "Ação, bloco 1 de 2" })).toHaveValue("Paro.");
+	});
+
+	it("the X cancels: the band goes, the text and 'Para:' stay, the focus is in the box", async () => {
+		const { user } = setupWithFeed();
+		await user.click(recipients());
+		await user.click(screen.getByRole("checkbox", { name: "Bia" }));
+		await user.keyboard("{Escape}");
+		await answerBia(user);
+		await user.type(firstBox(), "Bato.");
+		await user.click(cancelButton()!);
+		expect(band()).toBeNull();
+		expect(firstBox()).toHaveValue("Bato.");
+		expect(firstBox()).toHaveFocus();
+		expect(recipients()).toHaveTextContent(/^Para: Bia$/);
+	});
+
+	it("Esc in any box cancels and stays in that box; without an answer it does nothing", async () => {
+		const { user } = setupWithFeed();
+		await user.type(firstBox(), "Paro.");
+		await add(user, "Fala");
+		await user.keyboard("Oi?");
+		const [action, speech] = screen.getAllByRole("textbox");
+		for (const box of [action!, speech!]) {
+			expect(box).not.toHaveAttribute("data-owns-escape");
+			await answerBia(user);
+			expect(action).toHaveAttribute("data-owns-escape");
+			expect(speech).toHaveAttribute("data-owns-escape");
+			await user.click(box);
+			// The Esc that closes the list of an IME is not the person's.
+			fireEvent.keyDown(box, { key: "Escape", isComposing: true });
+			expect(band()).toBe(OF_BIA);
+			await user.keyboard("{Escape}");
+			expect(band()).toBeNull();
+			expect(box).toHaveFocus();
+			await user.keyboard("{Escape}");
+			expect(box).toHaveFocus();
+		}
+		expect(action).toHaveValue("Paro.");
+		expect(speech).toHaveValue("Oi?");
+	});
+
+	it("choosing another message takes the place of the answer in progress and keeps the text", async () => {
+		const { user } = setupWithFeed();
+		postMessageMock.mockResolvedValue({ event: eventFor("action", "Bato.", 91) });
+		await answerBia(user);
+		await user.type(firstBox(), "Bato.");
+		await answerTo(user, "Responder à sua mensagem");
+		expect(band()).toBe(OF_MINE);
+		expect(firstBox()).toHaveValue("Bato.");
+		await user.keyboard("{Enter}");
+		expect(postMessageMock.mock.calls[0]![1].replyTo).toBe(8);
+	});
+
+	it("an open edit and an answer do not close each other", async () => {
+		const { user } = setupWithFeed();
+		await user.click(screen.getByRole("button", { name: "Editar mensagem" }));
+		await answerBia(user);
+		const editBox = screen.getByRole("textbox", { name: "Texto da mensagem" });
+		expect(band()).toBe(OF_BIA);
+		await user.click(editBox);
+		await user.keyboard("{Escape}");
+		expect(screen.queryByRole("textbox", { name: "Texto da mensagem" })).toBeNull();
+		expect(band()).toBe(OF_BIA);
+		await user.click(screen.getByRole("button", { name: "Editar mensagem" }));
+		await user.click(cancelButton()!);
+		expect(screen.getByRole("textbox", { name: "Texto da mensagem" })).toBeInTheDocument();
+	});
+
+	it("after sending, 'Para:' stays as it was", async () => {
+		const { user } = setupWithFeed();
+		postMessageMock.mockResolvedValue({ event: eventFor("action", "Psiu.", 91) });
+		await user.click(recipients());
+		await user.click(screen.getByRole("checkbox", { name: "Bia" }));
+		await user.keyboard("{Escape}");
+		await answerBia(user);
+		await user.type(firstBox(), "Psiu.{Enter}");
+		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({ replyTo: 7, to: ["p2"] });
+		expect(band()).toBeNull();
+		expect(recipients()).toHaveTextContent(/^Para: Bia$/);
+	});
+
+	it("a failed send keeps the band and the id; without the answer it is another message", async () => {
+		const { user } = setupWithFeed();
+		postMessageMock.mockRejectedValue(new ApiError("network"));
+		await answerBia(user);
+		await user.type(firstBox(), "Bato.{Enter}");
+		expect(await screen.findByRole("alert")).toHaveTextContent(SEND_ERROR);
+		expect(band()).toBe(OF_BIA);
+		await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+		await screen.findByRole("alert");
+		await user.click(cancelButton()!);
+		expect(screen.queryByRole("alert")).toBeNull();
+		await user.keyboard("{Enter}");
+		const sent = postMessageMock.mock.calls.map(([, message]) => message);
+		expect(sent.map((message) => message.replyTo)).toEqual([7, 7, null]);
+		expect(sent[1]!.clientCmdId).toBe(sent[0]!.clientCmdId);
+		expect(sent[2]!.clientCmdId).not.toBe(sent[0]!.clientCmdId);
+	});
+
+	it.each(["arrives", "fails"] as const)(
+		"while it sends, nothing about the answer changes; once it %s, everything answers again",
+		async (end) => {
+			const { user } = setupWithFeed();
+			const send = heldSend();
+			await answerBia(user);
+			await user.type(firstBox(), "Bato.{Enter}");
+			const other = screen.getByRole("button", { name: "Responder à sua mensagem" });
+
+			expect(cancelButton()).toBeDisabled();
+			fireEvent.keyDown(firstBox(), { key: "Escape" });
+			expect(other).toHaveAttribute("aria-disabled", "true");
+			await user.click(other);
+			expect(band()).toBe(OF_BIA);
+			expect(recipients()).toHaveTextContent(/^Para: Todos$/);
+
+			if (end === "arrives") {
+				await send.arrives();
+				expect(band()).toBeNull();
+			} else {
+				await send.fails("network");
+				expect(band()).toBe(OF_BIA);
+				expect(cancelButton()).toBeEnabled();
+			}
+			expect(other).not.toHaveAttribute("aria-disabled");
+			await user.click(other);
+			expect(band()).toBe(OF_MINE);
+			await user.keyboard("{Escape}");
+			expect(band()).toBeNull();
+		},
+	);
+
+	it("refused by the server: one sentence, 'Enviar' off whatever is typed, until it is cancelled", async () => {
+		const { user } = setupWithFeed();
+		postMessageMock.mockRejectedValueOnce(new ApiError("reply_unavailable"));
+		await answerBia(user);
+		await user.type(firstBox(), "Bato.{Enter}");
+		expect(await screen.findByRole("alert")).toHaveTextContent(REFUSED);
+		expect(screen.queryByText(SEND_ERROR)).toBeNull();
+		expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+		expect(sendButton()).toBeDisabled();
+		expect(band()).toBe(OF_BIA);
+		await user.type(firstBox(), " De novo.{Enter}");
+		expect(screen.getByRole("alert")).toHaveTextContent(REFUSED);
+		expect(postMessageMock).toHaveBeenCalledTimes(1);
+		expect(firstBox()).toHaveValue("Bato. De novo.");
+
+		await user.click(cancelButton()!);
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(sendButton()).toBeEnabled();
+	});
+
+	it("choosing another message also ends the refusal", async () => {
+		const { user } = setupWithFeed();
+		postMessageMock.mockRejectedValueOnce(new ApiError("reply_unavailable"));
+		await answerBia(user);
+		await user.type(firstBox(), "Bato.{Enter}");
+		await screen.findByRole("alert");
+		await answerTo(user, "Responder à sua mensagem");
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(sendButton()).toBeEnabled();
+	});
+
+	it("another session opened meanwhile: the sentence shows at once, without trying to send", async () => {
+		const { store, user } = setupWithFeed();
+		await answerBia(user);
+		await user.type(firstBox(), "Bato.");
+		expect(screen.queryByRole("alert")).toBeNull();
+		const chapters = makeChapterList(
+			[makeChapter({ closedAt: 5 }), makeChapter({ number: 2, openedAt: 5 })],
+			2,
+		);
+		act(() => void store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters })));
+		expect(screen.getByRole("alert")).toHaveTextContent(REFUSED);
+		expect(sendButton()).toBeDisabled();
+		expect(band()).toBe(OF_BIA);
+		expect(firstBox()).toHaveValue("Bato.");
+		await user.click(cancelButton()!);
+		expect(sendButton()).toBeEnabled();
+		expect(postMessageMock).not.toHaveBeenCalled();
+	});
+
+	it("one notice at a time: the refused answer comes before the whisper with nobody left", async () => {
+		const { store, user } = setupWithFeed();
+		await user.click(recipients());
+		await user.click(screen.getByRole("checkbox", { name: "Bia" }));
+		await user.keyboard("{Escape}");
+		postMessageMock.mockRejectedValueOnce(new ApiError("reply_unavailable"));
+		await answerBia(user);
+		await user.type(firstBox(), "Psiu.{Enter}");
+		await screen.findByRole("alert");
+		const left = makeSeatList([seats[0]!, seats[1]!, { ...seats[2]!, status: "inactive" }], 2);
+		act(() => void store.dispatch(seatsUpdated({ tableId: TABLE_ID, seats: left })));
+		expect(screen.getByRole("alert")).toHaveTextContent(REFUSED);
+		await user.click(cancelButton()!);
+		expect(screen.getByRole("alert")).toHaveTextContent(/^Bia não está mais na mesa\./);
+	});
+
+	it.each([
+		["in the window", true],
+		["out of the window", false],
+	])("the original edited live, %s: the band says the new text", async (_where, inWindow) => {
+		const { store, user } = setupWithFeed({ inWindow });
+		await answerBia(user);
+		const events = [makeEdit(95, theirs, "Quem está aí?")];
+		act(() => void store.dispatch(eventsReceived({ tableId: TABLE_ID, events })));
+		expect(band()).toBe("Respondendo a Bia“Quem está aí?”");
+	});
+
+	it("the name in the band follows a rename", async () => {
+		const { store, user } = setupWithFeed();
+		await answerBia(user);
+		const renamed = seats.map((seat) =>
+			seat.id === "p2" ? { ...seat, displayName: "Bia Costa" } : seat,
+		);
+		act(() => {
+			store.dispatch(seatsUpdated({ tableId: TABLE_ID, seats: makeSeatList(renamed, 2) }));
+		});
+		expect(band()).toBe("Respondendo a Bia Costa“Tem alguém aí?”");
 	});
 });
 
