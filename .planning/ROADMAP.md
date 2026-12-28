@@ -295,6 +295,7 @@ Plans:
 
 **Plans**: TBD
 **UI hint**: yes
+**Antes de planejar** (autora, 2026-12-27): discutir a lista de `.planning/todos/pending/2026-12-27-visual-e-detalhes-a-discutir-antes-da-2-3.md` com `/gsd-discuss-phase 2.3` e decidir o que entra nesta fase.
 **Contrato de UI**: um arquivo só para as duas fases, `02.1-UI-SPEC.md`; a divisão das seções está em `02.3-UI-SPEC.md`. Decisões em `02.3-CONTEXT.md`.
 
 **Ordem**: depois da Phase 2.1 e antes da Phase 3, por decisão da autora (2026-12-27): a 2.1 tinha crescido além de blocos e respostas.

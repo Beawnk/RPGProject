@@ -219,6 +219,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
 - Nomes iguais na mesa e trocar o nome dentro dela: Phase 3.1; the author still has to choose.
 - Mestre remove jogador e renomeia a mesa: Phase 3.1; in no phase nor requirement before.
 - Busca de mensagens: after v1 (SEED-006).
+- **Before planning Phase 2.3** (author, 2026-12-27): discuss the 10 items of `2026-12-27-visual-e-detalhes-a-discutir-antes-da-2-3.md` with her (rail, campfire, quill, door, help texts, error color, loading of the other tabs…) and decide which enter 2.3. Do not plan 2.3 before that.
 
 ### Blockers/Concerns
 
