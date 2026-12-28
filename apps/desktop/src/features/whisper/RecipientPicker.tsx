@@ -74,7 +74,7 @@ export function RecipientPicker({
 					<Button
 						type="button"
 						variant="outline"
-						className="h-11 cursor-not-allowed opacity-50"
+						className="cursor-not-allowed opacity-50"
 						aria-label={fullLabel}
 						aria-disabled="true"
 					>
@@ -90,8 +90,9 @@ export function RecipientPicker({
 		choose(checked ? [...to, id] : to.filter((other) => other !== id));
 	}
 
+	// 8px between "Para:" and its X, so what each takes from a finger never crosses.
 	return (
-		<div className="flex max-w-full min-w-0 items-center gap-1">
+		<div className="flex max-w-full min-w-0 items-center gap-2">
 			<Popover>
 				<Tooltip>
 					<TooltipTrigger asChild>
@@ -100,7 +101,7 @@ export function RecipientPicker({
 								ref={buttonRef}
 								type="button"
 								variant={everyone ? "outline" : "secondary"}
-								className={cn("h-11 min-w-0 shrink", blocked && "border border-destructive")}
+								className={cn("min-w-0 shrink", blocked && "border border-destructive")}
 								aria-label={fullLabel}
 								disabled={disabled}
 							>
@@ -155,7 +156,6 @@ export function RecipientPicker({
 							type="button"
 							variant="ghost"
 							size="icon"
-							className="size-11"
 							aria-label={s.backToEveryone}
 							disabled={disabled}
 							onClick={() => {

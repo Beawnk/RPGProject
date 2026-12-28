@@ -8,6 +8,7 @@ import {
 	AlertDialogContent,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -68,6 +69,54 @@ describe("class merging", () => {
 		["border-border", "border-frame"],
 	])("keeps only the second of %s and %s", (base, override) => {
 		expect(cn(base, override)).toBe(override);
+	});
+});
+
+// Phase 2.1: what a finger hits grows with an invisible `after:`, never the drawing. The browser
+// proves where the press lands (scripts/ui-measure.mjs, mode `phone`); here, which classes win.
+describe("touch area of the Button", () => {
+	const classesOf = (element: React.ReactElement) => {
+		render(element);
+		return screen.getByRole("button");
+	};
+	const TALL = ["pointer-coarse:after:h-11", "pointer-coarse:after:inset-x-0"];
+	const SQUARE = "pointer-coarse:after:size-11";
+
+	it.each(["default", "sm", "lg"] as const)("gives 44px of height to the size %s", (size) => {
+		const button = classesOf(<Button size={size}>{s.keepOpen}</Button>);
+		expect(button).toHaveClass("relative", "pointer-coarse:after:absolute", ...TALL);
+		expect(button).not.toHaveClass(SQUARE);
+	});
+
+	it.each(["icon", "icon-sm", "icon-lg"] as const)("gives 44 × 44 to the size %s", (size) => {
+		const button = classesOf(<Button size={size} aria-label={s.keepOpen} />);
+		expect(button).toHaveClass("relative", "pointer-coarse:after:absolute", SQUARE);
+	});
+
+	it("gives a text button only 24px, unless the call site asks for more", () => {
+		const link = classesOf(
+			<Button variant="link" className="h-auto p-0">
+				{s.keepOpen}
+			</Button>,
+		);
+		expect(link).toHaveClass("pointer-coarse:after:h-6");
+		expect(link).not.toHaveClass("pointer-coarse:after:h-11");
+	});
+
+	it("lets the call site of a lone text button take the 44px", () => {
+		const link = classesOf(
+			<Button variant="link" className="pointer-coarse:after:h-11">
+				{s.keepOpen}
+			</Button>,
+		);
+		expect(link).toHaveClass("pointer-coarse:after:h-11");
+		expect(link).not.toHaveClass("pointer-coarse:after:h-6");
+	});
+
+	it("still lets a screen place a button absolutely", () => {
+		const button = classesOf(<Button className="absolute top-1 right-4">{s.keepOpen}</Button>);
+		expect(button).toHaveClass("absolute");
+		expect(button).not.toHaveClass("relative");
 	});
 });
 

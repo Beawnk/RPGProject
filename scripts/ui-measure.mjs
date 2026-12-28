@@ -14,6 +14,11 @@
 //   themes                    exits 1 when a screen changes with the light or dark theme of the
 //                             system, when the keyboard focus draws no outline, or when Shift
 //                             after a click draws one
+//   phone [--out <dir>]       at 360px with a finger (touch emulation): the composer's buttons drawn
+//                             at 36px and answering a touch 4px outside, none covering a neighbour,
+//                             the line of actions and the width that does not change while sending;
+//                             then the same 36px with a mouse, at 360 and 1280px
+//                             (--out: also saves a picture of each state)
 //   motion                    exits 1 when an ornament moves under reduced motion, does not move
 //                             without it, or does not stop while the page is hidden
 //   prints [--out <dir>]      the pictures of the README and of the portfolio (docs/prints), with a
@@ -147,6 +152,7 @@ const MODES = {
 	ornaments: { run: runOrnaments, options: { only: { type: "string" } } },
 	text: { run: runText, options: { out: { type: "string" } } },
 	themes: { run: runThemes, options: {} },
+	phone: { run: runPhone, options: { out: { type: "string" } } },
 	motion: { run: runMotion, options: {} },
 	prints: { run: runPrints, options: { out: { type: "string" } } },
 	perf: { run: runPerf, options: { out: { type: "string" } } },
@@ -166,7 +172,7 @@ function fail(message) {
 
 function usage(problem) {
 	console.error(
-		`${problem}\nuso: node scripts/ui-measure.mjs <layout|diff|shots|ornaments|text|themes|motion|prints|perf>`,
+		`${problem}\nuso: node scripts/ui-measure.mjs <layout|diff|shots|ornaments|text|themes|phone|motion|prints|perf>`,
 	);
 	console.error("  layout --out <arquivo>");
 	console.error("  diff <referencia.json>");
@@ -174,6 +180,7 @@ function usage(problem) {
 	console.error("  ornaments [--only a,b]");
 	console.error("  text [--out <pasta>]");
 	console.error("  themes");
+	console.error("  phone [--out <pasta>]");
 	console.error("  motion");
 	console.error("  prints [--out <pasta>]");
 	console.error("  perf [--out <arquivo>]");
@@ -448,6 +455,9 @@ async function serveApp(dist) {
 		const url = request.url ?? "/";
 		if (url.startsWith("/api/")) {
 			api.lastAt = Date.now();
+			// A send is never answered: the composer stays as it looks while a message is on its way.
+			// The connection is closed with the server.
+			if (request.method === "POST" && url.endsWith("/messages")) return;
 			const body = answer(url, api.screen);
 			if (body === undefined) api.missing.add(`${request.method} ${url}`);
 			response.writeHead(body ? 200 : body === null ? 401 : 404, {
@@ -1073,6 +1083,321 @@ async function runText({ out }) {
 		}
 		for (const line of problems) console.log(`  ${line}`);
 		return fail("um texto não está na Quicksand ou um rótulo não cabe");
+	});
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mode `phone`: what only a browser can tell about a touch area, jsdom has no layout
+
+const PHONE = SIZES[0];
+const MOUSE_SIZES = [SIZES[0], [1280, 800]];
+const DRAWN_PX = 36;
+/** The story composer inside a 360px window that still has the rail (UI-SPEC "Medição e prints"). */
+const COMPOSER_WIDTH_PX = 272;
+
+const SEND = 'footer button[type="submit"]';
+const ADD = 'footer button[aria-label="Adicionar ação ou fala"]';
+const TO = 'footer button[aria-label^="Para quem vai a mensagem"]';
+const BACK = 'footer button[aria-label="Voltar para Todos"]';
+const STORY_BOX = "#story-composer";
+const TALK_BOX = "#conversation-composer";
+const TALK_FORM = '[data-slot="sheet-content"] form';
+
+const at = (selector) => `document.querySelector(${JSON.stringify(selector)})`;
+
+const rectOf = (selector) => `(() => {
+	const { x, y, width, height, top, bottom } = ${at(selector)}.getBoundingClientRect();
+	const round = (n) => Math.round(n * 10) / 10;
+	return { x: round(x), y: round(y), width: round(width), height: round(height),
+		top: round(top), bottom: round(bottom) };
+})()`;
+
+/** How a control is told apart in a message of this script. */
+const NAME_OF = `(element) => element
+	? element.tagName.toLowerCase() + " " + (element.getAttribute("aria-label") || element.textContent.trim().slice(0, 40))
+	: "nada"`;
+
+/**
+ * What answers a touch 3.5px past each of these sides of a drawing: still inside the 4px around it.
+ * Lists the sides where it is something else.
+ */
+const touchAround = (selector, sides) => `(() => {
+	const target = ${at(selector)};
+	const box = target.getBoundingClientRect();
+	const x = box.left + box.width / 2;
+	const y = box.top + box.height / 2;
+	const points = { cima: [x, box.top - 3.5], baixo: [x, box.bottom + 3.5],
+		esquerda: [box.left - 3.5, y], direita: [box.right + 3.5, y] };
+	const nameOf = ${NAME_OF};
+	return ${JSON.stringify(sides)}.flatMap((side) => {
+		const hit = document.elementFromPoint(...points[side]);
+		const control = hit?.closest("button, a, input, textarea, [role=tab]") ?? hit;
+		return control === target ? [] : [side + " responde " + nameOf(control)];
+	});
+})()`;
+
+/** No button's area lies over the drawing of another one: 1px inside each side it answers itself. */
+const COVERED = `(() => {
+	const nameOf = ${NAME_OF};
+	const problems = [];
+	for (const button of document.querySelectorAll('[data-slot="button"]')) {
+		const box = button.getBoundingClientRect();
+		if (!box.width || button.disabled || !button.checkVisibility()) continue;
+		const x = box.left + box.width / 2;
+		const y = box.top + box.height / 2;
+		// Off the screen, under an open layer or hidden until hovered: not what this looks for.
+		if (!button.contains(document.elementFromPoint(x, y))) continue;
+		for (const point of [[x, box.top + 1], [x, box.bottom - 1], [box.left + 1, y], [box.right - 1, y]]) {
+			const other = document.elementFromPoint(...point)?.closest("button, a");
+			if (other && other !== button) problems.push(nameOf(other) + " cobre " + nameOf(button));
+		}
+	}
+	return [...new Set(problems)];
+})()`;
+
+/** The counter, "+" and "Enviar" of the story, and how much wider than its place anything is. */
+const ACTIONS = `(() => {
+	const counter = [...document.querySelectorAll("footer form p")]
+		.find((element) => element.textContent.includes("/ 8.000"));
+	const box = (element) => element?.getBoundingClientRect().toJSON();
+	const form = document.querySelector("footer form");
+	const blocks = form.querySelector('[role="group"]');
+	return {
+		counter: box(counter),
+		text: counter?.textContent,
+		add: box(${at(ADD)}),
+		send: box(${at(SEND)}),
+		width: form.getBoundingClientRect().width,
+		sideways: {
+			page: document.documentElement.scrollWidth - innerWidth,
+			footer: form.closest("footer").scrollWidth - form.closest("footer").clientWidth,
+			blocks: blocks ? blocks.scrollWidth - blocks.clientWidth : 0,
+		},
+	};
+})()`;
+
+/** Every transition and entrance is over; the ornaments and the dots, which repeat, do not count. */
+const SETTLED = `document.getAnimations().every((animation) =>
+	animation.effect.getComputedTiming().iterations === Infinity || animation.playState === "finished")`;
+
+const DOTS = (selector) => `(() => {
+	const button = ${at(selector)};
+	const dots = button.querySelector('[data-slot="loading-dots"]');
+	const outer = button.getBoundingClientRect();
+	const inner = dots?.getBoundingClientRect();
+	return inner && {
+		width: inner.width,
+		height: inner.height,
+		dx: inner.x + inner.width / 2 - (outer.x + outer.width / 2),
+		dy: inner.y + inner.height / 2 - (outer.y + outer.height / 2),
+		moving: document.getAnimations().filter(({ effect }) => dots.contains(effect.target)).length,
+		opacity: getComputedStyle(button).opacity,
+		name: button.getAttribute("aria-label"),
+	};
+})()`;
+
+async function runPhone({ out }) {
+	const dir = out && resolve(out);
+	if (dir) mkdirSync(dir, { recursive: true });
+	return withApp(async ({ open, photo, press, click, browser }) => {
+		const { evaluate, tab } = browser;
+		let failures = 0;
+		const check = (condition, what, detail) => {
+			if (condition) return ok(what);
+			failures++;
+			fail(`${what}${detail === undefined ? "" : ` (${JSON.stringify(detail)})`}`);
+		};
+		const settle = () => until(browser, SETTLED, "a tela parada");
+		const save = async (name) => {
+			if (dir) writeFileSync(join(dir, `phone-${name}.png`), await photo());
+		};
+		const touch = (enabled) =>
+			tab("Emulation.setTouchEmulationEnabled", {
+				enabled,
+				...(enabled && { maxTouchPoints: 5 }),
+			});
+		/** Replaces what a box has, as typing would. */
+		const write = async (selector, text) => {
+			await evaluate(`(() => { const box = ${at(selector)}; box.focus(); box.select(); })()`);
+			await tab("Input.insertText", { text });
+			await settle();
+		};
+		const tap = async (selector) => {
+			await evaluate(`${at(selector)}.click()`);
+			await settle();
+		};
+		/** A whisper to the first person of the list, so the X of "Para:" exists. */
+		const whisper = async () => {
+			await tap(TO);
+			const first = '[data-slot="popover-content"] [role="checkbox"]';
+			await until(browser, at(first), "a lista do Para:");
+			await tap(first);
+			await press("Escape", "Escape", 27);
+			// The focus returns to "Para:" with its tip open, which would cover what is measured.
+			await evaluate(`${at(STORY_BOX)}.focus()`);
+			await until(browser, `!${at('[data-slot="tooltip-content"]')}`, "a dica fechada");
+		};
+		const size = async (selector, what, square) => {
+			const rect = await evaluate(rectOf(selector));
+			const fits = rect.height === DRAWN_PX && (!square || rect.width === DRAWN_PX);
+			check(fits, `${what} mede ${DRAWN_PX}px de desenho`, rect);
+		};
+		const around = async (selector, what, sides) => {
+			const problems = await evaluate(touchAround(selector, sides));
+			check(problems.length === 0, `toque 4px fora de ${what} age nele`, problems);
+		};
+		const uncovered = async (where) => {
+			const problems = await evaluate(COVERED);
+			check(problems.length === 0, `${where}: a área de um botão não cobre outro`, problems);
+		};
+		/** Sends from a box whose answer never comes, and compares the button before and during. */
+		const sending = async (box, button, what) => {
+			const before = await evaluate(rectOf(button));
+			await evaluate(`${at(box)}.focus()`);
+			await press("Enter", "Enter", 13);
+			await until(browser, at(`${button}[aria-busy="true"]`), `${what} esperando`);
+			await settle();
+			const during = await evaluate(rectOf(button));
+			check(
+				before.width === during.width && before.height === during.height,
+				`${what} mede o mesmo antes e durante o envio (${before.width} × ${before.height}px)`,
+				{ before, during },
+			);
+			const dots = await evaluate(DOTS(button));
+			check(
+				dots?.width === 24 &&
+					dots.height === 16 &&
+					Math.abs(dots.dx) <= 0.5 &&
+					Math.abs(dots.dy) <= 0.5 &&
+					dots.moving === 3 &&
+					dots.opacity === "1" &&
+					dots.name === "Enviando…",
+				`${what} mostra três pontinhos de 24 × 16 no meio, andando, sem ficar apagado`,
+				dots,
+			);
+		};
+
+		await touch(true);
+		for (const screen of ["table-player", "table-gm"]) {
+			const where = `${screen} ${PHONE[0]} no toque`;
+			const player = screen === "table-player";
+			await open(screen, PHONE);
+			const coarse = await evaluate('matchMedia("(pointer: coarse)").matches');
+			check(coarse, `${where}: o navegador se diz de dedo (pointer: coarse)`);
+			if (!coarse) return fail("sem a emulação de toque as áreas não podem ser conferidas");
+
+			await write(STORY_BOX, "Encosto a mão na porta.");
+			await whisper();
+			await size(SEND, `${where}: "Enviar"`);
+			await size(TO, `${where}: "Para:"`);
+			await size(BACK, `${where}: o X de "Para:"`, true);
+			await around(SEND, `"Enviar" (${screen})`, ["cima", "baixo"]);
+			await around(TO, `"Para:" (${screen})`, ["cima", "baixo"]);
+			await around(BACK, `o X de "Para:" (${screen})`, ["cima", "baixo", "esquerda", "direita"]);
+			if (player) {
+				await size(ADD, `${where}: "+"`, true);
+				await around(ADD, '"+"', ["cima", "baixo", "esquerda", "direita"]);
+			}
+			await uncovered(where);
+			await save(`${screen}-touch`);
+
+			const width = (await evaluate(ACTIONS)).width;
+			check(
+				width === COMPOSER_WIDTH_PX,
+				`${where}: o compositor tem ${COMPOSER_WIDTH_PX}px`,
+				width,
+			);
+
+			const middle = (rect) => rect.y + rect.height / 2;
+			await write(STORY_BOX, "a".repeat(6500));
+			let line = await evaluate(ACTIONS);
+			const together = [line.counter, ...(player ? [line.add] : [])];
+			check(
+				line.text?.startsWith("6.500") &&
+					together.every((rect) => Math.abs(middle(rect) - middle(line.send)) <= 1),
+				`${where}: ${player ? '"+", contador' : "contador"} e "Enviar" numa linha com 6.500 caracteres`,
+				line,
+			);
+			check(
+				Object.values(line.sideways).every((extra) => extra <= 0),
+				`${where}: sem rolagem lateral com o contador`,
+				line.sideways,
+			);
+			await save(`${screen}-6500`);
+
+			await write(STORY_BOX, "a".repeat(8100));
+			line = await evaluate(ACTIONS);
+			check(
+				line.text?.startsWith("8.100") &&
+					(line.counter.top >= line.send.bottom || line.counter.bottom <= line.send.top),
+				`${where}: acima de 8.000 o contador fica numa linha própria`,
+				line,
+			);
+			check(
+				Object.values(line.sideways).every((extra) => extra <= 0),
+				`${where}: sem rolagem lateral acima do limite`,
+				line.sideways,
+			);
+			await save(`${screen}-8100`);
+
+			await write(STORY_BOX, "Encosto a mão na porta.");
+			if (player) {
+				for (const text of ["Tem alguém aí?", "Sem resposta, empurro."]) {
+					// A real click: the menu opens on the press, which `click()` does not send.
+					await click(ADD);
+					await until(browser, at('[role="menuitem"]'), 'o menu do "+"');
+					await tap('[role="menuitem"]');
+					await until(browser, 'document.activeElement.matches("textarea")', "a caixa nova");
+					// The menu leaves with an animation, and a press during it would only close it.
+					await until(browser, '!document.querySelector("[role=menu]")', 'o menu do "+" fechado');
+					await tab("Input.insertText", { text });
+					await settle();
+				}
+				line = await evaluate(ACTIONS);
+				check(
+					(await evaluate('document.querySelectorAll("footer textarea").length')) === 3 &&
+						Object.values(line.sideways).every((extra) => extra <= 0),
+					`${where}: sem rolagem lateral com três blocos, nem na área deles`,
+					line.sideways,
+				);
+				await uncovered(`${where}, três blocos`);
+				await save(`${screen}-blocks`);
+			}
+
+			await sending(STORY_BOX, SEND, `${where}: "Enviar" da história`);
+			await save(`${screen}-sending`);
+
+			if (player) {
+				await tap('header button[aria-label^="Conversa"]');
+				await until(browser, `${at(TALK_BOX)} && !${at(TALK_BOX)}.disabled`, "a caixa da Conversa");
+				const talkSend = `${TALK_FORM} button[type="submit"]`;
+				await write(TALK_BOX, "Alguém quer pizza?");
+				await size(talkSend, `${where}: o enviar da Conversa`, true);
+				await around(talkSend, "enviar da Conversa", ["cima", "baixo", "esquerda", "direita"]);
+				await uncovered(`${where}, Conversa`);
+				await sending(TALK_BOX, talkSend, `${where}: o enviar da Conversa`);
+				await save(`${screen}-conversation-sending`);
+			}
+		}
+
+		await touch(false);
+		for (const [screen, viewport] of MOUSE_SIZES.flatMap((viewport) =>
+			["table-player", "table-gm"].map((screen) => [screen, viewport]),
+		)) {
+			const where = `${screen} ${viewport[0]} com mouse`;
+			await open(screen, viewport);
+			check(await evaluate('matchMedia("(pointer: fine)").matches'), `${where}: ponteiro fino`);
+			await write(STORY_BOX, "Encosto a mão na porta.");
+			await whisper();
+			await size(SEND, `${where}: "Enviar"`);
+			await size(TO, `${where}: "Para:"`);
+			await size(BACK, `${where}: o X de "Para:"`, true);
+			if (screen === "table-player") await size(ADD, `${where}: "+"`, true);
+		}
+
+		if (failures > 0) return fail(`${failures} conferências não passaram`);
+		ok("os botões medem 36px e o dedo ainda acerta em 44px");
+		return 0;
 	});
 }
 

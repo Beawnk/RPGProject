@@ -182,6 +182,30 @@ describe("RecipientPicker (UI-SPEC Para:)", () => {
 	});
 });
 
+describe("RecipientPicker: 36px of drawing (Phase 2.1, 'Tamanho dos botões')", () => {
+	const back = () => screen.getByRole("button", { name: "Voltar para Todos" });
+
+	it("leaves both buttons at the size of the component, 8px apart", () => {
+		const { store } = setup("marina");
+		act(
+			() =>
+				void store.dispatch(recipientsChosen({ tableId: TABLE_ID, channel: "story", to: ["bia"] })),
+		);
+		expect(button()).toHaveClass("h-9");
+		expect(button()).not.toHaveClass("h-11");
+		expect(back()).toHaveClass("size-9");
+		expect(back()).not.toHaveClass("size-11");
+		// Each takes 4px past its drawing from a finger at most, so 8px keeps the two apart.
+		expect(back().parentElement).toHaveClass("gap-2");
+	});
+
+	it("has the same height with nobody to whisper to", () => {
+		setup("marina", [marina]);
+		expect(button()).toHaveClass("h-9");
+		expect(button()).not.toHaveClass("h-11");
+	});
+});
+
 describe("RecipientPicker while a message is being sent (Phase 2.1 'Enviando')", () => {
 	it("turns off the control and the way back to everyone", () => {
 		const { store } = setup("marina", undefined, true);

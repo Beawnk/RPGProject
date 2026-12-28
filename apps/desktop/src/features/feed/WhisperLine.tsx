@@ -34,7 +34,8 @@ export function WhisperLine({
 			<Button
 				type="button"
 				variant="link"
-				className="h-6 p-0"
+				// Nothing else to press within 12px: the whole 44px for a finger.
+				className="h-6 p-0 pointer-coarse:after:h-11"
 				aria-label={s.viewLabel(formatNameList(names))}
 				onClick={onView}
 			>

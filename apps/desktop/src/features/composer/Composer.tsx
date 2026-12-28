@@ -98,9 +98,10 @@ export function Composer({ tableId }: { tableId: string }) {
 				aria-label={many ? s.blocksGroup : undefined}
 				className={cn(
 					"flex flex-col gap-2",
-					// Only this area scrolls, so the feed stays in sight; the padding keeps the focus
-					// outline of a box from being cut.
-					many && "-m-0.5 max-h-[min(384px,50dvh)] overflow-y-auto p-0.5",
+					// Only this area scrolls, so the feed stays in sight. The padding keeps the focus
+					// outline of a box from being cut, and holds the 4px an icon button takes around
+					// itself from a finger, which would otherwise scroll the area sideways.
+					many && "-m-1 max-h-[min(384px,50dvh)] overflow-y-auto p-1",
 				)}
 			>
 				{blocks.map((block, index) => (
