@@ -392,19 +392,27 @@ export async function catchUpAll(
 	throw new Error("the catch-up never ended");
 }
 
-export type RawEvent = { seatId: string; body: string; to?: string[]; chapter?: number | null };
+export type RawEvent = {
+	seatId: string;
+	body: string;
+	to?: string[];
+	chapter?: number | null;
+	/** The seq it answers, unchecked: only the command refuses what may not be answered. */
+	replyTo?: number;
+};
 
 /** Writes messages of one block straight into the log (the command path is in leak.test.ts). */
-export function insertEvents(tableId: string, rows: RawEvent[]): Promise<void> {
+export function insertEvents(tableId: string, rows: readonly RawEvent[]): Promise<void> {
 	return runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) => {
-		for (const { seatId, body, to, chapter = 1 } of rows) {
+		for (const { seatId, body, to, chapter = 1, replyTo = null } of rows) {
 			state.storage.sql.exec(
-				"INSERT INTO events (type, seat_id, blocks, audience, recipients, chapter_number, created_at) VALUES ('message', ?, ?, ?, ?, ?, 1)",
+				"INSERT INTO events (type, seat_id, blocks, audience, recipients, chapter_number, reply_to_seq, created_at) VALUES ('message', ?, ?, ?, ?, ?, ?, 1)",
 				seatId,
 				JSON.stringify([{ type: chapter === null ? "ooc" : "narration", text: body }]),
 				to ? "whisper" : "table",
 				to ? JSON.stringify(to) : null,
 				chapter,
+				replyTo,
 			);
 		}
 	});

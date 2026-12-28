@@ -188,6 +188,31 @@ describe("GET /api/tables/:tableId/events (FEED-08, Phase 2 D-27)", () => {
 		expect(pages).toHaveLength(1);
 	});
 
+	it("brings 101 answers to 101 different messages in one page, every excerpt with them (T-02.1-06-05)", async () => {
+		const { ana, seats, tableId } = await setUp();
+		const originals = numbered(seats.gm, 101);
+		const { headSeq: before } = await snapshotOf(ana, tableId);
+		await insertEvents(tableId, originals);
+		const { headSeq } = await snapshotOf(ana, tableId);
+		const answers = originals.map((_, i) => ({
+			seatId: seats.bia,
+			body: `resposta ${i + 1}`,
+			replyTo: before + i + 1,
+		}));
+		await insertEvents(tableId, answers);
+
+		const { events, pages } = await catchUpAll(ana, tableId, headSeq);
+		expect(pages).toHaveLength(1);
+		expect(events.map((event) => event.reply)).toEqual(
+			originals.map(({ body }, i) => ({
+				seq: before + i + 1,
+				seatId: seats.gm,
+				excerpt: body,
+				textSeq: before + i + 1,
+			})),
+		);
+	});
+
 	it("answers an empty page that is already done when nothing was missed", async () => {
 		const { ana, tableId } = await setUp();
 		const { headSeq } = await snapshotOf(ana, tableId);
