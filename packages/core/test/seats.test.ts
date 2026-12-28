@@ -29,7 +29,7 @@ describe("can (D-09, Phase 2 D-19)", () => {
 	});
 });
 
-describe("seatSchema and seatListSchema (wire version 2)", () => {
+describe("seatSchema and seatListSchema (wire format)", () => {
 	const seat = { id: "s1", role: "player", kind: "human", displayName: "Ana", joinedAt: 1 };
 
 	it("needs a status, active or inactive", () => {

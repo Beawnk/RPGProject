@@ -109,7 +109,7 @@ describe("postMessageSchema blocks (FEED-10)", () => {
 	});
 });
 
-describe("postMessageSchema channel (Phase 2, wire version 2)", () => {
+describe("postMessageSchema channel (Phase 2)", () => {
 	const body = { blocks: [{ type: "action", text: "oi" }], to: [], clientCmdId: CMD };
 
 	it("needs a known channel", () => {

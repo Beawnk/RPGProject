@@ -1,6 +1,7 @@
 import {
 	PING_INTERVAL_MS,
 	PONG_TIMEOUT_MS,
+	PROTOCOL_VERSION,
 	SEAT_MOVED_CLOSE,
 	serverMessageSchema,
 	WS_CONNECT_TIMEOUT_MS,
@@ -131,7 +132,9 @@ export function connectTable(tableId: string): () => void {
 					// partysocket tries again by itself, unless refuse() closed it.
 					throw error;
 				}
-				return `${platform.wsBase()}/api/tables/${encodeURIComponent(tableId)}/ws?t=${encodeURIComponent(ticket)}`;
+				// The room opens no socket for a page of another version, which would ignore every frame.
+				const query = new URLSearchParams({ v: String(PROTOCOL_VERSION), t: ticket });
+				return `${platform.wsBase()}/api/tables/${encodeURIComponent(tableId)}/ws?${query}`;
 			},
 			undefined,
 			// Commands go over HTTP: nothing is ever queued on the socket (T-06-06).

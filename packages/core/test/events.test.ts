@@ -61,7 +61,7 @@ describe("tableEventSchema (Phase 2 chapters)", () => {
 	});
 });
 
-describe("tableEventSchema (wire version 2)", () => {
+describe("tableEventSchema (wire format)", () => {
 	it("carries the audience and the target of an event", () => {
 		const whisper = { ...event(1), audience: { kind: "whisper", to: ["s2"] }, targetSeq: 7 };
 		expect(tableEventSchema.safeParse(whisper).success).toBe(true);
@@ -94,7 +94,7 @@ describe("feedPageSchema (Phase 2 D-13)", () => {
 	});
 });
 
-describe("snapshotSchema (wire version 2)", () => {
+describe("snapshotSchema (wire format)", () => {
 	const snapshot = {
 		table: { id: "t", name: "Mesa", createdAt: 1 },
 		mySeatId: "s1",

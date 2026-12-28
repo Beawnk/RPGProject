@@ -2,6 +2,7 @@ import {
 	CATCH_UP_RETRY_MS,
 	PING_INTERVAL_MS,
 	PONG_TIMEOUT_MS,
+	PROTOCOL_VERSION,
 	SEAT_MOVED_CLOSE,
 	type CatchUpPage,
 	type FeedPage,
@@ -10,6 +11,7 @@ import {
 	WS_CONNECT_TIMEOUT_MS,
 } from "@rpg/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bannerState } from "@/features/connection/banner";
 import { ApiError, catchUp, getChapterPage, getSnapshot, wsTicket } from "@/services/api";
 import { store } from "@/store/store";
 import { openTable } from "@/store/tableSlice";
@@ -34,6 +36,8 @@ const fake = vi.hoisted(() => {
 		closed = false;
 		reconnects = 0;
 		sent: unknown[] = [];
+		/** The address of the last attempt. */
+		address = "";
 		readonly options: { shouldReconnectOnClose?: (event: { code: number }) => boolean };
 		private readonly url: unknown;
 		private listeners = new Map<string, ((event: unknown) => void)[]>();
@@ -57,7 +61,7 @@ const fake = vi.hoisted(() => {
 		/** One connection attempt as partysocket makes it: the URL provider, or an "error". */
 		async attempt() {
 			try {
-				await (this.url as () => Promise<string>)();
+				this.address = await (this.url as () => Promise<string>)();
 			} catch {
 				this.emit("error");
 			}
@@ -160,6 +164,42 @@ const nothingMissed = () =>
 		makeCatchUpPage({ headSeq: after, mySeatId: "gm-6f1c" }),
 	);
 
+/** The browser's own socket under the real partysocket; the test plays the server. */
+class BrowserSocket extends EventTarget {
+	static last: BrowserSocket;
+	/** True for a server that refuses every upgrade: "error" and "close", and never "open". */
+	static refused = false;
+	readyState = 1;
+	constructor() {
+		super();
+		BrowserSocket.last = this;
+		if (!BrowserSocket.refused) return;
+		this.readyState = 0;
+		setTimeout(() => {
+			this.dispatchEvent(new Event("error"));
+			this.closedByServer(1006);
+		}, 0);
+	}
+	close() {
+		this.readyState = 3;
+	}
+	opened() {
+		this.dispatchEvent(new Event("open"));
+	}
+	closedByServer(code: number) {
+		this.readyState = 3;
+		this.dispatchEvent(Object.assign(new Event("close"), { code, reason: "" }));
+	}
+}
+
+/** From here on the connection is the real partysocket over BrowserSocket. */
+async function useRealPartysocket() {
+	const real = await vi.importActual<{ default: typeof fake.using.current }>("partysocket/ws");
+	fake.using.current = real.default;
+	BrowserSocket.refused = false;
+	vi.stubGlobal("WebSocket", BrowserSocket);
+}
+
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const lastSocket = () => fake.FakeSocket.instances.at(-1)!;
 const seqs = () => store.getState().table.feed.story?.events.map((e) => e.seq);
@@ -198,7 +238,9 @@ describe("connectTable and the table state", () => {
 			[makeChapter({ number: 1, closedAt: 5 }), makeChapter({ number: 2 })],
 			7,
 		);
-		lastSocket().emit("message", { data: JSON.stringify({ v: 2, type: "chapters", chapters }) });
+		lastSocket().emit("message", {
+			data: JSON.stringify({ v: PROTOCOL_VERSION, type: "chapters", chapters }),
+		});
 		await flush();
 
 		const table = store.getState().table;
@@ -213,7 +255,7 @@ describe("connectTable and the table state", () => {
 		stops.push(connectTable(A));
 		lastSocket().emit("open");
 		lastSocket().emit("message", {
-			data: JSON.stringify({ v: 2, type: "events", events: [event(5, "gm-6f1c")] }),
+			data: JSON.stringify({ v: PROTOCOL_VERSION, type: "events", events: [event(5, "gm-6f1c")] }),
 		});
 
 		snapshots.answerAll(A, snapshotOf(A, [1, 2, 3, 4]));
@@ -241,7 +283,7 @@ describe("connectTable and the table state", () => {
 		snapshots.answerAll(A, snapshotOf(A, [1, 2, 3]));
 		await openingA;
 		socketA.emit("message", {
-			data: JSON.stringify({ v: 2, type: "events", events: [event(9, "gm-6f1c")] }),
+			data: JSON.stringify({ v: PROTOCOL_VERSION, type: "events", events: [event(9, "gm-6f1c")] }),
 		});
 		await flush();
 
@@ -254,7 +296,7 @@ describe("connectTable and the table state", () => {
 
 describe("the story of the session on screen is missing (Phase 2 D-13)", () => {
 	const push = (message: object) =>
-		lastSocket().emit("message", { data: JSON.stringify({ v: 2, ...message }) });
+		lastSocket().emit("message", { data: JSON.stringify({ v: PROTOCOL_VERSION, ...message }) });
 	/** Sessão 1 is current again: the client knew it, so its messages have to be read. */
 	const reopened = (revision: number, title: string | null = null) =>
 		makeChapterList(
@@ -336,7 +378,9 @@ describe("the story of the session on screen is missing (Phase 2 D-13)", () => {
 
 describe("a drop and what was missed (FEED-08, Phase 2 D-27)", () => {
 	const push = (events: TableEvent[], socket = lastSocket()) =>
-		socket.emit("message", { data: JSON.stringify({ v: 2, type: "events", events }) });
+		socket.emit("message", {
+			data: JSON.stringify({ v: PROTOCOL_VERSION, type: "events", events }),
+		});
 	const status = () => store.getState().connection.status;
 	const cursor = () => store.getState().table.feed.syncedThrough;
 	const pageOf = (events: TableEvent[], overrides: Partial<CatchUpPage> = {}) =>
@@ -683,25 +727,7 @@ describe("the seat went to another device (Phase 2 D-22, T-02-15-01)", () => {
 	});
 
 	it("the real partysocket asks for no ticket after the close code, and does after another", async () => {
-		const real = await vi.importActual<{ default: typeof fake.using.current }>("partysocket/ws");
-		fake.using.current = real.default;
-		/** The browser's own socket, closed by the test the way a server would. */
-		class BrowserSocket extends EventTarget {
-			static last: BrowserSocket;
-			readyState = 1;
-			constructor() {
-				super();
-				BrowserSocket.last = this;
-			}
-			close() {
-				this.readyState = 3;
-			}
-			closedByServer(code: number) {
-				this.readyState = 3;
-				this.dispatchEvent(Object.assign(new Event("close"), { code, reason: "" }));
-			}
-		}
-		vi.stubGlobal("WebSocket", BrowserSocket);
+		await useRealPartysocket();
 		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1, 2]));
 		await store.dispatch(openTable(A));
 		vi.useFakeTimers();
@@ -717,6 +743,62 @@ describe("the seat went to another device (Phase 2 D-22, T-02-15-01)", () => {
 			expect(wsTicketMock).toHaveBeenCalledTimes(2);
 			expect(table()).toMatchObject({ status: "error", loadError: "seat_moved" });
 		} finally {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		}
+	});
+});
+
+describe("the version of the page (T-02.1-02-01)", () => {
+	it("is in the address of every attempt, beside the ticket", async () => {
+		stops.push(connectTable(A));
+		await lastSocket().attempt();
+		const address = new URL(lastSocket().address, "ws://mesa.test");
+		expect(address.pathname).toBe(`/api/tables/${A}/ws`);
+		expect([...address.searchParams].sort()).toEqual([
+			["t", "ticket"],
+			["v", String(PROTOCOL_VERSION)],
+		]);
+	});
+
+	it("a page the new server refuses goes on trying, reads nothing and keeps the band", async () => {
+		await useRealPartysocket();
+		getSnapshotMock.mockResolvedValue(snapshotOf(A, [1, 2]));
+		await store.dispatch(openTable(A));
+		vi.useFakeTimers();
+		try {
+			stops.push(connectTable(A));
+			await vi.advanceTimersByTimeAsync(0);
+			BrowserSocket.last.opened();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(store.getState().connection.status).toBe("open");
+			for (const read of [getSnapshotMock, getChapterPageMock, catchUpMock]) read.mockClear();
+			wsTicketMock.mockClear();
+
+			const seen = new Set<string>();
+			BrowserSocket.refused = true;
+			BrowserSocket.last.closedByServer(1012);
+			stops.push(store.subscribe(() => void seen.add(store.getState().connection.status)));
+			const band = () => bannerState(store.getState().connection, Date.now());
+
+			await vi.advanceTimersByTimeAsync(3_000);
+			expect(band()).toBe("reconnecting");
+			await vi.advanceTimersByTimeAsync(27_000);
+			expect(band()).toBe("failed");
+			const attempts = wsTicketMock.mock.calls.length;
+			expect(attempts).toBeGreaterThan(1);
+
+			await vi.advanceTimersByTimeAsync(300_000);
+			expect(band()).toBe("failed");
+			expect(wsTicketMock.mock.calls.length).toBeGreaterThan(attempts);
+			expect([...seen]).toEqual(["reconnecting"]);
+			for (const read of [getSnapshotMock, getChapterPageMock, catchUpMock]) {
+				expect(read).not.toHaveBeenCalled();
+			}
+			// The messages it already had stay on the screen.
+			expect(seqs()).toEqual([1, 2]);
+		} finally {
+			for (const stop of stops) stop();
 			vi.useRealTimers();
 			vi.unstubAllGlobals();
 		}

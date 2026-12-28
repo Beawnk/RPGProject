@@ -1,5 +1,6 @@
 import {
 	catchUpPageSchema,
+	PROTOCOL_VERSION,
 	visibleTo,
 	type CatchUpPage,
 	type Chapter,
@@ -45,9 +46,9 @@ export function fakeRoom({
 	const list = () => ({ revision, items: chapters });
 
 	function push(events: TableEvent[], withChapters = false): void {
-		if (withChapters) pushes.push({ v: 2, type: "chapters", chapters: list() });
+		if (withChapters) pushes.push({ v: PROTOCOL_VERSION, type: "chapters", chapters: list() });
 		const seen = visible(events);
-		if (seen.length > 0) pushes.push({ v: 2, type: "events", events: seen });
+		if (seen.length > 0) pushes.push({ v: PROTOCOL_VERSION, type: "events", events: seen });
 	}
 	function append(event: EventInput): TableEvent {
 		const seq = headSeq() + 1;

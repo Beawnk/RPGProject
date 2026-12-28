@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { runInDurableObject } from "cloudflare:test";
+import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import type { ServerMessage, TableEvent } from "@rpg/core";
-import type { TableRoom } from "../src/rooms/TableRoom";
+import { PROTOCOL_VERSION, type ServerMessage, type TableEvent } from "@rpg/core";
+import type { SocketAttachment, TableRoom } from "../src/rooms/TableRoom";
 import {
 	authed,
 	call,
@@ -62,7 +62,7 @@ describe("WebSocket fan-out (FEED-07)", () => {
 		await waitFor(() => gmSocket.messages.some(isNarration));
 		await waitFor(() => playerSocket.messages.some(isNarration));
 		const received = playerSocket.messages.find(isNarration);
-		expect(received).toMatchObject({ v: 2, type: "events" });
+		expect(received).toMatchObject({ v: PROTOCOL_VERSION, type: "events" });
 
 		await sleep(500);
 		// The other table's socket only ever hears about its own table (its own presence).
@@ -244,7 +244,7 @@ describe("WebSocket tickets (T-06-02, T-06-03)", () => {
 	it("accepts the upgrade from the installed app's origin (CORS middleware on the 101)", async () => {
 		const { gm, tableId } = await createGmTable();
 		const ticket = await getTicket(gm.token, tableId);
-		const response = await call(`/api/tables/${tableId}/ws?t=${ticket}`, {
+		const response = await call(`/api/tables/${tableId}/ws?v=${PROTOCOL_VERSION}&t=${ticket}`, {
 			headers: { Upgrade: "websocket", Origin: "http://tauri.localhost" },
 		});
 		expect(response.status).toBe(101);
@@ -257,6 +257,92 @@ describe("WebSocket tickets (T-06-02, T-06-03)", () => {
 		const ticket = await getTicket(gm.token, tableId);
 		const response = await call(`/api/tables/${tableId}/ws?t=${ticket}`);
 		expect(response.status).toBe(426);
+	});
+});
+
+describe("a page of another version (T-02.1-02-01, T-02.1-02-05)", () => {
+	/** The seat and version of every socket the room still has open. */
+	const openSockets = (tableId: string) =>
+		runInDurableObject(env.TABLE_ROOM.getByName(tableId), (_room: TableRoom, state) =>
+			state
+				.getWebSockets()
+				.filter((ws) => ws.readyState === WebSocket.OPEN)
+				.map((ws) => ws.deserializeAttachment() as SocketAttachment),
+		);
+
+	it("closes with 1012, on the first wake, the sockets of another version and no other", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana", "Bia"], { chapter: true });
+		const [ana, bia] = players as [CreatedDevice, CreatedDevice];
+		const current = await connect(gm.token, tableId);
+		const withoutVersion = await connect(ana.token, tableId);
+		const ofVersion2 = await connect(bia.token, tableId);
+		const anaSeat = await seatIdOf(ana.token, tableId);
+		const biaSeat = await seatIdOf(bia.token, tableId);
+
+		const room = env.TABLE_ROOM.getByName(tableId);
+		await runInDurableObject(room, (_room: TableRoom, state) => {
+			// What the room of before wrote on its sockets.
+			state.getWebSockets(anaSeat)[0]!.serializeAttachment({ seatId: anaSeat, connectedAt: 1 });
+			state
+				.getWebSockets(biaSeat)[0]!
+				.serializeAttachment({ seatId: biaSeat, connectedAt: Date.now(), protocol: 2 });
+		});
+		await evictDurableObject(room);
+		expect(withoutVersion.closed).toEqual([]);
+
+		expect((await postNarration(gm.token, tableId, "A porta range.")).status).toBe(201);
+		await waitFor(() => [withoutVersion, ofVersion2].every(({ closed }) => closed.length > 0));
+		expect(withoutVersion.closed).toEqual([1012]);
+		expect(ofVersion2.closed).toEqual([1012]);
+		await waitFor(() => current.messages.some((m) => m.type === "events"));
+		expect(current.closed).toEqual([]);
+		// The message was not sent to a page that could not read it.
+		for (const { messages } of [withoutVersion, ofVersion2]) {
+			expect(messages.some((m) => m.type === "events")).toBe(false);
+		}
+
+		// The next wake finds nothing to close.
+		await evictDurableObject(room);
+		expect((await postNarration(gm.token, tableId, "E para.")).status).toBe(201);
+		await waitFor(() => current.messages.filter((m) => m.type === "events").length === 2);
+		expect(current.closed).toEqual([]);
+		current.ws.close(1000, "done");
+	});
+
+	it("opens no socket for the page of before, and refuses it like a wrong ticket", async () => {
+		const { gm, players, tableId } = await tableWith(["Ana"]);
+		const gmSocket = await connect(gm.token, tableId);
+		const before = await openSockets(tableId);
+		expect(before).toHaveLength(1);
+		const frames = [...gmSocket.rawFrames];
+		const ticket = await getTicket(players[0]!.token, tableId);
+
+		const unknown = await upgrade(tableId, "not-a-ticket");
+		expect(unknown.status).toBe(401);
+		const wrongTicket = await unknown.text();
+		expect(wrongTicket).toBe('{"error":"ticket_invalid"}');
+		for (const version of [null, 2, "nova", "", `${PROTOCOL_VERSION}.0`]) {
+			const refused = await upgrade(tableId, ticket, version);
+			expect(refused.status, `version ${version}`).toBe(401);
+			expect(await refused.text(), `version ${version}`).toBe(wrongTicket);
+		}
+		// Neither does the refusal tell whether the table exists.
+		const nowhere = await upgrade(crypto.randomUUID(), ticket, 2);
+		expect([nowhere.status, await nowhere.text()]).toEqual([401, wrongTicket]);
+
+		await sleep(100);
+		expect(await openSockets(tableId)).toEqual(before);
+		expect(gmSocket.rawFrames).toEqual(frames);
+
+		// The same ticket is still good: the version was the reason, and the refusal did not spend it.
+		const accepted = await upgrade(tableId, ticket);
+		expect(accepted.status).toBe(101);
+		accepted.webSocket!.accept();
+		expect((await openSockets(tableId)).map(({ protocol }) => protocol)).toEqual([
+			PROTOCOL_VERSION,
+			PROTOCOL_VERSION,
+		]);
+		for (const ws of [gmSocket.ws, accepted.webSocket!]) ws.close(1000, "done");
 	});
 });
 

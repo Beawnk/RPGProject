@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { serverMessageSchema } from "../src/index";
+import { PROTOCOL_VERSION, serverMessageSchema } from "../src/index";
 
 const event = {
 	seq: 3,
@@ -22,45 +22,53 @@ const seat = {
 };
 const seats = { revision: 1, items: [seat] };
 
+/** One frame of each type, without its version. */
+const frames = [
+	{ type: "events", events: [event] },
+	{ type: "seats", seats },
+	{ type: "presence", online: ["s1"] },
+	{ type: "chapters", chapters },
+];
+
 describe("serverMessageSchema", () => {
-	it("accepts events, seats, presence and chapters messages of version 2", () => {
-		expect(serverMessageSchema.safeParse({ v: 2, type: "events", events: [event] }).success).toBe(
-			true,
-		);
-		expect(serverMessageSchema.safeParse({ v: 2, type: "seats", seats }).success).toBe(true);
-		expect(serverMessageSchema.safeParse({ v: 2, type: "presence", online: ["s1"] }).success).toBe(
-			true,
-		);
-		expect(serverMessageSchema.safeParse({ v: 2, type: "chapters", chapters }).success).toBe(true);
+	it.each(frames)("accepts $type in version 3 only, the current one", (frame) => {
+		expect(PROTOCOL_VERSION).toBe(3);
+		expect(serverMessageSchema.safeParse({ v: 3, ...frame }).success).toBe(true);
+		for (const v of [1, 2, 4, "3", null]) {
+			expect(serverMessageSchema.safeParse({ v, ...frame }).success, `v: ${v}`).toBe(false);
+		}
+		expect(serverMessageSchema.safeParse(frame).success, "no v").toBe(false);
 	});
 
 	it("rejects an unknown type", () => {
-		expect(serverMessageSchema.safeParse({ v: 2, type: "hello", events: [] }).success).toBe(false);
-	});
-
-	it("rejects a message without v or with another version", () => {
-		expect(serverMessageSchema.safeParse({ type: "events", events: [event] }).success).toBe(false);
-		expect(serverMessageSchema.safeParse({ v: 1, type: "events", events: [event] }).success).toBe(
-			false,
-		);
+		expect(
+			serverMessageSchema.safeParse({ v: PROTOCOL_VERSION, type: "hello", events: [] }).success,
+		).toBe(false);
 	});
 
 	it("rejects a malformed event inside an events message", () => {
 		expect(
-			serverMessageSchema.safeParse({ v: 2, type: "events", events: [{ ...event, seq: "3" }] })
-				.success,
+			serverMessageSchema.safeParse({
+				v: PROTOCOL_VERSION,
+				type: "events",
+				events: [{ ...event, seq: "3" }],
+			}).success,
 		).toBe(false);
 	});
 
 	it("rejects a chapters message whose list has no revision", () => {
 		expect(
-			serverMessageSchema.safeParse({ v: 2, type: "chapters", chapters: { items: [] } }).success,
+			serverMessageSchema.safeParse({
+				v: PROTOCOL_VERSION,
+				type: "chapters",
+				chapters: { items: [] },
+			}).success,
 		).toBe(false);
 	});
 
 	it("rejects a seats message that is a bare array (no revision to order it by)", () => {
-		expect(serverMessageSchema.safeParse({ v: 2, type: "seats", seats: [seat] }).success).toBe(
-			false,
-		);
+		expect(
+			serverMessageSchema.safeParse({ v: PROTOCOL_VERSION, type: "seats", seats: [seat] }).success,
+		).toBe(false);
 	});
 });

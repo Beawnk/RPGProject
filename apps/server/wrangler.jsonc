@@ -15,6 +15,9 @@
 			{ "name": "TABLE_ROOM", "class_name": "TableRoom" },
 			{ "name": "DIRECTORY", "class_name": "Directory" },
 		],
+		// Since 2026-10-30 an active object may keep the old code for up to 5 minutes after a deploy,
+		// while the Worker already runs the new one. "immediate" restarts it with the new code.
+		"code_update_strategy": { "mode": "immediate" },
 	},
 	// Current way to declare Durable Object classes (no legacy "migrations" array). One-way:
 	// a SQLite-backed class cannot be converted later.

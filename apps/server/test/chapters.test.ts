@@ -3,6 +3,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import {
 	feedPageSchema,
+	PROTOCOL_VERSION,
 	type ChapterList,
 	type FeedPage,
 	type OpenedChapter,
@@ -637,9 +638,9 @@ describe("PATCH /chapters/:number (Phase 2 D-14, D-35)", () => {
 		for (const { ws, messages } of sockets) {
 			await waitFor(() => messages.some((m) => m.type === "events"));
 			expect(messages.filter((m) => m.type !== "presence")).toEqual([
-				{ v: 2, type: "chapters", chapters: list },
+				{ v: PROTOCOL_VERSION, type: "chapters", chapters: list },
 				{
-					v: 2,
+					v: PROTOCOL_VERSION,
 					type: "events",
 					events: [expect.objectContaining({ blocks: [{ type: "narration", text: "Oi." }] })],
 				},

@@ -5,6 +5,7 @@ import {
 	INVITE_TTL_MS,
 	MAX_VERSIONS,
 	NOT_IN_PAGES,
+	PROTOCOL_VERSION,
 	RECOVERY_TTL_MS,
 	SEAT_MOVED_CLOSE,
 	UNREAD_CAP,
@@ -136,7 +137,12 @@ export type JoinOutcome = { alreadyMember: boolean; tableName: string; role: Rol
 export type RedeemOutcome = JoinOutcome & { movedFromDeviceId: string | null };
 
 /** What a hibernatable socket carries (survives hibernation; max 16 KiB). */
-export type SocketAttachment = { seatId: string; connectedAt: number };
+export type SocketAttachment = {
+	seatId: string;
+	connectedAt: number;
+	/** The PROTOCOL_VERSION the socket was opened with. Missing in one older than version 3. */
+	protocol: number;
+};
 
 const EVENT_COLUMNS =
 	"seq, type, seat_id, blocks, created_at, chapter_number, audience, recipients, target_seq";
@@ -241,7 +247,10 @@ export class TableRoom extends DurableObject<Env> {
 				this.sql
 					.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_meta'")
 					.toArray().length > 0;
-			if (this.hasSchema) runMigrations(ctx.storage, TABLE_ROOM_MIGRATIONS);
+			if (this.hasSchema) {
+				runMigrations(ctx.storage, TABLE_ROOM_MIGRATIONS);
+				this.closeOutdatedSockets();
+			}
 		});
 		// Pitfall 11: the client's heartbeat is answered without waking the object; the time of
 		// each socket's last ping is read back in refreshPresence.
@@ -415,7 +424,7 @@ export class TableRoom extends DurableObject<Env> {
 		// After the commit: everyone already at the table sees the new seat and the system line.
 		if (joinedEvent) {
 			this.fanOutEvents([joinedEvent]);
-			this.broadcast({ v: 2, type: "seats", seats: this.seatList() });
+			this.broadcast({ v: PROTOCOL_VERSION, type: "seats", seats: this.seatList() });
 		}
 		return result;
 	}
@@ -626,13 +635,30 @@ export class TableRoom extends DurableObject<Env> {
 		if (moved.replacedSeatId !== null) {
 			this.closeSeatSockets(moved.replacedSeatId, 1012, "seat replaced");
 		}
-		this.broadcast({ v: 2, type: "seats", seats: this.seatList() });
+		this.broadcast({ v: PROTOCOL_VERSION, type: "seats", seats: this.seatList() });
 		this.fanOutEvents([moved.event]);
 		this.refreshPresence(now);
 	}
 
 	private closeSeatSockets(seatId: string, code: number, reason: string): void {
-		for (const ws of this.ctx.getWebSockets(seatId)) {
+		this.closeSockets(this.ctx.getWebSockets(seatId), code, reason);
+	}
+
+	/**
+	 * A hibernated socket outlives a deploy, and its page would drop every new frame in silence. So
+	 * the first wake of a new version closes it with 1012 ("service restart"): the page then shows
+	 * the lost connection, and fetch refuses its next attempts until somebody reloads it.
+	 */
+	private closeOutdatedSockets(): void {
+		const outdated = this.ctx.getWebSockets().filter((ws) => {
+			const attachment = ws.deserializeAttachment() as Partial<SocketAttachment> | null;
+			return attachment?.protocol !== PROTOCOL_VERSION;
+		});
+		this.closeSockets(outdated, 1012, "new version");
+	}
+
+	private closeSockets(sockets: readonly WebSocket[], code: number, reason: string): void {
+		for (const ws of sockets) {
 			try {
 				ws.close(code, reason);
 			} catch {
@@ -834,7 +860,7 @@ export class TableRoom extends DurableObject<Env> {
 		});
 
 		if (result.ok && written.length > 0) {
-			this.broadcast({ v: 2, type: "chapters", chapters: result.value.chapters });
+			this.broadcast({ v: PROTOCOL_VERSION, type: "chapters", chapters: result.value.chapters });
 			this.fanOutEvents(written);
 		}
 		return result;
@@ -913,7 +939,7 @@ export class TableRoom extends DurableObject<Env> {
 		});
 
 		if (result.ok && written) {
-			this.broadcast({ v: 2, type: "chapters", chapters: result.value.chapters });
+			this.broadcast({ v: PROTOCOL_VERSION, type: "chapters", chapters: result.value.chapters });
 			this.fanOutEvents(written);
 		}
 		return result;
@@ -959,7 +985,7 @@ export class TableRoom extends DurableObject<Env> {
 			this.bumpSeatsRevision();
 			return true;
 		});
-		if (renamed) this.broadcast({ v: 2, type: "seats", seats: this.seatList() });
+		if (renamed) this.broadcast({ v: PROTOCOL_VERSION, type: "seats", seats: this.seatList() });
 		return ok({ renamed });
 	}
 
@@ -990,12 +1016,18 @@ export class TableRoom extends DurableObject<Env> {
 	 * FEED-07: the WebSocket upgrade forwarded by the Worker (RPC cannot carry an upgrade).
 	 * Consumes the ticket in one transaction (single use), then accepts the socket with the
 	 * Hibernation API so an idle connection costs nothing.
+	 *
+	 * The page declares its PROTOCOL_VERSION in `v`, and that is checked before anything else: a
+	 * page of before would connect and understand no frame. It gets the answer of a wrong ticket, so
+	 * the refusal does not tell whether the ticket is good or the table exists, and it writes nothing.
 	 */
 	async fetch(request: Request): Promise<Response> {
-		const ticket = new URL(request.url).searchParams.get("t") ?? "";
+		const { searchParams } = new URL(request.url);
+		const ticket = searchParams.get("t") ?? "";
 		const now = Date.now();
 		const refuse = () =>
 			Response.json({ error: "ticket_invalid" } satisfies { error: ErrorCode }, { status: 401 });
+		if (searchParams.get("v") !== String(PROTOCOL_VERSION)) return refuse();
 		// CR-01: an id that was never a table has no tickets; answer without creating storage.
 		if (!this.hasSchema) return refuse();
 		const seatId = this.ctx.storage.transactionSync((): string | null => {
@@ -1015,7 +1047,11 @@ export class TableRoom extends DurableObject<Env> {
 		const client = pair[0];
 		const server = pair[1];
 		this.ctx.acceptWebSocket(server, [seatId]);
-		server.serializeAttachment({ seatId, connectedAt: now } satisfies SocketAttachment);
+		server.serializeAttachment({
+			seatId,
+			connectedAt: now,
+			protocol: PROTOCOL_VERSION,
+		} satisfies SocketAttachment);
 		const sweepAt = this.refreshPresence(now);
 		// T-10-03: one alarm sweeps sockets that stopped pinging, timed to the moment the oldest
 		// fresh socket would turn stale. An existing alarm is never later than this new socket's
@@ -1391,7 +1427,7 @@ export class TableRoom extends DurableObject<Env> {
 		}
 		if (always || stale.length > 0) {
 			// Closed sockets are no longer OPEN, so broadcast skips them.
-			this.broadcast({ v: 2, type: "presence", online });
+			this.broadcast({ v: PROTOCOL_VERSION, type: "presence", online });
 		}
 		return nextSweepAt(infos, now);
 	}
@@ -1419,7 +1455,13 @@ export class TableRoom extends DurableObject<Env> {
 				if (!viewer) continue;
 				const visible = events.filter((event) => visibleTo(event, viewer));
 				if (visible.length === 0) continue;
-				ws.send(JSON.stringify({ v: 2, type: "events", events: visible } satisfies ServerMessage));
+				ws.send(
+					JSON.stringify({
+						v: PROTOCOL_VERSION,
+						type: "events",
+						events: visible,
+					} satisfies ServerMessage),
+				);
 			} catch {
 				// The socket died between the check and the send; its close handler cleans up.
 			}

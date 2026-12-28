@@ -3,6 +3,7 @@ import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
 	catchUpPageSchema,
+	PROTOCOL_VERSION,
 	textsOf,
 	type CatchUpPage,
 	type Channel,
@@ -139,8 +140,15 @@ export async function getTicket(token: string, tableId: string): Promise<string>
 	return (await response.json<{ ticket: string }>()).ticket;
 }
 
-export function upgrade(tableId: string, ticket: string): Promise<Response> {
-	return call(`/api/tables/${tableId}/ws?t=${encodeURIComponent(ticket)}`, {
+/** The socket request of a page that speaks `version`, or that declares none (null). */
+export function upgrade(
+	tableId: string,
+	ticket: string,
+	version: number | string | null = PROTOCOL_VERSION,
+): Promise<Response> {
+	const query = new URLSearchParams({ t: ticket });
+	if (version !== null) query.set("v", String(version));
+	return call(`/api/tables/${tableId}/ws?${query}`, {
 		headers: { Upgrade: "websocket" },
 	});
 }
