@@ -64,6 +64,7 @@ describe("composerSlice drafts", () => {
 			removed: null,
 			reply: null,
 			warned: [],
+			boxEpoch: 0,
 			pending: { cmdId: "a", signature: "s" },
 			sendState: "failed",
 		});
@@ -82,6 +83,7 @@ describe("composerSlice drafts", () => {
 			removed: null,
 			reply: null,
 			warned: [],
+			boxEpoch: 0,
 			pending: { cmdId: "a", signature: "s" },
 			sendState: "failed",
 			refusedRevision: 1,
@@ -108,6 +110,7 @@ describe("composerSlice drafts", () => {
 			removed: null,
 			reply: null,
 			warned: [],
+			boxEpoch: 0,
 			pending: null,
 			sendState: "idle",
 		});
@@ -261,6 +264,19 @@ describe("composerSlice answers (FEED-11)", () => {
 		expect(paraAfter()).toEqual([]);
 		expect(paraAfter(typed(story, "Segredo"))).toEqual(["ana"]);
 		expect(paraAfter(draftChanged({ ...story, blocks: [block("")], removed }))).toEqual(["ana"]);
+	});
+
+	it("draws the boxes anew when an answer changes 'Para:' with nothing written, and only then", () => {
+		const whisper = answerTo(7);
+		whisper.original.audience = { kind: "whisper", to: ["lucas"] };
+		const epoch = (...actions: Action[]) => run(...actions).drafts[TABLE]?.story?.boxEpoch;
+		const start = answered(story, whisper);
+		const erased = [typed(story, "Segredo"), typed(story, "")];
+		expect(epoch(start)).toBe(1);
+		expect(epoch(start, ...erased, replyCancelled(story))).toBe(2);
+		expect(epoch(start, typed(story, "Segredo"), replyCancelled(story))).toBe(1);
+		expect(epoch(typed(story, "Oi"), start)).toBe(0);
+		expect(epoch(answered(story, answerTo(8)), replyCancelled(story))).toBe(0);
 	});
 
 	it("goes away with the message that was sent", () => {

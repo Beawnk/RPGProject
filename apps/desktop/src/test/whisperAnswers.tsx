@@ -185,6 +185,33 @@ export function describeWhisperAnswers({
 			expectPara("Caio");
 		});
 
+		it("an erased secret stays behind: whoever 'Para:' goes back to gets a new box (Ctrl+Z)", async () => {
+			const { user, answer } = setup();
+			await answer(OF_MARINA);
+			await user.type(box(), "Segredo");
+			// jsdom has no undo of its own: what can be seen is that the box that would do it is gone.
+			const written = box();
+			await user.clear(written);
+			await answer(OF_BOTH);
+			expect(box()).not.toBe(written);
+			expect(box()).toHaveFocus();
+			const second = box();
+			await user.type(second, "Outro");
+			await user.clear(second);
+			await user.keyboard("{Escape}");
+			expectPara("Todos");
+			expect(box()).not.toBe(second);
+			expect(box()).toHaveFocus();
+
+			// With something written the box in use stays, and so does "Para:".
+			await answer(OF_MARINA);
+			const kept = box();
+			await user.type(kept, "Segredo");
+			await user.keyboard("{Escape}");
+			expect(box()).toBe(kept);
+			expectPara("Marina");
+		});
+
 		it("says who else will read what is written, each name in a bdi, and does not block", async () => {
 			const { user, answer, choose } = setup();
 			await choose("Caio");

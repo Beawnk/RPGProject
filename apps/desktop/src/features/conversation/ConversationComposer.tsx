@@ -52,6 +52,8 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 			<ReplyWarning warned={sender.warned} destination={destination} />
 			<div className="flex items-end gap-2">
 				<Textarea
+					// A new box when an answer changes who receives an empty message (composerSlice).
+					key={draft.draft.boxEpoch}
 					id={COMPOSER_IDS.conversation}
 					data-focus={focusMark({ id: block.id, part: "box" })}
 					rows={1}

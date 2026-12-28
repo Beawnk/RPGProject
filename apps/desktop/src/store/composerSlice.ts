@@ -71,6 +71,12 @@ export interface Draft {
 	 */
 	warned: string[];
 	/**
+	 * Counts the times an answer changed "Para:" with nothing written. The boxes are drawn anew each
+	 * time (it is in their key), so the browser's own Ctrl+Z has no erased secret to bring back in
+	 * front of other people (T-02.1-07-03).
+	 */
+	boxEpoch: number;
+	/**
 	 * The last send that has no answer yet or failed. `signature` is the JSON of everything that
 	 * was sent except the id, so the same content reuses the id and any change gets a new one.
 	 */
@@ -145,6 +151,7 @@ export const emptyDraft: Draft = {
 	removed: null,
 	reply: null,
 	warned: [],
+	boxEpoch: 0,
 	pending: null,
 	sendState: "idle",
 };
@@ -179,6 +186,7 @@ function changeReply(
 	const next = change({ recipients, reply: draft.reply, warned: draft.warned, written });
 	if (next.recipients !== recipients) {
 		(state.recipients[tableId] ??= {})[channel] = next.recipients;
+		if (!written) draft.boxEpoch += 1;
 	}
 	draft.reply = next.reply;
 	draft.warned = next.warned;

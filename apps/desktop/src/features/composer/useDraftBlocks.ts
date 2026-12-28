@@ -60,6 +60,15 @@ export function useDraftBlocks({
 		target.scrollIntoView?.({ block: "nearest" });
 		if (document.activeElement === target) focusRef.current = null;
 	}
+	const { boxEpoch } = draft;
+	const drawnEpoch = useRef(boxEpoch);
+	useLayoutEffect(() => {
+		if (drawnEpoch.current === boxEpoch) return;
+		drawnEpoch.current = boxEpoch;
+		// The boxes were drawn anew, and the one that had the focus took it away with it.
+		if (document.activeElement !== document.body) return;
+		focusRef.current ??= { id: blocks.at(-1)!.id, part: "box" };
+	});
 	useLayoutEffect(applyFocus);
 
 	function change(next: { blocks: typeof blocks; removed: RemovedBlock | null }) {

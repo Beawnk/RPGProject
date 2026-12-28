@@ -95,7 +95,10 @@ export function Composer({ tableId }: { tableId: string }) {
 			<WhisperHint id={destinationId} destination={destination} locked={sender.locked} />
 			<ReplyWarning warned={sender.warned} destination={destination} />
 
-			{/* The same element with one block or many, so the box in use is never recreated. */}
+			{/*
+			 * The same element with one block or many, so the box in use is never recreated, but for
+			 * `boxEpoch`: an answer that changes who receives an empty message (composerSlice).
+			 */}
 			<div
 				role={many ? "group" : undefined}
 				aria-label={many ? s.blocksGroup : undefined}
@@ -109,7 +112,7 @@ export function Composer({ tableId }: { tableId: string }) {
 			>
 				{blocks.map((block, index) => (
 					<BlockEditor
-						key={block.id}
+						key={`${draft.draft.boxEpoch}:${block.id}`}
 						block={block}
 						place={many ? { n: index + 1, total: blocks.length } : undefined}
 						id={index === blocks.length - 1 ? STORY_COMPOSER_ID : undefined}
