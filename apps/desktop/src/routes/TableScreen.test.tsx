@@ -916,11 +916,11 @@ describe("TableScreen with an answer in progress (FEED-11)", () => {
 		userEvent.click(within(list).getByRole("button", { name: `Responder a ${name}` }));
 	const box = () => screen.getByRole("textbox", { name: "O que sua personagem faz?" });
 
-	async function open(fetched?: () => Promise<Response>) {
+	async function open(fetched?: () => Promise<Response>, table = asAna) {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
 			const url = input instanceof Request ? input.url : String(input);
 			if (url.endsWith("/messages") && fetched) return fetched();
-			return new Response(JSON.stringify(asAna), { status: 200 });
+			return new Response(JSON.stringify(table), { status: 200 });
 		});
 		const store = makeStore();
 		store.dispatch(connectionChanged("open"));
@@ -948,6 +948,59 @@ describe("TableScreen with an answer in progress (FEED-11)", () => {
 		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
 		expect(bands()).toEqual(both);
 		expect(box()).toHaveValue("Aceno.");
+	});
+
+	it("the answer to a whisper comes back whole: blocks, order, lock and notice", async () => {
+		const secret = makeEvent({
+			seq: 4,
+			type: "speech",
+			seatId: "p2",
+			body: "Psiu.",
+			createdAt: 3,
+			audience: { kind: "whisper", to: ["p1"] },
+		});
+		const page = makePage([makeEvent({ seq: 3, body: NARRATION, createdAt: 2 }), secret]);
+		const { router } = await open(undefined, {
+			...asAna,
+			story: { chapterNumber: 1, page },
+		});
+		const story = () => within(box().closest("form")!);
+		const box = () => screen.getAllByRole("textbox", { name: /O que sua personagem|, bloco/ })[0]!;
+		const seen = () => ({
+			bands: bands(),
+			para: story()
+				.getAllByRole("button", { name: /^Para quem vai a mensagem: / })
+				.map((button) => [button.textContent, button.getAttribute("aria-disabled")]),
+			notice: story().getByRole("status").textContent,
+			blocks: story()
+				.getAllByRole<HTMLTextAreaElement>("textbox")
+				.map((block) => [block.getAttribute("aria-label"), block.value]),
+		});
+
+		await userEvent.click(story().getByRole("button", { name: "Para quem vai a mensagem: Todos" }));
+		await userEvent.click(screen.getByRole("checkbox", { name: "Bea Mestre" }));
+		await userEvent.keyboard("{Escape}");
+		await userEvent.type(box(), "Escuto.");
+		await userEvent.click(story().getByRole("button", { name: "Adicionar ação ou fala" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Fala" }));
+		await userEvent.keyboard("Quem?");
+		await answerTo(feed(), "Bia");
+		const before = {
+			bands: ["Respondendo a Bia“Psiu.”"],
+			para: [["Para: Bia", "true"]],
+			notice: "Agora Bia vai receber o que você já escreveu.",
+			blocks: [
+				["Ação, bloco 1 de 2", "Escuto."],
+				["Fala, bloco 2 de 2", "Quem?"],
+			],
+		};
+		expect(seen()).toEqual(before);
+
+		await act(() => router.navigate("/mesas"));
+		expect(screen.getByTestId("tables-screen")).toBeInTheDocument();
+		await act(() => router.navigate(`/mesa/${TABLE_ID}`));
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		expect(seen()).toEqual(before);
 	});
 
 	it("coming from another table, nothing is said about the answer until its people are known", async () => {

@@ -63,6 +63,7 @@ describe("composerSlice drafts", () => {
 			blocks: [block("oi")],
 			removed: null,
 			reply: null,
+			warned: [],
 			pending: { cmdId: "a", signature: "s" },
 			sendState: "failed",
 		});
@@ -80,6 +81,7 @@ describe("composerSlice drafts", () => {
 			blocks: [block("oi")],
 			removed: null,
 			reply: null,
+			warned: [],
 			pending: { cmdId: "a", signature: "s" },
 			sendState: "failed",
 			refusedRevision: 1,
@@ -105,6 +107,7 @@ describe("composerSlice drafts", () => {
 			blocks: [],
 			removed: null,
 			reply: null,
+			warned: [],
 			pending: null,
 			sendState: "idle",
 		});
@@ -220,6 +223,44 @@ describe("composerSlice answers (FEED-11)", () => {
 		// A message on its way keeps its destination too.
 		const sending = run(chosen, sendStarted({ ...story, cmdId: "a", signature: "s" }));
 		expect(composerReducer(sending, answered(story, whisper))).toEqual(sending);
+	});
+
+	describe("the notice about new readers", () => {
+		const whisper = answerTo(7);
+		whisper.original.audience = { kind: "whisper", to: ["bia", "lucas"] };
+		const toBia = recipientsChosen({ ...story, to: ["bia"] });
+		const warned = [toBia, typed(story, "psiu"), answered(story, whisper)];
+		const noticeAfter = (...actions: Action[]) =>
+			run(...warned, ...actions).drafts[TABLE]?.story?.warned;
+
+		it("names who entered, while something is written", () => {
+			expect(noticeAfter()).toEqual(["ana"]);
+			expect(noticeAfter(typed(story, "psiu!"))).toEqual(["ana"]);
+			expect(noticeAfter(typed(story, " "))).toEqual([]);
+			const removed = { block: block("psiu", "action", "b"), index: 0 };
+			const emptied = draftChanged({ ...story, blocks: [block("")], removed });
+			expect(noticeAfter(emptied)).toEqual(["ana"]);
+		});
+
+		it("goes away when 'Para:' is changed by hand and when the message is sent", () => {
+			const started = sendStarted({ ...story, cmdId: "a", signature: "s" });
+			expect(noticeAfter(replyCancelled(story))).toEqual(["ana"]);
+			expect(noticeAfter(replyCancelled(story), toBia)).toEqual([]);
+			expect(noticeAfter(started, sendFailed({ ...story, cmdId: "a" }))).toEqual(["ana"]);
+			expect(noticeAfter(started, sendSucceeded({ ...story, cmdId: "a" }))).toEqual([]);
+		});
+	});
+
+	it("cancelling the answer to a whisper: 'Para:' goes back only with nothing written, a removed block included", () => {
+		const whisper = answerTo(7);
+		whisper.original.audience = { kind: "whisper", to: ["lucas"] };
+		const started = answered(story, whisper);
+		const removed = { block: block("Segredo", "action", "b"), index: 0 };
+		const paraAfter = (...actions: Action[]) =>
+			run(started, ...actions, replyCancelled(story)).recipients[TABLE]?.story;
+		expect(paraAfter()).toEqual([]);
+		expect(paraAfter(typed(story, "Segredo"))).toEqual(["ana"]);
+		expect(paraAfter(draftChanged({ ...story, blocks: [block("")], removed }))).toEqual(["ana"]);
 	});
 
 	it("goes away with the message that was sent", () => {

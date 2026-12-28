@@ -18,6 +18,7 @@ import {
 	makeSeatList,
 	makeSnapshot,
 } from "@/test/fixtures";
+import { describeWhisperAnswers } from "@/test/whisperAnswers";
 import { ConversationComposer } from "./ConversationComposer";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -283,6 +284,12 @@ describe("ConversationComposer answering a message (FEED-11)", () => {
 		expect(screen.queryByRole("alert")).toBeNull();
 		expect(sendButton()).toBeEnabled();
 	});
+});
+
+describeWhisperAnswers({
+	channel: "conversation",
+	Composer: ConversationComposer,
+	box: "Mensagem na Conversa",
 });
 
 describe("ConversationComposer whispering (FEED-04, D-07)", () => {

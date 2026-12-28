@@ -22,6 +22,7 @@ import {
 	snapshotLoaded,
 } from "@/store/tableSlice";
 import { MessageItem } from "@/features/feed/MessageItem";
+import { describeWhisperAnswers } from "@/test/whisperAnswers";
 import { Composer } from "./Composer";
 import {
 	makeChapter,
@@ -575,6 +576,59 @@ describe("Composer answering a message (FEED-11, Phase 2.1 UI-SPEC 'Responder')"
 			store.dispatch(seatsUpdated({ tableId: TABLE_ID, seats: makeSeatList(renamed, 2) }));
 		});
 		expect(band()).toBe("Respondendo a Bia Costa“Tem alguém aí?”");
+	});
+});
+
+describeWhisperAnswers({ channel: "story", Composer, box: ACTION_PLACEHOLDER });
+
+describe("Composer: 'Desfazer' after cancelling the answer to a whisper (FEED-11, backstop)", () => {
+	it("a secret written in a block and removed comes back to the whisper, never to 'Todos'", async () => {
+		const store = makeStore();
+		const whisper = makeEvent({
+			seq: 7,
+			type: "speech",
+			seatId: "p2",
+			body: "Psiu.",
+			audience: { kind: "whisper", to: ["p1"] },
+		});
+		const seatList = makeSeatList(seats);
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({
+					table: { id: TABLE_ID, name: "A Sala Escura", createdAt: 1 },
+					mySeatId: "p1",
+					seats: seatList,
+					events: [whisper],
+				}),
+			),
+		);
+		store.dispatch(connectionChanged("open"));
+		render(
+			<Provider store={store}>
+				<TooltipProvider>
+					<MessageItem event={makeCurrentEvent(whisper)} authorName="Bia" />
+					<Composer tableId={TABLE_ID} />
+				</TooltipProvider>
+			</Provider>,
+		);
+		const user = userEvent.setup();
+		const para = () => screen.getByRole("button", { name: /^Para quem vai a mensagem: / });
+		expect(para()).toHaveTextContent(/^Para: Todos$/);
+
+		await user.click(screen.getByRole("button", { name: "Responder a Bia" }));
+		await user.type(screen.getByRole("textbox"), "Eu sei quem foi.");
+		await add(user, "Fala");
+		await user.click(screen.getByRole("button", { name: "Remover ação, bloco 1 de 2" }));
+		expect(para()).toHaveTextContent(/^Para: Bia$/);
+		await user.keyboard("{Escape}");
+		expect(screen.queryByRole("button", { name: "Cancelar resposta" })).toBeNull();
+		expect(para()).toHaveTextContent(/^Para: Bia$/);
+		await user.click(screen.getByRole("button", { name: "Desfazer remoção" }));
+		expect(screen.getByDisplayValue("Eu sei quem foi.")).toBeInTheDocument();
+		expect(para()).toHaveTextContent(/^Para: Bia$/);
+		postMessageMock.mockResolvedValue({ event: eventFor("action", "Eu sei quem foi.") });
+		await user.keyboard("{Enter}");
+		expect(postMessageMock.mock.calls[0]![1]).toMatchObject({ to: ["p2"], replyTo: null });
 	});
 });
 
