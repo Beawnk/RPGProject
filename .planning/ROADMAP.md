@@ -29,6 +29,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Feed completo e segredos por assento** - Sussurros, OOC, edição, capítulos e reconexão sem perder nada, com cada assento recebendo só o que pode ver (completed 2026-12-27)
 - [x] **Phase 2.2: Visual padrão Estrelas** (INSERTED) - O app com o visual Estrelas + Vela e enfeites animados, que cada pessoa pode desligar (completed 2026-12-27)
 - [ ] **Phase 2.1: Mensagens em blocos e respostas** (INSERTED) - Ação e fala na mesma mensagem, sem ninguém cortar no meio, e responder a uma mensagem na história e na Conversa
+- [ ] **Phase 2.3: Celular, carregando e textos** (INSERTED) - A mesa confortável no celular, telas de carregando, vazias e de erro com a cara do app, e textos revistos
 - [ ] **Phase 3: Dados e a primeira mesa com amigos** - Dados no servidor (públicos, secretos, testes pedidos pelo mestre) e amigos instalando e atualizando o app
 - [ ] **Phase 3.1: Contas de usuário** (INSERTED) - Conta obrigatória com e-mail e senha, Discord ou Google, a mesma conta em vários aparelhos
 - [ ] **Phase 4: Fichas de personagem** - Modelos prontos (Ordem Paranormal e genérico), criação guiada, rolar clicando na ficha e glossário
@@ -272,11 +273,33 @@ Plans:
   Responder (FEED-11) é a terceira opção, então o menu entra nesta fase.
 
   - Botão "Ir para o fim" na história e na Conversa (autora, 2026-12-27, pedido do amigo no teste): ver "Botão flutuante da lista" em 02.1-UI-SPEC.md.
-  - **Só no celular**, a barra lateral de sessões some e a lista abre por cima do chat com um botão (autora, 2026-12-27): D-13 em 02.1-CONTEXT.md. Contrato em 02.1-UI-SPEC.md, "Sessões no celular" e "Folga do compositor no celular".
+  - **Saiu desta fase** (autora, 2026-12-27): sessões no celular e o resto do que foi decidido no mesmo dia vão para a Phase 2.3. Aqui ficam blocos, respostas, o menu ao segurar, "Ir para o fim", o erro ao enviar, os botões do compositor em 36px e os três pontinhos do "Enviar".
 
 **Ao fechar esta fase** (pedido da autora, 2026-12-27): refazer os prints do README com `node scripts/ui-measure.mjs prints` e conferir cada um. Antes, pôr na cena do script (`SCENE`) uma mensagem com ação e fala juntas e uma resposta, para os prints mostrarem o que a fase trouxe. A nota do portfólio usa as mesmas imagens, pelo GitHub.
 
 **Foundations**: a mensagem é uma lista ordenada de blocos num evento só, pronta para a rolagem entrar como mais um tipo de bloco na Phase 3; a resposta guarda só a referência da original, nunca uma cópia do texto.
+
+### Phase 02.3: Celular, carregando e textos (INSERTED)
+
+**Goal**: A mesa fica confortável no celular, com a história na largura toda, e o app inteiro espera, falha e fala com a pessoa do mesmo jeito: desenhos no estilo Estrelas e textos claros.
+**Mode:** mvp
+**Depends on**: Phase 2.1 (usa os três pontinhos e o compositor novos)
+**Requirements**: PLAT-10
+**Success Criteria** (what must be TRUE):
+
+  1. Numa tela de 360px, a barra lateral não aparece, a história usa a largura toda, e tocar no título da mesa abre a lista de sessões por cima do chat; de 640px em diante, a barra continua como hoje.
+  2. A pessoa sabe se a sessão que está lendo está aberta (bolinha laranja) ou encerrada (bolinha vazia), no celular e no computador.
+  3. As telas de carregando, vazias e de erro desta fase mostram o desenho aprovado e um caminho para seguir; com "Enfeites" desligado, o desenho de carregando dá lugar aos três pontinhos com texto; com "reduzir movimento", nada se mexe.
+  4. Nenhum texto do app diz "Tentar de novo", "tente de novo", "Não deu" ou "Revogar convite", e os textos novos têm a fonte da pesquisa anotada.
+  5. Teste em dois aparelhos, um deles um celular de verdade: um iniciante troca de sessão sem ajuda, e a autora diz se o nome da mesa deslizando cansa.
+
+**Plans**: TBD
+**UI hint**: yes
+**Contrato de UI**: um arquivo só para as duas fases, `02.1-UI-SPEC.md`; a divisão das seções está em `02.3-UI-SPEC.md`. Decisões em `02.3-CONTEXT.md`.
+
+**Ordem**: depois da Phase 2.1 e antes da Phase 3, por decisão da autora (2026-12-27): a 2.1 tinha crescido além de blocos e respostas.
+
+**Ao fechar esta fase**: refazer de novo `celular.png`, `convite.png` e os outros prints que mudarem, com `node scripts/ui-measure.mjs prints`.
 
 ### Phase 3: Dados e a primeira mesa com amigos
 
@@ -395,7 +418,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in this order (2.2 comes before 2.1 by the author's decision, 2026-12-25): 1 → 2 → 2.2 → 2.1 → 3 → 3.1 → 4 → 5 → 6 → 7
+Phases execute in this order (2.2 comes before 2.1 by the author's decision, 2026-12-25): 1 → 2 → 2.2 → 2.1 → 2.3 → 3 → 3.1 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -403,6 +426,7 @@ Phases execute in this order (2.2 comes before 2.1 by the author's decision, 202
 | 2. Feed completo e segredos por assento | 16/16 | Complete    | 2026-12-27 |
 | 2.2. Visual padrão Estrelas | 12/12 | Complete    | 2026-12-27 |
 | 2.1. Mensagens em blocos e respostas | 0/TBD | Not started | - |
+| 2.3. Celular, carregando e textos | 0/TBD | Not started | - |
 | 3. Dados e a primeira mesa com amigos | 0/TBD | Not started | - |
 | 3.1. Contas de usuário | 0/TBD | Not started | - |
 | 4. Fichas de personagem | 0/TBD | Not started | - |

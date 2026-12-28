@@ -101,6 +101,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **PLAT-04**: O link de convite abre o app direto na mesa, com o código digitado como alternativa
 - [ ] **PLAT-05**: Visual acolhedor, com cara de jogo e tema por campanha, sem esconder controles necessários
 - [x] **PLAT-06**: Todo texto visível ao usuário está em pt-BR
+- [ ] **PLAT-10**: O app é confortável no celular (história na largura toda, sessões abertas pelo título), e as telas de carregando, vazias e de erro e os textos seguem um jeito só, no estilo do visual padrão
 - [x] **PLAT-09**: Visual padrão Estrelas + Vela no app inteiro, com enfeites animados ligados por padrão que cada pessoa pode desligar
 
 ## v2 Requirements
@@ -232,16 +233,18 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PLAT-05 | Phase 5 | Pending |
 | PLAT-06 | Phase 1 | Complete |
 | PLAT-09 | Phase 2.2 | Complete |
+| PLAT-10 | Phase 2.3 | Pending |
 
 **Coverage:**
 
-- v1 requirements: 69 total
-- Mapped to phases: 69
+- v1 requirements: 70 total
+- Mapped to phases: 70
 - Unmapped: 0 ✓
 
 **Mapping notes:**
 
 - PLAT-09 (inserted Phase 2.2) was added by the author on 2026-12-25, after sketch 001. PLAT-07 and PLAT-08 are v2, so the v1 numbering continues at PLAT-09. PLAT-05 (theme per campaign) stays in Phase 5.
+- PLAT-10 (inserted Phase 2.3) was added on 2026-12-27, when the author split Phase 2.1 in two.
 - FEED-10 and FEED-11 (inserted Phase 2.1) and DICE-12 (Phase 3) were added by the author on 2026-12-24, after the Phase 3 discussion. FEED-09 is v2, so the v1 numbering continues at FEED-10.
 - DICE-09, DICE-10, DICE-11 and ACCS-11 were added by the author in the Phase 3 discussion (2026-12-24). DICE-07 and DICE-08 are v2, so the v1 numbering continues at DICE-09. DICE-11 is the last plan of Phase 3 and may move to the next phase; no success criterion depends on it.
 - ACCS-01 is mapped to Phase 4 because its literal condition (create the table *with the system's sheet template*) is only verifiable once the built-in templates exist; Phases 1-3 create tables with a name only.

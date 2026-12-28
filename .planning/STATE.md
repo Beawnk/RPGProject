@@ -3,17 +3,17 @@ gsd_state_version: 1.0
 current_phase: 2.1
 current_phase_name: Mensagens em blocos e respostas
 status: planning
-stopped_at: "gsd-ui-phase 2.1 (Update) paused by the author after the checker: APPROVED, 0 BLOCK. Left: (1) apply R1 to R5, written at the end of 02.1-UI-SPEC.md; (2) step 9.5 of ui-phase.md, asking the author (kinds and states of the title, the list of sessions, the composer, 'Ir para o fim' and the stars; do not skip it); (3) ask her: the dot at 95% 13% behind the small moon in Minhas mesas (520 to 1151px), the texts 'Não dá mais para responder a essa mensagem' and 'Erro ao copiar. Selecione o texto e use Ctrl+C.', and the three details she has not confirmed (word 'encerrada' leaves under 384px, table's full name in the list, GM's lantern above the footer); (4) point 02.2-UI-SPEC.md lines 22, 55, 388, 392, 399, 419, 449, 463 and 559 to 02.1 autora L. Then /gsd-plan-phase 2.1"
-last_updated: "2026-12-27T10:18:11.553Z"
+stopped_at: "gsd-ui-phase 2.1 complete: UI-SPEC approved for Phases 2.1 and 2.3 (one contract, 02.1-UI-SPEC.md; checker 0 BLOCK, step 9.5 answered by the author). Phase 2.3 inserted after 2.1. Next: /gsd-plan-phase 2.1"
+last_updated: "2026-12-28T00:33:23.412Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 02.2 complete, transitioned to Phase 2.1
-state_head: c7bfc7a6a420cf64e10d19b18846307db28ed794
+state_head: b9ab4c74ea29c4e7625799ed61bc055f6b410255
 progress:
-  total_phases: 10
+  total_phases: 11
   completed_phases: 3
   total_plans: 39
   completed_plans: 39
-  percent: 30
+  percent: 27
 ---
 
 # Project State
@@ -264,6 +264,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
 - Phase 3.1 inserted after Phase 3: Contas de usuário: conta obrigatória (e-mail e senha, Discord, Google), vários aparelhos por pessoa; decidido na discussão da Fase 2
 - Phase 2.1 inserted after Phase 2: Mensagens em blocos (ação + fala na mesma mensagem) e responder mensagens; decidido na discussão da Fase 3, antes dos dados para a rolagem já nascer como bloco
 - Phase 2.2 inserted after Phase 2: Visual padrão Estrelas + Vela no app, com enfeites ligados por padrão e opção de desligar; roda antes da 2.1 (autora, 2026-12-25)
+- Phase 2.3 inserted after Phase 2: Celular, carregando e textos: metade do que a autora decidiu para a 2.1 em 2026-12-27; roda depois da 2.1 e antes da 3
 
 ## Deferred Items
 
@@ -275,6 +276,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-27T10:18:10.722Z
-Stopped at: gsd-ui-phase 2.1 (Update) paused by the author after the checker: APPROVED, 0 BLOCK. Left: (1) apply R1 to R5, written at the end of 02.1-UI-SPEC.md; (2) step 9.5 of ui-phase.md, asking the author (kinds and states of the title, the list of sessions, the composer, 'Ir para o fim' and the stars; do not skip it); (3) ask her: the dot at 95% 13% behind the small moon in Minhas mesas (520 to 1151px), the texts 'Não dá mais para responder a essa mensagem' and 'Erro ao copiar. Selecione o texto e use Ctrl+C.', and the three details she has not confirmed (word 'encerrada' leaves under 384px, table's full name in the list, GM's lantern above the footer); (4) point 02.2-UI-SPEC.md lines 22, 55, 388, 392, 399, 419, 449, 463 and 559 to 02.1 autora L. Then /gsd-plan-phase 2.1
+Last session: 2026-12-28T00:33:22.100Z
+Stopped at: gsd-ui-phase 2.1 complete: UI-SPEC approved for Phases 2.1 and 2.3 (one contract, 02.1-UI-SPEC.md; checker 0 BLOCK, step 9.5 answered by the author). Phase 2.3 inserted after 2.1. Next: /gsd-plan-phase 2.1
 Resume file: .planning/phases/02.1-mensagens-em-blocos-e-respostas/02.1-UI-SPEC.md
