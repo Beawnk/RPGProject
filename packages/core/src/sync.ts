@@ -29,7 +29,8 @@ export type FeedState = {
 	story: FeedPage | null;
 	/**
 	 * Where the reader starts in that window. "start" only for a closed chapter somebody chose
-	 * (requestChapter): whoever goes back to an old session rereads it from the beginning.
+	 * (requestChapter): whoever goes back to an old session rereads it from the beginning, until
+	 * they go to its end (storyEndLoaded).
 	 */
 	openedFrom: "start" | "end";
 	/** Window of the events with no chapter (the Conversa). */
@@ -208,6 +209,28 @@ export function requestChapter(state: FeedState, number: number): FeedState {
 export function chapterLoaded(state: FeedState, number: number, page: FeedPage): FeedState {
 	if (state.viewedChapter !== number || state.story !== null) return state;
 	return receiveEvents({ ...state, story: page, pending: [] }, state.pending);
+}
+
+/**
+ * Phase 2.1 "Ir para o fim": the last page of the chapter takes the place of a window that did not
+ * reach it, without what is in between, which loads again going up. Ignored when another chapter is
+ * on screen or its window is missing.
+ *
+ * Nothing that arrived while the page was on its way is lost: what waited follows it, and so does
+ * what the old window took in meanwhile, which waits nowhere else: the edits of its messages and,
+ * when a newer page made it reach the end first, the live messages after this page.
+ */
+export function storyEndLoaded(state: FeedState, number: number, page: FeedPage): FeedState {
+	const old = state.story;
+	if (state.viewedChapter !== number || old === null) return state;
+	const pageEnd = page.afterCursor ?? 0;
+	const kept = old.events.filter(
+		(event) => isEdit(event) || (!old.hasMoreAfter && event.seq > pageEnd),
+	);
+	return receiveEvents({ ...state, story: page, openedFrom: "end", pending: [] }, [
+		...state.pending,
+		...kept,
+	]);
 }
 
 /** The two sides a window grows on. */

@@ -8,6 +8,7 @@ import { ROW_ATTRIBUTE, useFeedPaging } from "@/features/feed/useFeedPaging";
 import { useFeedScroll } from "@/features/feed/useFeedScroll";
 import { useNow } from "@/features/feed/useNow";
 import { useAppSelector } from "@/store/hooks";
+import { listOpening } from "@/store/tableSlice";
 import { strings } from "@/strings";
 import { ConversationComposer } from "./ConversationComposer";
 import { ConversationItem } from "./ConversationItem";
@@ -21,7 +22,8 @@ const s = strings.conversation;
  * `shown` is false while it is mounted in a Sheet that is closed or closing: nothing is read then.
  */
 export function ConversationPanel({ tableId, shown }: { tableId: string; shown: boolean }) {
-	const { seats, mySeatId, feed, feedOpening } = useAppSelector((state) => state.table);
+	const { seats, mySeatId, feed } = useAppSelector((state) => state.table);
+	const opening = useAppSelector((state) => listOpening(state.table, "conversation"));
 	const { conversation } = feed;
 	const now = useNow();
 	const rows = conversation ? buildFeedRows(conversation, null, seats, now) : [];
@@ -29,7 +31,7 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 	const scroll = useFeedScroll({
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
-		opening: feedOpening,
+		opening,
 		editing: useIsEditingIn(rows),
 	});
 	const { scrollerRef, button, jumpToEnd, atBottom, placeAt, resumeGlide, scrollerProps } = scroll;

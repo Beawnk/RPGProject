@@ -954,6 +954,7 @@ describe("loadStoryEnd thunk (UI-SPEC Botão flutuante da lista, Fim não carreg
 
 	/** Table A with Sessão 1, closed and long, read from its beginning: 2 and 3. */
 	async function readOne(chapters = [one, two]) {
+		waiting = [];
 		const store = makeStore();
 		store.dispatch(pending(A));
 		store.dispatch(

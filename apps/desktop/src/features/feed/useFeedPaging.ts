@@ -1,7 +1,7 @@
 import { isEdit, type Channel, type PageDirection } from "@rpg/core";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { loadPage } from "@/store/tableSlice";
+import { listOpening, loadPage } from "@/store/tableSlice";
 import { anchoredScrollTop, isNearEdge } from "./scroll";
 
 /** Goes on the element of each message, with its row key: the marks the reading position uses. */
@@ -50,7 +50,8 @@ export function useFeedPaging({
 	resumeGlide: () => void;
 }) {
 	const dispatch = useAppDispatch();
-	const { tableId, feed, feedOpening, paging } = useAppSelector((state) => state.table);
+	const { tableId, feed, paging } = useAppSelector((state) => state.table);
+	const opening = useAppSelector((state) => listOpening(state.table, channel));
 	const window = channel === "story" ? feed.story : feed.conversation;
 	const older = paging[channel].older;
 	/** Only a session opened at its beginning grows this way. */
@@ -62,15 +63,15 @@ export function useFeedPaging({
 	 */
 	const lastEdit = window?.events.filter(isEdit).at(-1)?.seq ?? "";
 	const above = `${window?.beforeCursor ?? ""}:${older}:${lastEdit}`;
-	const drawnRef = useRef({ above, opening: feedOpening });
+	const drawnRef = useRef({ above, opening });
 
-	// A list loaded again (`feedOpening`) went to its end: there is no position to keep.
+	// A list opened again (`opening`) went to its end: there is no position to keep.
 	useLayoutEffect(() => {
 		const scroller = scrollerRef.current;
 		if (!scroller) return;
 		const drawn = drawnRef.current;
-		drawnRef.current = { above, opening: feedOpening };
-		if (drawn.above !== above && drawn.opening === feedOpening && anchorRef.current) {
+		drawnRef.current = { above, opening };
+		if (drawn.above !== above && drawn.opening === opening && anchorRef.current) {
 			const top = anchorPosition(scroller, anchorRef.current);
 			if (top !== null) placeAt(top);
 			resumeGlide();

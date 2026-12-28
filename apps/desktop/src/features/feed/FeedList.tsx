@@ -1,7 +1,8 @@
 import { can } from "@rpg/core";
 import { cn } from "cn";
 import { useEffect } from "react";
-import { useAppSelector } from "@/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { listOpening, loadStoryEnd, storyEndCancelled } from "@/store/tableSlice";
 import { strings } from "@/strings";
 import { DayDivider } from "./DayDivider";
 import { EmptyFeed } from "./EmptyFeed";
@@ -37,7 +38,8 @@ export interface FeedViewProps {
  * screen oldest first with day dividers (Phase 2 D-13). Messages appear without animation. The
  * table screen gives each session its own instance (key), so changing session never carries over
  * a scroll position. An old session chosen in the list opens at its beginning. What does not fit
- * in the window is loaded page by page (useFeedPaging), without moving the line being read.
+ * in the window is loaded page by page (useFeedPaging), without moving the line being read; "Ir
+ * para o fim" goes over what is in between.
  * The GM's two views (Phase 2 UI-SPEC, rows.ts) share all of this; each has its own instance.
  */
 export function FeedList({
@@ -48,9 +50,11 @@ export function FeedList({
 	onJumped,
 	onSeen,
 }: { onOpenChapter: () => void } & FeedViewProps) {
-	const { tableId, table, seats, mySeatId, feed, feedOpening } = useAppSelector(
+	const dispatch = useAppDispatch();
+	const { tableId, table, seats, mySeatId, feed, storyEnd } = useAppSelector(
 		(state) => state.table,
 	);
+	const opening = useAppSelector((state) => listOpening(state.table, "story"));
 	const { story } = feed;
 	const chapter = feed.chapters.find((item) => item.number === feed.viewedChapter);
 	const now = useNow();
@@ -75,13 +79,17 @@ export function FeedList({
 		!story?.hasMoreAfter &&
 		!rows.some((row) => row.kind === "event");
 	const last = rows[rows.length - 1];
+	const reachesEnd = !story?.hasMoreAfter;
 	const { scrollerRef, button, jumpToEnd, placeAt, resumeGlide, scrollerProps } = useFeedScroll({
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
-		opening: feedOpening,
+		opening,
 		initial: feed.openedFrom,
-		reachesEnd: !story?.hasMoreAfter,
+		reachesEnd,
 		editing: useIsEditingIn(rows),
+		onReaderScroll: () => {
+			if (storyEnd.status === "loading") dispatch(storyEndCancelled());
+		},
 	});
 	const jump = useJumpToMessage(scrollerRef, jumpTo, onJumped);
 	const paging = useFeedPaging({ scrollerRef, channel: "story", placeAt, resumeGlide });
@@ -99,6 +107,17 @@ export function FeedList({
 			scroller.focus({ preventScroll: true });
 		}
 	}, [scrollerRef]);
+
+	// Whoever leaves the list gave up on going to its end.
+	useEffect(() => () => void dispatch(storyEndCancelled()), [dispatch]);
+
+	/** UI-SPEC "Fim não carregado": only the last page is asked for, and the list opens again there. */
+	function goToEnd() {
+		if (reachesEnd) jumpToEnd();
+		else if (tableId !== null && chapter) {
+			void dispatch(loadStoryEnd({ tableId, number: chapter.number }));
+		}
+	}
 
 	const role = mySeat && can(mySeat, "chapter:manage") ? "gm" : "player";
 
@@ -190,7 +209,14 @@ export function FeedList({
 					<PageEdge direction="newer" status={paging.newer} onRetry={paging.retryNewer} />
 				</div>
 			</div>
-			{button && <FloatingButton face={button} listRef={scrollerRef} onPress={jumpToEnd} />}
+			{button && (
+				<FloatingButton
+					face={button}
+					status={storyEnd.status}
+					listRef={scrollerRef}
+					onPress={goToEnd}
+				/>
+			)}
 		</div>
 	);
 }

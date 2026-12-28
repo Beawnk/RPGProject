@@ -7,7 +7,7 @@ import { platform } from "@/platform";
 import { getChapterPage } from "@/services/api";
 import { markWhispersSeen } from "@/services/prefs";
 import { makeStore } from "@/store/store";
-import { eventsReceived, snapshotLoaded } from "@/store/tableSlice";
+import { chaptersUpdated, eventsReceived, showChapter, snapshotLoaded } from "@/store/tableSlice";
 import { FeedList } from "./FeedList";
 import { StoryTabs } from "./StoryTabs";
 import {
@@ -385,6 +385,35 @@ describe("StoryTabs, the counter of unseen whispers (UI-SPEC Contador na aba)", 
 		scrollTo(0);
 		receive(store, whisper(9, "lucas", ["bia"]));
 		expect(whispersTab()).toHaveAccessibleName("Sussurros, 1 novo");
+	});
+
+	it("'Ir para o fim' of a long session, in 'Sussurros': its last whispers, seen by being there", async () => {
+		const store = setup([], { page: { hasMoreAfter: true } });
+		// "História" is one compact line, so it asks for its next page by itself: not answered here.
+		getChapterPageMock.mockReturnValue(new Promise(() => {}));
+		const chosen = { tableId: TABLE_ID, number: 1 };
+		act(() => {
+			// Opened at its beginning, like any closed session.
+			store.dispatch(
+				chaptersUpdated({
+					tableId: TABLE_ID,
+					chapters: makeChapterList([makeChapter({ openedAt: T0, closedAt: T0 + 9000 })], 2),
+				}),
+			);
+			store.dispatch(showChapter.pending("request", chosen));
+			const first = makePage(between(8), { hasMoreAfter: true });
+			store.dispatch(showChapter.fulfilled(first, "request", chosen));
+		});
+		const user = userEvent.setup();
+		await user.click(whispersTab());
+		getChapterPageMock.mockReset();
+		getChapterPageMock.mockResolvedValue(makePage(between(8, 201), { hasMoreBefore: true }));
+		await user.click(screen.getByRole("button", { name: "Ir para o fim" }));
+		expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 1);
+		expect(screen.getByText("segredo 208")).toBeInTheDocument();
+		// "Hoje" and eight whispers.
+		expect(log().scrollTop).toBe(9 * ROW - 400);
+		expect(pill()).toBeNull();
 	});
 
 	it("keeps what was seen after the app reloads; another table starts from its own record", async () => {

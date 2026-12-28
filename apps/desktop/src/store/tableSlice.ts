@@ -8,6 +8,7 @@ import {
 	applySnapshot,
 	beginReload,
 	chapterLoaded,
+	currentChapter,
 	emptyFeedState,
 	isNewerRevision,
 	nothingRead,
@@ -16,6 +17,7 @@ import {
 	receiveEvents,
 	requestChapter,
 	seqToRead,
+	storyEndLoaded,
 	storyMissing,
 	takeServerCount,
 	unreadLabel,
@@ -68,6 +70,8 @@ export interface TableState extends ConversationReading {
 	 * D-33. The lists go back to their end when it changes.
 	 */
 	feedOpening: number;
+	/** How many times the story alone went to its end by loading it (loadStoryEnd). */
+	storyOpening: number;
 	/** The showChapter in flight for the session on screen; the answer of any other is dropped. */
 	storyRequest: string | null;
 	/** "story": the session on screen could not be loaded. */
@@ -79,6 +83,8 @@ export interface TableState extends ConversationReading {
 	};
 	/** The loadPage in flight for each side; the answer of any other is dropped. */
 	pageRequests: Partial<Record<PageSide, string>>;
+	/** "Ir para o fim" with the end not loaded: the loadStoryEnd in flight, or that it failed. */
+	storyEnd: { status: PageStatus; request: string | null };
 	status: TableStatus;
 	/** Why the table cannot be shown: a rejected openTable or tableRefused (cleared on success). */
 	loadError: ApiError["code"] | null;
@@ -98,10 +104,12 @@ const initialState: TableState = {
 	seatsRevision: null,
 	feed: emptyFeedState,
 	feedOpening: 0,
+	storyOpening: 0,
 	storyRequest: null,
 	feedError: null,
 	paging: { story: { older: "idle", newer: "idle" }, conversation: { older: "idle" } },
 	pageRequests: {},
+	storyEnd: { status: "idle", request: null },
 	status: "idle",
 	loadError: null,
 	refused: false,
@@ -132,11 +140,23 @@ function setPage(
 	else state.pageRequests[`${channel}.${direction}`] = request;
 }
 
+/** Whether the session on screen is the one the table is on (none, while nothing arrived). */
+function onCurrentChapter({ chapters, viewedChapter }: FeedState): boolean {
+	return viewedChapter === (currentChapter(chapters)?.number ?? null);
+}
+
+/** Without a `request`, no last page is awaited any more. */
+function setStoryEnd(state: TableState, status: PageStatus, request: string | null = null): void {
+	state.storyEnd = { status, request };
+}
+
 /**
  * Every change of the feed goes through here: a request (or its failure) is about the session on
  * screen while its messages are missing, and means nothing after that. In the same way, a page (or
  * its failure) is about the window it was asked for: once that window starts or ends somewhere
- * else, the page would leave a gap, so it is dropped.
+ * else, the page would leave a gap, so it is dropped. The last page ("Ir para o fim") takes the
+ * place of whatever window its session has, so it is dropped only when the session changes or loses
+ * its window; and there is nothing left to try again once the window reaches the end by itself.
  */
 function takeFeed(state: TableState, feed: FeedState): void {
 	const sameChapter = feed.viewedChapter === state.feed.viewedChapter;
@@ -154,6 +174,10 @@ function takeFeed(state: TableState, feed: FeedState): void {
 	if (feed.conversation?.beforeCursor !== conversation?.beforeCursor) {
 		setPage(state, "conversation", "older", "idle");
 	}
+	const { status } = state.storyEnd;
+	if (!sameChapter || feed.story === null || (status === "failed" && !feed.story.hasMoreAfter)) {
+		setStoryEnd(state, "idle");
+	}
 	state.feed = feed;
 }
 
@@ -169,6 +193,14 @@ function takeReading(
 /** The session whose messages still have to be asked for: on screen, not loaded, not requested. */
 export function unrequestedStory({ feed, storyRequest }: TableState): number | null {
 	return storyMissing(feed) && storyRequest === null ? feed.viewedChapter : null;
+}
+
+/**
+ * How many times the list of a channel was opened again at its end: with everything else, or the
+ * story by itself. The Conversa never moves because the story did.
+ */
+export function listOpening({ feedOpening, storyOpening }: TableState, channel: Channel): number {
+	return channel === "story" ? feedOpening + storyOpening : feedOpening;
 }
 
 /** The pill of the Conversa: "1" to "9", "9+", or null when there is nothing new. */
@@ -328,6 +360,39 @@ export const loadPage = createAsyncThunk<
 );
 
 /**
+ * Phase 2.1 "Ir para o fim" (UI-SPEC "Botão flutuante da lista"): the last page of the session on
+ * screen, alone, when its window stops before the end. One request at a time (T-02.1-08-02). What
+ * is on screen stays until the answer; `storyEndCancelled` gives up on it. A failure waits for the
+ * person to ask again.
+ */
+export const loadStoryEnd = createAsyncThunk<
+	FeedPage,
+	{ tableId: string; number: number },
+	{ rejectValue: ApiError["code"]; state: { table: TableState } }
+>(
+	"table/loadStoryEnd",
+	async ({ tableId, number }, { rejectWithValue }) => {
+		try {
+			return await getChapterPage(tableId, number);
+		} catch (error) {
+			return rejectWithValue(error instanceof ApiError ? error.code : "internal");
+		}
+	},
+	{
+		condition: ({ tableId, number }, { getState }) => {
+			const { table } = getState();
+			const { viewedChapter, story } = table.feed;
+			return (
+				isCurrent(table, tableId) &&
+				viewedChapter === number &&
+				story?.hasMoreAfter === true &&
+				table.storyEnd.status !== "loading"
+			);
+		},
+	},
+);
+
+/**
  * D4 (FEED-06): the GM opens the next session. The answer's list goes through the same revision
  * rule as the pushes, and takes along whoever was on the current session; a GM who was rereading
  * an old one goes too, because they asked for it. Rejects with the ApiError code; resolves with
@@ -378,6 +443,7 @@ const tableSlice = createSlice({
 				setPage(state, "story", "older", "idle");
 				setPage(state, "story", "newer", "idle");
 				setPage(state, "conversation", "older", "idle");
+				setStoryEnd(state, "idle");
 			}
 			takeSeats(state, seats);
 			takeFeed(state, applySnapshot(state.feed, action.payload));
@@ -418,6 +484,10 @@ const tableSlice = createSlice({
 			state.seatsRevision = null;
 			takeFeed(state, beginReload(state.feed));
 		},
+		/** The reader scrolled, or left the list: the last page, if it still comes, changes nothing. */
+		storyEndCancelled: (state) => {
+			if (state.storyEnd.status !== "idle") setStoryEnd(state, "idle");
+		},
 		/** FEED-03 (Phase 2 D-06): the person saw the end of the Conversa; the pill goes away at once. */
 		conversationRead: (state, action: PayloadAction<{ tableId: string; seq: number }>) => {
 			if (!isCurrent(state, action.payload.tableId)) return;
@@ -457,8 +527,12 @@ const tableSlice = createSlice({
 		builder
 			.addCase(openTable.pending, (state, action) => {
 				// Phase 2 D-13: whoever left the table on an old session comes back to the current one,
-				// at its end, so nothing of that reading is kept.
-				if (!isCurrent(state, action.meta.arg) || state.feed.openedFrom === "start") {
+				// at its end, so nothing of that reading is kept, even if they went to the end of it.
+				if (
+					!isCurrent(state, action.meta.arg) ||
+					state.feed.openedFrom === "start" ||
+					!onCurrentChapter(state.feed)
+				) {
 					Object.assign(state, initialState);
 					// CR-52: the table being opened is known right away, so socket pushes that
 					// arrive before the first snapshot are merged instead of thrown away.
@@ -508,6 +582,19 @@ const tableSlice = createSlice({
 				const { channel, direction } = action.meta.arg;
 				if (state.pageRequests[`${channel}.${direction}`] !== action.meta.requestId) return;
 				setPage(state, channel, direction, "failed");
+			})
+			.addCase(loadStoryEnd.pending, (state, action) => {
+				setStoryEnd(state, "loading", action.meta.requestId);
+			})
+			.addCase(loadStoryEnd.fulfilled, (state, action) => {
+				if (state.storyEnd.request !== action.meta.requestId) return;
+				setStoryEnd(state, "idle");
+				takeFeed(state, storyEndLoaded(state.feed, action.meta.arg.number, action.payload));
+				state.storyOpening += 1;
+			})
+			.addCase(loadStoryEnd.rejected, (state, action) => {
+				if (state.storyEnd.request !== action.meta.requestId) return;
+				setStoryEnd(state, "failed");
 			});
 	},
 });
@@ -518,6 +605,7 @@ export const {
 	catchUpApplied,
 	syncAdvanced,
 	feedReloadStarted,
+	storyEndCancelled,
 	conversationRead,
 	tableRefused,
 	chaptersUpdated,

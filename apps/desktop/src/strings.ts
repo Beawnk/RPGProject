@@ -323,6 +323,10 @@ export const strings = {
 		/** The floating button of a list, in its faces (UI-SPEC "Botão flutuante da lista"). */
 		newMessages: "Novas mensagens",
 		goToEnd: "Ir para o fim",
+		goingToEnd: "Indo para o fim…",
+		goToEndFailed: "Erro. Tente novamente.",
+		/** The same failure for screen readers, which do not see the button. */
+		goToEndFailedAlert: "Erro ao ir para o fim. Tente novamente.",
 		backToAnswer: "Voltar para a resposta",
 		/** Phase 2 UI-SPEC "Estados vazios do feed do capítulo": a table with no session yet. */
 		noChapterGmTitle: "A mesa está pronta",
