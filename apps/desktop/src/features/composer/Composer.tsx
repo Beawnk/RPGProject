@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { Loader2, ScrollText, Send } from "lucide-react";
 import { useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,10 @@ export function Composer({ tableId }: { tableId: string }) {
 	const many = blocks.length > 1;
 	/** A player's only block: its type and helper share the line of the destination. */
 	const first = blocks[0]!;
-	const only = !many && (first.type === "action" || first.type === "speech") ? first.type : null;
+	const only =
+		myRole === "player" && !many && (first.type === "action" || first.type === "speech")
+			? first.type
+			: null;
 	const whispering = destination.kind !== "table";
 	// The hint above the box and the "left the table" sentence below it never show together.
 	const destinationId = useId();
@@ -74,10 +78,12 @@ export function Composer({ tableId }: { tableId: string }) {
 							/>
 						)
 					)}
-					<RecipientPicker tableId={tableId} channel="story" />
-					{(isGm || only) && (
-						<p className="text-sm text-muted-foreground">
-							{isGm ? s.gmHelper : only === "speech" ? s.speechAddHelper : s.addHelper}
+					<RecipientPicker tableId={tableId} channel="story" disabled={sending} />
+					{isGm && <p className="text-sm text-muted-foreground">{s.gmHelper}</p>}
+					{/* On a narrow screen the sentence about the "+" goes below the actions. */}
+					{only && (
+						<p className="text-sm text-muted-foreground max-sm:hidden">
+							{only === "speech" ? s.speechAddHelper : s.addHelper}
 						</p>
 					)}
 				</div>
@@ -85,7 +91,17 @@ export function Composer({ tableId }: { tableId: string }) {
 
 			<WhisperHint id={destinationId} destination={destination} />
 
-			<div className="flex flex-col gap-2">
+			{/* The same element with one block or many, so the box in use is never recreated. */}
+			<div
+				role={many ? "group" : undefined}
+				aria-label={many ? s.blocksGroup : undefined}
+				className={cn(
+					"flex flex-col gap-2",
+					// Only this area scrolls, so the feed stays in sight; the padding keeps the focus
+					// outline of a box from being cut.
+					many && "-m-0.5 max-h-[min(384px,50dvh)] overflow-y-auto p-0.5",
+				)}
+			>
 				{blocks.map((block, index) => (
 					<BlockEditor
 						key={block.id}
@@ -126,36 +142,50 @@ export function Composer({ tableId }: { tableId: string }) {
 				{draft.announcement}
 			</p>
 
-			<div className="flex items-center gap-2">
-				<AddBlockMenu
-					role={myRole}
-					channel="story"
-					disabled={opening || sending}
-					full={!draft.canAdd}
-					onAdd={draft.add}
-					onClosedAfterAdd={draft.applyFocus}
-				/>
-				<p className="min-w-0 flex-1 text-sm text-muted-foreground">
-					{!draft.canAdd ? s.blockLimit : connected ? s.keyHint : s.offlineHint}
-				</p>
-				<MessageCounter counter={counter} />
-				<Button
-					type="submit"
-					className="ml-auto shrink-0"
-					aria-label={whispering ? strings.whisper.sendLabel : s.sendLabel}
-					disabled={!canSend}
-				>
-					{sending ? (
-						<Loader2 className="animate-spin" aria-hidden="true" />
-					) : (
-						<Send aria-hidden="true" />
-					)}
-					{sending ? s.sending : s.send}
-				</Button>
+			{/*
+			 * One order in the DOM for both widths: "+", counter, "Enviar", notices, hints. From 640px
+			 * on, CSS order takes the hint up into the line of the actions.
+			 */}
+			<div className="flex flex-wrap items-center gap-2">
+				<div className="empty:hidden sm:order-1">
+					<AddBlockMenu
+						role={myRole}
+						channel="story"
+						disabled={opening || sending}
+						full={!draft.canAdd}
+						onAdd={draft.add}
+						onClosedAfterAdd={draft.applyFocus}
+					/>
+				</div>
+				<div className="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:order-3 sm:flex-none">
+					{/* Above the limit it is longer: a line of its own on a narrow screen. */}
+					<MessageCounter
+						counter={counter}
+						className={counter.over ? "max-sm:order-1 max-sm:basis-full" : undefined}
+					/>
+					<Button
+						type="submit"
+						className="shrink-0"
+						aria-label={whispering ? strings.whisper.sendLabel : s.sendLabel}
+						disabled={!canSend}
+					>
+						{sending ? (
+							<Loader2 className="animate-spin" aria-hidden="true" />
+						) : (
+							<Send aria-hidden="true" />
+						)}
+						{sending ? s.sending : s.send}
+					</Button>
+				</div>
+				<div className="flex basis-full flex-col gap-2 empty:hidden sm:order-4">
+					{myRole !== undefined && <WhisperBlocked id={destinationId} destination={destination} />}
+					{error && <SendError error={error} disabled={!connected} onRetry={() => void send()} />}
+				</div>
+				<div className="flex min-w-0 basis-full flex-col text-sm text-muted-foreground sm:order-2 sm:flex-1">
+					{only && <p className="sm:hidden">{s.addHelper}</p>}
+					<p>{!draft.canAdd ? s.blockLimit : connected ? s.keyHint : s.offlineHint}</p>
+				</div>
 			</div>
-
-			{myRole !== undefined && <WhisperBlocked id={destinationId} destination={destination} />}
-			{error && <SendError error={error} disabled={!connected} onRetry={() => void send()} />}
 		</form>
 	);
 }

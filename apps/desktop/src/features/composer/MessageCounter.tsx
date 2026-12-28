@@ -6,7 +6,13 @@ import { strings } from "@/strings";
 const s = strings.composer;
 
 /** D-12: "6.512 / 8.000", shown from 80% of the limit and announced from 95%. */
-export function MessageCounter({ counter }: { counter: CounterState }) {
+export function MessageCounter({
+	counter,
+	className,
+}: {
+	counter: CounterState;
+	className?: string;
+}) {
 	if (!counter.visible) return null;
 	const count = formatNumber(counter.count);
 	const max = formatNumber(MAX_MESSAGE_CHARS);
@@ -15,6 +21,7 @@ export function MessageCounter({ counter }: { counter: CounterState }) {
 			className={cn(
 				"shrink-0 text-right text-sm",
 				counter.over ? "text-destructive" : "text-muted-foreground",
+				className,
 			)}
 			aria-live={counter.live ? "polite" : undefined}
 		>

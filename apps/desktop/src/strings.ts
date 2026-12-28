@@ -426,6 +426,7 @@ export const strings = {
 		addHelper: "Use + para adicionar outra ação ou fala.",
 		speechAddHelper: "Escreva sem aspas. Use + para adicionar outra ação ou fala.",
 		blockLimit: "Uma mensagem pode ter no máximo 10 blocos.",
+		blocksGroup: "Blocos da mensagem",
 		/** "Ação, bloco 1 de 3": the name of a box, when there are two or more. */
 		blockName: (name: string, n: number, total: number) => `${name}, bloco ${n} de ${total}`,
 		/** "Ação. Trocar para fala" (with two or more, `name` is the block name). */

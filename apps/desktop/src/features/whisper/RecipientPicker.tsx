@@ -24,7 +24,16 @@ const s = strings.whisper;
  * Conversa (D-07). A whisper is a destination, not a type (D-03). Choices apply at once, and
  * only a person's click on "Todos", on the X or on the last ticked name goes back to the table.
  */
-export function RecipientPicker({ tableId, channel }: { tableId: string; channel: Channel }) {
+export function RecipientPicker({
+	tableId,
+	channel,
+	disabled = false,
+}: {
+	tableId: string;
+	channel: Channel;
+	/** While a message is being sent its destination does not change. */
+	disabled?: boolean;
+}) {
 	const { seats, mySeatId } = useAppSelector((state) => state.table);
 	const { destination, choose } = useRecipients(tableId, channel);
 	const buttonRef = useRef<HTMLButtonElement>(null);
@@ -93,6 +102,7 @@ export function RecipientPicker({ tableId, channel }: { tableId: string; channel
 								variant={everyone ? "outline" : "secondary"}
 								className={cn("h-11 min-w-0 shrink", blocked && "border border-destructive")}
 								aria-label={fullLabel}
+								disabled={disabled}
 							>
 								{face}
 							</Button>
@@ -147,6 +157,7 @@ export function RecipientPicker({ tableId, channel }: { tableId: string; channel
 							size="icon"
 							className="size-11"
 							aria-label={s.backToEveryone}
+							disabled={disabled}
 							onClick={() => {
 								choose([]);
 								// This button goes away with the whisper; the focus stays in the control.
