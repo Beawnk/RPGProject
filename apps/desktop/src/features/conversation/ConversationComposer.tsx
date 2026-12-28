@@ -2,15 +2,14 @@ import { cn } from "cn";
 import { useId, useRef } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ComposerNotice } from "@/features/composer/ComposerNotice";
 import { COMPOSER_IDS } from "@/features/composer/ids";
 import { MessageCounter } from "@/features/composer/MessageCounter";
 import { SendButton } from "@/features/composer/SendButton";
-import { SendError } from "@/features/composer/SendError";
 import { focusMark } from "@/features/composer/useDraftBlocks";
 import { useMessageSender } from "@/features/composer/useMessageSender";
 import { ReplyBand } from "@/features/reply/ReplyBand";
 import { RecipientPicker } from "@/features/whisper/RecipientPicker";
-import { WhisperBlocked } from "@/features/whisper/WhisperBlocked";
 import { WhisperHint } from "@/features/whisper/WhisperHint";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -25,7 +24,7 @@ const s = strings.conversation;
 export function ConversationComposer({ tableId }: { tableId: string }) {
 	const formRef = useRef<HTMLFormElement>(null);
 	const sender = useMessageSender({ tableId, channel: "conversation", type: "ooc", formRef });
-	const { draft, sendState, error, canSend, send, retry, counter, connected, opening } = sender;
+	const { draft, sendState, canSend, send, counter, opening } = sender;
 	const { onKeyDown, destination } = sender;
 	// The Conversa is one `ooc` block: it has no "+" (Phase 2.1 UI-SPEC "Mestre e Conversa").
 	const block = draft.blocks[0]!;
@@ -46,7 +45,7 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 				void send();
 			}}
 		>
-			<ReplyBand tableId={tableId} channel="conversation" />
+			{seated && <ReplyBand tableId={tableId} channel="conversation" />}
 			{seated && <RecipientPicker tableId={tableId} channel="conversation" />}
 			<WhisperHint id={destinationId} destination={destination} />
 			<div className="flex items-end gap-2">
@@ -61,6 +60,7 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 					aria-label={s.boxLabel}
 					aria-describedby={whispering ? destinationId : undefined}
 					aria-invalid={counter.over || undefined}
+					data-owns-escape={sender.answering || undefined}
 					readOnly={sending}
 					disabled={opening}
 					className={cn(
@@ -81,8 +81,7 @@ export function ConversationComposer({ tableId }: { tableId: string }) {
 				</Tooltip>
 			</div>
 			<MessageCounter counter={counter} />
-			{seated && <WhisperBlocked id={destinationId} destination={destination} />}
-			{error && <SendError error={error} disabled={!connected} onRetry={() => void retry()} />}
+			{seated && <ComposerNotice id={destinationId} sender={sender} />}
 		</form>
 	);
 }

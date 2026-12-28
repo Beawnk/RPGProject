@@ -15,7 +15,7 @@ const s = strings.reply;
  * `--foreground`: the secondary text is too faint over `--frame`.
  */
 export function ReplyBand({ tableId, channel }: { tableId: string; channel: Channel }) {
-	const { reply, cancel } = useReply(tableId, channel);
+	const { reply, sending, cancel } = useReply(tableId, channel);
 	const { feed, seats, mySeatId } = useAppSelector((state) => state.table);
 	if (!reply) return null;
 	const { seq, seatId } = reply.original;
@@ -36,7 +36,14 @@ export function ReplyBand({ tableId, channel }: { tableId: string; channel: Chan
 			</p>
 			<Tooltip>
 				<TooltipTrigger asChild>
-					<Button type="button" variant="ghost" size="icon" aria-label={s.cancel} onClick={cancel}>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						aria-label={s.cancel}
+						disabled={sending}
+						onClick={cancel}
+					>
 						<X aria-hidden="true" />
 					</Button>
 				</TooltipTrigger>

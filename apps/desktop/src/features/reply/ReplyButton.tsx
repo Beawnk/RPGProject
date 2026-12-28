@@ -18,7 +18,7 @@ const s = strings.reply;
  */
 export function ReplyButton({ event }: { event: CurrentEvent }) {
 	const { tableId, seats, mySeatId } = useAppSelector((state) => state.table);
-	const { start } = useReply(tableId ?? "", channelOf(event));
+	const { start, sending } = useReply(tableId ?? "", channelOf(event));
 	if (tableId === null) return null;
 	const [name] = seatNames([event.seatId], seats);
 	return (
@@ -31,6 +31,8 @@ export function ReplyButton({ event }: { event: CurrentEvent }) {
 						variant="ghost"
 						size="icon-sm"
 						aria-label={event.seatId === mySeatId ? s.buttonMine : s.button(name!)}
+						// It looks the same: a send is short, and the whole list would blink.
+						aria-disabled={sending || undefined}
 						{...MESSAGE_ACTION}
 						className={cn(
 							MESSAGE_ACTION_CLASS,

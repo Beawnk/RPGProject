@@ -28,10 +28,16 @@ function draftReplyTo(event: CurrentEvent): DraftReply {
 export function useReply(tableId: string, channel: Channel) {
 	const dispatch = useAppDispatch();
 	const reply = useAppSelector((state) => state.composer.drafts[tableId]?.[channel]?.reply ?? null);
+	/** Nothing about the answer changes then (composerSlice): the controls only say so. */
+	const sending = useAppSelector(
+		(state) => state.composer.drafts[tableId]?.[channel]?.sendState === "sending",
+	);
 	const focusBox = () => document.getElementById(COMPOSER_IDS[channel])?.focus();
 	return {
 		reply,
+		sending,
 		start: (event: CurrentEvent) => {
+			if (sending) return;
 			dispatch(replyStarted({ tableId, channel, reply: draftReplyTo(event) }));
 			focusBox();
 		},

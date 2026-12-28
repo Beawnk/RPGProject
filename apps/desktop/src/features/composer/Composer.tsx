@@ -4,7 +4,6 @@ import { useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ReplyBand } from "@/features/reply/ReplyBand";
 import { RecipientPicker } from "@/features/whisper/RecipientPicker";
-import { WhisperBlocked } from "@/features/whisper/WhisperBlocked";
 import { WhisperHint } from "@/features/whisper/WhisperHint";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -12,10 +11,10 @@ import { AddBlockMenu } from "./AddBlockMenu";
 import { BlockEditor, BlockTypeButton } from "./BlockEditor";
 import { openingType, PLAYER_TYPES } from "./blockTypes";
 import { isEmptyBlock } from "./draftBlocks";
+import { ComposerNotice } from "./ComposerNotice";
 import { STORY_COMPOSER_ID } from "./ids";
 import { MessageCounter } from "./MessageCounter";
 import { SendButton } from "./SendButton";
-import { SendError } from "./SendError";
 import { useMessageSender } from "./useMessageSender";
 
 const s = strings.composer;
@@ -37,7 +36,7 @@ export function Composer({ tableId }: { tableId: string }) {
 	const type = openingType(myRole, "story", lastFirstType);
 	const formRef = useRef<HTMLFormElement>(null);
 	const sender = useMessageSender({ tableId, channel: "story", type, formRef });
-	const { draft, sendState, error, canSend, send, retry, counter, connected, opening } = sender;
+	const { draft, sendState, canSend, send, counter, connected, opening } = sender;
 	const { onKeyDown, destination } = sender;
 	const { blocks } = draft;
 	const many = blocks.length > 1;
@@ -64,7 +63,7 @@ export function Composer({ tableId }: { tableId: string }) {
 				void send();
 			}}
 		>
-			<ReplyBand tableId={tableId} channel="story" />
+			{myRole !== undefined && <ReplyBand tableId={tableId} channel="story" />}
 			{myRole !== undefined && (
 				<div className="flex flex-wrap items-center gap-2">
 					{isGm ? (
@@ -118,6 +117,7 @@ export function Composer({ tableId }: { tableId: string }) {
 						invalid={counter.over && !isEmptyBlock(block)}
 						whispering={whispering}
 						describedBy={whispering ? destinationId : undefined}
+						ownsEscape={sender.answering}
 						onChange={(text) => draft.setText(block.id, text)}
 						onKeyDown={onKeyDown}
 						onSwap={() => draft.swap(block.id)}
@@ -174,8 +174,7 @@ export function Composer({ tableId }: { tableId: string }) {
 					/>
 				</div>
 				<div className="flex basis-full flex-col gap-2 empty:hidden sm:order-4">
-					{myRole !== undefined && <WhisperBlocked id={destinationId} destination={destination} />}
-					{error && <SendError error={error} disabled={!connected} onRetry={() => void retry()} />}
+					{myRole !== undefined && <ComposerNotice id={destinationId} sender={sender} />}
 				</div>
 				<div className="flex min-w-0 basis-full flex-col text-sm text-muted-foreground sm:order-2 sm:flex-1">
 					{only && <p className="sm:hidden">{s.addHelper}</p>}

@@ -138,7 +138,9 @@ function clearFailure(draft: Draft): void {
 	delete draft.refusedRevision;
 }
 
+/** A message on its way keeps its answer: what is chosen meanwhile would be erased when it lands. */
 function changeReply(draft: Draft, reply: DraftReply | null): void {
+	if (draft.sendState === "sending") return;
 	draft.reply = reply;
 	delete draft.replyRefused;
 	clearFailure(draft);
@@ -200,11 +202,14 @@ const composerSlice = createSlice({
 		/** Text and id stay, for "Tentar de novo". */
 		sendFailed: (
 			state,
-			action: PayloadAction<DraftKey & { cmdId: string; refusedRevision?: number | null }>,
+			action: PayloadAction<
+				DraftKey & { cmdId: string; refusedRevision?: number | null; replyRefused?: true }
+			>,
 		) => {
 			const draft = draftOf(state, action.payload);
 			if (draft.pending?.cmdId !== action.payload.cmdId) return;
 			draft.sendState = "failed";
+			if (action.payload.replyRefused) draft.replyRefused = true;
 			if (action.payload.refusedRevision !== undefined) {
 				draft.refusedRevision = action.payload.refusedRevision;
 			}

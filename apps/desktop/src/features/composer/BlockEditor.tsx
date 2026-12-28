@@ -88,6 +88,7 @@ export function BlockEditor({
 	invalid,
 	whispering,
 	describedBy,
+	ownsEscape,
 	onChange,
 	onKeyDown,
 	onSwap,
@@ -104,6 +105,8 @@ export function BlockEditor({
 	invalid: boolean;
 	whispering: boolean;
 	describedBy?: string;
+	/** There is an answer for Esc to cancel, so what is around the composer leaves the key to it. */
+	ownsEscape: boolean;
 	onChange: (text: string) => void;
 	onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
 	onSwap: () => void;
@@ -170,6 +173,7 @@ export function BlockEditor({
 				aria-label={name || placeholder}
 				aria-describedby={describedBy}
 				aria-invalid={invalid || undefined}
+				data-owns-escape={ownsEscape || undefined}
 				readOnly={sending}
 				disabled={opening}
 				className={cn(

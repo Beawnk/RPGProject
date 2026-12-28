@@ -13,6 +13,7 @@ import {
 	chaptersUpdated,
 	eventsReceived,
 	feedReloadStarted,
+	openTable,
 	snapshotLoaded,
 	syncAdvanced,
 	tableRefused,
@@ -947,6 +948,25 @@ describe("TableScreen with an answer in progress (FEED-11)", () => {
 		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
 		expect(bands()).toEqual(both);
 		expect(box()).toHaveValue("Aceno.");
+	});
+
+	it("coming from another table, nothing is said about the answer until its people are known", async () => {
+		const { store, router } = await open();
+		await answerTo(feed(), "Bia");
+		await act(() => router.navigate("/mesas"));
+		act(() => void store.dispatch(openTable.pending("request", TABLE_ID.replace(/^6/, "7"))));
+		let answerSnapshot: (response: Response) => void = () => {};
+		vi.spyOn(globalThis, "fetch").mockImplementation(
+			() => new Promise((resolve) => (answerSnapshot = resolve)),
+		);
+		act(() => void store.dispatch(connectionChanged("connecting")));
+		await act(() => router.navigate(`/mesa/${TABLE_ID}`));
+		expect(await screen.findByTestId("feed-skeleton")).toBeInTheDocument();
+		expect(bands()).toEqual([]);
+		expect(screen.queryByRole("alert")).toBeNull();
+		await act(async () => answerSnapshot(new Response(JSON.stringify(asAna), { status: 200 })));
+		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
+		expect(bands()).toEqual(["Respondendo a Bia“Oi?”"]);
 	});
 
 	it("during the send, 'Responder' of another message changes nothing; after it, it works", async () => {

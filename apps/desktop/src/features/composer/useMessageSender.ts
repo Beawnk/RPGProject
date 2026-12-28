@@ -1,6 +1,8 @@
 import {
+	canReplyTo,
 	messageCounter,
 	newClientCmdId,
+	openChapterOf,
 	type Channel,
 	type MessageCounter,
 	type PostMessageInput,
@@ -11,7 +13,13 @@ import { useConnectionView } from "@/features/connection/useConnectionView";
 import type { Destination } from "@/features/whisper/labels";
 import { useRecipients } from "@/features/whisper/useRecipients";
 import { ApiError, postMessage } from "@/services/api";
-import { sendFailed, sendStarted, sendSucceeded, type SendState } from "@/store/composerSlice";
+import {
+	replyCancelled,
+	sendFailed,
+	sendStarted,
+	sendSucceeded,
+	type SendState,
+} from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { eventsReceived, reportRefusal, showChapterEnd } from "@/store/tableSlice";
 import { errorText, strings } from "@/strings";
@@ -26,6 +34,10 @@ export interface MessageSender {
 	/** FEED-04: the table, a whisper, or `blocked` (nothing can be sent). */
 	destination: Destination;
 	sendState: SendState;
+	/** FEED-11: a message is being answered, so Esc in a box is taken (`data-owns-escape`). */
+	answering: boolean;
+	/** The message can no longer be answered: nothing is sent until the answer is cancelled. */
+	replyUnavailable: boolean;
 	/** pt-BR text of a failed send (null when there is none). */
 	error: string | null;
 	canSend: boolean;
@@ -38,7 +50,10 @@ export interface MessageSender {
 	connected: boolean;
 	/** The table is still opening: the box is disabled and says "Conectando…". */
 	opening: boolean;
-	/** Enter sends, Shift+Enter breaks the line, Enter of an IME composition does neither. */
+	/**
+	 * Enter sends, Shift+Enter breaks the line, Esc cancels the answer in progress; a key of an IME
+	 * composition does nothing.
+	 */
 	onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
 }
 
@@ -71,6 +86,7 @@ export function useMessageSender({
 		table.seats.some((seat) => seat.id === table.mySeatId),
 	);
 	const box = useDraftBlocks({ tableId, channel, type, formRef });
+	const chapters = useAppSelector((state) => state.table.feed.chapters);
 	const chaptersRevision = useAppSelector((state) => state.table.feed.chaptersRevision);
 
 	const { destination } = useRecipients(tableId, channel);
@@ -78,9 +94,9 @@ export function useMessageSender({
 	const to = destination.kind === "whisper" ? [...destination.to].sort() : [];
 
 	const { draft, blocks } = box;
-	const { pending } = draft;
+	const { pending, reply } = draft;
 	const sent = blocksToSend(blocks);
-	const content = { channel, blocks: sent, to, replyTo: draft.reply?.original.seq ?? null };
+	const content = { channel, blocks: sent, to, replyTo: reply?.original.seq ?? null };
 	const signature = JSON.stringify(content);
 	const refused = draft.refusedRevision !== undefined;
 	// A failure belongs to the content that failed: another mode or text starts clean. A refusal for
@@ -92,9 +108,17 @@ export function useMessageSender({
 	// disabled. A drop later never disables it.
 	const opening = status === "connecting" || !seated;
 	const counter = messageCounter(blocks.map((block) => block.text));
+	// D-09: also when another session opened meanwhile, without trying. A send on its way may have
+	// arrived in time, so it waits for its own answer.
+	const place = channel === "story" ? (openChapterOf(chapters)?.number ?? null) : null;
+	const replyUnavailable =
+		reply !== null &&
+		sendState !== "sending" &&
+		(draft.replyRefused === true || !canReplyTo({ type: "message", ...reply.original }, place));
 	// A blocked whisper is refused here: `to` is empty then, and [] would mean the whole table.
 	const canSend =
 		destination.kind !== "blocked" &&
+		!replyUnavailable &&
 		connected &&
 		!opening &&
 		counter.sendable &&
@@ -119,8 +143,14 @@ export function useMessageSender({
 			if (number !== null) void dispatch(showChapterEnd({ tableId, number }));
 		} catch (error) {
 			// Phase 2 D-15: the session closed before the message arrived. Its text and id stay too.
-			const noSession = error instanceof ApiError && error.code === "no_open_chapter";
-			dispatch(sendFailed(noSession ? { ...key, refusedRevision: chaptersRevision } : key));
+			const code = error instanceof ApiError ? error.code : null;
+			dispatch(
+				sendFailed({
+					...key,
+					...(code === "no_open_chapter" && { refusedRevision: chaptersRevision }),
+					...(code === "reply_unavailable" && { replyRefused: true }),
+				}),
+			);
 			dispatch(reportRefusal(tableId, error));
 		}
 	}
@@ -132,7 +162,9 @@ export function useMessageSender({
 	}
 
 	function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-		if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+		if (event.nativeEvent.isComposing) return;
+		if (event.key === "Escape" && reply) dispatch(replyCancelled({ tableId, channel }));
+		if (event.key !== "Enter" || event.shiftKey) return;
 		event.preventDefault();
 		// A key still down from somewhere else (the Enter that chose an item of the "+") never sends.
 		if (event.repeat) return;
@@ -143,6 +175,8 @@ export function useMessageSender({
 		draft: box,
 		destination,
 		sendState,
+		answering: reply !== null,
+		replyUnavailable,
 		error:
 			sendState !== "failed"
 				? null
