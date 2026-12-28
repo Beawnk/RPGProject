@@ -17,6 +17,7 @@ import {
 	receiveEvents,
 	requestChapter,
 	seqQuerySchema,
+	storyEndLoaded,
 	storyMissing,
 	UNREAD_CAP,
 	type CatchUpPage,
@@ -949,6 +950,86 @@ describe("edits (FEED-05)", () => {
 	});
 });
 
+describe("storyEndLoaded (UI-SPEC Botão flutuante da lista, Fim não carregado)", () => {
+	const reopenedOne = list(3, open(1), closed(2));
+	/** Sessão 1 read from its beginning: 10 to 12 of a long one (cursor 100). */
+	const fromStart = (): FeedState =>
+		chapterLoaded(
+			requestChapter(opened({ chapters: list(3, closed(1), closed(2)) }), 1),
+			1,
+			page([event(10), event(11), event(12)], { hasMoreAfter: true }),
+		);
+	const end = (events: TableEvent[], overrides: Partial<FeedPage> = {}) =>
+		page(events, { hasMoreBefore: true, ...overrides });
+
+	it("the last page takes the place of the window, without the middle, and it opens at its end", () => {
+		const state = storyEndLoaded(fromStart(), 1, end([event(90), event(91)]));
+		expect(seqs(state.story)).toEqual([90, 91]);
+		expect(state.story).toMatchObject({
+			hasMoreBefore: true,
+			hasMoreAfter: false,
+			beforeCursor: 90,
+			afterCursor: 91,
+		});
+		expect(state.openedFrom).toBe("end");
+		expect(state.conversation).toEqual(fromStart().conversation);
+		// What is in the middle is asked for going up, from the new beginning.
+		expect(pageCursor(state, "story", 1, "older")).toBe(90);
+		const grown = applyOlderPage(state, "story", 1, page([event(89)], { hasMoreBefore: true }));
+		expect(seqs(grown.story)).toEqual([89, 90, 91]);
+	});
+
+	it("changes nothing for another session, or while the one on screen has no window", () => {
+		const reading = fromStart();
+		expect(storyEndLoaded(reading, 2, end([event(50, 2)]))).toBe(reading);
+		const loading = requestChapter(reading, 1);
+		expect(storyEndLoaded(loading, 1, end([event(91)]))).toBe(loading);
+	});
+
+	it("live messages that waited enter at the end, once", () => {
+		const live = receiveEvents(applyChapters(fromStart(), reopenedOne), [event(101), event(102)]);
+		expect(pendingSeqs(live)).toEqual([101, 102]);
+		// The server read the page after it stored 101.
+		const state = storyEndLoaded(live, 1, end([event(91), event(101)]));
+		expect(seqs(state.story)).toEqual([91, 101, 102]);
+		expect(state.pending).toEqual([]);
+	});
+
+	it("an edit made while the page was on its way, of a message in both windows, is not lost", () => {
+		// 12 is in the old window, so the edit went there and nothing waits.
+		const live = receiveEvents(fromStart(), [edit(101, 12)]);
+		expect(live.pending).toEqual([]);
+		const state = storyEndLoaded(live, 1, end([event(12), event(13)]));
+		expect(seqs(state.story)).toEqual([12, 13, 101]);
+		expect(state.pending).toEqual([]);
+	});
+
+	it("nor one of a message left in the middle: it waits for the page that brings the message", () => {
+		const live = receiveEvents(fromStart(), [edit(101, 11)]);
+		const state = storyEndLoaded(live, 1, end([event(90)]));
+		expect(seqs(state.story)).toEqual([90]);
+		expect(pendingSeqs(state)).toEqual([101]);
+		const grown = applyOlderPage(state, "story", 1, page([event(11)], { hasMoreBefore: true }));
+		expect(seqs(grown.story)).toEqual([11, 90, 101]);
+	});
+
+	it("the newest edit wins, whether the page or the old window has it", () => {
+		const live = receiveEvents(fromStart(), [edit(101, 12)]);
+		expect(seqs(storyEndLoaded(live, 1, end([event(12), edit(103, 12)])).story)).toEqual([12, 103]);
+		expect(seqs(storyEndLoaded(live, 1, end([event(12), edit(99, 12)])).story)).toEqual([12, 101]);
+	});
+
+	it("live messages that already followed a window that got to the end meanwhile stay", () => {
+		const waiting = applyChapters(fromStart(), reopenedOne);
+		const complete = applyNewerPage(waiting, 1, page([event(13), event(14)]));
+		const live = receiveEvents(complete, [event(101)]);
+		expect(seqs(live.story)).toEqual([10, 11, 12, 13, 14, 101]);
+		// Read before 101 was written.
+		const state = storyEndLoaded(live, 1, end([event(13), event(14)]));
+		expect(seqs(state.story)).toEqual([13, 14, 101]);
+	});
+});
+
 describe("pageQuerySchema", () => {
 	it("takes nothing, from=start, or one seq to go on from", () => {
 		expect(pageQuerySchema.parse({})).toEqual({});
@@ -995,6 +1076,8 @@ describe("the pure functions never change their input", () => {
 				receiveEvents(opened({ story: { chapterNumber: 1, page: fromStart } }), [event(101)]),
 			);
 			applyNewerPage(waiting, 1, deepFreeze(page([event(3)])));
+			const edited = deepFreeze(receiveEvents(waiting, [edit(102, 2)]));
+			storyEndLoaded(edited, 1, deepFreeze(page([event(2)], { hasMoreBefore: true })));
 		}).not.toThrow();
 	});
 });

@@ -880,6 +880,126 @@ describe("FeedList next messages of an old session (UI-SPEC Paginação)", () =>
 		expect(screen.getByText("mensagem 51")).toBeInTheDocument();
 	});
 
+	describe("'Ir para o fim' with the end not loaded", () => {
+		const GOING = "Indo para o fim…";
+		const button = (name: string) => screen.queryByRole("button", { name });
+		/** The third page of the session: 101 to 149 and its closing. */
+		const last = () => makePage([...story(101, 149), closing(150)], { hasMoreBefore: true });
+		/** "Hoje" and what the page brought: the start line is not loaded. */
+		const LAST_ROWS = 51;
+		const press = (name = GO_TO_END) => userEvent.setup().click(button(name)!);
+
+		it("three pages, opened at the beginning: one press, one request, and the last message", async () => {
+			await setupStart(story(1, 50));
+			expect(log().scrollTop).toBe(0);
+			await press();
+			await answer(last());
+			expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 1);
+			expect(screen.getByText("mensagem 149")).toBeInTheDocument();
+			expect(screen.getByText(/^Sessão 1 encerrada/)).toBeInTheDocument();
+			expect(log().scrollTop).toBe(endOf(LAST_ROWS));
+			expect(button(GO_TO_END)).toBeNull();
+			expect(log()).toHaveFocus();
+
+			// The middle is asked for going up, and the line being read does not move.
+			scrollReaderTo(200);
+			expect(getChapterPageMock).toHaveBeenLastCalledWith(TABLE_ID, 1, { before: 101 });
+			const at = log().scrollTop;
+			await answer(makePage(story(51, 100), { hasMoreBefore: true, hasMoreAfter: true }));
+			expect(screen.getByText("mensagem 51")).toBeInTheDocument();
+			expect(log().scrollTop).toBe(at - SKELETON + 50 * ROW);
+			expect(button(GO_TO_END)).toBeInTheDocument();
+		});
+
+		it("the position does not move while it is on its way", async () => {
+			await setupStart(story(1, 50));
+			scrollReaderTo(700);
+			await press();
+			expect(button(GOING)).toHaveAttribute("aria-disabled", "true");
+			expect(button(GOING)).toHaveFocus();
+			await press(GOING);
+			expect(log().scrollTop).toBe(700);
+			expect(layout.scrollToCalls).toEqual([]);
+			expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+		});
+
+		it("the reader's own scroll cancels: a late answer is dropped", async () => {
+			await setupStart(story(1, 50));
+			scrollReaderTo(700);
+			await press();
+			// An event without a move is not the reader's.
+			fireEvent.scroll(log());
+			expect(button(GOING)).toBeInTheDocument();
+			scrollReaderTo(690);
+			expect(button(GOING)).toBeNull();
+			expect(button(GO_TO_END)).toBeInTheDocument();
+			await answer(last());
+			expect(screen.queryByText("mensagem 149")).toBeNull();
+			expect(log().scrollTop).toBe(690);
+		});
+
+		it("a page that enters above or below meanwhile is not the reader scrolling", async () => {
+			await setupStart(story(1, 50));
+			scrollReaderTo(endOf(ROWS) - 200);
+			expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+			await press();
+			await act(async () =>
+				pages[0]!.resolve(makePage(story(51, 100), { hasMoreBefore: true, hasMoreAfter: true })),
+			);
+			fireEvent.scroll(log());
+			expect(button(GOING)).toBeInTheDocument();
+			await answer(last());
+			expect(log().scrollTop).toBe(endOf(LAST_ROWS));
+			expect(screen.queryByText("mensagem 100")).toBeNull();
+		});
+
+		it.each(["network", "rate_limited"] as const)(
+			"it failed (%s): the button says it, the position stays, and pressing it asks again",
+			async (code) => {
+				await setupStart(story(1, 50));
+				scrollReaderTo(700);
+				await press();
+				await act(async () => pages.at(-1)!.reject(new ApiError(code)));
+				expect(button("Erro. Tente novamente.")).toBeInTheDocument();
+				expect(screen.getByRole("alert")).toHaveTextContent(
+					"Erro ao ir para o fim. Tente novamente.",
+				);
+				expect(log().scrollTop).toBe(700);
+				expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+				await press("Erro. Tente novamente.");
+				expect(getChapterPageMock).toHaveBeenCalledTimes(2);
+				expect(screen.queryByRole("alert")).toBeNull();
+				await answer(last());
+				expect(log().scrollTop).toBe(endOf(LAST_ROWS));
+			},
+		);
+
+		it("reopened: what arrives meanwhile is at the end, and an edit shows its new text", async () => {
+			const store = await setupStart(story(1, 50));
+			act(() => {
+				const chapters = makeChapterList([makeChapter({ openedAt: T0 })], 3);
+				store.dispatch(chaptersUpdated({ tableId: TABLE_ID, chapters }));
+			});
+			await press();
+			receive(
+				store,
+				event(301, "chapter.reopened", "gm"),
+				event(302, "narration", "gm"),
+				makeEdit(303, event(50, "narration", "gm"), "O texto novo da 50."),
+			);
+			expect(button(GOING)).toBeInTheDocument();
+			await answer(makePage(story(50, 60), { hasMoreBefore: true }));
+			expect(screen.getByText("O texto novo da 50.")).toBeInTheDocument();
+			expect(screen.queryByText("mensagem 50")).toBeNull();
+			expect(log().querySelector("[data-feed-row]:last-of-type")).toHaveTextContent("mensagem 302");
+			// "Hoje", 50 to 60, the reopening and 302.
+			expect(log().scrollTop).toBe(endOf(14));
+
+			receive(store, event(304, "narration", "gm"));
+			expect(log().scrollTop).toBe(endOf(15));
+		});
+	});
+
 	describe("a window shorter than the screen", () => {
 		it("asks for the next page by itself, one at a time, until the screen is full", async () => {
 			// Start line, "Hoje" and one message: 300px of 400.

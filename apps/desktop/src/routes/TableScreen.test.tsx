@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Chapter, MyTable, Snapshot } from "@rpg/core";
 import { Provider } from "react-redux";
@@ -32,6 +32,7 @@ import {
 	makeSeatList,
 	makeSnapshot,
 } from "@/test/fixtures";
+import { fakeListLayout } from "@/test/listLayout";
 import { AWAY_SEATS, fakeRoom, playBefore, playWhileAway, type FakeRoom } from "@/test/fakeRoom";
 import { readAppMenu } from "@/test/menu";
 import { stubNarrowWindow, stubWindowFocus } from "@/test/window";
@@ -1374,6 +1375,73 @@ describe("TableScreen reading any session (FEED-06, Phase 2 D-13)", () => {
 		expect(screen.queryByText(OLD)).toBeNull();
 		expect(feedLog()).toHaveFocus();
 		expect(asked).toEqual(["/chapters/1/events?from=start", "/chapters/3/events"]);
+	});
+
+	describe("'Ir para o fim' with the end not loaded (Phase 2.1)", () => {
+		const LAST = "O fim da Sessão 1.";
+		const firstPage = makePage([makeEvent({ seq: 3, body: OLD, createdAt: 3 })], {
+			hasMoreAfter: true,
+		});
+		const lastPage = makePage([makeEvent({ seq: 25, body: LAST, createdAt: 4 })], {
+			hasMoreBefore: true,
+		});
+		const goToEnd = () => screen.getByRole("button", { name: "Ir para o fim" });
+		let layout: ReturnType<typeof fakeListLayout>;
+		beforeEach(() => {
+			// Every row fills the screen, so no list asks for its next page by itself.
+			layout = fakeListLayout(400, () => 1000);
+		});
+		afterEach(() => layout.restore());
+
+		/** Sessão 1 on screen, and its last page on the way until `release`. */
+		async function pressInOne(...more: Response[]) {
+			let release: (response: Response) => void = () => {};
+			const asked = answer(ok(firstPage), new Promise((resolve) => (release = resolve)), ...more);
+			await openTable3();
+			await choose("Sessão 1: O porão");
+			expect(await screen.findByText(OLD)).toBeInTheDocument();
+			await userEvent.click(goToEnd());
+			expect(asked).toEqual(["/chapters/1/events?from=start", "/chapters/1/events"]);
+			return { asked, release: () => act(async () => release(ok(lastPage))) };
+		}
+
+		it("the story goes to its end and the Conversa does not move", async () => {
+			const { release } = await pressInOne();
+			const talk = screen.getByRole("log", { name: "Conversa da mesa" });
+			talk.scrollTop = 100;
+			fireEvent.scroll(talk);
+			const at = talk.scrollTop;
+			await release();
+			expect(screen.getByText(LAST)).toBeInTheDocument();
+			expect(feedLog().scrollTop).toBe(feedLog().scrollHeight - 400);
+			expect(talk.scrollTop).toBe(at);
+		});
+
+		it("another session chosen meanwhile: the answer changes nothing", async () => {
+			const { release } = await pressInOne(ok(currentPage));
+			await userEvent.click(screen.getByRole("button", { name: "Ir para a Sessão 3" }));
+			expect(await screen.findByText(NOW)).toBeInTheDocument();
+			await release();
+			expect(screen.getByText(NOW)).toBeInTheDocument();
+			expect(screen.queryByText(LAST)).toBeNull();
+			expect(screen.queryByRole("button", { name: "Indo para o fim…" })).toBeNull();
+		});
+
+		it("the table left meanwhile: the answer changes nothing", async () => {
+			const store = makeStore();
+			let release: (response: Response) => void = () => {};
+			answer(ok(firstPage), new Promise((resolve) => (release = resolve)));
+			await openTable3(store);
+			await choose("Sessão 1: O porão");
+			expect(await screen.findByText(OLD)).toBeInTheDocument();
+			await userEvent.click(goToEnd());
+			await userEvent.click(screen.getByRole("link", { name: strings.table.backToTables }));
+			expect(await screen.findByTestId("tables-screen")).toBeInTheDocument();
+			const before = store.getState().table;
+			expect(before.storyEnd.status).toBe("idle");
+			await act(async () => release(ok(lastPage)));
+			expect(store.getState().table).toBe(before);
+		});
 	});
 
 	it("does not take the focus of somebody who went on to write while the session loaded", async () => {

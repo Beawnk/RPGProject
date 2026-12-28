@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { FloatingButton } from "./FloatingButton";
+import type { PageStatus } from "@/store/tableSlice";
 import type { FloatingFace } from "./scroll";
 
 const onPress = vi.fn();
@@ -47,6 +48,53 @@ describe("FloatingButton (UI-SPEC Botão flutuante da lista)", () => {
 		expect(before).toHaveClass("transition-none");
 		rerender(screenWith("new"));
 		expect(button()).toBe(before);
+	});
+
+	describe("the end that is not loaded yet", () => {
+		const FAILED = "Erro. Tente novamente.";
+		const end = (status: PageStatus) => (
+			<FloatingButton face="end" status={status} listRef={listRef} onPress={onPress} />
+		);
+
+		it("on its way: three dots in place of the arrow, its text, and no second press", async () => {
+			onPress.mockReset();
+			const { rerender } = render(end("idle"));
+			const before = button();
+			expect(before.querySelector('[data-slot="loading-dots"]')).toBeNull();
+			before.focus();
+			rerender(end("loading"));
+			expect(button()).toBe(before);
+			expect(button()).toHaveAccessibleName("Indo para o fim…");
+			expect(button()).toHaveAttribute("aria-disabled", "true");
+			expect(button()).toHaveAttribute("aria-busy", "true");
+			expect(button().querySelectorAll("svg")).toHaveLength(1);
+			expect(button().querySelector('[data-slot="loading-dots"]')).toBeInTheDocument();
+			// Not `disabled`: that would drop the focus.
+			expect(button()).toHaveFocus();
+			await userEvent.setup().click(button());
+			expect(onPress).not.toHaveBeenCalled();
+		});
+
+		it("failed: the button says it, without an icon, and still works; an alert says what", async () => {
+			onPress.mockReset();
+			render(end("failed"));
+			expect(button()).toHaveAccessibleName(FAILED);
+			expect(button()).toHaveClass("whitespace-nowrap");
+			expect(button().querySelector("svg")).toBeNull();
+			expect(button()).not.toHaveAttribute("aria-disabled");
+			const alert = screen.getByRole("alert");
+			expect(alert).toHaveTextContent(/^Erro ao ir para o fim\. Tente novamente\.$/);
+			expect(alert).toHaveClass("sr-only");
+			await userEvent.setup().click(button());
+			expect(onPress).toHaveBeenCalledTimes(1);
+		});
+
+		it("no alert while nothing failed", () => {
+			const { rerender } = render(end("idle"));
+			expect(screen.queryByRole("alert")).toBeNull();
+			rerender(end("loading"));
+			expect(screen.queryByRole("alert")).toBeNull();
+		});
 	});
 
 	it("gives the focus to the list when it goes away with it, and only then", () => {

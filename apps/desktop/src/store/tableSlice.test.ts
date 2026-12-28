@@ -12,11 +12,13 @@ import {
 	eventsReceived,
 	feedReloadStarted,
 	loadPage,
+	loadStoryEnd,
 	openTable,
 	presenceChanged,
 	seatsUpdated,
 	showChapter,
 	snapshotLoaded,
+	storyEndCancelled,
 	syncAdvanced,
 	tableReducer,
 	tableRefused,
@@ -928,5 +930,203 @@ describe("loadPage thunk (Phase 2 D-13, UI-SPEC Paginação)", () => {
 		resolve(makePage([outside(1)], { hasMoreAfter: true }));
 		await late;
 		expect(state().feed.conversation?.events.map((e) => e.seq)).toEqual([1999]);
+	});
+});
+
+describe("loadStoryEnd thunk (UI-SPEC Botão flutuante da lista, Fim não carregado)", () => {
+	const one = makeChapter({ number: 1, closedAt: 50 });
+	const two = makeChapter({ number: 2, openedAt: 50 });
+	const edit = (seq: number, targetSeq: number) => ({
+		...event(seq),
+		type: "message.edited" as const,
+		targetSeq,
+	});
+	const lastPage = (...events: TableEvent[]) => makePage(events, { hasMoreBefore: true });
+
+	let waiting: { resolve: (page: FeedPage) => void; reject: (error: unknown) => void }[];
+	beforeEach(() => {
+		waiting = [];
+		getChapterPageMock.mockReset();
+		getChapterPageMock.mockImplementation(
+			() => new Promise((resolve, reject) => waiting.push({ resolve, reject })),
+		);
+	});
+
+	/** Table A with Sessão 1, closed and long, read from its beginning: 2 and 3. */
+	async function readOne(chapters = [one, two]) {
+		const store = makeStore();
+		store.dispatch(pending(A));
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({
+					...snapshotOf(A, []),
+					chapters: makeChapterList(chapters, 2),
+					headSeq: 100,
+					story: {
+						chapterNumber: 2,
+						page: makePage([{ ...event(60), chapterNumber: 2 }], { hasMoreBefore: true }),
+					},
+				}),
+			),
+		);
+		const shown = store.dispatch(showChapter({ tableId: A, number: 1 }));
+		waiting[0]!.resolve(makePage([event(2), event(3)], { hasMoreAfter: true }));
+		await shown;
+		waiting = [];
+		getChapterPageMock.mockClear();
+		return { store, state: () => store.getState().table };
+	}
+	const toEnd = (number = 1, tableId = A) => loadStoryEnd({ tableId, number });
+
+	it("asks once for the last page alone, which takes the window's place", async () => {
+		const { store, state } = await readOne();
+		const openings = state().feedOpening;
+		const first = store.dispatch(toEnd());
+		void store.dispatch(toEnd());
+		expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(A, 1);
+		expect(state().storyEnd.status).toBe("loading");
+		expect(seqsOf(state())).toEqual([2, 3]);
+		expect(state().storyOpening).toBe(0);
+
+		waiting[0]!.resolve(lastPage(event(40), event(41)));
+		await first;
+		expect(seqsOf(state())).toEqual([40, 41]);
+		expect(state().storyEnd).toEqual({ status: "idle", request: null });
+		// Only the story opened again: the Conversa counts by feedOpening.
+		expect(state().storyOpening).toBe(1);
+		expect(state().feedOpening).toBe(openings);
+
+		void store.dispatch(
+			loadPage({ tableId: A, channel: "story", chapterNumber: 1, direction: "older" }),
+		);
+		expect(getChapterPageMock).toHaveBeenLastCalledWith(A, 1, { before: 40 });
+	});
+
+	it("an edit and a message that arrive meanwhile are not lost", async () => {
+		const { store, state } = await readOne([makeChapter({ number: 1 })]);
+		const asked = store.dispatch(toEnd());
+		store.dispatch(eventsReceived({ tableId: A, events: [edit(101, 3), event(102)] }));
+		waiting[0]!.resolve(lastPage(event(3), event(4)));
+		await asked;
+		expect(seqsOf(state())).toEqual([3, 4, 101, 102]);
+	});
+
+	it.each(["network", "rate_limited"] as const)(
+		"a failure (%s) keeps what is on screen, and asking again tries again",
+		async (code) => {
+			const { store, state } = await readOne();
+			const asked = store.dispatch(toEnd());
+			waiting[0]!.reject(new ApiError(code));
+			await asked;
+			expect(state().storyEnd).toEqual({ status: "failed", request: null });
+			expect(state()).toMatchObject({ status: "ready", feedError: null, storyOpening: 0 });
+			expect(seqsOf(state())).toEqual([2, 3]);
+			const again = store.dispatch(toEnd());
+			expect(state().storyEnd.status).toBe("loading");
+			waiting[1]!.resolve(lastPage(event(41)));
+			await again;
+			expect(seqsOf(state())).toEqual([41]);
+		},
+	);
+
+	it.each(["answer", "failure"])("cancelled: a late %s changes nothing", async (late) => {
+		const { store, state } = await readOne();
+		const asked = store.dispatch(toEnd());
+		store.dispatch(storyEndCancelled());
+		const before = state();
+		expect(before.storyEnd).toEqual({ status: "idle", request: null });
+		if (late === "answer") waiting[0]!.resolve(lastPage(event(41)));
+		else waiting[0]!.reject(new ApiError("network"));
+		await asked;
+		expect(state()).toBe(before);
+	});
+
+	it("after a cancel, only the answer of the newer request counts", async () => {
+		const { store, state } = await readOne();
+		const old = store.dispatch(toEnd());
+		store.dispatch(storyEndCancelled());
+		const current = store.dispatch(toEnd());
+		waiting[0]!.resolve(lastPage(event(41)));
+		await old;
+		expect(seqsOf(state())).toEqual([2, 3]);
+		expect(state().storyEnd.status).toBe("loading");
+		waiting[1]!.resolve(lastPage(event(42)));
+		await current;
+		expect(seqsOf(state())).toEqual([42]);
+	});
+
+	it("another session chosen meanwhile: the answer changes nothing, even after coming back", async () => {
+		const { store, state } = await readOne();
+		const asked = store.dispatch(toEnd());
+		void store.dispatch(showChapter({ tableId: A, number: 2 }));
+		expect(state().storyEnd.status).toBe("idle");
+		const back = store.dispatch(showChapter({ tableId: A, number: 1 }));
+		waiting[2]!.resolve(makePage([event(2)], { hasMoreAfter: true }));
+		await back;
+		waiting[0]!.resolve(lastPage(event(41)));
+		await asked;
+		expect(state().feed).toMatchObject({ viewedChapter: 1, openedFrom: "start" });
+		expect(seqsOf(state())).toEqual([2]);
+	});
+
+	it("another table, or the same one read again: the answer changes nothing", async () => {
+		const { store, state } = await readOne();
+		const asked = store.dispatch(toEnd());
+		store.dispatch(pending(B));
+		store.dispatch(snapshotLoaded(snapshotOf(B, [5])));
+		waiting[0]!.resolve(lastPage(event(41)));
+		await asked;
+		expect(seqsOf(state())).toEqual([5]);
+
+		const other = await readOne();
+		const late = other.store.dispatch(toEnd());
+		other.store.dispatch(feedReloadStarted({ tableId: A }));
+		other.store.dispatch(
+			snapshotLoaded({
+				...snapshotOf(A, []),
+				chapters: makeChapterList([makeChapter({ number: 1 })], 1),
+				headSeq: 2000,
+				story: { chapterNumber: 1, page: lastPage(event(2000)) },
+			}),
+		);
+		expect(other.state().storyEnd.status).toBe("idle");
+		waiting[0]!.resolve(lastPage(event(41)));
+		await late;
+		expect(seqsOf(other.state())).toEqual([2000]);
+	});
+
+	it("asks nothing when the end is on screen, or for another session or table", async () => {
+		const { store, state } = await readOne();
+		const before = state();
+		await store.dispatch(toEnd(2));
+		await store.dispatch(toEnd(1, B));
+		expect(state()).toBe(before);
+		const asked = store.dispatch(toEnd());
+		waiting[0]!.resolve(lastPage(event(41)));
+		await asked;
+		await store.dispatch(toEnd());
+		expect(getChapterPageMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("a failure is forgotten once the window gets to the end by itself", async () => {
+		const { store, state } = await readOne();
+		const asked = store.dispatch(toEnd());
+		waiting[0]!.reject(new ApiError("network"));
+		await asked;
+		const scrolled = store.dispatch(
+			loadPage({ tableId: A, channel: "story", chapterNumber: 1, direction: "newer" }),
+		);
+		waiting[1]!.resolve(makePage([event(4)], { hasMoreBefore: true }));
+		await scrolled;
+		expect(state().storyEnd.status).toBe("idle");
+	});
+
+	it("opening the table again still lands on the current session (Phase 2 D-13)", async () => {
+		const { store, state } = await readOne();
+		const asked = store.dispatch(toEnd());
+		waiting[0]!.resolve(lastPage(event(41)));
+		await asked;
+		store.dispatch(pending(A));
+		expect(state().feed.viewedChapter).toBeNull();
 	});
 });
