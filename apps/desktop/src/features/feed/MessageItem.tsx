@@ -120,7 +120,7 @@ export function MessageItem({ event, authorName }: { event: CurrentEvent; author
 					<HeaderDot />
 					<HeaderEnd event={event} />
 				</MessageHeader>
-				<Citation reply={event.reply} />
+				<Citation event={event} />
 				<MessageText event={event} />
 			</NarrationBlock>
 		);
@@ -144,7 +144,7 @@ export function MessageItem({ event, authorName }: { event: CurrentEvent; author
 				})}
 				<HeaderEnd event={event} />
 			</MessageHeader>
-			<Citation reply={event.reply} />
+			<Citation event={event} />
 			<MessageText event={event} />
 		</PlayerRow>
 	);

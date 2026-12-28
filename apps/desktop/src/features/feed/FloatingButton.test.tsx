@@ -30,6 +30,7 @@ describe("FloatingButton (UI-SPEC Botão flutuante da lista)", () => {
 	});
 
 	it.each([
+		["back", "Voltar para a resposta", "secondary"],
 		["new", "Novas mensagens", "default"],
 		["end", "Ir para o fim", "secondary"],
 	] as const)("the face '%s' says '%s'", async (face, name, variant) => {

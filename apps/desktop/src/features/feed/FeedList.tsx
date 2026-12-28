@@ -9,14 +9,18 @@ import { FloatingButton } from "./FloatingButton";
 import { PageEdge } from "./PageEdge";
 import { buildFeedRows, hasStoryMessages, rowAuthor } from "./rows";
 import { useIsEditingIn } from "@/features/edit/editing";
+import { JumpContext } from "@/features/reply/jumpContext";
 import type { SeenAddition } from "@/services/prefs";
 import { useFeedPaging } from "./useFeedPaging";
 import { useFeedScroll } from "./useFeedScroll";
-import { useJumpToMessage } from "./useJumpToMessage";
+import { useMessageJump, type WayBack } from "./useMessageJump";
 import { useNow } from "./useNow";
 import { useMarkSeenAtEnd } from "./useSeenWhispers";
 
-/** How one of the GM's tabs draws the feed (StoryTabs); nothing of it for a player. */
+/**
+ * What StoryTabs gives the feed: how one of the GM's tabs draws it (nothing of that for a player),
+ * and the way back from a jump, which outlives a list because each tab has its own.
+ */
 export interface FeedViewProps {
 	view?: "all" | "story" | "whispers";
 	/** "story": "Ver" of a compact line, with its first whisper. Always the same function (FeedRows). */
@@ -26,7 +30,11 @@ export interface FeedViewProps {
 	onJumped?: () => void;
 	/** "whispers": what the reader has now seen. */
 	onSeen?: (added: SeenAddition) => void;
+	wayBack?: WayBack;
 }
+
+/** A list by itself: a quote leads to its original, and nobody keeps where the reader was. */
+const NO_WAY_BACK: WayBack = { answer: null, leave: () => {} };
 
 /**
  * The feed column (UI-SPEC "Anatomia do feed"): its own scroll (useFeedScroll), the session on
@@ -44,6 +52,7 @@ export function FeedList({
 	jumpTo = null,
 	onJumped,
 	onSeen,
+	wayBack = NO_WAY_BACK,
 }: { onOpenChapter: () => void } & FeedViewProps) {
 	const dispatch = useAppDispatch();
 	const { tableId, table, seats, mySeatId, feed, storyEnd } = useAppSelector(
@@ -79,19 +88,32 @@ export function FeedList({
 		!rows.some((row) => row.kind === "event");
 	const last = rows[rows.length - 1];
 	const reachesEnd = !story?.hasMoreAfter;
-	const { scrollerRef, button, jumpToEnd, placeAt, resumeGlide, scrollerProps } = useFeedScroll({
+	const cancelEnd = () => {
+		if (storyEnd.status === "loading") dispatch(storyEndCancelled());
+	};
+	const scroll = useFeedScroll({
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
 		opening,
 		initial: feed.openedFrom,
 		reachesEnd,
 		editing: useIsEditingIn(rows),
-		onReaderScroll: () => {
-			if (storyEnd.status === "loading") dispatch(storyEndCancelled());
-		},
+		canReturn: wayBack.answer !== null,
+		onReaderScroll: cancelEnd,
 	});
-	const jump = useJumpToMessage(scrollerRef, jumpTo, onJumped);
+	const { scrollerRef, button, placeAt, landAt, resumeGlide, scrollerProps } = scroll;
 	const paging = useFeedPaging({ scrollerRef, channel: "story", placeAt, resumeGlide });
+	const jump = useMessageJump({
+		scrollerRef,
+		jumpTo,
+		onReached: () => {
+			cancelEnd();
+			onJumped?.();
+		},
+		wayBack,
+		landAt,
+		readAnchorAgain: paging.readAnchorAgain,
+	});
 	const markIfAtEnd = useMarkSeenAtEnd(
 		scrollerRef,
 		last?.kind === "event" ? last.event.seq : null,
@@ -112,7 +134,7 @@ export function FeedList({
 
 	/** UI-SPEC "Fim não carregado": only the last page is asked for, and the list opens again there. */
 	function goToEnd() {
-		if (reachesEnd) jumpToEnd();
+		if (reachesEnd) scroll.jumpToEnd();
 		else if (tableId !== null && chapter) {
 			void dispatch(loadStoryEnd({ tableId, number: chapter.number }));
 		}
@@ -132,6 +154,7 @@ export function FeedList({
 				onScroll={() => {
 					scrollerProps.onScroll();
 					paging.handleScroll();
+					jump.noticeAnswer();
 					markIfAtEnd();
 				}}
 				// overflow-anchor off: useFeedPaging keeps the position, and the browser would move it again.
@@ -140,7 +163,14 @@ export function FeedList({
 			>
 				<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">
 					<PageEdge direction="older" status={paging.older} onRetry={paging.retryOlder} />
-					<FeedRows rows={rows} target={jump.target} lit={jump.lit} onViewWhisper={onViewWhisper} />
+					<JumpContext value={jump.list}>
+						<FeedRows
+							rows={rows}
+							target={jump.target}
+							lit={jump.lit}
+							onViewWhisper={onViewWhisper}
+						/>
+					</JumpContext>
 					{noWhispers && (
 						<p className="py-12 text-center text-sm text-muted-foreground">
 							{strings.whisper.noneInChapter}
@@ -179,7 +209,7 @@ export function FeedList({
 					face={button}
 					status={storyEnd.status}
 					listRef={scrollerRef}
-					onPress={goToEnd}
+					onPress={button === "back" ? jump.goBack : goToEnd}
 				/>
 			)}
 		</div>

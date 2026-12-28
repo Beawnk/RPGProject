@@ -14,6 +14,7 @@ import {
 	snapshotLoaded,
 } from "@/store/tableSlice";
 import { FeedList } from "./FeedList";
+import { StoryTabs } from "./StoryTabs";
 import {
 	makeChapter,
 	makeChapterList,
@@ -26,6 +27,7 @@ import {
 	type EventInput,
 } from "@/test/fixtures";
 import { fakeListLayout, ROW, SKELETON, VIEWPORT } from "@/test/listLayout";
+import { describeMessageJumps } from "@/test/messageJumps";
 
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
@@ -1134,6 +1136,15 @@ describe("FeedList next messages of an old session (UI-SPEC Paginação)", () =>
 			expect(getChapterPageMock).toHaveBeenCalledExactlyOnceWith(TABLE_ID, 1, { after: 50 });
 		});
 	});
+});
+
+describeMessageJumps({
+	channel: "story",
+	children: (
+		<StoryTabs tableId={TABLE_ID}>
+			{(feed) => <FeedList onOpenChapter={onOpenChapter} {...feed} />}
+		</StoryTabs>
+	),
 });
 
 describe("FeedList empty states (Phase 2 UI-SPEC)", () => {

@@ -96,7 +96,7 @@ export function useFeedPaging({
 	}
 
 	function handleScroll() {
-		if (scrollerRef.current) anchorRef.current = readAnchor(scrollerRef.current);
+		readAnchorAgain();
 		askNearEdges();
 	}
 
@@ -112,6 +112,11 @@ export function useFeedPaging({
 		return () => observer.disconnect();
 	}, [scrollerRef]);
 
+	/** A jump placed the list after this hook did: the line to keep in place is another one. */
+	function readAnchorAgain() {
+		if (scrollerRef.current) anchorRef.current = readAnchor(scrollerRef.current);
+	}
+
 	/** "Tentar de novo" goes away with the click, so the focus stays on the list. */
 	function retry(direction: PageDirection) {
 		scrollerRef.current?.focus({ preventScroll: true });
@@ -122,6 +127,7 @@ export function useFeedPaging({
 		older,
 		newer,
 		handleScroll,
+		readAnchorAgain,
 		retryOlder: () => retry("older"),
 		retryNewer: () => retry("newer"),
 	};

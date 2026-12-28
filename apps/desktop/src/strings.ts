@@ -500,6 +500,9 @@ export const strings = {
 		/** What a screen reader hears in place of the quote. */
 		citationLabel: (name: string, excerpt: string) => `Em resposta a ${name}: ${excerpt}`,
 		citationLabelMine: (excerpt: string) => `Em resposta a você: ${excerpt}`,
+		/** Where the quote is a button: one of the two above, and what a click does. */
+		citationJumpLabel: (label: string) => `${label}. Ir para a mensagem`,
+		citationTooltip: "Ir para a mensagem",
 		/** "Agora " + names (each in a bdi) + " vai receber o que você já escreveu." */
 		newReaders: "Agora ",
 		willReceive: (count: number) =>

@@ -6,7 +6,9 @@ import { PageEdge } from "@/features/feed/PageEdge";
 import { buildFeedRows, hasConversationMessages, rowAuthor } from "@/features/feed/rows";
 import { useFeedPaging } from "@/features/feed/useFeedPaging";
 import { useFeedScroll } from "@/features/feed/useFeedScroll";
+import { useMessageJump, useWhileOpen } from "@/features/feed/useMessageJump";
 import { useNow } from "@/features/feed/useNow";
+import { JumpContext } from "@/features/reply/jumpContext";
 import { useAppSelector } from "@/store/hooks";
 import { listOpening } from "@/store/tableSlice";
 import { strings } from "@/strings";
@@ -31,15 +33,23 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 		[conversation, seats, now],
 	);
 	const last = rows.at(-1);
+	const [answer, leave] = useWhileOpen<number>("conversation");
 	const scroll = useFeedScroll({
 		lastRowKey: last?.key ?? null,
 		ownLast: last !== undefined && rowAuthor(last) === mySeatId,
 		opening,
 		editing: useIsEditingIn(rows),
+		canReturn: answer !== null,
 	});
-	const { scrollerRef, button, jumpToEnd, atBottom, placeAt, resumeGlide, scrollerProps } = scroll;
+	const { scrollerRef, button, atBottom, placeAt, landAt, resumeGlide, scrollerProps } = scroll;
 	useConversationRead({ tableId, shown, atBottom });
 	const paging = useFeedPaging({ scrollerRef, channel: "conversation", placeAt, resumeGlide });
+	const jump = useMessageJump({
+		scrollerRef,
+		wayBack: { answer, leave },
+		landAt,
+		readAnchorAgain: paging.readAnchorAgain,
+	});
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
@@ -54,6 +64,7 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 					onScroll={() => {
 						scrollerProps.onScroll();
 						paging.handleScroll();
+						jump.noticeAnswer();
 					}}
 					// overflow-anchor off: useFeedPaging keeps the position, and the browser would move it again.
 					className="h-full overflow-y-auto -outline-offset-2 [overflow-anchor:none]"
@@ -61,7 +72,9 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 					<div className="flex flex-col gap-2 p-4">
 						{conversation === null && <ConversationSkeleton />}
 						<PageEdge direction="older" status={paging.older} onRetry={paging.retryOlder} />
-						<ConversationRows rows={rows} />
+						<JumpContext value={jump.list}>
+							<ConversationRows rows={rows} target={jump.target} lit={jump.lit} />
+						</JumpContext>
 						{conversation && !hasConversationMessages(conversation) && (
 							<section className="flex flex-col items-center gap-4 py-12 text-center">
 								<h2 className="text-xl font-semibold">{s.emptyTitle}</h2>
@@ -70,7 +83,13 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 						)}
 					</div>
 				</div>
-				{button && <FloatingButton face={button} listRef={scrollerRef} onPress={jumpToEnd} />}
+				{button && (
+					<FloatingButton
+						face={button}
+						listRef={scrollerRef}
+						onPress={button === "back" ? jump.goBack : scroll.jumpToEnd}
+					/>
+				)}
 			</div>
 			<div className="shrink-0 border-t border-transparent p-4">
 				<ConversationComposer tableId={tableId} />

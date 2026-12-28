@@ -4,6 +4,7 @@ import { storyTabChosen, type StoryTab } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import type { FeedViewProps } from "./FeedList";
+import { useWhileOpen } from "./useMessageJump";
 import { useSeenWhispers } from "./useSeenWhispers";
 
 /**
@@ -21,7 +22,8 @@ const TRIGGER = [
 /**
  * UI-SPEC "Abas História | Sussurros": the GM, who receives every whisper, follows the story in
  * "História" and reads them all in "Sussurros". It only arranges what the server sent; a player
- * has no bar and gets the feed as it is. `children` draws the feed for one view.
+ * has no bar and gets the feed as it is. `children` draws the feed for one view. The answer a jump
+ * left is kept here, above both lists (Phase 2.1 UI-SPEC "Voltar para a resposta").
  */
 export function StoryTabs({
 	tableId,
@@ -37,6 +39,8 @@ export function StoryTabs({
 	const tab = useAppSelector((state) => state.composer.storyTabByTable[tableId] ?? "story");
 	/** The whisper "Ver" asked for, until the list of whispers reaches it. */
 	const [jumpTo, setJumpTo] = useState<number | null>(null);
+	/** The answer a jump left ("Voltar para a resposta"). */
+	const [answer, leave] = useWhileOpen<number>("story");
 	const { unseen, markSeen } = useSeenWhispers();
 
 	const choose = useCallback(
@@ -45,18 +49,21 @@ export function StoryTabs({
 	);
 	const viewWhisper = useCallback(
 		(seq: number) => {
+			leave(null);
 			setJumpTo(seq);
 			choose("whispers");
 		},
-		[choose],
+		[choose, leave],
 	);
+	const wayBack = { answer, leave };
 
-	if (!isGm) return children({ view: "all" });
+	if (!isGm) return children({ view: "all", wayBack });
 
 	return (
 		<Tabs
 			value={tab}
 			onValueChange={(value) => {
+				leave(null);
 				setJumpTo(null);
 				choose(value as StoryTab);
 			}}
@@ -90,7 +97,7 @@ export function StoryTabs({
 				<div aria-hidden="true" className="invisible h-0 shrink-0 overflow-y-scroll" />
 			</div>
 			<TabsContent value="story" className="flex min-h-0 flex-col">
-				{children({ view: "story", onViewWhisper: viewWhisper })}
+				{children({ view: "story", onViewWhisper: viewWhisper, wayBack })}
 			</TabsContent>
 			<TabsContent value="whispers" className="flex min-h-0 flex-col">
 				{children({
@@ -102,6 +109,7 @@ export function StoryTabs({
 						setJumpTo(null);
 					},
 					onSeen: markSeen,
+					wayBack,
 				})}
 			</TabsContent>
 		</Tabs>

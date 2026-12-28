@@ -40,7 +40,7 @@ export function ConversationItem({
 						<EditedMark event={event} />
 						<MessageActions event={event} />
 					</MessageHeader>
-					<Citation reply={event.reply} />
+					<Citation event={event} />
 					<MessageText event={event} />
 				</>
 			);

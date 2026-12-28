@@ -27,6 +27,7 @@ import {
 	type EventInput,
 } from "@/test/fixtures";
 import { fakeListLayout, ROW, VIEWPORT } from "@/test/listLayout";
+import { describeMessageJumps } from "@/test/messageJumps";
 import { stubWindowFocus } from "@/test/window";
 import { ConversationPanel } from "./ConversationPanel";
 
@@ -353,7 +354,8 @@ describe("answers in the Conversa (FEED-11)", () => {
 		setup([theirs, answer(5, "Às oito.", theirs)]);
 		const [, second] = screen.getAllByRole("article");
 		const citation = second!.querySelector("header")!.nextElementSibling!;
-		expect(citation).toHaveTextContent(/^Em resposta a Ana: Que horas\?AnaQue horas\?$/);
+		expect(citation).toHaveAccessibleName("Em resposta a Ana: Que horas?. Ir para a mensagem");
+		expect(citation).toHaveTextContent(/^AnaQue horas\?$/);
 		expect(citation.nextElementSibling).toHaveTextContent("Às oito.");
 	});
 
@@ -378,6 +380,11 @@ describe("answers in the Conversa (FEED-11)", () => {
 		expect(band.nextElementSibling).toHaveTextContent(/^Para: Todos$/);
 		expect(screen.getByRole("textbox", { name: "Mensagem na Conversa" })).toHaveFocus();
 	});
+});
+
+describeMessageJumps({
+	channel: "conversation",
+	children: <ConversationPanel tableId={TABLE_ID} shown />,
 });
 
 describe("edits in the Conversa (FEED-05, UI-SPEC Edição)", () => {

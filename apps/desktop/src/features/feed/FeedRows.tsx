@@ -1,4 +1,3 @@
-import { cn } from "cn";
 import { memo } from "react";
 import type { CurrentEvent } from "@rpg/core";
 import { formatDayMonthTime } from "@/lib/format";
@@ -8,6 +7,7 @@ import { FeedItem } from "./FeedItem";
 import { sameMessage, type FeedRow } from "./rows";
 import { SystemLine } from "./SystemLine";
 import { ROW_ATTRIBUTE } from "./useFeedPaging";
+import { reachedRow } from "./useMessageJump";
 import { WhisperLine } from "./WhisperLine";
 
 /** One message. `reached`: a jump goes to it, so it can take the focus; `lit`: and highlights it. */
@@ -24,16 +24,7 @@ const FeedMessage = memo(
 		lit: boolean;
 	}) {
 		return (
-			<div
-				{...{ [ROW_ATTRIBUTE]: `event-${event.seq}` }}
-				{...(reached && {
-					tabIndex: -1,
-					className: cn(
-						"rounded-lg [&>article]:motion-safe:transition-colors [&>article]:motion-safe:duration-150",
-						lit && "[&>article]:bg-accent",
-					),
-				})}
-			>
+			<div {...{ [ROW_ATTRIBUTE]: `event-${event.seq}` }} {...(reached && reachedRow(lit))}>
 				<FeedItem event={event} authorName={authorName} />
 			</div>
 		);
@@ -55,7 +46,7 @@ export const FeedRows = memo(function FeedRows({
 	onViewWhisper,
 }: {
 	rows: readonly FeedRow[];
-	/** The message a jump goes to (useJumpToMessage), and whether it is highlighted now. */
+	/** The message a jump goes to (useMessageJump), and whether it is highlighted now. */
 	target: number | null;
 	lit: boolean;
 	onViewWhisper?: (seq: number) => void;

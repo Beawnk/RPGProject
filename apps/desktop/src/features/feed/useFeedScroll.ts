@@ -25,7 +25,8 @@ import {
  * With an edit open in the list (`editing`) somebody else's new row never moves it, not even from
  * the end: the box being typed in would run away. "Novas mensagens" tells instead.
  * `onReaderScroll` runs when the reader scrolls, by any means. Whoever moves the list by code uses
- * `placeAt`, so that is not taken for the reader.
+ * `placeAt`, so that is not taken for the reader, or `landAt` when it takes them to another message.
+ * `canReturn`: that left a message to go back to, and the button offers it.
  */
 export function useFeedScroll({
 	lastRowKey,
@@ -34,6 +35,7 @@ export function useFeedScroll({
 	initial = "end",
 	reachesEnd = true,
 	editing = false,
+	canReturn = false,
 	onReaderScroll,
 }: {
 	lastRowKey: string | null;
@@ -42,6 +44,7 @@ export function useFeedScroll({
 	initial?: "start" | "end";
 	reachesEnd?: boolean;
 	editing?: boolean;
+	canReturn?: boolean;
 	onReaderScroll?: () => void;
 }) {
 	const scrollerRef = useRef<HTMLDivElement>(null);
@@ -123,7 +126,7 @@ export function useFeedScroll({
 		if (!scroller) return;
 		const { scrollTop, clientHeight, scrollHeight } = scroller;
 		const face = floatingButton({
-			canReturn: false,
+			canReturn,
 			hasNew: news,
 			distance: scrollHeight - clientHeight - scrollTop,
 			viewport: clientHeight,
@@ -187,6 +190,15 @@ export function useFeedScroll({
 		placedRef.current = scroller.scrollTop;
 	}
 
+	/** A jump to another message: a glide ends there, and the reader now is where it put them. */
+	function landAt(top: number) {
+		glidingRef.current = false;
+		// The last row is no reason to leave the message reached, not even from close to the end.
+		followedKeyRef.current = followKey;
+		placeAt(top);
+		handleScroll();
+	}
+
 	/** Older messages entered above during the glide and moved the end: it goes on to the new one. */
 	function resumeGlide() {
 		const scroller = scrollerRef.current;
@@ -200,6 +212,7 @@ export function useFeedScroll({
 		jumpToEnd,
 		atBottom,
 		placeAt,
+		landAt,
 		resumeGlide,
 		scrollerProps: {
 			onScroll: handleScroll,
