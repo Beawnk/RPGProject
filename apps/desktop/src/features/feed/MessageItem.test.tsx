@@ -286,10 +286,12 @@ describe("MessageItem edits (FEED-05, UI-SPEC Edição)", () => {
 	});
 
 	it("a message with no action has no copy: a finger still selects its text as usual", () => {
-		// A whisper to somebody else's eyes: nothing to edit, and answered from its own line.
-		renderMessage("action", "Da Ana.", "Ana", {
-			mySeatId: "gm",
-			audience: { kind: "whisper", to: ["gm"] },
+		const { store } = renderMessage("action", "Da Ana.", "Ana", { mySeatId: "gm" });
+		expect(copy()).not.toBeNull();
+		// Somebody else's, in a session that closed: nothing to edit and nothing to answer.
+		act(() => {
+			const chapters = makeChapterList([makeChapter({ closedAt: 5 })], 2);
+			store.dispatch(chaptersUpdated({ tableId: store.getState().table.tableId!, chapters }));
 		});
 		expect(pencil()).toBeNull();
 		expect(copy()).toBeNull();
