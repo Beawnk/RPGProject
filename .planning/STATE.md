@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: "gsd-plan-phase 2.1 complete: 12 plans in 12 waves, checker 0 blockers and 6 warnings (listed to the author). Next: /gsd-execute-phase 2.1"
+stopped_at: "gsd-plan-phase 2.1 complete: 12 plans in 12 waves, checker passed after one revision (0 blockers, 0 warnings). Next: /gsd-execute-phase 2.1"
 last_updated: "2026-12-28T02:11:24.272Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 02.2 complete, transitioned to Phase 2.1
