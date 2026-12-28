@@ -9,6 +9,7 @@ import {
 	type Channel,
 	type MessageType,
 	type ServerMessage,
+	type FeedPage,
 	type Snapshot,
 	type TableEvent,
 } from "@rpg/core";
@@ -506,7 +507,7 @@ export class SeatRecorder {
 	}
 }
 
-/** One whisper already sent and edited, and the public message posted after it. */
+/** One whisper already sent, edited and answered, and the public message posted after it. */
 export type WhisperScenario = {
 	tableId: string;
 	channel: Channel;
@@ -516,8 +517,16 @@ export type WhisperScenario = {
 	seq: number;
 	/** Text only the whisper has, as it was sent. */
 	canary: string;
+	/** The same of its second block (FEED-10); null when it has one. */
+	secondCanary: string | null;
 	/** Text only its edit has (T-02-10-01). */
 	editCanary: string;
+	secondEditCanary: string | null;
+	/** The seq of the edit: whatever is read after it has the answer and not the whisper. */
+	afterEdit: number;
+	/** The answer one of its readers wrote after the edit (FEED-11): its seq, and text only it has. */
+	replySeq: number;
+	replyCanary: string;
 	/** Text of the public message posted after it, in the story and in the Conversa. */
 	marker: string;
 	/** Names of the seats that may read the whisper: author, recipients and the GM. */
@@ -532,11 +541,49 @@ export type ReadPath = {
 	/** The one status this read must answer to this seat. */
 	expectedStatus(seat: SeatRecorder, scenario: WhisperScenario): number;
 	/**
-	 * True for a read about the whisper alone: its 200 never holds the public marker, so it goes only
-	 * to a reader and always holds both canaries.
+	 * True for a read about the whisper alone: its 200 never holds the public marker nor the answer,
+	 * so it goes only to a reader and always holds every text of the whisper.
 	 */
 	whisperOnly?: boolean;
+	/**
+	 * True for the read that starts after the edit: a reader finds the answer in it, and the whisper
+	 * only as the answer's excerpt.
+	 */
+	excerptOnly?: boolean;
 };
+
+/** Every text of the scenario that only its readers may ever get, with what to call it. */
+export function secretsOf(scenario: WhisperScenario): [what: string, text: string][] {
+	const { canary, secondCanary, editCanary, secondEditCanary, replyCanary } = scenario;
+	const all: [string, string | null][] = [
+		["whisper", canary],
+		["whisper's second block", secondCanary],
+		["edit", editCanary],
+		["edit's second block", secondEditCanary],
+		["answer", replyCanary],
+	];
+	return all.filter((secret): secret is [string, string] => secret[1] !== null);
+}
+
+/** Checks the field of the answer itself: the original beside it would hide that it is missing. */
+export function expectEditedExcerpt(
+	where: string,
+	answer: TableEvent | undefined,
+	{ editCanary, secondEditCanary }: WhisperScenario,
+): void {
+	const excerpt = answer?.reply?.excerpt;
+	expect(excerpt, `${where} quotes the edited text`).toContain(editCanary);
+	if (secondEditCanary === null) return;
+	expect(excerpt, `${where} quotes the edited text`).toContain(secondEditCanary);
+}
+
+/** The event `seq` in the body of any read: a page, a catch-up or a snapshot. */
+function eventIn(body: string, seq: number): TableEvent | undefined {
+	const { events = [], story, conversation } = JSON.parse(body) as Partial<Snapshot & FeedPage>;
+	return [...events, ...(story?.page.events ?? []), ...(conversation?.events ?? [])].find(
+		(event) => event.seq === seq,
+	);
+}
 
 /** 200 for a seat of the scenario's table, 404 not_member for a device of another table. */
 export const memberStatus = (seat: SeatRecorder, scenario: WhisperScenario): number =>
@@ -560,6 +607,13 @@ export const READ_PATHS: ReadPath[] = [
 		read: (token, tableId) => getEvents(token, tableId, 0),
 		covers: () => true,
 		expectedStatus: memberStatus,
+	},
+	{
+		name: "GET /events?after=<the edit>",
+		read: (token, tableId, { afterEdit }) => getEvents(token, tableId, afterEdit),
+		covers: () => true,
+		expectedStatus: memberStatus,
+		excerptOnly: true,
 	},
 	// The scenario's chapter from both ends (Sessão 1 for a whisper of the Conversa, which must not
 	// show up in it for anybody).
@@ -602,10 +656,13 @@ export const READ_PATHS: ReadPath[] = [
 /**
  * The rules of one cell of the matrix (path × seat), in one place so no path can skip them:
  * 1. the answer has exactly the expected status, checked before its body is read;
- * 2. every 200 holds the public marker, and holds both canaries (the whisper and its edit) when
- *    the seat may read the whisper and the path covers it (positive control: an empty or broken
- *    read fails). A `whisperOnly` read has no marker: any 200 of it needs both canaries;
- * 3. for every other seat the body holds neither;
+ * 2. every 200 holds the public marker, and, when the seat may read the whisper and the path covers
+ *    it, every text of the whisper, as sent and as edited, and its answer, whose own excerpt holds
+ *    the edited text (positive control: an empty or broken read fails). Two paths differ:
+ *    - a `whisperOnly` read has no marker and never the answer: any 200 of it needs every text of
+ *      the whisper;
+ *    - an `excerptOnly` read holds the answer with its excerpt, and never the original words;
+ * 3. for every other seat the body holds none of those texts, the answer's included;
  * 4. a 404 is exactly the refusal for something that does not exist: not_found to a member,
  *    not_member to a device of another table;
  * 5. a device whose seat moved hears 410 seat_moved on every path, and nothing else.
@@ -625,13 +682,26 @@ export async function checkReadPath(
 			expect(body.includes(scenario.marker), `${where} holds the public marker`).toBe(true);
 		}
 		if (path.whisperOnly || (mayRead && path.covers(scenario))) {
-			expect(body.includes(scenario.canary), `${where} holds the whisper`).toBe(true);
-			expect(body.includes(scenario.editCanary), `${where} holds the edit`).toBe(true);
+			for (const [what, text] of secretsOf(scenario)) {
+				const holds =
+					text === scenario.replyCanary
+						? !path.whisperOnly
+						: !path.excerptOnly ||
+							text === scenario.editCanary ||
+							text === scenario.secondEditCanary;
+				expect(body.includes(text), `${where} ${holds ? "holds" : "never holds"} the ${what}`).toBe(
+					holds,
+				);
+			}
+			if (!path.whisperOnly) {
+				expectEditedExcerpt(where, eventIn(body, scenario.replySeq), scenario);
+			}
 		}
 	}
 	if (!mayRead) {
-		expect(body.includes(scenario.canary), `${where} leaks the whisper`).toBe(false);
-		expect(body.includes(scenario.editCanary), `${where} leaks the edit`).toBe(false);
+		for (const [what, text] of secretsOf(scenario)) {
+			expect(body.includes(text), `${where} leaks the ${what}`).toBe(false);
+		}
 	}
 	if (status === 410) {
 		expect(body, `${where} says only that the seat moved`).toBe('{"error":"seat_moved"}');

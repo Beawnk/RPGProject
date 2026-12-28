@@ -172,8 +172,6 @@ describe("answering a whisper (FEED-11, Phase 2.1 D-08, D-10, T-02.1-07-01)", ()
 				expect(await answer([...to]), what).toEqual(missing);
 			}
 			expect(await storedCount(gm, tableId)).toBe(before);
-			await sleep(200);
-			for (const socket of sockets) expect(framesWithEvents(socket)).toEqual([]);
 
 			const right = { text: "Entendi.", to: [seats.caio, seats.ana], clientCmdId: cmdId() };
 			const stored = await eventOf(post(bia, { ...right, replyTo: whisper.seq }));
@@ -185,8 +183,13 @@ describe("answering a whisper (FEED-11, Phase 2.1 D-08, D-10, T-02.1-07-01)", ()
 				textSeq: whisper.seq,
 			});
 			expect(await storedCount(gm, tableId)).toBe(before + 1);
+			// Frames arrive in order: one of a refused answer would come before this one.
 			for (const socket of sockets) {
 				await waitFor(() => framesWithEvents(socket).length > 0);
+				const events = framesWithEvents(socket).flatMap((m) =>
+					m.type === "events" ? m.events : [],
+				);
+				expect(events).toEqual([stored]);
 				socket.ws.close(1000, "done");
 			}
 			// The same answer again, with the people in another order, is the stored one.
@@ -209,6 +212,31 @@ describe("answering a whisper (FEED-11, Phase 2.1 D-08, D-10, T-02.1-07-01)", ()
 			rawOf(postStory(ana, tableId, { type: "speech", text: "Aliás…", to, replyTo: seq }));
 		expect((await more([seats.bia, seats.gm])).status).toBe(409);
 		expect((await more([seats.bia])).status).toBe(201);
+	});
+
+	it("a third player gets the refusal of a missing seq, whoever they write to, and nobody a frame", async () => {
+		const { tokens, seats, tableId } = await setUp();
+		const { ana, caio, gm } = tokens;
+		const whisper = { type: "speech", text: WHISPER, to: [seats.bia] };
+		const { seq } = await eventOf(postStory(ana, tableId, whisper));
+		const before = await storedCount(gm, tableId);
+		const sockets = await Promise.all(Object.values(tokens).map((t) => connect(t, tableId)));
+		const answer = (to: string[], replyTo: number) =>
+			rawOf(postStory(caio, tableId, { type: "speech", text: "Ouvi.", to, replyTo }));
+		for (const to of [[], [seats.ana], [seats.bia], [seats.ana, seats.bia], [seats.gm]]) {
+			const refused = await answer(to, seq);
+			expect(refused).toEqual({ status: 409, text: '{"error":"reply_unavailable"}' });
+			expect(refused).toEqual(await answer(to, before + 1000));
+		}
+		expect(await storedCount(gm, tableId)).toBe(before);
+		// Sockets get everything in order, so a frame of a refused answer would be before this one.
+		const marker = await eventOf(postStory(gm, tableId, { type: "narration", text: "Silêncio." }));
+		for (const socket of sockets) {
+			await waitFor(() => framesWithEvents(socket).length > 0);
+			const events = framesWithEvents(socket).flatMap((m) => (m.type === "events" ? m.events : []));
+			expect(events).toEqual([marker]);
+			socket.ws.close(1000, "done");
+		}
 	});
 
 	it("a public message may be answered in a whisper, to anybody", async () => {
