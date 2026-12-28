@@ -477,6 +477,8 @@ export const strings = {
 		keyHint: "Enter salva · Esc descarta",
 		/** Below the box, instead of a dead button with no reason. */
 		empty: "A mensagem não pode ficar vazia. Para desistir, use Descartar edição.",
+		/** The same, for one box of several. */
+		emptyBlock: "Nenhum bloco pode ficar vazio. Para desistir, use Descartar edição.",
 		discard: "Descartar edição",
 		/** In place of the other two, once the session closed and the text is only there to copy. */
 		close: "Fechar edição",

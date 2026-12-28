@@ -4,6 +4,7 @@ import {
 	isTextBlock,
 	messageCounter,
 	newClientCmdId,
+	normalizeText,
 	textsOf,
 	type Channel,
 	type CurrentEvent,
@@ -83,6 +84,9 @@ function BoxType({ type }: { type: TextBlockType }) {
  * and the same texts go again with the same clientCmdId. Enter saves the whole message,
  * Shift+Enter breaks the line, Esc discards without asking, and an IME composition does none.
  *
+ * A box left empty keeps the whole edit from being saved. Every box carries `data-owns-escape`:
+ * the Sheet around them leaves Esc to them (TableScreen).
+ *
  * When the session of the message closes meanwhile, a new text stays here to be copied, read-only,
  * and one that changes nothing just goes away. Reopening the session makes it editable again.
  */
@@ -108,11 +112,12 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 			editRefusal({ original: event, seatId: event.seatId, chapters }) === "chapter_closed");
 	const sameAsNow = sameTexts(texts, textsOf(event.blocks));
 	const nothingToCopy = counter.count === 0 || !isChanged(editing) || sameAsNow;
-	const empty = counter.count === 0 && !closed;
+	const blank = texts.map((text) => normalizeText(text) === "");
+	const hasBlank = !closed && blank.includes(true);
 	// Also against what the message says now: a save whose answer was lost may have changed it, and
 	// then the text of the beginning is a change too.
 	const changes = isChanged(editing) || !sameAsNow;
-	const canSave = online && counter.sendable && changes && !sending && !closed;
+	const canSave = online && counter.sendable && !hasBlank && changes && !sending && !closed;
 
 	// Only from its own pencil: a box drawn again (another tab, the Sheet) takes no focus.
 	useEffect(() => {
@@ -149,6 +154,12 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 		if (sending) return;
 		giveFocusBack();
 		dispatch(editClosed());
+	}
+
+	/** "Tentar novamente" leaves the screen with its error: the keyboard goes to the last box. */
+	function retry() {
+		[...(formRef.current?.querySelectorAll("textarea") ?? [])].at(-1)?.focus();
+		void save();
 	}
 
 	async function save() {
@@ -212,8 +223,9 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 								onChange={(event) => dispatch(editChanged({ index, text: event.target.value }))}
 								onKeyDown={onKeyDown}
 								aria-label={named?.name(position + 1, event.blocks.length) ?? s.boxLabel}
-								aria-describedby={empty || closed ? noteId : undefined}
-								aria-invalid={(!closed && (counter.over || empty)) || undefined}
+								aria-describedby={closed || (hasBlank && blank[index]) ? noteId : undefined}
+								aria-invalid={(!closed && (counter.over || blank[index])) || undefined}
+								data-owns-escape
 								readOnly={sending || closed}
 								className={cn("min-h-11 resize-none", SIZE[channel], !many && ONE_BOX[channel])}
 							/>
@@ -222,9 +234,9 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 				})}
 			</div>
 			{!closed && <MessageCounter counter={counter} />}
-			{empty && (
+			{hasBlank && (
 				<p id={noteId} className="text-sm text-destructive">
-					{s.empty}
+					{many ? s.emptyBlock : s.empty}
 				</p>
 			)}
 			<div className="flex flex-wrap items-center gap-2">
@@ -254,7 +266,7 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 				<SendError
 					error={failedWith === "not_author" ? errorText[failedWith]() : s.saveError}
 					disabled={!canSave}
-					onRetry={() => void save()}
+					onRetry={retry}
 				/>
 			)}
 		</form>
