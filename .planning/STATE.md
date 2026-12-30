@@ -4,10 +4,10 @@ current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
 stopped_at: Completed 02.1-11-PLAN.md
-last_updated: "2026-12-30T03:27:52.584Z"
+last_updated: "2026-12-30T03:49:18.837Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 02.1 execution started
-state_head: 341d903d04371cc2e78e0d98f0c720b0e205c586
+state_head: f2b2d36feecaf2390c7469f0819ad1a1c496a3a0
 progress:
   total_phases: 11
   completed_phases: 3
@@ -295,6 +295,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
 | 12 | Ajustes do teste da Fase 2.2: contorno de foco só ao navegar pelo teclado, folga do botão do trilho e da pílula das abas | 2026-12-27 | ed58b14, 81c8f06, db484d9 | — |
 | 13 | Abas do mestre viram dois botões no estilo do Enviar, alinhados com as mensagens | 2026-12-27 | 8259390 | — |
 | 14 | Teste de desempenho: a linha maior tarefa de todas do ui-measure perf só avisa | 2026-12-29 | 04dc67a | — |
+| 15 | Testes de limite não falham mais na virada do minuto | 2026-12-30 | f2b2d36 | — |
 
 ### Roadmap Evolution
 
