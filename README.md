@@ -8,12 +8,15 @@ O público principal são grupos em que a maioria nunca jogou RPG: toda a interf
 
 ## Status
 
-**Três de dez fases prontas:** a mesa ao vivo, o feed completo com segredos por assento e o visual Estrelas + Vela, testados com um amigo em dois computadores. A próxima junta ação e fala na mesma mensagem e permite responder a uma mensagem.
+**Três de dez fases prontas:** a mesa ao vivo, o feed completo com segredos por assento e o visual Estrelas + Vela, testados com um amigo em dois computadores. A quarta, de mensagens em blocos e respostas, está pronta no código e ainda vai ser testada em aparelhos de verdade e publicada: a versão no ar não tem essas duas novidades.
 
 O que o app já faz:
 
 - **Visual Estrelas + Vela:** um céu de noite, com lua, estrelas, serra e lampião. Os enfeites animados vêm ligados, e cada pessoa pode desligá-los em "Enfeites", no menu ⋯, e ficar só com o tema. A escolha fica guardada no aparelho.
 - **Mesa ao vivo:** criar uma mesa, convidar por código ou link, entrar só com um nome, trocar narração, ações e falas na hora e ver quem está online.
+- **Ação e fala na mesma mensagem:** o "+" junta várias ações e falas, na ordem que a pessoa quiser, e elas chegam inteiras, sem ninguém cortar no meio.
+- **Respostas:** dá para responder a uma mensagem, na história e na Conversa (no celular, segurando a mensagem). A citação leva até a original e "Voltar para a resposta" traz de volta. A resposta a um sussurro vai só para quem está nele, e o mestre continua lendo tudo.
+- **Ir para o fim:** um botão leva direto às últimas mensagens, mesmo numa história longa.
 - **Sussurros:** uma mensagem só para quem você escolher. O servidor nem manda o texto para os outros jogadores; o mestre lê todos.
 - **Conversa:** um espaço para falar fora da história, com aviso do que você ainda não leu.
 - **Sessões:** o mestre abre e encerra cada sessão, e dá para reler as antigas desde o começo.
@@ -25,15 +28,15 @@ Nas próximas fases entram: dados rolados pelo servidor (que ninguém consegue f
 
 ## Prints
 
-![A mesa do mestre: narração, ação, fala e um sussurro na história, com a Conversa ao lado](docs/prints/mesa.png)
+![A mesa do mestre: narração, um sussurro, uma mensagem com ação e fala e a resposta a ela, com a Conversa ao lado](docs/prints/mesa.png)
 
-| Primeira abertura                                                                        | Um sussurro, como quem recebeu vê                                                       |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| ![Tela de início com "Entrar com código" e "Criar uma mesa"](docs/prints/inicio.png)     | ![Mesa de uma jogadora com um sussurro do mestre só para ela](docs/prints/sussurro.png) |
-| **Convite por código ou link**                                                           | **Sessões da campanha**                                                                 |
-| ![Janela de convite com o código, o link e a validade](docs/prints/convite.png)          | ![Lista de sessões aberta ao lado da história](docs/prints/sessoes.png)                 |
-| **Quem está online**                                                                     | **No celular**                                                                          |
-| ![Lista de participantes, com quem está online e offline](docs/prints/participantes.png) | <img src="docs/prints/celular.png" alt="A mesa numa tela de celular" width="280">       |
+| Primeira abertura                                                                        | Um sussurro, como quem recebeu vê                                                                                                      |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Tela de início com "Entrar com código" e "Criar uma mesa"](docs/prints/inicio.png)     | ![Mesa de uma jogadora com um sussurro do mestre só para ela](docs/prints/sussurro.png)                                                |
+| **Convite por código ou link**                                                           | **Sessões da campanha**                                                                                                                |
+| ![Janela de convite com o código, o link e a validade](docs/prints/convite.png)          | ![Lista de sessões aberta ao lado da história](docs/prints/sessoes.png)                                                                |
+| **Quem está online**                                                                     | **No celular**                                                                                                                         |
+| ![Lista de participantes, com quem está online e offline](docs/prints/participantes.png) | <img src="docs/prints/celular.png" alt="A mesa numa tela de celular, com uma resposta e a citação da mensagem respondida" width="280"> |
 
 A cena é inventada. As imagens saem de `node scripts/ui-measure.mjs prints`, que abre o app num navegador com dados de mentira.
 
@@ -89,7 +92,7 @@ npm run typecheck
 npm run lint
 ```
 
-Teste de fumaça ponta a ponta, contra qualquer servidor. Com um mestre e dois jogadores de mentira, ele passa por convite, presença, sessão, narração, Conversa, sussurro, edição com versões, queda de conexão e recuperação de lugar em um quarto aparelho. No sussurro, confere o texto bruto do que o outro jogador recebeu, ao vivo e ao abrir a mesa, e falha se achar qualquer parte do segredo:
+Teste de fumaça ponta a ponta, contra qualquer servidor. Com um mestre e dois jogadores de mentira, ele passa por convite, presença, sessão, narração, ação e fala na mesma mensagem, Conversa, respostas, sussurro, edição com versões, queda de conexão e recuperação de lugar em um quarto aparelho. No sussurro e na resposta a ele, confere o texto bruto do que o outro jogador recebeu, ao vivo e em cinco leituras da mesa, e falha se achar qualquer parte do segredo. Também tenta responder a um sussurro para mais gente e confere que o servidor recusa:
 
 ```powershell
 npm run smoke -- http://localhost:8787

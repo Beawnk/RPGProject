@@ -1799,6 +1799,12 @@ async function runPrints({ out = join(repoDir, "docs/prints") }) {
 	mkdirSync(out, { recursive: true });
 	return withApp(async ({ open, click, browser }) => {
 		for (const [file, name, [width, height], clicks = []] of PRINTS) {
+			// The phone picture is taken with a finger, so it shows what a phone shows.
+			const finger = file === "celular";
+			await browser.tab("Emulation.setTouchEmulationEnabled", {
+				enabled: finger,
+				...(finger && { maxTouchPoints: 5 }),
+			});
 			await open(name, [width, height], { reduced: true, feed: SCENE });
 			for (const selector of clicks) {
 				await click(selector);
