@@ -71,73 +71,16 @@ const SCREENS = {
 };
 
 /**
- * What the UI-SPEC lets move ("Spacing Scale", exceptions to D-02). Nothing else is tolerated.
+ * What a UI-SPEC lets move between the baseline and now. Nothing else is tolerated.
+ * Empty since the baseline of Phase 2.1, which already has the approved look: nothing may move.
+ * A phase that moves something on purpose adds one entry per reason:
+ * - uiSpec, reason: where the UI-SPEC allows it, and why;
  * - renamed: a control that may have a new name (old key: new key);
  * - mayAppear: controls that may exist now and did not before, on any screen;
- * - moves: a key of one screen that may be `dx`/`dy` away or have `dw`/`dh` more width or
- *   height, optionally only below a window width, from a width on, or at the widths in `at`.
+ * - moves: a key (RegExp) of one screen that may be `dx`/`dy` away or have `dw`/`dh` more width
+ *   or height, optionally only below a window width, from a width on, or at the widths in `at`.
  */
-const EXCEPTIONS = [
-	{
-		uiSpec: 1,
-		reason: "o ⋯ entra em todas as telas (D-04) e empurra 52px o que estava no canto",
-		renamed: { "button:Mais opções da mesa": "button:Mais opções" },
-		mayAppear: ["button:Mais opções"],
-		moves: [
-			{ screen: "tables", key: /^button:Você: Bea$/, dx: -52 },
-			{ screen: "table-player", key: /^button:(Conversa|Participantes)\b/, dx: -52, below: 1024 },
-			{ screen: "table-player", key: /^h1$/, dw: -52 },
-		],
-	},
-	{
-		uiSpec: 5,
-		reason: "a Quicksand, no peso 500, é mais larga: quebra duas frases e alarga alguns textos",
-		renamed: {},
-		mayAppear: [],
-		moves: [
-			// Join, 1024px or more: "Recebeu um código de recuperação? Use este mesmo campo." takes a
-			// second line, and what is below it goes 20px down. "Trocar nome" also starts after a
-			// wider text.
-			{ screen: "join", key: /^(\[data-slot=card\]|form)$/, dh: 20, from: 1024 },
-			{ screen: "join", key: /^button:Entrar na mesa$/, dy: 20, from: 1024 },
-			{ screen: "join", key: /^button:Trocar nome$/, dx: 14.2, dy: 20, dw: 6.2, from: 1024 },
-			// Table, 360px: "Sem conexão. Seu texto fica guardado aqui." (composer, while the table
-			// opens) takes a second line. The feed goes to its end with that taller composer, so the
-			// messages stay scrolled 20px further. The final layout is the same.
-			{ screen: "table-gm", key: /^header#\d+$/, dy: -20, at: [360] },
-			{ screen: "table-player", key: /^header#\d+$/, dy: -20, at: [360] },
-			// Widths only, nothing wraps. The table's name starts after "Minhas mesas" (1024px or more), which grew 4.3px;
-			// the player's also gives the ⋯ its 52px (exception 1).
-			{ screen: "table-gm", key: /^h1$/, dx: 4.3, dw: -4.3, from: 1024 },
-			{ screen: "table-player", key: /^h1$/, dx: 4.3, dw: -56.3, from: 1024 },
-		],
-	},
-	{
-		uiSpec: "Abas do mestre",
-		reason: "as abas do mestre viraram botões de 36px, alinhados com as mensagens (autora)",
-		renamed: {},
-		mayAppear: [],
-		// From 1200px on the bar is wider than the column, and the scrollbar moves its middle.
-		moves: [
-			...[
-				{ dx: 0, at: [360, 1024] },
-				{ dx: -7.5, at: [1200, 1920] },
-			].flatMap(({ dx, at }) => [
-				{ screen: "table-gm", key: /^\[role=tablist\]$/, dx, dy: 6, dw: 9.9, dh: -11, at },
-				{ screen: "table-gm", key: /^button:História$/, dx, dy: 6, dh: -11, at },
-				{
-					screen: "table-gm",
-					key: /^button:Sussurros$/,
-					dx: dx + 8.2,
-					dy: 6,
-					dw: 1.8,
-					dh: -11,
-					at,
-				},
-			]),
-		],
-	},
-];
+const EXCEPTIONS = [];
 
 const MODES = {
 	layout: { run: runLayout, options: { out: { type: "string" } } },
