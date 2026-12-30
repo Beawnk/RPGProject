@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: "Completed 02.1-09-PLAN.md (next: 02.1-10). Phase 2.3 UI-SPEC: session A approved, B and C missing"
+stopped_at: "Completed 02.1-09-PLAN.md (next: 02.1-10). Phase 2.3 UI-SPEC: sessions A and B approved, C missing"
 last_updated: "2026-12-30T02:22:04.183Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 02.1 execution started
@@ -248,7 +248,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
 - Nomes iguais na mesa e trocar o nome dentro dela: Phase 3.1; the author still has to choose.
 - Mestre remove jogador e renomeia a mesa: Phase 3.1; in no phase nor requirement before.
 - Busca de mensagens: after v1 (SEED-006).
-- **Before planning Phase 2.3**: the 10 items were discussed on 2026-12-27/28 (D-31 to D-47 in 02.3-CONTEXT.md). Run `/gsd-ui-phase 2.3` first, in three sessions (A help texts, errors and skeletons; B rail; C icons, campfire and sweep). The app name is still open (D-46: Wispenna, Pennifa, Wispin, Gloamin): choose before the first installer of Phase 3.
+- **Before planning Phase 2.3**: the 10 items were discussed on 2026-12-27/28 (D-31 to D-47 in 02.3-CONTEXT.md). Run `/gsd-ui-phase 2.3` first, in three sessions (A help texts, errors and skeletons, done; B rail and hover light, done; C icons, campfire and sweep, missing). The app name is still open (D-46: Wispenna, Pennifa, Wispin, Gloamin): choose before the first installer of Phase 3.
 
 ### Blockers/Concerns
 
@@ -308,5 +308,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-28T22:28:52.595Z
-Stopped at: Completed 02.1-09-PLAN.md (next: 02.1-10). Phase 2.3 UI-SPEC: session A approved, B and C missing
+Stopped at: Completed 02.1-09-PLAN.md (next: 02.1-10). Phase 2.3 UI-SPEC: sessions A and B approved, C missing
 Resume file: None
