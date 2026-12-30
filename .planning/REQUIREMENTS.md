@@ -33,6 +33,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **FEED-08**: Ao reconectar, o app recupera tudo o que perdeu, sem duplicar nem pular eventos
 - [ ] **FEED-10**: Jogador junta vários blocos de ação e de fala, em qualquer ordem, numa mensagem só, com o limite de caracteres valendo para a soma
 - [ ] **FEED-11**: Participante responde a uma mensagem específica, na história e na Conversa; a resposta mostra um trecho da original e leva até ela, e a resposta a um sussurro fica entre quem está nele
+- [ ] **FEED-12**: Participante responde a um bloco específico de uma mensagem, e a resposta leva até ele; também copia um bloco só
 
 ### Dados
 
@@ -185,6 +186,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FEED-08 | Phase 2 | Complete |
 | FEED-10 | Phase 2.1 | Pending |
 | FEED-11 | Phase 2.1 | Pending |
+| FEED-12 | Phase 2.4 | Pending |
 | DICE-01 | Phase 3 | Pending |
 | DICE-02 | Phase 3 | Pending |
 | DICE-03 | Phase 3 | Pending |
@@ -237,13 +239,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 **Coverage:**
 
-- v1 requirements: 70 total
-- Mapped to phases: 70
+- v1 requirements: 71 total
+- Mapped to phases: 71
 - Unmapped: 0 ✓
 
 **Mapping notes:**
 
 - PLAT-09 (inserted Phase 2.2) was added by the author on 2026-12-25, after sketch 001. PLAT-07 and PLAT-08 are v2, so the v1 numbering continues at PLAT-09. PLAT-05 (theme per campaign) stays in Phase 5.
+- FEED-12 (inserted Phase 2.4) was added on 2026-12-30, after the test of Phase 2.1 with a friend.
 - PLAT-10 (inserted Phase 2.3) was added on 2026-12-27, when the author split Phase 2.1 in two.
 - FEED-10 and FEED-11 (inserted Phase 2.1) and DICE-12 (Phase 3) were added by the author on 2026-12-24, after the Phase 3 discussion. FEED-09 is v2, so the v1 numbering continues at FEED-10.
 - DICE-09, DICE-10, DICE-11 and ACCS-11 were added by the author in the Phase 3 discussion (2026-12-24). DICE-07 and DICE-08 are v2, so the v1 numbering continues at DICE-09. DICE-11 is the last plan of Phase 3 and may move to the next phase; no success criterion depends on it.

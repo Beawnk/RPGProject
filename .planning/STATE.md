@@ -4,16 +4,16 @@ current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
 stopped_at: Completed 02.1-12-PLAN.md; nine gaps in 02.1-UAT.md
-last_updated: "2026-12-30T04:13:27.325Z"
+last_updated: "2026-12-30T09:58:55.046Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02.1 execution started
-state_head: eac7f59a34c21f74dd32eb1ae1955409357cd57f
+state_head: b4398ab8301cf19edb0e84b81f4db910eb0612b0
 progress:
-  total_phases: 11
+  total_phases: 12
   completed_phases: 3
   total_plans: 51
-  completed_plans: 50
-  percent: 27
+  completed_plans: 51
+  percent: 25
 ---
 
 # Project State
@@ -307,6 +307,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
 - Phase 2.1 inserted after Phase 2: Mensagens em blocos (ação + fala na mesma mensagem) e responder mensagens; decidido na discussão da Fase 3, antes dos dados para a rolagem já nascer como bloco
 - Phase 2.2 inserted after Phase 2: Visual padrão Estrelas + Vela no app, com enfeites ligados por padrão e opção de desligar; roda antes da 2.1 (autora, 2026-12-25)
 - Phase 2.3 inserted after Phase 2: Celular, carregando e textos: metade do que a autora decidiu para a 2.1 em 2026-12-27; roda depois da 2.1 e antes da 3
+- Phase 2.4 inserted after Phase 2: Responder e copiar um bloco: pedido do Pedro no teste da 2.1; roda depois da 2.3 e antes da 3, para a rolagem já nascer podendo ser respondida
 
 ## Deferred Items
 

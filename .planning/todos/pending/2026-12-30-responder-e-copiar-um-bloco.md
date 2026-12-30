@@ -17,4 +17,4 @@ Não é defeito da Fase 2.1: nenhum requisito dela previa isso.
 
 ## Solution
 
-A autora ainda escolhe a fase. Responder a um bloco mexe no formato da resposta (hoje `reply_to_seq` guarda só a mensagem), numa migração nova no servidor (a v5 está congelada), no teste de vazamento, no trecho, no pulo e no menu. Copiar um bloco muda só a tela, mas usa o mesmo jeito de escolher o bloco. Vale decidir antes da Fase 3, porque a rolagem de dados também vai ser um bloco.
+**Fase 2.4** (autora, 2026-12-30), entre a 2.3 e a 3. Responder a um bloco mexe no formato da resposta (hoje `reply_to_seq` guarda só a mensagem), numa migração nova no servidor (a v5 está congelada), no teste de vazamento, no trecho, no pulo e no menu. Copiar um bloco muda só a tela, mas usa o mesmo jeito de escolher o bloco. Vale decidir antes da Fase 3, porque a rolagem de dados também vai ser um bloco.
