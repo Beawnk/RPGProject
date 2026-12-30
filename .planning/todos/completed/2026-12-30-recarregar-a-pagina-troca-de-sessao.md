@@ -16,7 +16,7 @@ Não veio da Fase 2.1. É a regra da D-13 da Fase 2 e do 02-UI-SPEC ("Ao abrir a
 
 ## Solution
 
-Proposta do Claude, **ainda não decidida pela autora**: separar os dois casos.
+Decidido pela autora em 2026-12-30: entra na Fase 2.3 (D-48 do `02.3-CONTEXT.md`), separando os dois casos.
 
 - Recarregar a página: volta para a sessão que estava na tela.
 - Entrar pela lista "Minhas mesas": continua indo para a sessão aberta (D-13).
