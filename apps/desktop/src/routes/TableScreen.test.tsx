@@ -1,4 +1,12 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Chapter, MyTable, Snapshot } from "@rpg/core";
 import { Provider } from "react-redux";
@@ -929,6 +937,32 @@ describe("TableScreen with an answer in progress (FEED-11)", () => {
 		expect(await screen.findByText(NARRATION)).toBeInTheDocument();
 		return { store, router };
 	}
+
+	it.each(["a press on the background", "Esc"])(
+		"narrow window: %s closes only the menu of a held message, and the Sheet stays (D-12)",
+		async (way) => {
+			stubNarrowWindow();
+			await open();
+			await userEvent.click(screen.getByRole("button", { name: "Conversa (OOC)" }));
+			const sheet = await screen.findByRole("dialog", { name: "Conversa (OOC)" });
+			const message = within(sheet).getByText("Que horas?").closest("article")!;
+			const touch = { pointerType: "touch", clientX: 50, clientY: 50 };
+			fireEvent.pointerDown(message, touch);
+			const menu = await screen.findByRole("menu", { name: "Opções da mensagem" });
+			fireEvent.pointerUp(message, touch);
+			if (way === "Esc") {
+				await userEvent.keyboard("{Escape}");
+			} else {
+				const backdrop = document.querySelector('[data-slot="message-backdrop"]')!;
+				fireEvent.pointerDown(backdrop, touch);
+				fireEvent.pointerUp(backdrop, touch);
+				fireEvent.click(backdrop);
+			}
+			await waitFor(() => expect(menu).not.toBeInTheDocument());
+			expect(sheet).toBeInTheDocument();
+			await waitFor(() => expect(message).toHaveFocus());
+		},
+	);
 
 	it("one in the story and one in the Conversa live side by side, and survive leaving the table", async () => {
 		const { router } = await open();

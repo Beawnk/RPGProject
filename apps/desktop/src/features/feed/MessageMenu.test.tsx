@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Composer } from "@/features/composer/Composer";
 import { copyText } from "@/lib/clipboard";
-import { sendStarted } from "@/store/composerSlice";
+import { editStarted, sendStarted } from "@/store/composerSlice";
 import { connectionChanged } from "@/store/connectionSlice";
 import { makeStore } from "@/store/store";
 import { chaptersUpdated, snapshotLoaded } from "@/store/tableSlice";
@@ -55,20 +55,23 @@ function setup(event: CurrentEvent = mine) {
 		snapshotLoaded(makeSnapshot({ mySeatId: "ana", seats: makeSeatList(seats), events })),
 	);
 	const tableId = store.getState().table.tableId!;
-	render(
+	const screenOf = (shown: CurrentEvent) => (
 		<Provider store={store}>
 			<TooltipProvider>
-				<MessageItem event={event} authorName="Ana" />
+				<MessageItem event={shown} authorName="Ana" />
 				<Composer tableId={tableId} />
 			</TooltipProvider>
-		</Provider>,
+		</Provider>
 	);
+	const { rerender } = render(screenOf(event));
+	/** The message changes live, as an edit of it arrives. */
+	const change = (next: CurrentEvent) => rerender(screenOf(next));
 	const closeSession = () =>
 		act(() => {
 			const chapters = makeChapterList([makeChapter({ closedAt: 5 })], 2);
 			store.dispatch(chaptersUpdated({ tableId, chapters }));
 		});
-	return { store, tableId, closeSession };
+	return { store, tableId, closeSession, change };
 }
 
 const article = () => document.querySelector("article")!;
@@ -209,5 +212,92 @@ describe("MessageMenu: 'Copiar texto'", () => {
 		await choose("Erro. Tente novamente.");
 		expect(copyTextMock).toHaveBeenCalledTimes(2);
 		expect(item("Copiado!")).toBeInTheDocument();
+	});
+});
+
+const backdrop = () => document.querySelector<HTMLElement>('[data-slot="message-backdrop"]');
+const copy = () => document.querySelector<HTMLElement>('[data-slot="message-copy"]');
+const ids = () => [...document.querySelectorAll("[id]")].map((element) => element.id);
+
+describe("MessageMenu: the message over the dark background", () => {
+	const edited = makeCurrentEvent({
+		...mine,
+		editedAt: 7,
+		latestEditSeq: 8,
+	});
+
+	it("draws the background, then a copy of the message that nothing can reach, then the menu", () => {
+		setup(edited);
+		hold();
+		const order = [backdrop()!, copy()!, menu()!];
+		order.slice(1).forEach((element, i) => {
+			expect(order[i]!.compareDocumentPosition(element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		});
+		expect(backdrop()).toHaveClass("bg-black/60", "backdrop-blur-xs", "pointer-events-auto");
+		expect(copy()).toHaveAttribute("aria-hidden", "true");
+		expect(copy()).toHaveAttribute("inert");
+		expect(copy()).toHaveTextContent("Abro a porta.");
+		expect(copy()).toHaveTextContent("editada");
+		expect(copy()!.querySelector("article")).toHaveClass(...article().classList);
+	});
+
+	it("repeats no id and has no menu inside", () => {
+		setup(edited);
+		hold();
+		expect(ids().length).toBeGreaterThan(0);
+		expect(new Set(ids()).size).toBe(ids().length);
+		expect(copy()!.querySelector("[id]")).toBeNull();
+		expect(copy()!.querySelector('[role="menu"]')).toBeNull();
+	});
+
+	it("never holds the edit box, even when an edit of that message starts", () => {
+		const { store, tableId } = setup();
+		hold();
+		act(() => {
+			store.dispatch(editStarted({ tableId, seq: mine.seq, texts: ["Abro a porta."] }));
+		});
+		expect(copy()!.querySelector("textarea")).toBeNull();
+		expect(copy()).toHaveTextContent("Abro a porta.");
+	});
+
+	it("puts the copy where the original is", () => {
+		setup();
+		const rect = { top: 300, left: 24, width: 312, height: 80, right: 336, bottom: 380 };
+		vi.spyOn(article(), "getBoundingClientRect").mockReturnValue(rect as DOMRect);
+		hold();
+		expect(copy()!.style.top).toBe("300px");
+		expect(copy()!.style.left).toBe("24px");
+		expect(copy()!.style.width).toBe("312px");
+	});
+
+	it("follows a live edit of the message", () => {
+		const { change } = setup();
+		hold();
+		change(makeCurrentEvent({ ...mine, body: "Abro a porta devagar." }));
+		expect(copy()).toHaveTextContent("Abro a porta devagar.");
+	});
+
+	it("a press on the background closes only the menu, and chooses nothing", () => {
+		setup();
+		hold();
+		fireEvent.pointerDown(backdrop()!, touch);
+		fireEvent.pointerUp(backdrop()!, touch);
+		expect(menu()).not.toBeNull();
+		fireEvent.click(backdrop()!);
+		settle();
+		expect(menu()).toBeNull();
+		expect(backdrop()).toBeNull();
+		expect(copy()).toBeNull();
+		expect(article()).toHaveFocus();
+		expect(screen.queryByRole("button", { name: "Cancelar resposta" })).toBeNull();
+		expect(copyTextMock).not.toHaveBeenCalled();
+	});
+
+	it("a click that did not begin on the background closes nothing", () => {
+		setup();
+		hold();
+		fireEvent.click(backdrop()!);
+		settle();
+		expect(menu()).not.toBeNull();
 	});
 });
