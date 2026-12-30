@@ -1430,6 +1430,17 @@ async function runPhone({ out }) {
 			["a primeira mensagem à vista", STORY_LOG, "first"],
 			["a última da Conversa", TALK_LOG, "last"],
 		];
+		/** A finger drawn down near the right edge, clear of the menu; where the list was and is. */
+		const drag = async (list) => {
+			const scrollTop = () => evaluate(`${at(list)}.scrollTop`);
+			const before = await scrollTop();
+			const x = PHONE[0] - 20;
+			await finger("touchStart", { x, y: 200 });
+			for (let y = 240; y <= 400; y += 40) await finger("touchMove", { x, y });
+			await finger("touchEnd");
+			await settle();
+			return { before, after: await scrollTop() };
+		};
 		for (const [screen, [what, list, which]] of ["table-player", "table-gm"].flatMap((screen) =>
 			HELD_CASES.filter(([, list]) => screen === "table-player" || list === STORY_LOG).map(
 				(held) => [screen, held],
@@ -1485,6 +1496,13 @@ async function runPhone({ out }) {
 			);
 			await save(`${screen}-held-${talk ? "talk" : which}`);
 
+			const locked = await drag(list);
+			check(
+				locked.before === locked.after && (await evaluate(at('[role="menu"]') + " !== null")),
+				`${where}: aberto, o dedo arrastado não rola a lista nem fecha o menu`,
+				locked,
+			);
+
 			// A touch over a button of the header, far from the menu: only the menu closes.
 			const target = await evaluate(rectOf('header button[aria-label^="Conversa"]'));
 			const point = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
@@ -1502,6 +1520,9 @@ async function runPhone({ out }) {
 				`${where}: o toque fora fecha só o menu${talk ? ", não a gaveta," : ""} e o foco volta à mensagem`,
 				after,
 			);
+			// The same drag does scroll once the menu is gone: the check above could have failed.
+			const free = await drag(list);
+			check(free.after < free.before, `${where}: fechado, o mesmo arrasto rola a lista`, free);
 		}
 
 		await touch(false);

@@ -270,6 +270,16 @@ describe("MessageMenu: the message over the dark background", () => {
 		expect(copy()!.style.width).toBe("312px");
 	});
 
+	it("stays where it was held when the list moves under it", () => {
+		const { change } = setup();
+		const rect = (top: number) => ({ top, left: 24, width: 312, height: 80 }) as DOMRect;
+		const measured = vi.spyOn(article(), "getBoundingClientRect").mockReturnValue(rect(300));
+		hold();
+		measured.mockReturnValue(rect(120));
+		change(makeCurrentEvent({ ...mine, body: "Abro a porta devagar." }));
+		expect(copy()!.style.top).toBe("300px");
+	});
+
 	it("follows a live edit of the message", () => {
 		const { change } = setup();
 		hold();
