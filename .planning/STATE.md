@@ -4,10 +4,10 @@ current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
 stopped_at: Completed 02.1-11-PLAN.md
-last_updated: "2026-12-30T03:49:18.837Z"
+last_updated: "2026-12-30T04:00:25.175Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 02.1 execution started
-state_head: f2b2d36feecaf2390c7469f0819ad1a1c496a3a0
+state_head: c6d97f7759ead5f3cfc6dfd0f4d7271fbafbc7cd
 progress:
   total_phases: 11
   completed_phases: 3
@@ -296,6 +296,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
 | 13 | Abas do mestre viram dois botões no estilo do Enviar, alinhados com as mensagens | 2026-12-27 | 8259390 | — |
 | 14 | Teste de desempenho: a linha maior tarefa de todas do ui-measure perf só avisa | 2026-12-29 | 04dc67a | — |
 | 15 | Testes de limite não falham mais na virada do minuto | 2026-12-30 | f2b2d36 | — |
+| 16 | Cabeçalho sem linha vazia com mouse em janela estreita | 2026-12-30 | c6d97f7 | — |
 
 ### Roadmap Evolution
 
