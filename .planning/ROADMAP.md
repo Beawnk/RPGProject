@@ -30,7 +30,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2.2: Visual padrão Estrelas** (INSERTED) - O app com o visual Estrelas + Vela e enfeites animados, que cada pessoa pode desligar (completed 2026-12-27)
 - [ ] **Phase 2.1: Mensagens em blocos e respostas** (INSERTED) - Ação e fala na mesma mensagem, sem ninguém cortar no meio, e responder a uma mensagem na história e na Conversa
 - [ ] **Phase 2.3: Celular, carregando e textos** (INSERTED) - A mesa confortável no celular, telas de carregando, vazias e de erro com a cara do app, e textos revistos
-- [ ] **Phase 2.4: Responder e copiar um bloco** (INSERTED) - Responder a uma ação ou fala específica de uma mensagem, com o destaque chegando nela, e copiar um bloco só
+- [ ] **Phase 2.4: Responder e copiar um bloco** (INSERTED) - Responder a uma ação ou fala específica de uma mensagem, com o destaque chegando nela, e copiar um bloco só; e a barra de rolagem que não salta quando entram mensagens antigas
 - [ ] **Phase 3: Dados e a primeira mesa com amigos** - Dados no servidor (públicos, secretos, testes pedidos pelo mestre) e amigos instalando e atualizando o app
 - [ ] **Phase 3.1: Contas de usuário** (INSERTED) - Conta obrigatória com e-mail e senha, Discord ou Google, a mesma conta em vários aparelhos
 - [ ] **Phase 4: Fichas de personagem** - Modelos prontos (Ordem Paranormal e genérico), criação guiada, rolar clicando na ficha e glossário
@@ -367,12 +367,13 @@ Plans:
   2. Clicar nessa citação leva até a mensagem e destaca o bloco respondido, e não a mensagem inteira; responder à mensagem inteira continua possível.
   3. A pessoa copia o texto de um bloco só, no computador e no celular.
   4. A resposta a um bloco de um sussurro continua só entre quem está nele, provado pelo teste de vazamento, e as respostas antigas continuam funcionando.
+  5. Arrastar a barra de rolagem até o começo de uma sessão comprida, logo depois de abrir a mesa, não faz a lista saltar quando entram mensagens antigas, na história e na Conversa.
 
 **Plans**: TBD
 **UI hint**: yes
 **Origem**: pedido do Pedro no teste de 2026-12-30, com a concordância da autora (`02.1-UAT.md`, "Asks that are new scope"; `todos/pending/2026-12-30-responder-e-copiar-um-bloco.md`).
 **Ordem**: depois da Phase 2.3 e antes da Phase 3, por decisão da autora (2026-12-30), para a rolagem, que também será um bloco, já nascer podendo ser respondida.
-**Atenção**: mexe no formato da resposta (`reply_to_seq` guarda só a mensagem) e pede uma migração nova no servidor; a v5 está congelada.
+**Atenção**: mexe no formato da resposta (`reply_to_seq` guarda só a mensagem) e pede uma migração nova no servidor; a v5 está congelada. O salto da barra (autora, 2026-12-30) tem estudo em `todos/pending/2026-12-30-barra-que-salta-com-paginas-antigas.md`.
 
 ### Phase 3: Dados e a primeira mesa com amigos
 
