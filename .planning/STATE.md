@@ -253,6 +253,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
 - Botão para voltar à última mensagem: Phase 2.1, confirmed by the author; contract in 02.1-UI-SPEC.md, "Botão flutuante da lista".
 - Nomes iguais na mesa e trocar o nome dentro dela: Phase 3.1; the author still has to choose.
 - Mestre remove jogador e renomeia a mesa: Phase 3.1; in no phase nor requirement before.
+- Recarregar a página troca a sessão que estava na tela: found by the author on 2026-12-30; suggested for Phase 2.3, she still has to choose.
 - Busca de mensagens: after v1 (SEED-006).
 - **Before planning Phase 2.3**: the 10 items were discussed on 2026-12-27/28 (D-31 to D-47 in 02.3-CONTEXT.md). Run `/gsd-ui-phase 2.3` first, in three sessions (A help texts, errors and skeletons, done; B rail and hover light, done; C icons, campfire and sweep, missing). The app name is still open (D-46: Wispenna, Pennifa, Wispin, Gloamin): choose before the first installer of Phase 3.
 
