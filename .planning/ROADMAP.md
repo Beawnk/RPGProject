@@ -336,7 +336,7 @@ Plans:
 **Success Criteria** (what must be TRUE):
 
   1. Numa tela de 360px, a barra lateral não aparece, a história usa a largura toda, e tocar no título da mesa abre a lista de sessões por cima do chat; de 640px em diante, a barra continua como hoje.
-  2. A pessoa sabe se a sessão que está lendo está aberta (bolinha laranja) ou encerrada (bolinha vazia), no celular e no computador; se a autora escolher um desenho novo para o trilho, ele diz o mesmo sem depender só da cor.
+  2. A pessoa sabe se a sessão que está lendo está aberta (livro aberto) ou encerrada (livro fechado), no celular e no computador, sem depender só da cor; numa mesa sem sessão, o trilho mostra a pena no tinteiro.
   3. As telas de carregando, vazias e de erro desta fase mostram o desenho aprovado e um caminho para seguir; com "Enfeites" desligado, o desenho de carregando dá lugar aos três pontinhos com texto; com "reduzir movimento", nada se mexe.
   4. Nenhum texto do app diz "Tentar de novo", "tente de novo", "Não deu" ou "Revogar convite", e os textos novos têm a fonte da pesquisa anotada.
   5. Teste em dois aparelhos, um deles um celular de verdade: um iniciante troca de sessão sem ajuda, e a autora diz se o nome da mesa deslizando cansa.
@@ -346,7 +346,7 @@ Plans:
 
 **Plans**: TBD
 **UI hint**: yes
-**Antes de planejar**: rodar o `/gsd-ui-phase 2.3`, em três sessões (A: dicas, erros e blocos cinza, **feita em 2026-12-28**; B: trilho; C: ícones, acampamento e varredura). A discussão foi feita em 2026-12-27 e 28; por decisão da autora, nada sai da fase, mesmo que ela fique grande.
+**Antes de planejar**: rodar o `/gsd-ui-phase 2.3`, em três sessões (A: dicas, erros e blocos cinza, **feita em 2026-12-28**; B: trilho e luz ao passar o mouse, **feita em 2026-12-29**; C: ícones, acampamento e varredura). A discussão foi feita em 2026-12-27 e 28; por decisão da autora, nada sai da fase, mesmo que ela fique grande.
 **Nome do app**: em aberto, com quatro finalistas (D-46 do `02.3-CONTEXT.md`). Decidir antes do primeiro instalador da Phase 3.
 **Contrato de UI**: `02.1-UI-SPEC.md` para D-13 a D-30 (a divisão das seções está em `02.3-UI-SPEC.md`) e a própria `02.3-UI-SPEC.md` de D-31 em diante. Decisões em `02.3-CONTEXT.md`.
 
