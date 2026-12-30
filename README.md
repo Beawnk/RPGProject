@@ -8,7 +8,7 @@ O público principal são grupos em que a maioria nunca jogou RPG: toda a interf
 
 ## Status
 
-**Três de dez fases prontas:** a mesa ao vivo, o feed completo com segredos por assento e o visual Estrelas + Vela, testados com um amigo em dois computadores. A quarta, de mensagens em blocos e respostas, está pronta no código e ainda vai ser testada em aparelhos de verdade e publicada: a versão no ar não tem essas duas novidades.
+**Três de dez fases prontas:** a mesa ao vivo, o feed completo com segredos por assento e o visual Estrelas + Vela, testados com um amigo em dois computadores. A quarta, de mensagens em blocos e respostas, já está no ar e ainda vai ser testada por pessoas, em aparelhos de verdade.
 
 O que o app já faz:
 
