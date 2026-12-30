@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: Completed 02.1-10-PLAN.md
-last_updated: "2026-12-30T03:01:10.825Z"
+stopped_at: Completed 02.1-11-PLAN.md
+last_updated: "2026-12-30T03:27:52.584Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 02.1 execution started
-state_head: d979dec6174b1b04e6012a748cb0439dd0f483d4
+state_head: 341d903d04371cc2e78e0d98f0c720b0e205c586
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 51
-  completed_plans: 49
+  completed_plans: 50
   percent: 27
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.1 (Mensagens em blocos e respostas) — EXECUTING
-Plan: 11 of 12
+Plan: 12 of 12
 Status: Ready to execute
 Last activity: 2026-12-29 — Phase 02.1 execution started
 
@@ -107,6 +107,7 @@ Progress: [███░░░░░░░] 27% (3 of 10 phases)
 | Phase 02.1 P08 | 30min | 3 tasks | 26 files |
 | Phase 02.1 P09 | 22min | 3 tasks | 23 files |
 | Phase 02.1 P10 | 28min | 3 tasks | 45 files |
+| Phase 02.1 P11 | 26min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -243,6 +244,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: [02.1-10] The menu of a held message is drawn beside the article, not inside it, so a press in the menu never counts as a press on the message
 - [Phase 02.1]: [02.1-10] messageOptions is the one list of what a seat can do with a message, read by the header and by the menu
 - [Phase 02.1]: [02.1-10] One message of each list is in the Tab order (messageTurn); at the first and last message the arrows are left to the browser
+- [Phase 02.1]: [02.1-11] The phone picture of the README is taken with touch emulated; the Conversa message measures 287px at 360px, not the 288px of the UI-SPEC
 
 ### Pending Todos
 
@@ -311,6 +313,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-30T03:01:10.010Z
-Stopped at: Completed 02.1-10-PLAN.md
+Last session: 2026-12-30T03:27:51.674Z
+Stopped at: Completed 02.1-11-PLAN.md
 Resume file: None
