@@ -307,7 +307,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
 - Phase 2.1 inserted after Phase 2: Mensagens em blocos (ação + fala na mesma mensagem) e responder mensagens; decidido na discussão da Fase 3, antes dos dados para a rolagem já nascer como bloco
 - Phase 2.2 inserted after Phase 2: Visual padrão Estrelas + Vela no app, com enfeites ligados por padrão e opção de desligar; roda antes da 2.1 (autora, 2026-12-25)
 - Phase 2.3 inserted after Phase 2: Celular, carregando e textos: metade do que a autora decidiu para a 2.1 em 2026-12-27; roda depois da 2.1 e antes da 3
-- Phase 2.4 inserted after Phase 2: Responder e copiar um bloco: pedido do Pedro no teste da 2.1; roda depois da 2.3 e antes da 3, para a rolagem já nascer podendo ser respondida
+- Phase 2.4 inserted after Phase 2: Responder e copiar um bloco: pedido de um amigo no teste da 2.1; roda depois da 2.3 e antes da 3, para a rolagem já nascer podendo ser respondida
 
 ## Deferred Items
 

@@ -11,7 +11,7 @@ files:
 
 ## Problem
 
-Pedido do Pedro no teste de 2026-12-30, com a concordância da autora: hoje só dá para responder à mensagem inteira de um jogador, e seria bom responder a um bloco dela. No celular, ela também quer copiar um bloco só ("Copiar texto" copia tudo).
+Pedido de um amigo no teste de 2026-12-30, com a concordância da autora: hoje só dá para responder à mensagem inteira de um jogador, e seria bom responder a um bloco dela. No celular, ela também quer copiar um bloco só ("Copiar texto" copia tudo).
 
 Não é defeito da Fase 2.1: nenhum requisito dela previa isso.
 

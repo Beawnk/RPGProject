@@ -371,7 +371,7 @@ Plans:
 
 **Plans**: TBD
 **UI hint**: yes
-**Origem**: pedido do Pedro no teste de 2026-12-30, com a concordância da autora (`02.1-UAT.md`, "Asks that are new scope"; `todos/pending/2026-12-30-responder-e-copiar-um-bloco.md`).
+**Origem**: pedido de um amigo no teste de 2026-12-30, com a concordância da autora (`02.1-UAT.md`, "Asks that are new scope"; `todos/pending/2026-12-30-responder-e-copiar-um-bloco.md`).
 **Ordem**: depois da Phase 2.3 e antes da Phase 3, por decisão da autora (2026-12-30), para a rolagem, que também será um bloco, já nascer podendo ser respondida.
 **Atenção**: mexe no formato da resposta (`reply_to_seq` guarda só a mensagem) e pede uma migração nova no servidor; a v5 está congelada. O salto da barra (autora, 2026-12-30) tem estudo em `todos/pending/2026-12-30-barra-que-salta-com-paginas-antigas.md`.
 
