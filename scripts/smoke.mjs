@@ -413,18 +413,59 @@ const secret = await post("o mestre sussurrar", gm.token, {
 });
 await post("o mestre sussurrar na Conversa", gm.token, { ...talk, text: canary.conversation, to });
 
-// Player 1 answers the whisper of the story (FEED-11, Phase 2.1 D-10): only among the same people.
-// Its text goes into `canary`, so expectClean looks for it in everything player 2 receives.
-canary.answer = uniqueText("Canário");
-const whisperBack = { channel: "story", blocks: blocksOf("speech", canary.answer) };
-const wider = await call("POST", `/api/tables/${tableId}/messages`, {
-	token: player1.token,
-	body: { ...whisperBack, to: [], replyTo: secret.seq, clientCmdId: newCmdId() },
-});
-if (wider.status !== 409 || wider.data?.error !== "reply_unavailable") {
-	fail(`responder ao sussurro para todos: esperava 409 reply_unavailable, veio ${wider.status}`);
+// Answers to the whisper of the story that the room refuses (FEED-11, Phase 2.1 D-10): more people
+// than the whisper has, or somebody who is not in it. Each one has a text of its own, which must
+// reach nobody, the GM included.
+const refusedTexts = [];
+
+/** Sends one of them and gives back the raw body of the refusal. */
+async function refusedAnswer(what, token, to) {
+	const text = uniqueText("Recusada");
+	refusedTexts.push(text);
+	const answer = await call("POST", `/api/tables/${tableId}/messages`, {
+		token,
+		body: {
+			channel: "story",
+			blocks: blocksOf("speech", text),
+			to,
+			replyTo: secret.seq,
+			clientCmdId: newCmdId(),
+		},
+	});
+	if (answer.status !== 409 || answer.data?.error !== "reply_unavailable") {
+		fail(`${what}: esperava 409 reply_unavailable, veio ${answer.status} ${answer.text}`);
+	}
+	return answer.text;
 }
+
+const toEverybody = await refusedAnswer("responder ao sussurro para todos", player1.token, []);
 ok("o servidor recusa a resposta a um sussurro que iria para a mesa toda");
+const oneMore = await refusedAnswer("responder com o jogador 2 junto", player1.token, [
+	gmSeat,
+	seat2,
+]);
+ok("o servidor recusa a resposta que leva o jogador 2 para dentro do sussurro");
+// Player 2 guesses the seq and even the right people: the answer is the same as for the others, so
+// the refusal says nothing about the message.
+const outsider = await refusedAnswer("o jogador 2 responder ao sussurro", player2.token, [
+	gmSeat,
+	seat1,
+]);
+if (outsider !== toEverybody || outsider !== oneMore) {
+	fail(`as três recusas deveriam ser iguais: ${toEverybody} | ${oneMore} | ${outsider}`);
+}
+ok("o jogador 2, que não recebeu o sussurro, ouve exatamente a mesma recusa");
+
+/** Fails when what somebody received holds the text of a refused answer. */
+function expectNeverSent(where, text) {
+	for (const refusedText of refusedTexts) {
+		if (text.includes(refusedText.split(" ")[1])) fail(`${where} tem uma resposta recusada`);
+	}
+}
+
+// The accepted answer. Its text goes into `canary`, so expectClean looks for it in everything
+// player 2 receives.
+canary.answer = uniqueText("Canário");
 await post("o jogador 1 responder ao sussurro", player1.token, {
 	channel: "story",
 	type: "speech",
@@ -479,6 +520,12 @@ await socket2.waitFor("o aviso chegar ao jogador 2", hasEvent("narration", marke
 checkLiveOfPlayer2();
 ok("ao vivo, o jogador 2 recebeu os avisos públicos e nada dos sussurros nem da resposta");
 
+// The last public message came after the three refusals: who holds it would hold them too.
+for (const [who, socket] of everybody) {
+	await socket.waitFor(`o aviso chegar para ${who}`, hasEvent("narration", marker.story));
+	expectNeverSent(`o que chegou ao vivo para ${who}`, socket.rawFrames.join("\n"));
+}
+
 // The same rules as READ_PATHS (apps/server/test/helpers.ts): the exact status first, then the
 // public message, and only then the whisper. So a failed or empty read never passes as a clean
 // one, and player 1, who must find the whispers in the same reads, proves that they were there.
@@ -492,13 +539,24 @@ const reads = [
 		channels: ["conversation"],
 	},
 	{ name: "a busca desde o começo", path: "events?after=0", channels: BOTH },
+	// From the whisper on: the answer comes without its original, so the only place where the
+	// secret of the story is in this read is the excerpt.
+	{
+		name: "a busca a partir do sussurro",
+		path: `events?after=${secret.seq}`,
+		channels: BOTH,
+		without: secret.seq,
+	},
 ];
 
 async function checkReads(who, token, { mayRead }) {
-	for (const { name, path, channels } of reads) {
+	for (const { name, path, channels, without } of reads) {
 		const where = `${name} (${who})`;
-		const { status, text } = await call("GET", `/api/tables/${tableId}/${path}`, { token });
+		const { status, data, text } = await call("GET", `/api/tables/${tableId}/${path}`, { token });
 		if (status !== 200) fail(`${where}: esperava 200, veio ${status} ${text}`);
+		if (without !== undefined && data.events?.some((e) => e.seq === without)) {
+			fail(`${where} não deveria trazer a mensagem original`);
+		}
 		for (const channel of channels) {
 			if (!text.includes(marker[channel])) fail(`${where} não tem o aviso público`);
 			if (mayRead && !text.includes(canary[channel])) fail(`${where} não tem o sussurro`);
@@ -507,15 +565,17 @@ async function checkReads(who, token, { mayRead }) {
 			fail(`${where} não tem a resposta ao sussurro`);
 		}
 		if (!mayRead) expectClean(where, text);
+		expectNeverSent(where, text);
 	}
 }
 
 await checkReads("jogador 1", player1.token, { mayRead: true });
-ok("nas quatro leituras da mesa, o jogador 1 encontra os sussurros e a resposta");
+ok("nas cinco leituras da mesa, o jogador 1 encontra os sussurros e a resposta");
 await checkReads("jogador 2", player2.token, { mayRead: false });
 ok(
-	"nas mesmas quatro leituras, o jogador 2 encontra os avisos públicos e nada dos sussurros nem da resposta",
+	"nas mesmas cinco leituras, o jogador 2 encontra os avisos públicos e nada dos sussurros nem da resposta",
 );
+ok("nenhuma das três respostas recusadas chegou a alguém, nem ao vivo nem nas leituras");
 
 // 9. Player 1 edits the action; everybody gets the new text and may read both (FEED-05).
 const editedText = uniqueText("Ação corrigida");
