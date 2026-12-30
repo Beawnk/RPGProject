@@ -1,9 +1,13 @@
-import { act, render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChapterList, FeedPage, Seat, Snapshot, TableEvent } from "@rpg/core";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Composer } from "@/features/composer/Composer";
+import { seatNames } from "@/features/whisper/labels";
 import { ApiError, getChapterPage, getInvite } from "@/services/api";
+import { connectionChanged } from "@/store/connectionSlice";
 import { makeStore, type AppStore } from "@/store/store";
 import {
 	chaptersUpdated,
@@ -26,9 +30,15 @@ import {
 	makeSnapshot,
 	type EventInput,
 } from "@/test/fixtures";
+import { HOLD_MS } from "./messageAction";
 import { fakeListLayout, ROW, SKELETON, VIEWPORT } from "@/test/listLayout";
 import { describeMessageJumps } from "@/test/messageJumps";
 
+// ReplyButton asks for the author's name each time it is drawn: the count of the turn tests.
+vi.mock("@/features/whisper/labels", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/features/whisper/labels")>();
+	return { ...actual, seatNames: vi.fn(actual.seatNames) };
+});
 vi.mock("@/services/api", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/services/api")>();
 	return { ...actual, getInvite: vi.fn(), getChapterPage: vi.fn() };
@@ -1251,4 +1261,190 @@ describe("FeedList session lines (FEED-06, Phase 2 D-13)", () => {
 			expect(screen.queryByRole("heading", { name: "A Sessão 1 começou" })).toBeNull();
 		},
 	);
+});
+
+describe("the message of the turn: the keyboard in the feed (Phase 2.1 UI-SPEC 'Teclado')", () => {
+	const people: Seat[] = [
+		...seats,
+		makeSeat({ id: "p2", role: "player", displayName: "Bia", joinedAt: 3 }),
+	];
+	/** Fifty messages: Bia's, and every fifth one mine (Ana, who reads). */
+	const talk = Array.from({ length: 50 }, (_, i) =>
+		event(i + 3, "speech", (i + 3) % 5 === 0 ? "p1" : "p2"),
+	);
+
+	function open(events: TableEvent[] = talk) {
+		const store = makeStore();
+		store.dispatch(connectionChanged("open"));
+		store.dispatch(
+			snapshotLoaded(
+				makeSnapshot({
+					table: { id: TABLE_ID, name: "A Sala Escura", createdAt: T0 },
+					mySeatId: "p1",
+					seats: makeSeatList(people),
+					events,
+					chapters: makeChapterList([makeChapter({ openedAt: T0 })]),
+				}),
+			),
+		);
+		render(
+			<Provider store={store}>
+				<TooltipProvider>
+					<FeedList onOpenChapter={onOpenChapter} />
+					<Composer tableId={TABLE_ID} />
+				</TooltipProvider>
+			</Provider>,
+		);
+		return { store, user: userEvent.setup() };
+	}
+
+	const article = (seq: number) => screen.getByText(`mensagem ${seq}`).closest("article")!;
+	const button = (seq: number, name: RegExp) => within(article(seq)).getByRole("button", { name });
+	const reply = (seq: number) => button(seq, /^Responder/);
+	const copyOf = (seq: number) => button(seq, /^Copiar texto/);
+	const editOf = (seq: number) => button(seq, /^Editar mensagem/);
+	/** The messages that hold something the Tab key stops at. */
+	const stops = () => [
+		...new Set(
+			[...log().querySelectorAll<HTMLElement>("*")]
+				.filter((element) => element.tabIndex === 0)
+				.map((element) => element.closest("article")),
+		),
+	];
+	const focus = (element: HTMLElement) => act(() => element.focus());
+
+	it("of fifty, only the last has its buttons in the Tab order", () => {
+		open();
+		expect(stops()).toEqual([article(52)]);
+		expect(reply(52).tabIndex).toBe(0);
+		expect(reply(51).tabIndex).toBe(-1);
+	});
+
+	it("a new message takes the turn when the focus is elsewhere", () => {
+		const { store } = open();
+		receive(store, event(53, "speech", "p2"));
+		expect(stops()).toEqual([article(53)]);
+	});
+
+	it("but not while the focus is in the list", () => {
+		const { store } = open();
+		focus(reply(52));
+		receive(store, event(53, "speech", "p2"));
+		expect(stops()).toEqual([article(52)]);
+		expect(reply(52)).toHaveFocus();
+	});
+
+	it("↑ and ↓ pass the turn, on the same kind of button", async () => {
+		const { user } = open();
+		focus(copyOf(52));
+		await user.keyboard("{ArrowUp}");
+		expect(copyOf(51)).toHaveFocus();
+		expect(stops()).toEqual([article(51)]);
+		await user.keyboard("{ArrowDown}");
+		expect(copyOf(52)).toHaveFocus();
+	});
+
+	it("on the first button when the next message has not that kind", async () => {
+		const { user } = open();
+		focus(copyOf(52));
+		await user.keyboard("{ArrowUp}{ArrowUp}");
+		expect(copyOf(50)).toHaveFocus();
+		focus(editOf(50));
+		await user.keyboard("{ArrowUp}");
+		expect(reply(49)).toHaveFocus();
+	});
+
+	it("Home and End go to the first and the last loaded", async () => {
+		const { user } = open();
+		focus(reply(52));
+		await user.keyboard("{Home}");
+		expect(reply(3)).toHaveFocus();
+		await user.keyboard("{End}");
+		expect(reply(52)).toHaveFocus();
+	});
+
+	it("scrolls the least that shows the message", async () => {
+		const scrolled = vi.fn();
+		Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+			configurable: true,
+			value: scrolled,
+		});
+		const { user } = open();
+		focus(reply(52));
+		await user.keyboard("{ArrowUp}");
+		expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+		delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollIntoView;
+	});
+
+	it("passing the turn draws again only the two messages involved", async () => {
+		const { user } = open();
+		focus(reply(52));
+		vi.mocked(seatNames).mockClear();
+		drawn.length = 0;
+		await user.keyboard("{ArrowUp}");
+		expect(reply(51)).toHaveFocus();
+		expect(vi.mocked(seatNames).mock.calls.length).toBeLessThanOrEqual(2);
+		expect(drawn).toEqual([]);
+	});
+
+	it("in an edit box the arrows belong to the text", async () => {
+		const { user } = open();
+		focus(reply(50));
+		await user.click(editOf(50));
+		const box = screen.getByRole("textbox", { name: "Texto da mensagem" });
+		expect(box).toHaveFocus();
+		await user.keyboard("{ArrowUp}{Home}");
+		expect(box).toHaveFocus();
+	});
+
+	it("in the menu of a held message the arrows belong to the menu", () => {
+		open();
+		vi.useFakeTimers();
+		const touch = { pointerType: "touch", clientX: 50, clientY: 50 };
+		const held = article(51);
+		fireEvent.pointerDown(held, touch);
+		act(() => vi.advanceTimersByTime(HOLD_MS));
+		const menu = screen.getByRole("menu");
+		fireEvent.keyDown(menu, { key: "ArrowDown" });
+		act(() => vi.advanceTimersByTime(1));
+		expect(menu.contains(document.activeElement)).toBe(true);
+		vi.useRealTimers();
+	});
+
+	it("a press on another message gives it the turn", async () => {
+		const { user } = open();
+		await user.click(screen.getByText("mensagem 20"));
+		expect(stops()).toEqual([article(20)]);
+	});
+
+	it("a quote leading to another message gives it the turn", async () => {
+		const original = event(3, "speech", "p2");
+		const answer = makeEvent({
+			seq: 4,
+			type: "action",
+			seatId: "p2",
+			body: "mensagem 4",
+			createdAt: T0 + 4000,
+			answers: original,
+		});
+		const { user } = open([original, answer, event(5, "speech", "p2")]);
+		await user.click(screen.getByRole("button", { name: /Ir para a mensagem$/ }));
+		expect(stops()).toEqual([article(3)]);
+	});
+
+	it("one Shift+Tab from the composer reaches the last message, and Enter answers it", async () => {
+		const { user } = open();
+		const first = [...document.body.querySelectorAll<HTMLElement>("button, textarea")].find(
+			(element) =>
+				!log().contains(element) &&
+				log().compareDocumentPosition(element) === Node.DOCUMENT_POSITION_FOLLOWING &&
+				element.tabIndex === 0,
+		)!;
+		focus(first);
+		await user.tab({ shift: true });
+		expect(article(52).contains(document.activeElement)).toBe(true);
+		while (document.activeElement !== reply(52)) await user.tab({ shift: true });
+		await user.keyboard("{Enter}");
+		expect(screen.getByRole("button", { name: "Cancelar resposta" })).toBeInTheDocument();
+	});
 });

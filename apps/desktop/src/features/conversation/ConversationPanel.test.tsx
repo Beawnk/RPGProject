@@ -730,3 +730,37 @@ describe("when the Conversa counts as read (FEED-03, UI-SPEC Não lidas)", () =>
 		expect(markReadMock).not.toHaveBeenCalled();
 	});
 });
+
+describe("the message of the turn in the Conversa (Phase 2.1 UI-SPEC 'Teclado')", () => {
+	/** The text of the messages of a list that hold a Tab stop. */
+	const stops = (list: HTMLElement) => [
+		...new Set(
+			[...list.querySelectorAll<HTMLElement>("article *")]
+				.filter((element) => element.tabIndex === 0)
+				.map((element) => element.closest("article")!.querySelector("p:last-of-type")!.textContent),
+		),
+	];
+
+	it("the Conversa and the story each have their own", async () => {
+		const narration = (seq: number) =>
+			makeEvent({ seq, seatId: "gm", body: `cena ${seq}`, createdAt: T0 });
+		setup(
+			[
+				created,
+				narration(2),
+				narration(3),
+				outside(4, "ooc", "p1", "um"),
+				outside(5, "ooc", "p1", "dois"),
+			],
+			true,
+		);
+		const story = screen.getByRole("log", { name: "Mensagens da mesa" });
+		expect(stops(conversation())).toEqual(["dois"]);
+		expect(stops(story)).toEqual(["cena 3"]);
+		const last = within(conversation()).getAllByRole("button", { name: "Responder a Ana" })[1]!;
+		act(() => last.focus());
+		await userEvent.keyboard("{ArrowUp}");
+		expect(stops(conversation())).toEqual(["um"]);
+		expect(stops(story)).toEqual(["cena 3"]);
+	});
+});
