@@ -4,6 +4,7 @@ import { useContext, useRef, useSyncExternalStore } from "react";
 import { LoadingDots } from "@/components/ui/loading-dots";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { SendError } from "@/features/composer/SendError";
+import { useMessageTurn } from "@/features/feed/messageTurn";
 import { seatNames } from "@/features/whisper/labels";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -38,6 +39,8 @@ export function Citation({ event: { seq: from, reply } }: { event: CurrentEvent 
 		() => list?.statusOf(from) ?? "idle",
 	);
 	const buttonRef = useRef<HTMLButtonElement>(null);
+	const quoteTurn = useMessageTurn("quote");
+	const retryTurn = useMessageTurn("retry");
 	if (reply === null || excerpt === null) return null;
 	const mine = reply.seatId === mySeatId;
 	const [name] = seatNames([reply.seatId], seats);
@@ -77,6 +80,7 @@ export function Citation({ event: { seq: from, reply } }: { event: CurrentEvent 
 							type="button"
 							aria-label={s.citationJumpLabel(label)}
 							aria-busy={searching || undefined}
+							{...quoteTurn}
 							className={`group/quote text-left hover:bg-secondary focus-visible:bg-secondary ${LINE}`}
 							onClick={jump}
 						>
@@ -90,6 +94,7 @@ export function Citation({ event: { seq: from, reply } }: { event: CurrentEvent 
 			{status === "failed" && (
 				<SendError
 					error={s.jumpFailed}
+					retryProps={retryTurn}
 					onRetry={() => {
 						// "Tentar novamente" goes away with the click.
 						buttonRef.current?.focus({ preventScroll: true });

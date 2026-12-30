@@ -6,6 +6,7 @@ import { strings } from "@/strings";
 import { EmptyFeed } from "./EmptyFeed";
 import { FeedRows } from "./FeedRows";
 import { FloatingButton } from "./FloatingButton";
+import { TurnContext, useTurnList } from "./messageTurn";
 import { PageEdge } from "./PageEdge";
 import { buildFeedRows, hasStoryMessages, rowAuthor } from "./rows";
 import { useIsEditingIn } from "@/features/edit/editing";
@@ -107,6 +108,7 @@ export function FeedList({
 	});
 	const { scrollerRef, button, placeAt, landAt, resumeGlide, scrollerProps } = scroll;
 	const paging = useFeedPaging({ scrollerRef, channel: "story", placeAt, resumeGlide });
+	const { turn, onFocus, onKeyDown } = useTurnList(scrollerRef);
 	const jump = useMessageJump({
 		scrollerRef,
 		channel: "story",
@@ -156,6 +158,8 @@ export function FeedList({
 				aria-live="polite"
 				aria-label={strings.table.feedLabel}
 				{...scrollerProps}
+				onFocus={onFocus}
+				onKeyDown={onKeyDown}
 				onScroll={() => {
 					scrollerProps.onScroll();
 					paging.handleScroll();
@@ -168,14 +172,16 @@ export function FeedList({
 			>
 				<div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-4">
 					<PageEdge direction="older" status={paging.older} onRetry={paging.retryOlder} />
-					<JumpContext value={list}>
-						<FeedRows
-							rows={rows}
-							target={jump.target}
-							lit={jump.lit}
-							onViewWhisper={onViewWhisper}
-						/>
-					</JumpContext>
+					<TurnContext value={turn}>
+						<JumpContext value={list}>
+							<FeedRows
+								rows={rows}
+								target={jump.target}
+								lit={jump.lit}
+								onViewWhisper={onViewWhisper}
+							/>
+						</JumpContext>
+					</TurnContext>
 					{noWhispers && (
 						<p className="py-12 text-center text-sm text-muted-foreground">
 							{strings.whisper.noneInChapter}

@@ -4,6 +4,7 @@ import { Reply } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { MESSAGE_ACTION, MESSAGE_ACTION_CLASS } from "@/features/feed/messageAction";
+import { useMessageTurn } from "@/features/feed/messageTurn";
 import { seatNames } from "@/features/whisper/labels";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -19,6 +20,7 @@ const s = strings.reply;
 export function ReplyButton({ event }: { event: CurrentEvent }) {
 	const { tableId, seats, mySeatId } = useAppSelector((state) => state.table);
 	const { start, sending } = useReply(tableId ?? "", channelOf(event));
+	const inTurn = useMessageTurn("reply");
 	if (tableId === null) return null;
 	const [name] = seatNames([event.seatId], seats);
 	return (
@@ -34,6 +36,7 @@ export function ReplyButton({ event }: { event: CurrentEvent }) {
 						// It looks the same: a send is short, and the whole list would blink.
 						aria-disabled={sending || undefined}
 						{...MESSAGE_ACTION}
+						{...inTurn}
 						className={cn(
 							MESSAGE_ACTION_CLASS,
 							"-my-1.5 text-muted-foreground hover:text-foreground pointer-coarse:-my-3 pointer-coarse:size-11",

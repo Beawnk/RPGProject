@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { strings } from "@/strings";
 
@@ -10,10 +11,13 @@ export function SendError({
 	error,
 	disabled,
 	onRetry,
+	retryProps,
 }: {
 	error: string;
 	disabled?: boolean;
 	onRetry: () => void;
+	/** More for the button: in a message, its place in the Tab order (useMessageTurn). */
+	retryProps?: ComponentProps<typeof Button>;
 }) {
 	return (
 		<div className="flex flex-wrap items-center gap-2 text-sm">
@@ -21,6 +25,7 @@ export function SendError({
 				{error}
 			</p>
 			<Button
+				{...retryProps}
 				type="button"
 				variant="link"
 				className="h-auto p-0"

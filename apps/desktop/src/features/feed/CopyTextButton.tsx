@@ -6,6 +6,7 @@ import { COPIED_MS } from "@/features/invite/CopyButton";
 import { copyText } from "@/lib/clipboard";
 import { strings } from "@/strings";
 import { MESSAGE_ACTION, MESSAGE_ACTION_CLASS } from "./messageAction";
+import { useMessageTurn } from "./messageTurn";
 
 const s = strings.feed;
 
@@ -17,6 +18,7 @@ const s = strings.feed;
 export function CopyTextButton({ text }: { text: string }) {
 	// A new object for each press, so a second copy restarts the 2 s.
 	const [result, setResult] = useState<{ ok: boolean } | null>(null);
+	const inTurn = useMessageTurn("copy");
 	useEffect(() => {
 		if (!result) return;
 		const timer = setTimeout(() => setResult(null), COPIED_MS);
@@ -37,6 +39,7 @@ export function CopyTextButton({ text }: { text: string }) {
 				size="icon-sm"
 				aria-label={s.copyText}
 				{...MESSAGE_ACTION}
+				{...inTurn}
 				className={cn(
 					MESSAGE_ACTION_CLASS,
 					"hidden text-muted-foreground hover:text-foreground pointer-coarse:-my-3 pointer-coarse:inline-flex pointer-coarse:size-11",

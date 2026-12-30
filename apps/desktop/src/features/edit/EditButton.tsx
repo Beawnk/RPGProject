@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { MESSAGE_ACTION, MESSAGE_ACTION_CLASS } from "@/features/feed/messageAction";
 import { useIsPreview } from "@/features/feed/messagePreview";
+import { useMessageTurn } from "@/features/feed/messageTurn";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import { editButtonId, useStartEdit } from "./editing";
@@ -20,6 +21,7 @@ export function EditButton({ event }: { event: CurrentEvent }) {
 	const tableId = useAppSelector((state) => state.table.tableId);
 	const start = useStartEdit(event);
 	const preview = useIsPreview();
+	const inTurn = useMessageTurn("edit");
 	if (tableId === null) return null;
 
 	return (
@@ -37,6 +39,7 @@ export function EditButton({ event }: { event: CurrentEvent }) {
 						size="icon-sm"
 						aria-label={s.button}
 						{...MESSAGE_ACTION}
+						{...inTurn}
 						className={cn(
 							MESSAGE_ACTION_CLASS,
 							"-my-1.5 text-muted-foreground hover:text-foreground pointer-coarse:-my-3 pointer-coarse:size-11",

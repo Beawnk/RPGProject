@@ -383,10 +383,15 @@ export function describeMessageJumps({
 				openFar();
 				click(quoteIn(240));
 				await fail();
-				const told = within(row(240)).getByRole("alert").parentElement!.outerHTML;
+				// Without the Tab order, which moves to the row once its quote is focused (messageTurn).
+				const block = () =>
+					within(row(240))
+						.getByRole("alert")
+						.parentElement!.outerHTML.replace(/ tabindex="-?\d"/g, "");
+				const told = block();
 				click(within(row(240)).getByRole("button", { name: RETRY }));
 				await answer(makePage(talk(151, 200), { hasMoreAfter: true }));
-				expect(within(row(240)).getByRole("alert").parentElement!.outerHTML).toBe(told);
+				expect(block()).toBe(told);
 				expect(ask).toHaveBeenCalledTimes(2);
 				// Nothing is left to ask for, so it says so again.
 				click(within(row(240)).getByRole("button", { name: RETRY }));

@@ -4,6 +4,7 @@ import { formatDayMonthTime } from "@/lib/format";
 import { strings } from "@/strings";
 import { DayDivider } from "./DayDivider";
 import { FeedItem } from "./FeedItem";
+import { TURN_ROW_ATTRIBUTE, TurnRowContext } from "./messageTurn";
 import { sameMessage, type FeedRow } from "./rows";
 import { SystemLine } from "./SystemLine";
 import { ROW_ATTRIBUTE } from "./useFeedPaging";
@@ -23,9 +24,15 @@ const FeedMessage = memo(
 		reached: boolean;
 		lit: boolean;
 	}) {
+		const key = `event-${event.seq}`;
 		return (
-			<div {...{ [ROW_ATTRIBUTE]: `event-${event.seq}` }} {...(reached && reachedRow(lit))}>
-				<FeedItem event={event} authorName={authorName} />
+			<div
+				{...{ [ROW_ATTRIBUTE]: key, [TURN_ROW_ATTRIBUTE]: key }}
+				{...(reached && reachedRow(lit))}
+			>
+				<TurnRowContext value={key}>
+					<FeedItem event={event} authorName={authorName} />
+				</TurnRowContext>
 			</div>
 		);
 	},
@@ -63,18 +70,22 @@ export const FeedRows = memo(function FeedRows({
 						text={strings.feed.chapterStarted(row.number, formatDayMonthTime(row.openedAt))}
 					/>
 				);
-			case "whisperGroup":
-				// The React key follows the first whisper (a live one keeps the focus on "Ver");
-				// the reading position follows the newest (see rows.ts).
+			case "whisperGroup": {
+				// The React key follows the first whisper (a live one keeps the focus on "Ver"), and
+				// so does the turn of the keyboard; the reading position follows the newest (rows.ts).
+				const key = `whispers-from-${row.seqs[0]}`;
 				return (
-					<div key={`whispers-from-${row.seqs[0]}`} {...{ [ROW_ATTRIBUTE]: row.key }}>
-						<WhisperLine
-							names={row.names}
-							count={row.count}
-							onView={() => onViewWhisper?.(row.seqs[0]!)}
-						/>
+					<div key={key} {...{ [ROW_ATTRIBUTE]: row.key, [TURN_ROW_ATTRIBUTE]: key }}>
+						<TurnRowContext value={key}>
+							<WhisperLine
+								names={row.names}
+								count={row.count}
+								onView={() => onViewWhisper?.(row.seqs[0]!)}
+							/>
+						</TurnRowContext>
 					</div>
 				);
+			}
 			case "event":
 				return (
 					<FeedMessage

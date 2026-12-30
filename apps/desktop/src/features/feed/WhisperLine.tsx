@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { TextParts } from "@/features/whisper/TextParts";
 import { formatNameList, nameListParts } from "@/lib/format";
 import { strings } from "@/strings";
+import { useMessageTurn } from "./messageTurn";
 
 const s = strings.whisper;
 
@@ -20,6 +21,7 @@ export function WhisperLine({
 	count: number;
 	onView: () => void;
 }) {
+	const inTurn = useMessageTurn("view");
 	return (
 		<div className="flex min-h-8 flex-wrap items-center justify-center gap-x-1 text-center text-sm text-muted-foreground">
 			<p className="flex min-w-0 items-center justify-center gap-1">
@@ -37,6 +39,7 @@ export function WhisperLine({
 				// Nothing else to press within 12px: the whole 44px for a finger.
 				className="h-6 p-0 pointer-coarse:after:h-11"
 				aria-label={s.viewLabel(formatNameList(names))}
+				{...inTurn}
 				onClick={onView}
 			>
 				{s.view}

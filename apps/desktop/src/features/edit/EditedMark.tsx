@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { HeaderDot } from "@/features/feed/MessageHeader";
 import { useIsPreview } from "@/features/feed/messagePreview";
+import { useMessageTurn } from "@/features/feed/messageTurn";
 import { formatFullDateTime } from "@/lib/format";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -21,6 +22,7 @@ export function EditedMark({ event }: { event: CurrentEvent }) {
 	const tableId = useAppSelector((state) => state.table.tableId);
 	const [open, setOpen] = useState(false);
 	const preview = useIsPreview();
+	const inTurn = useMessageTurn("edited");
 	const { seq, editedAt, latestEditSeq } = event;
 	if (editedAt === null || latestEditSeq === null) return null;
 	const mark = (
@@ -30,6 +32,7 @@ export function EditedMark({ event }: { event: CurrentEvent }) {
 			variant="link"
 			aria-label={s.markLabel}
 			className="h-auto p-0 font-normal text-muted-foreground focus-visible:underline"
+			{...inTurn}
 			onClick={() => setOpen(true)}
 		>
 			{s.mark}

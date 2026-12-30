@@ -1,6 +1,7 @@
 import { memo } from "react";
 import type { CurrentEvent } from "@rpg/core";
 import { DayDivider } from "@/features/feed/DayDivider";
+import { TURN_ROW_ATTRIBUTE, TurnRowContext } from "@/features/feed/messageTurn";
 import { sameMessage, type FeedRow } from "@/features/feed/rows";
 import { ROW_ATTRIBUTE } from "@/features/feed/useFeedPaging";
 import { reachedRow } from "@/features/feed/useMessageJump";
@@ -19,9 +20,15 @@ const ConversationMessage = memo(
 		reached: boolean;
 		lit: boolean;
 	}) {
+		const key = `event-${event.seq}`;
 		return (
-			<div {...{ [ROW_ATTRIBUTE]: `event-${event.seq}` }} {...(reached && reachedRow(lit))}>
-				<ConversationItem event={event} authorName={authorName} />
+			<div
+				{...{ [ROW_ATTRIBUTE]: key, [TURN_ROW_ATTRIBUTE]: key }}
+				{...(reached && reachedRow(lit))}
+			>
+				<TurnRowContext value={key}>
+					<ConversationItem event={event} authorName={authorName} />
+				</TurnRowContext>
 			</div>
 		);
 	},

@@ -5,6 +5,7 @@ import { FloatingButton } from "@/features/feed/FloatingButton";
 import { PageEdge } from "@/features/feed/PageEdge";
 import { buildFeedRows, hasConversationMessages, rowAuthor } from "@/features/feed/rows";
 import { useFeedPaging } from "@/features/feed/useFeedPaging";
+import { TurnContext, useTurnList } from "@/features/feed/messageTurn";
 import { useFeedScroll } from "@/features/feed/useFeedScroll";
 import { useMessageJump, useWhileOpen } from "@/features/feed/useMessageJump";
 import { useNow } from "@/features/feed/useNow";
@@ -46,6 +47,7 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 	const { scrollerRef, button, atBottom, placeAt, landAt, resumeGlide, scrollerProps } = scroll;
 	useConversationRead({ tableId, shown, atBottom });
 	const paging = useFeedPaging({ scrollerRef, channel: "conversation", placeAt, resumeGlide });
+	const { turn, onFocus, onKeyDown } = useTurnList(scrollerRef);
 	const jump = useMessageJump({
 		scrollerRef,
 		channel: "conversation",
@@ -70,6 +72,8 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 					aria-label={s.listLabel}
 					tabIndex={0}
 					{...scrollerProps}
+					onFocus={onFocus}
+					onKeyDown={onKeyDown}
 					onScroll={() => {
 						scrollerProps.onScroll();
 						paging.handleScroll();
@@ -81,9 +85,11 @@ export function ConversationPanel({ tableId, shown }: { tableId: string; shown: 
 					<div className="flex flex-col gap-2 p-4">
 						{conversation === null && <ConversationSkeleton />}
 						<PageEdge direction="older" status={paging.older} onRetry={paging.retryOlder} />
-						<JumpContext value={list}>
-							<ConversationRows rows={rows} target={jump.target} lit={jump.lit} />
-						</JumpContext>
+						<TurnContext value={turn}>
+							<JumpContext value={list}>
+								<ConversationRows rows={rows} target={jump.target} lit={jump.lit} />
+							</JumpContext>
+						</TurnContext>
 						{conversation && !hasConversationMessages(conversation) && (
 							<section className="flex flex-col items-center gap-4 py-12 text-center">
 								<h2 className="text-xl font-semibold">{s.emptyTitle}</h2>
