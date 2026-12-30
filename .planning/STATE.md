@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: "Completed 02.1-09-PLAN.md (next: 02.1-10). Phase 2.3 UI-SPEC: sessions A and B approved, C missing"
-last_updated: "2026-12-30T02:22:04.183Z"
-last_activity: 2026-12-28
+stopped_at: Completed 02.1-10-PLAN.md
+last_updated: "2026-12-30T03:01:10.825Z"
+last_activity: 2026-12-29
 last_activity_desc: Phase 02.1 execution started
-state_head: 04dc67ae5ecf126c604e0396e246c318249a6978
+state_head: d979dec6174b1b04e6012a748cb0439dd0f483d4
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 51
-  completed_plans: 48
+  completed_plans: 49
   percent: 27
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 02.1 (Mensagens em blocos e respostas) — EXECUTING
-Plan: 10 of 12
+Plan: 11 of 12
 Status: Ready to execute
-Last activity: 2026-12-28 — Phase 02.1 execution started
+Last activity: 2026-12-29 — Phase 02.1 execution started
 
 Progress: [███░░░░░░░] 27% (3 of 10 phases)
 
@@ -106,6 +106,7 @@ Progress: [███░░░░░░░] 27% (3 of 10 phases)
 | Phase 02.1 P07 | 25min | 3 tasks | 36 files |
 | Phase 02.1 P08 | 30min | 3 tasks | 26 files |
 | Phase 02.1 P09 | 22min | 3 tasks | 23 files |
+| Phase 02.1 P10 | 28min | 3 tasks | 45 files |
 
 ## Accumulated Context
 
@@ -239,6 +240,9 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-09: useMessageJump (after useFeedPaging) is the only way to take a reader to a message: 'Ver', the quote and 'Voltar para a resposta'; it moves the list with landAt, never with scrollTop
 - [Phase 02.1]: 02.1-09: the search of a quoted original lives in createListJump, one per list, given by JumpContext; the way back lives above the lists (StoryTabs, ConversationPanel) and useWhileOpen throws it away when the session or the window changes
 - [Phase 02.1]: 02.1-09: every failed jump gives the same sentence, whatever the reason; inside 'Sussurros' a jump marks no whisper as seen by itself, and one coming from 'História' marks only the one it opens on, like 'Ver'
+- [Phase 02.1]: [02.1-10] The menu of a held message is drawn beside the article, not inside it, so a press in the menu never counts as a press on the message
+- [Phase 02.1]: [02.1-10] messageOptions is the one list of what a seat can do with a message, read by the header and by the menu
+- [Phase 02.1]: [02.1-10] One message of each list is in the Tab order (messageTurn); at the first and last message the arrows are left to the browser
 
 ### Pending Todos
 
@@ -307,6 +311,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-28T22:28:52.595Z
-Stopped at: Completed 02.1-09-PLAN.md (next: 02.1-10). Phase 2.3 UI-SPEC: sessions A and B approved, C missing
+Last session: 2026-12-30T03:01:10.010Z
+Stopped at: Completed 02.1-10-PLAN.md
 Resume file: None
