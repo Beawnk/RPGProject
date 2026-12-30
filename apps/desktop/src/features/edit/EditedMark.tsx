@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { HeaderDot } from "@/features/feed/MessageHeader";
+import { useIsPreview } from "@/features/feed/messagePreview";
 import { formatFullDateTime } from "@/lib/format";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
@@ -19,25 +20,36 @@ const s = strings.edit;
 export function EditedMark({ event }: { event: CurrentEvent }) {
 	const tableId = useAppSelector((state) => state.table.tableId);
 	const [open, setOpen] = useState(false);
+	const preview = useIsPreview();
 	const { seq, editedAt, latestEditSeq } = event;
 	if (editedAt === null || latestEditSeq === null) return null;
+	const mark = (
+		<Button
+			type="button"
+			id={preview ? undefined : editedMarkId(seq)}
+			variant="link"
+			aria-label={s.markLabel}
+			className="h-auto p-0 font-normal text-muted-foreground focus-visible:underline"
+			onClick={() => setOpen(true)}
+		>
+			{s.mark}
+		</Button>
+	);
+	// In the copy of a held message it is only drawn: no id, no tooltip, no dialog.
+	if (preview) {
+		return (
+			<>
+				<HeaderDot />
+				{mark}
+			</>
+		);
+	}
 	return (
 		<>
 			<HeaderDot />
 			<TooltipProvider>
 				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							id={editedMarkId(seq)}
-							variant="link"
-							aria-label={s.markLabel}
-							className="h-auto p-0 font-normal text-muted-foreground focus-visible:underline"
-							onClick={() => setOpen(true)}
-						>
-							{s.mark}
-						</Button>
-					</TooltipTrigger>
+					<TooltipTrigger asChild>{mark}</TooltipTrigger>
 					<TooltipContent>{s.markTooltip(formatFullDateTime(editedAt))}</TooltipContent>
 				</Tooltip>
 			</TooltipProvider>

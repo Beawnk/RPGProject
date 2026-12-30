@@ -17,7 +17,9 @@
 //   phone [--out <dir>]       at 360px with a finger (touch emulation): the composer's buttons drawn
 //                             at 36px and answering a touch 4px outside, none covering a neighbour,
 //                             the line of actions and the width that does not change while sending;
-//                             then the same 36px with a mouse, at 360 and 1280px
+//                             then the same 36px with a mouse, at 360 and 1280px; and the menu of
+//                             a held message: where it goes, its sizes, the blurred background and
+//                             a touch outside that closes only it
 //                             (--out: also saves a picture of each state)
 //   motion                    exits 1 when an ornament moves under reduced motion, does not move
 //                             without it, or does not stop while the page is hidden
@@ -1197,6 +1199,47 @@ const DOTS = (selector) => `(() => {
 	};
 })()`;
 
+/** A Conversa of my own messages down to the box of the Sheet: a menu of three has no room below. */
+const TALK_FEED = {
+	story: FEED.story,
+	headSeq: 70,
+	talk: Array.from({ length: 12 }, (_, i) =>
+		event(50 + i, "ooc", "p1", "Alguém quer pizza?", null),
+	),
+};
+const STORY_LOG = 'main [role="log"]';
+const TALK_LOG = '[data-slot="sheet-content"] [role="log"]';
+/** The first message wholly inside a list, or the last one, with the box it has. */
+const MESSAGE = (list, which) => `(() => {
+	const log = ${at(list)};
+	const all = [...log.querySelectorAll("article")];
+	const top = log.getBoundingClientRect().top;
+	const article =
+		${JSON.stringify(which)} === "last"
+			? all.at(-1)
+			: all.find((each) => each.getBoundingClientRect().top >= top);
+	const { x, y, width, height } = article.getBoundingClientRect();
+	return { x, y, width, height, text: article.textContent };
+})()`;
+const HELD = `(() => {
+	const box = (element) => {
+		const { x, y, width, height } = element.getBoundingClientRect();
+		return { x, y, width, height };
+	};
+	const menu = document.querySelector('[role="menu"]');
+	const copy = document.querySelector('[data-slot="message-copy"]');
+	const background = document.querySelector('[data-slot="message-backdrop"]');
+	return {
+		menu: box(menu),
+		items: [...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.offsetHeight),
+		copy: box(copy),
+		text: copy.textContent,
+		background: box(background),
+		blur: getComputedStyle(background).backdropFilter,
+		window: [innerWidth, innerHeight],
+	};
+})()`;
+
 async function runPhone({ out }) {
 	const dir = out && resolve(out);
 	if (dir) mkdirSync(dir, { recursive: true });
@@ -1381,6 +1424,86 @@ async function runPhone({ out }) {
 			}
 		}
 
+		const finger = (type, ...touchPoints) => tab("Input.dispatchTouchEvent", { type, touchPoints });
+		const HELD_CASES = [
+			["a última mensagem", STORY_LOG, "last"],
+			["a primeira mensagem à vista", STORY_LOG, "first"],
+			["a última da Conversa", TALK_LOG, "last"],
+		];
+		for (const [screen, [what, list, which]] of ["table-player", "table-gm"].flatMap((screen) =>
+			HELD_CASES.filter(([, list]) => screen === "table-player" || list === STORY_LOG).map(
+				(held) => [screen, held],
+			),
+		)) {
+			const where = `${screen} ${PHONE[0]}, segurar ${what}`;
+			const talk = list === TALK_LOG;
+			await open(screen, PHONE, talk ? { feed: TALK_FEED } : {});
+			if (talk) await tap('header button[aria-label^="Conversa"]');
+			await until(browser, at(`${list} article`), "as mensagens");
+			await settle();
+			const original = await evaluate(MESSAGE(list, which));
+			await finger("touchStart", { x: original.x + 24, y: original.y + 12 });
+			await until(browser, at('[role="menu"]'), "o menu da mensagem");
+			await finger("touchEnd");
+			await settle();
+			const held = await evaluate(HELD);
+			const { menu, copy } = held;
+			const [width, height] = held.window;
+			check(
+				menu.width === 200 && held.items.length > 1 && held.items.every((item) => item === 44),
+				`${where}: menu de 200px com ${held.items.length} itens de 44px`,
+				{ menu, items: held.items },
+			);
+			const inside = (rect) =>
+				rect.x >= 15.5 &&
+				rect.y >= 15.5 &&
+				rect.x + rect.width <= width - 15.5 &&
+				rect.y + rect.height <= height - 15.5;
+			check(inside(menu) && inside(copy), `${where}: os dois a 16px das bordas`, { menu, copy });
+			const roomBelow = original.y + original.height + 8 + menu.height <= height - 16;
+			if (talk) check(!roomBelow, `${where}: embaixo dela não cabe o menu`, { original, menu });
+			const gap = roomBelow ? menu.y - (copy.y + copy.height) : copy.y - (menu.y + menu.height);
+			check(
+				Math.abs(gap - 8) <= 0.5,
+				`${where}: menu ${roomBelow ? "abaixo" : "acima"} da mensagem, a 8px`,
+				{ gap, menu, copy },
+			);
+			check(
+				held.text === original.text &&
+					Math.abs(copy.width - original.width) <= 0.5 &&
+					Math.abs(copy.x - original.x) <= 0.5 &&
+					(original.y < 16 || Math.abs(copy.y - original.y) <= 0.5),
+				`${where}: a cópia fica onde a mensagem estava`,
+				{ original, copy },
+			);
+			check(
+				held.blur.includes("blur(4px)") &&
+					held.background.width === width &&
+					held.background.height === height,
+				`${where}: a janela inteira desfocada`,
+				{ blur: held.blur, background: held.background },
+			);
+			await save(`${screen}-held-${talk ? "talk" : which}`);
+
+			// A touch over a button of the header, far from the menu: only the menu closes.
+			const target = await evaluate(rectOf('header button[aria-label^="Conversa"]'));
+			const point = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
+			await finger("touchStart", point);
+			await finger("touchEnd");
+			await until(browser, '!document.querySelector("[role=menu]")', "o menu fechado");
+			await settle();
+			const after = await evaluate(`({
+				dialogs: document.querySelectorAll('[role="dialog"]').length,
+				background: document.querySelectorAll('[data-slot="message-backdrop"]').length,
+				focused: document.activeElement.tagName,
+			})`);
+			check(
+				after.dialogs === (talk ? 1 : 0) && after.background === 0 && after.focused === "ARTICLE",
+				`${where}: o toque fora fecha só o menu${talk ? ", não a gaveta," : ""} e o foco volta à mensagem`,
+				after,
+			);
+		}
+
 		await touch(false);
 		for (const [screen, viewport] of MOUSE_SIZES.flatMap((viewport) =>
 			["table-player", "table-gm"].map((screen) => [screen, viewport]),
@@ -1397,7 +1520,7 @@ async function runPhone({ out }) {
 		}
 
 		if (failures > 0) return fail(`${failures} conferências não passaram`);
-		ok("os botões medem 36px e o dedo ainda acerta em 44px");
+		ok("os botões medem 36px, o dedo ainda acerta em 44px e o menu de segurar cabe na tela");
 		return 0;
 	});
 }

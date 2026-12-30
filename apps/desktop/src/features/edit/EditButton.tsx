@@ -4,6 +4,7 @@ import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { MESSAGE_ACTION, MESSAGE_ACTION_CLASS } from "@/features/feed/messageAction";
+import { useIsPreview } from "@/features/feed/messagePreview";
 import { useAppSelector } from "@/store/hooks";
 import { strings } from "@/strings";
 import { editButtonId, useStartEdit } from "./editing";
@@ -18,6 +19,7 @@ const s = strings.edit;
 export function EditButton({ event }: { event: CurrentEvent }) {
 	const tableId = useAppSelector((state) => state.table.tableId);
 	const start = useStartEdit(event);
+	const preview = useIsPreview();
 	if (tableId === null) return null;
 
 	return (
@@ -30,7 +32,7 @@ export function EditButton({ event }: { event: CurrentEvent }) {
 				>
 					<Button
 						type="button"
-						id={editButtonId(event.seq)}
+						id={preview ? undefined : editButtonId(event.seq)}
 						variant="ghost"
 						size="icon-sm"
 						aria-label={s.button}

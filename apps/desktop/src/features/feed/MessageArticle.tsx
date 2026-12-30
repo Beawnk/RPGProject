@@ -26,17 +26,13 @@ export function MessageArticle({
 	const { ref, ...hold } = useHold<HTMLElement>(
 		options.length > 0 ? () => setMenuOpen(true) : null,
 	);
+	const look = cn(
+		"pointer-coarse:has-data-message-action:not-has-[textarea]:select-none",
+		className,
+	);
 	return (
 		<>
-			<article
-				ref={ref}
-				{...hold}
-				tabIndex={-1}
-				className={cn(
-					"pointer-coarse:has-data-message-action:not-has-[textarea]:select-none",
-					className,
-				)}
-			>
+			<article ref={ref} {...hold} tabIndex={-1} className={look}>
 				{children}
 			</article>
 			{/* Beside the article, so nothing pressed in the menu counts as a press on the message. */}
@@ -45,6 +41,7 @@ export function MessageArticle({
 					event={event}
 					options={options}
 					messageRef={ref}
+					preview={<article className={look}>{children}</article>}
 					onClosed={() => setMenuOpen(false)}
 				/>
 			)}
