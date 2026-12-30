@@ -19,7 +19,8 @@
 //                             the line of actions and the width that does not change while sending;
 //                             then the same 36px with a mouse, at 360 and 1280px; and the menu of
 //                             a held message: where it goes, its sizes, the blurred background and
-//                             a touch outside that closes only it
+//                             a touch outside that closes only it; and the quote and the band of an
+//                             answer with the longest name and an excerpt without a space
 //                             (--out: also saves a picture of each state)
 //   motion                    exits 1 when an ornament moves under reduced motion, does not move
 //                             without it, or does not stop while the page is hidden
@@ -353,8 +354,53 @@ const CROWDED_FEED = {
 	unread: 10,
 };
 
-/** The scene of `prints`: invented for the pictures, nobody's real table. */
 const whisperTo = (to, said) => ({ ...said, audience: { kind: "whisper", to } });
+/** `said` answering `original`, with the excerpt the server would send (excerptOf of core). */
+const answers = (original, said) => ({
+	...said,
+	reply: {
+		seq: original.seq,
+		seatId: original.seatId,
+		excerpt: original.blocks
+			.map(({ type, text }) => (type === "speech" ? `“${text}”` : text))
+			.join(" "),
+		textSeq: original.seq,
+	},
+});
+/** An action and a speech in one message (FEED-10). */
+const actionAndSpeech = (seq, seatId, action, speech, chapterNumber) => ({
+	...event(seq, "action", seatId, action, chapterNumber),
+	blocks: [
+		{ type: "action", text: action },
+		{ type: "speech", text: speech },
+	],
+});
+
+/** The widest name there can be, and an excerpt as long as it gets, with no place to break. */
+const LONG_NAME = "W".repeat(32);
+const LONG_WORD = "a".repeat(200);
+const longAction = event(3, "action", "p2", LONG_WORD);
+const longTalk = event(50, "ooc", "p2", LONG_WORD, null);
+const LONG_QUOTE_FEED = {
+	story: [longAction, answers(longAction, event(4, "speech", "p1", "Já vou."))],
+	talk: [longTalk, answers(longTalk, event(51, "ooc", "p1", "Já vou.", null))],
+	headSeq: 70,
+	people: {
+		revision: 1,
+		items: seats.items.map((each) =>
+			each.id === "p2" ? { ...each, displayName: LONG_NAME } : each,
+		),
+	},
+};
+
+/** The scene of `prints`: invented for the pictures, nobody's real table. */
+const stopAtTheDoor = actionAndSpeech(
+	8,
+	"p1",
+	"Seguro o braço do Lucas e aponto a lanterna para o tapete.",
+	"Ninguém pisa aí.",
+	2,
+);
 const SCENE = {
 	tableName: "O Farol de Santa Luzia",
 	online: ["gm", "p1", "p2"],
@@ -385,7 +431,11 @@ const SCENE = {
 				2,
 			),
 		),
-		event(8, "speech", "p1", "Ninguém pisa nesse tapete.", 2),
+		stopAtTheDoor,
+		answers(
+			stopAtTheDoor,
+			event(9, "speech", "p2", "Tá. Então ilumina a escada, que eu vou na frente.", 2),
+		),
 	],
 	talk: [
 		event(40, "ooc", "p2", "Chego em 5 minutos, fui buscar um café.", null),
@@ -1199,6 +1249,52 @@ const DOTS = (selector) => `(() => {
 	};
 })()`;
 
+/** The quote of the one answer of a list, the column it is in and whether it got the ellipsis. */
+const QUOTE = (list) => `(() => {
+	const log = ${at(list)};
+	const button = log.querySelector('button[aria-label^="Em resposta a"]');
+	const excerpt = button.querySelector(".truncate");
+	const box = (element) => element.getBoundingClientRect().toJSON();
+	return {
+		quote: box(button),
+		column: box(button.parentElement.parentElement),
+		cut: excerpt.scrollWidth > excerpt.clientWidth &&
+			getComputedStyle(excerpt).textOverflow === "ellipsis",
+		sideways: [document.documentElement.scrollWidth - innerWidth, log.scrollWidth - log.clientWidth],
+	};
+})()`;
+
+/** The band "Respondendo a" of a composer, its X and how much wider than its place anything is. */
+const BAND = (composer) => `(() => {
+	const form = ${at(composer)};
+	const close = form.querySelector('button[aria-label="Cancelar resposta"]');
+	const band = close.parentElement;
+	const line = band.querySelector("p");
+	const box = (element) => element.getBoundingClientRect().toJSON();
+	const rect = close.getBoundingClientRect();
+	const over = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+	// What a finger can drag sideways. The touch area of the X goes 4px past the composer, which
+	// counts in its scrollWidth but scrolls nothing, so each box around it is asked to move.
+	const scrolls = [];
+	for (let around = form; around; around = around.parentElement) {
+		const before = around.scrollLeft;
+		around.scrollLeft = before + 20;
+		if (around.scrollLeft !== before) scrolls.push(around.tagName.toLowerCase());
+		around.scrollLeft = before;
+	}
+	return {
+		band: box(band),
+		form: box(form),
+		lines: line.getBoundingClientRect().height / parseFloat(getComputedStyle(line).lineHeight),
+		cut: line.scrollWidth > line.clientWidth && getComputedStyle(line).textOverflow === "ellipsis",
+		close: box(close),
+		hit: over?.closest("button") === close,
+		window: [innerWidth, innerHeight],
+		page: document.documentElement.scrollWidth - innerWidth,
+		scrolls,
+	};
+})()`;
+
 /** A Conversa of my own messages down to the box of the Sheet: a menu of three has no room below. */
 const TALK_FEED = {
 	story: FEED.story,
@@ -1424,6 +1520,71 @@ async function runPhone({ out }) {
 			}
 		}
 
+		// UI-SPEC backstop "Citação e faixa com nome de 32 caracteres": with the rail, 232px for the
+		// text of a message of the story. The Conversa has the 320px of its drawer less 16px each
+		// side and the 1px frame of its left edge, 287px (the UI-SPEC says 288, without the frame).
+		const QUOTED_LISTS = [
+			["a história", STORY_LOG, "footer form", 232],
+			["a Conversa", TALK_LOG, TALK_FORM, 287],
+		];
+		const none = (extra) => extra <= 0;
+		for (const screen of ["table-player", "table-gm"]) {
+			await open(screen, PHONE, { feed: LONG_QUOTE_FEED });
+			for (const [what, list, composer, columnPx] of QUOTED_LISTS) {
+				const talk = list === TALK_LOG;
+				const where = `${screen} ${PHONE[0]}, ${what}, nome de 32 e trecho sem espaço`;
+				if (talk) await tap('header button[aria-label^="Conversa"]');
+				await until(browser, at(`${list} button[aria-label^="Em resposta a"]`), "a citação");
+				await settle();
+				const quoted = await evaluate(QUOTE(list));
+				check(
+					quoted.quote.height === 32 &&
+						quoted.quote.left >= quoted.column.left - 0.5 &&
+						quoted.quote.right <= quoted.column.right + 0.5 &&
+						quoted.cut,
+					`${where}: citação numa linha de 32px, com reticências, dentro da coluna`,
+					quoted,
+				);
+				check(
+					Math.abs(quoted.column.width - columnPx) <= 0.5,
+					`${where}: a mensagem tem ${columnPx}px`,
+					quoted.column.width,
+				);
+				check(
+					quoted.sideways.every(none),
+					`${where}: a lista sem rolagem lateral`,
+					quoted.sideways,
+				);
+
+				await tap(`${list} button[aria-label="Responder a ${LONG_NAME}"]`);
+				const banded = await evaluate(BAND(composer));
+				check(
+					banded.band.height === 36 &&
+						banded.lines <= 1.01 &&
+						banded.cut &&
+						banded.band.left >= banded.form.left - 0.5 &&
+						banded.band.right <= banded.form.right + 0.5,
+					`${where}: faixa de 36px numa linha, com reticências`,
+					banded,
+				);
+				check(
+					banded.close.left >= 0 &&
+						banded.close.top >= 0 &&
+						banded.close.right <= banded.window[0] &&
+						banded.close.bottom <= banded.window[1] &&
+						banded.hit,
+					`${where}: o X da faixa está inteiro na tela`,
+					banded.close,
+				);
+				check(
+					banded.page <= 0 && banded.scrolls.length === 0,
+					`${where}: a faixa sem rolagem lateral`,
+					{ page: banded.page, scrolls: banded.scrolls },
+				);
+				await save(`${screen}-quote-${talk ? "talk" : "story"}`);
+			}
+		}
+
 		const finger = (type, ...touchPoints) => tab("Input.dispatchTouchEvent", { type, touchPoints });
 		const HELD_CASES = [
 			["a última mensagem", STORY_LOG, "last"],
@@ -1541,7 +1702,9 @@ async function runPhone({ out }) {
 		}
 
 		if (failures > 0) return fail(`${failures} conferências não passaram`);
-		ok("os botões medem 36px, o dedo ainda acerta em 44px e o menu de segurar cabe na tela");
+		ok(
+			"os botões medem 36px, o dedo ainda acerta em 44px, o menu de segurar cabe na tela e a citação e a faixa longas não passam da largura",
+		);
 		return 0;
 	});
 }
