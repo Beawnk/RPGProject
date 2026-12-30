@@ -4,10 +4,10 @@ current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
 stopped_at: "Completed 02.1-09-PLAN.md (next: 02.1-10). Phase 2.3 UI-SPEC: session A approved, B and C missing"
-last_updated: "2026-12-28T22:28:53.425Z"
+last_updated: "2026-12-30T02:22:04.183Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 02.1 execution started
-state_head: dca9fb6dc12d8c9437a8db2ca5d2cb1ef57eea8e
+state_head: 04dc67ae5ecf126c604e0396e246c318249a6978
 progress:
   total_phases: 11
   completed_phases: 3
@@ -288,6 +288,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
 | 11 | Copiar texto da mensagem no toque, ao lado do lápis | 2026-12-24 | 2a9f95f | — |
 | 12 | Ajustes do teste da Fase 2.2: contorno de foco só ao navegar pelo teclado, folga do botão do trilho e da pílula das abas | 2026-12-27 | ed58b14, 81c8f06, db484d9 | — |
 | 13 | Abas do mestre viram dois botões no estilo do Enviar, alinhados com as mensagens | 2026-12-27 | 8259390 | — |
+| 14 | Teste de desempenho: a linha maior tarefa de todas do ui-measure perf só avisa | 2026-12-29 | 04dc67a | — |
 
 ### Roadmap Evolution
 
