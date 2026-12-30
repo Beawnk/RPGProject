@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 current_phase: 02.1
 current_phase_name: Mensagens em blocos e respostas
 status: executing
-stopped_at: Completed 02.1-11-PLAN.md
+stopped_at: Completed 02.1-12-PLAN.md; nine gaps in 02.1-UAT.md
 last_updated: "2026-12-30T04:13:27.325Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02.1 execution started
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 
 Phase: 02.1 (Mensagens em blocos e respostas) — EXECUTING
 Plan: 12 of 12
-Status: Executing Phase 02.1
+Status: 12 of 12 plans done, gaps to close
 Last activity: 2026-12-30 — Phase 02.1 execution started
 
 Progress: [███░░░░░░░] 27% (3 of 10 phases)
@@ -254,6 +254,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
 - Nomes iguais na mesa e trocar o nome dentro dela: Phase 3.1; the author still has to choose.
 - Mestre remove jogador e renomeia a mesa: Phase 3.1; in no phase nor requirement before.
 - Recarregar a página troca a sessão que estava na tela: Phase 2.3, confirmed by the author on 2026-12-30 (D-48 in 02.3-CONTEXT.md).
+- Responder e copiar um bloco específico: asked on 2026-12-30; the author still has to choose the phase, before Phase 3.
 - Busca de mensagens: after v1 (SEED-006).
 - **Before planning Phase 2.3**: the 10 items were discussed on 2026-12-27/28 (D-31 to D-47 in 02.3-CONTEXT.md). Run `/gsd-ui-phase 2.3` first, in three sessions (A help texts, errors and skeletons, done; B rail and hover light, done; C icons, campfire and sweep, missing). The app name is still open (D-46: Wispenna, Pennifa, Wispin, Gloamin): choose before the first installer of Phase 3.
 
@@ -264,6 +265,7 @@ From the friend's feedback in the test of 2026-12-27 (`.planning/todos/pending/`
   - Progress: wave 1 (01) closed on 2026-12-25, tracer approved by the author; wave 2 (02) closed on 2026-12-25; wave 3 (03, 04, 05) closed on 2026-12-25; wave 4 (06, 07) closed on 2026-12-25; wave 5 (08) closed on 2026-12-26; wave 6 (09, 10) closed on 2026-12-26; wave 7 (11) closed on 2026-12-26; next is wave 8: (12) Sonnet.
   - Wave 1 (01) Opus; wave 2 (02) Sonnet; wave 3 (03, 04, 05) Sonnet; wave 4 (06) Opus and (07) Sonnet; wave 5 (08) Sonnet; wave 6 (09) Opus and (10) Sonnet; wave 7 (11) Sonnet; wave 8 (12) Sonnet.
 - [Phase 2]: complete on 2026-12-27 (02-VERIFICATION.md 5/5, 02-SECURITY.md, 02-REVIEW-10-16.md). For the next phases: a new read path on the server has to be added by hand to `READ_PATHS` (apps/server/test/helpers.ts), or the leak test does not see it; rolls must stay out of `EDITABLE_TYPES` (packages/core/src/edits.ts).
+- [Phase 2.1]: on the air since 2026-12-30 (version 07e303ac), 12 of 12 plans, **not complete**: nine gaps in 02.1-UAT.md, diagnosed, not fixed. The code review and the verifier did not run yet. A real beginner still has to try the "+". The commits after 48008a2 are not pushed.
 - [Phase 2.1]: when it closes, take the README pictures again (author, 2026-12-27; see "Ao fechar esta fase" in ROADMAP.md).
 - [Phase 2.2]: complete on 2026-12-27 (02.2-VERIFICATION.md 6/6, UAT with the author's ok on the computer and on the phone, version a0f94e41).
 - [Tests with the friend]: he only wants to play for real after v1 (accounts and sheets are required for him), and is glad to keep testing. He sees no point in testing what is about to be replaced, such as seat recovery. He is not a beginner: the beginner check of the next phases needs somebody else.
@@ -317,5 +319,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-30T03:27:51.674Z
-Stopped at: Completed 02.1-11-PLAN.md
+Stopped at: Completed 02.1-12-PLAN.md; nine gaps in 02.1-UAT.md
 Resume file: None
