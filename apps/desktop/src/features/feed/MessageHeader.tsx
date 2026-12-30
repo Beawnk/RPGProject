@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 /** First line of a message, in the story and in the Conversa: author, type, time. */
 export function MessageHeader({ children }: { children: ReactNode }) {
 	return (
-		<header className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm">{children}</header>
+		<header className="relative flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm">
+			{children}
+		</header>
 	);
 }
 

@@ -3,12 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { copyText } from "@/lib/clipboard";
 import { COPIED_MS } from "@/features/invite/CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
-import { MESSAGE_ACTION_SELECTOR } from "./messageAction";
 
 vi.mock("@/lib/clipboard", () => ({ copyText: vi.fn() }));
 
 const TEXT = "Primeira linha.\nSegunda linha.";
-const FAILED = "Não deu para copiar.";
+const FAILED = "Erro. Tente novamente.";
 const button = () => screen.getByRole("button", { name: "Copiar texto" });
 const press = () => act(async () => void fireEvent.click(button()));
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
@@ -22,11 +21,12 @@ afterEach(() => void vi.useRealTimers());
 describe("CopyTextButton", () => {
 	it("is a message action that shows only on touch", () => {
 		render(<CopyTextButton text={TEXT} />);
-		expect(button().matches(MESSAGE_ACTION_SELECTOR)).toBe(true);
+		expect(button()).toHaveAttribute("data-message-action");
+		// Off the screen on touch, and back when the keyboard focuses it.
 		expect(button()).toHaveClass(
 			"hidden",
 			"pointer-coarse:inline-flex",
-			"in-data-held:opacity-100",
+			"pointer-coarse:not-focus-visible:sr-only",
 		);
 		expect(button()).not.toHaveClass("inline-flex");
 	});

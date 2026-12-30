@@ -1,4 +1,4 @@
-import type { TableEvent } from "@rpg/core";
+import type { CurrentEvent } from "@rpg/core";
 import { cn } from "cn";
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
@@ -19,7 +19,7 @@ export function WhisperFrame({
 	className,
 	children,
 }: {
-	event: TableEvent;
+	event: CurrentEvent;
 	className?: string;
 	children: ReactNode;
 }) {
@@ -27,6 +27,7 @@ export function WhisperFrame({
 	const sentence = whisperSentence({ event, seats, mySeatId });
 	return (
 		<MessageArticle
+			event={event}
 			className={cn(
 				"relative flex flex-col gap-1 rounded-lg border border-dashed border-whisper-border",
 				className,

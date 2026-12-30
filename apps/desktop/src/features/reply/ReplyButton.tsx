@@ -14,7 +14,7 @@ const s = strings.reply;
 /**
  * "Responder", the first of a message's actions (Phase 2.1 UI-SPEC "Opções da mensagem"), on mine
  * and on everybody else's. It shows with them (messageAction.ts), at the size of the pencil beside
- * it; MessageActions draws it only where useCanReply says so.
+ * it; MessageActions draws it only where messageOptions says so.
  */
 export function ReplyButton({ event }: { event: CurrentEvent }) {
 	const { tableId, seats, mySeatId } = useAppSelector((state) => state.table);

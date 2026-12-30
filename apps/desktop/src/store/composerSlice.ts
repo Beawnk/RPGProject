@@ -89,6 +89,9 @@ export interface Draft {
 	refusedRevision?: number | null;
 }
 
+/** The pencil of the header, or "Editar mensagem" in the menu of a held message. */
+export type EditOrigin = "pencil" | "menu";
+
 /** FEED-05: the one message being edited, with its new texts. */
 export interface Editing {
 	tableId: string;
@@ -99,6 +102,10 @@ export interface Editing {
 	/** The last save with no answer yet or failed, with the same rule as Draft.pending. */
 	pending: { cmdId: string; signature: string } | null;
 	sendState: SendState;
+	/** Where the edit was opened from: that is where the focus goes back to when it ends. */
+	openedFrom: EditOrigin;
+	/** The box has not taken the focus yet: it takes it once, and not again when drawn anew. */
+	awaitsFocus: boolean;
 	/** Why the last save failed; missing unless `sendState` is "failed". */
 	failedWith?: ErrorCode | "network";
 	/**
@@ -276,9 +283,14 @@ const composerSlice = createSlice({
 		/** Takes the place of any other edit; EditButton decides whether that one may go. */
 		editStarted: (
 			state,
-			action: PayloadAction<{ tableId: string; seq: number; texts: string[] }>,
+			action: PayloadAction<{
+				tableId: string;
+				seq: number;
+				texts: string[];
+				openedFrom?: EditOrigin;
+			}>,
 		) => {
-			const { tableId, seq, texts } = action.payload;
+			const { tableId, seq, texts, openedFrom = "pencil" } = action.payload;
 			state.editing = {
 				tableId,
 				seq,
@@ -286,7 +298,12 @@ const composerSlice = createSlice({
 				texts,
 				pending: null,
 				sendState: "idle",
+				openedFrom,
+				awaitsFocus: true,
 			};
+		},
+		editFocused: ({ editing }) => {
+			if (editing) editing.awaitsFocus = false;
 		},
 		/** One box changed: `index` counts the text blocks. */
 		editChanged: ({ editing }, action: PayloadAction<{ index: number; text: string }>) => {
@@ -356,6 +373,7 @@ export const {
 	sendFailed,
 	nextSessionAsked,
 	editStarted,
+	editFocused,
 	editChanged,
 	editSending,
 	editFailed,

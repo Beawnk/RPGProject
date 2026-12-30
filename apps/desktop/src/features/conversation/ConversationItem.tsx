@@ -49,7 +49,9 @@ export function ConversationItem({
 					{message}
 				</WhisperFrame>
 			) : (
-				<MessageArticle className="flex flex-col gap-1">{message}</MessageArticle>
+				<MessageArticle event={event} className="flex flex-col gap-1">
+					{message}
+				</MessageArticle>
 			);
 		}
 		default:

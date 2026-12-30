@@ -183,7 +183,19 @@ export function Composer({ tableId }: { tableId: string }) {
 				</div>
 				<div className="flex min-w-0 basis-full flex-col text-sm text-muted-foreground sm:order-2 sm:flex-1">
 					{only && <p className="sm:hidden">{s.addHelper}</p>}
-					<p>{!draft.canAdd ? s.blockLimit : connected ? s.keyHint : s.offlineHint}</p>
+					<p>
+						{!draft.canAdd ? (
+							s.blockLimit
+						) : !connected ? (
+							s.offlineHint
+						) : (
+							// Which one is said by the pointer of the device, so by CSS.
+							<>
+								<span className="pointer-coarse:hidden">{s.keyHint}</span>
+								<span className="hidden pointer-coarse:inline">{s.touchHint}</span>
+							</>
+						)}
+					</p>
 				</div>
 			</div>
 		</form>

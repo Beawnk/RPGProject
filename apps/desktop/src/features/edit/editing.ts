@@ -1,7 +1,7 @@
-import { normalizeText } from "@rpg/core";
+import { normalizeText, textsOf, type CurrentEvent } from "@rpg/core";
 import type { FeedRow } from "@/features/feed/rows";
-import type { Editing } from "@/store/composerSlice";
-import { useAppSelector } from "@/store/hooks";
+import { editStarted, type EditOrigin, type Editing } from "@/store/composerSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 /** The first box of the open edit: there is one edit at a time. */
 export const EDIT_BOX_ID = "edit-box";
@@ -37,4 +37,26 @@ export function useIsEditingIn(rows: readonly FeedRow[]): boolean {
 		composer.editing?.tableId === table.tableId ? composer.editing?.seq : undefined,
 	);
 	return seq !== undefined && rows.some((row) => row.kind === "event" && row.event.seq === seq);
+}
+
+/**
+ * Opens the edit of a message, from its pencil or from the menu of a held message. One edit at a
+ * time: an open one with a new text is not thrown away, the focus goes back to it. When its box is
+ * not on screen (another tab, a closed Sheet) there is nothing to go back to, so it gives way
+ * instead of leaving a button that does nothing.
+ */
+export function useStartEdit(event: CurrentEvent) {
+	const dispatch = useAppDispatch();
+	const tableId = useAppSelector((state) => state.table.tableId);
+	const editing = useAppSelector((state) => state.composer.editing);
+	return (openedFrom: EditOrigin) => {
+		if (tableId === null) return;
+		const box = document.getElementById(EDIT_BOX_ID);
+		if (editing && box && (editing.seq === event.seq || isChanged(editing))) {
+			box.focus();
+			return;
+		}
+		const texts = textsOf(event.blocks);
+		dispatch(editStarted({ tableId, seq: event.seq, texts, openedFrom }));
+	};
 }

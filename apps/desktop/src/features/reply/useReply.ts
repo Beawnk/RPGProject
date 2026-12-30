@@ -1,12 +1,4 @@
-import {
-	canReplyTo,
-	channelOf,
-	excerptOf,
-	openChapterOf,
-	replyParticipants,
-	type Channel,
-	type CurrentEvent,
-} from "@rpg/core";
+import { excerptOf, type Channel, type CurrentEvent } from "@rpg/core";
 import { COMPOSER_IDS } from "@/features/composer/ids";
 import { replyCancelled, replyStarted, type DraftReply } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -50,16 +42,4 @@ export function useReply(tableId: string, channel: Channel) {
 			focusBox();
 		},
 	};
-}
-
-/**
- * Whether this seat can answer the message from where it is drawn (Phase 2.1 D-08, D-09), by the
- * rule the server applies: a message of the open session, or of the Conversa, and, for a whisper,
- * with somebody of it still at the table.
- */
-export function useCanReply(event: CurrentEvent): boolean {
-	const { mySeatId, seats, feed } = useAppSelector((state) => state.table);
-	const place = channelOf(event) === "story" ? openChapterOf(feed.chapters)?.number : null;
-	if (mySeatId === null || place === undefined) return false;
-	return canReplyTo(event, place) && replyParticipants(event, seats, mySeatId)?.length !== 0;
 }

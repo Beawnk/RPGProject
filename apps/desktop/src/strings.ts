@@ -319,7 +319,11 @@ export const strings = {
 		unknownAuthor: "Alguém",
 		/** Next to the pencil on touch, where holding a message does not select its text. */
 		copyText: "Copiar texto",
-		copyTextFailed: "Não deu para copiar.",
+		copyTextFailed: "Erro. Tente novamente.",
+		/** The same failure in the menu of a held message, for screen readers. */
+		copyTextFailedAlert: "Erro ao copiar. Tente novamente.",
+		/** The name of that menu, for screen readers. */
+		messageOptions: "Opções da mensagem",
 		/** The floating button of a list, in its faces (UI-SPEC "Botão flutuante da lista"). */
 		newMessages: "Novas mensagens",
 		goToEnd: "Ir para o fim",
@@ -472,6 +476,8 @@ export const strings = {
 		gmHelper: "Narre a cena. Fala de NPC vai dentro do texto.",
 		gmPlaceholder: "Narre o que acontece…",
 		keyHint: "Enter envia · Shift+Enter pula linha",
+		/** In its place with a touch pointer: the keyboard of a phone has no use for the other. */
+		touchHint: "Segure uma mensagem para responder.",
 		offlineHint: "Sem conexão. Seu texto fica guardado aqui.",
 		connecting: "Conectando…",
 		send: "Enviar",

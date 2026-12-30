@@ -32,6 +32,7 @@ import {
 	editChanged,
 	editClosed,
 	editFailed,
+	editFocused,
 	editSending,
 	type Editing,
 } from "@/store/composerSlice";
@@ -97,6 +98,7 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 	// During the grace of a drop it still counts as connected, like in the composers.
 	const { online } = useConnectionView();
 	const { tableId, seq, texts, pending, sendState, failedWith, refusedRevision } = editing;
+	const { openedFrom, awaitsFocus } = editing;
 	const { chapters, chaptersRevision } = useAppSelector((state) => state.table.feed);
 	const channel = channelOf(event);
 	const textBlocks = event.blocks.filter(isTextBlock);
@@ -119,26 +121,32 @@ export function EditBox({ editing, event }: { editing: Editing; event: CurrentEv
 	const changes = isChanged(editing) || !sameAsNow;
 	const canSave = online && counter.sendable && !hasBlank && changes && !sending && !closed;
 
-	// Only from its own pencil: a box drawn again (another tab, the Sheet) takes no focus.
+	// Once, when the edit is opened: a box drawn again (another tab, the Sheet) takes no focus.
 	useEffect(() => {
 		const box = formRef.current?.querySelector("textarea");
-		if (!box || document.activeElement?.id !== editButtonId(seq)) return;
+		if (!awaitsFocus || !box) return;
+		dispatch(editFocused());
 		box.focus({ preventScroll: true });
 		box.setSelectionRange(box.value.length, box.value.length);
 		// The buttons below the box have to be in sight too. (jsdom has no scrollIntoView.)
 		formRef.current?.scrollIntoView?.({ block: "nearest" });
-	}, [seq]);
+	}, [awaitsFocus, dispatch]);
 
-	/** Before the box goes away: back to the pencil, unless the person already went elsewhere. */
+	/**
+	 * Before the box goes away: back to where the edit was opened, the pencil or the message, unless
+	 * the person already went elsewhere.
+	 */
 	function giveFocusBack() {
 		const form = formRef.current;
 		const active = document.activeElement;
 		const free = active === null || active === document.body;
 		if (!free && !form?.contains(active)) return;
 		// With no pencil (the session closed meanwhile), the list keeps the keyboard in place.
-		const target =
-			document.getElementById(editButtonId(seq)) ?? form?.closest<HTMLElement>('[role="log"]');
-		target?.focus();
+		const origin =
+			openedFrom === "menu"
+				? form?.closest<HTMLElement>("article")
+				: document.getElementById(editButtonId(seq));
+		(origin ?? form?.closest<HTMLElement>('[role="log"]'))?.focus();
 	}
 
 	const closeAlone = useEffectEvent(() => {

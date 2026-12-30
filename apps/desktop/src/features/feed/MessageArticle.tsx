@@ -1,31 +1,53 @@
+import type { CurrentEvent } from "@rpg/core";
 import { cn } from "cn";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { MessageMenu } from "./MessageMenu";
+import { useMessageOptions } from "./messageOptions";
 import { useHold } from "./useHold";
 
 /**
- * The `article` around any message, in the story, in the Conversa and in a whisper. It knows when
- * a finger holds the message, and its actions show then (messageAction.ts). On touch, a message
- * with actions gives up the browser's text selection, which takes the same gesture, except while
- * its text is being edited.
+ * The `article` around any message, in the story, in the Conversa and in a whisper. A finger that
+ * holds it opens the menu of its options (MessageMenu). On touch, a message with options gives up
+ * the browser's text selection, which takes the same gesture, except while its text is being
+ * edited; one with none keeps it. It takes the focus back when its menu or an edit opened from
+ * there ends.
  */
 export function MessageArticle({
+	event,
 	className,
 	children,
 }: {
+	event: CurrentEvent;
 	className?: string;
 	children: ReactNode;
 }) {
-	const { held, holdProps } = useHold<HTMLElement>();
+	const options = useMessageOptions(event);
+	const [menuOpen, setMenuOpen] = useState(false);
+	const { ref, ...hold } = useHold<HTMLElement>(
+		options.length > 0 ? () => setMenuOpen(true) : null,
+	);
 	return (
-		<article
-			{...holdProps}
-			data-held={held || undefined}
-			className={cn(
-				"pointer-coarse:has-data-message-action:not-has-[textarea]:select-none",
-				className,
+		<>
+			<article
+				ref={ref}
+				{...hold}
+				tabIndex={-1}
+				className={cn(
+					"pointer-coarse:has-data-message-action:not-has-[textarea]:select-none",
+					className,
+				)}
+			>
+				{children}
+			</article>
+			{/* Beside the article, so nothing pressed in the menu counts as a press on the message. */}
+			{menuOpen && (
+				<MessageMenu
+					event={event}
+					options={options}
+					messageRef={ref}
+					onClosed={() => setMenuOpen(false)}
+				/>
 			)}
-		>
-			{children}
-		</article>
+		</>
 	);
 }

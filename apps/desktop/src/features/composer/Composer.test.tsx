@@ -1516,6 +1516,17 @@ describe("Composer: many blocks and a narrow screen", () => {
 		expect(narrow).toHaveClass("sm:hidden");
 	});
 
+	it("with a touch pointer the hint is how to answer, in place of the keyboard one, by CSS", () => {
+		setup("player");
+		expect(screen.getByText("Enter envia · Shift+Enter pula linha")).toHaveClass(
+			"pointer-coarse:hidden",
+		);
+		expect(screen.getByText("Segure uma mensagem para responder.")).toHaveClass(
+			"hidden",
+			"pointer-coarse:inline",
+		);
+	});
+
 	it("says the same '+' sentence on a narrow screen for a speech, and none with two blocks", async () => {
 		const { user } = setup("player");
 		await add(user, "Fala");

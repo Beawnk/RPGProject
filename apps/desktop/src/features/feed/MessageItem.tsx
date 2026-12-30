@@ -53,6 +53,7 @@ function NarrationBlock({ event, children }: { event: CurrentEvent; children: Re
 		</WhisperFrame>
 	) : (
 		<MessageArticle
+			event={event}
 			className={`flex flex-col gap-1 rounded-lg inset-ring-3 inset-ring-frame shadow-(--glow-narration) ${block}`}
 		>
 			{children}
@@ -84,7 +85,9 @@ function PlayerRow({
 			<div className="flex gap-2">{row}</div>
 		</WhisperFrame>
 	) : (
-		<MessageArticle className="flex gap-2">{row}</MessageArticle>
+		<MessageArticle event={event} className="flex gap-2">
+			{row}
+		</MessageArticle>
 	);
 }
 

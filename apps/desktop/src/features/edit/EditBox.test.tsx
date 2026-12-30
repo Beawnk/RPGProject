@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { FeedList } from "@/features/feed/FeedList";
 import { ApiError, editMessage } from "@/services/api";
 import { ConversationPanel } from "@/features/conversation/ConversationPanel";
+import { HOLD_MS } from "@/features/feed/messageAction";
 import { StoryTabs } from "@/features/feed/StoryTabs";
 import { connectionChanged, connectionLost } from "@/store/connectionSlice";
 import { makeStore } from "@/store/store";
@@ -429,6 +430,45 @@ describe("around the box", () => {
 		await user.click(pencilOf("Oi"));
 		expect(box()).toHaveValue("Oi");
 		expect(box()).toHaveFocus();
+	});
+});
+
+describe("an edit opened from the menu of a held message (Phase 2.1 D-12)", () => {
+	const touch = { pointerType: "touch", clientX: 50, clientY: 50 };
+	const article = () =>
+		screen.getByText(/Abro a p/, { selector: "p, textarea" }).closest("article")!;
+
+	async function openFromMenu() {
+		const { user } = setup();
+		vi.useFakeTimers();
+		const held = article();
+		fireEvent.pointerDown(held, touch);
+		act(() => vi.advanceTimersByTime(HOLD_MS));
+		fireEvent.pointerUp(held, touch);
+		const item = screen.getByRole("menuitem", { name: "Editar mensagem" });
+		fireEvent.pointerDown(item, touch);
+		fireEvent.pointerUp(item, touch);
+		fireEvent.click(item);
+		act(() => vi.advanceTimersByTime(1));
+		vi.useRealTimers();
+		return { user, held };
+	}
+	afterEach(() => void vi.useRealTimers());
+
+	it("the focus goes to the box, and returns to the message when it is discarded", async () => {
+		const { user, held } = await openFromMenu();
+		expect(box()).toHaveFocus();
+		await user.keyboard("{Escape}");
+		noBox();
+		expect(held).toHaveFocus();
+	});
+
+	it("returns to the message after saving too", async () => {
+		const { user, held } = await openFromMenu();
+		await user.type(box(), "!{Enter}");
+		await act(async () => saves[0]!.resolve({ event: makeEdit(5, mine, "Abro a prota.!") }));
+		noBox();
+		expect(held).toHaveFocus();
 	});
 });
 

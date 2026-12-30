@@ -6,6 +6,7 @@ import {
 	editChanged,
 	editClosed,
 	editFailed,
+	editFocused,
 	editSending,
 	editStarted,
 	nextSessionAsked,
@@ -349,9 +350,25 @@ describe("composerSlice editing (FEED-05)", () => {
 			texts: ["Abro a prota."],
 			pending: null,
 			sendState: "idle",
+			openedFrom: "pencil",
+			awaitsFocus: true,
 		});
 		const { editing } = run(started, editStarted({ tableId: TABLE, seq: 8, texts: ["Oi"] }));
 		expect(editing).toMatchObject({ seq: 8, original: ["Oi"], texts: ["Oi"] });
+	});
+
+	it("remembers that it was opened from the menu, and takes the focus only once", () => {
+		const fromMenu = editStarted({
+			tableId: TABLE,
+			seq: 7,
+			texts: ["Oi"],
+			openedFrom: "menu",
+		});
+		expect(run(fromMenu).editing).toMatchObject({ openedFrom: "menu", awaitsFocus: true });
+		expect(run(fromMenu, editFocused()).editing).toMatchObject({
+			openedFrom: "menu",
+			awaitsFocus: false,
+		});
 	});
 
 	it("changes one text of several, and keeps what the others and the original say", () => {
